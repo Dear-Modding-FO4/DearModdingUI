@@ -18,7 +18,7 @@ namespace DearModdingUI
 	struct ClientDiagnosticRecord
 	{
 		DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
-		DMUI_StatusSeverity severity{ DMUI_STATUS_SEVERITY_INFO };
+		DMUI_Severity severity{ DMUI_SEVERITY_INFO };
 		std::string scope;
 		std::string summary;
 		std::string detail;

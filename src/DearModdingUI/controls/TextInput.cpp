@@ -1,6 +1,11 @@
 #include <DearModdingUI/controls/TextInput.h>
+
+#include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/TextRuns.h>
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/host/RenderExecution.h>
+#include <DearModdingUI/presentation/Theme.h>
+#include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -11,9 +16,12 @@ namespace ImStb
 }
 
 #include <algorithm>
+#include <cfloat>
 #include <climits>
 #include <cstring>
 #include <new>
+#include <optional>
+#include <span>
 #include <vector>
 
 namespace DearModdingUI
@@ -46,6 +54,7 @@ namespace DearModdingUI
 			char* originalData{};
 			size_t originalCapacity{};
 			size_t originalLength{};
+			size_t maxBytes{};
 			std::vector<char> original;
 			InputSnapshot snapshot;
 			ImGuiID id{};
@@ -168,13 +177,28 @@ namespace DearModdingUI
 			if (a_data->EventFlag == ImGuiInputTextFlags_CallbackHistory)
 			{
 				call.keyEvents |= a_data->EventKey == ImGuiKey_UpArrow ?
-					DMUI_UI_TEXT_EDIT_EVENTS_HISTORY_PREVIOUS :
-					DMUI_UI_TEXT_EDIT_EVENTS_HISTORY_NEXT;
+					DMUI_TEXT_INPUT_EVENT_HISTORY_PREVIOUS :
+					DMUI_TEXT_INPUT_EVENT_HISTORY_NEXT;
 				return 0;
 			}
 			if (a_data->EventFlag == ImGuiInputTextFlags_CallbackCompletion)
 			{
-				call.keyEvents |= DMUI_UI_TEXT_EDIT_EVENTS_COMPLETION;
+				call.keyEvents |= DMUI_TEXT_INPUT_EVENT_COMPLETION;
+				return 0;
+			}
+			if (a_data->EventFlag == ImGuiInputTextFlags_CallbackEdit)
+			{
+				// A paste past the limit keeps what fits, cut at a character.
+				if (call.maxBytes != 0 &&
+					static_cast<size_t>(a_data->BufTextLen) > call.maxBytes)
+				{
+					const auto* kept = ImTextFindValidUtf8CodepointEnd(
+						a_data->Buf,
+						a_data->Buf + a_data->BufTextLen,
+						a_data->Buf + call.maxBytes);
+					const auto keptLength = static_cast<int>(kept - a_data->Buf);
+					a_data->DeleteChars(keptLength, a_data->BufTextLen - keptLength);
+				}
 				return 0;
 			}
 			if (a_data->EventFlag == ImGuiInputTextFlags_CallbackCharFilter)
@@ -261,15 +285,23 @@ namespace DearModdingUI
 			uint32_t keyEvents{};
 		};
 
+		struct InputShape
+		{
+			// Null for none; a multi-line input has no hint.
+			const char* hint{};
+			uint32_t lines{};
+			size_t maxBytes{};
+		};
+
 		[[nodiscard]] DMUI_Result DrawTextInputImpl(
 			const char* a_label,
-			const char* a_hint,
+			const InputShape& a_shape,
 			DMUI_TextBuffer& a_buffer,
 			ImGuiInputTextFlags a_flags,
 			InputOutcome& a_outcome)
 		{
 			a_outcome = {};
-			if (!a_label || !a_hint)
+			if (!a_label)
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			if (!a_buffer.data || a_buffer.capacity == 0 ||
 				a_buffer.capacity > static_cast<size_t>(INT_MAX))
@@ -298,6 +330,7 @@ namespace DearModdingUI
 				.originalData = a_buffer.data,
 				.originalCapacity = a_buffer.capacity,
 				.originalLength = length,
+				.maxBytes = a_shape.maxBytes,
 				.original = std::vector<char>{
 					a_buffer.data,
 					a_buffer.data + length + 1
@@ -333,22 +366,38 @@ namespace DearModdingUI
 					ImGuiInputTextFlags_CallbackResize |
 					ImGuiInputTextFlags_CallbackCharFilter;
 			}
+			if (a_shape.maxBytes != 0)
+				flags |= ImGuiInputTextFlags_CallbackEdit;
 			constexpr ImGuiInputTextFlags callbackFlags =
 				ImGuiInputTextFlags_CallbackResize |
 				ImGuiInputTextFlags_CallbackHistory |
-				ImGuiInputTextFlags_CallbackCompletion;
+				ImGuiInputTextFlags_CallbackCompletion |
+				ImGuiInputTextFlags_CallbackEdit;
 			const auto callback =
 				(flags & callbackFlags) != 0 ? InputCallback : nullptr;
 			void* const userData = callback ? &call : nullptr;
 
-			const auto changed = ImGui::InputTextWithHint(
-				a_label,
-				a_hint,
-				a_buffer.data,
-				a_buffer.capacity,
-				flags,
-				callback,
-				userData);
+			const auto changed = a_shape.lines > 1 ?
+				ImGui::InputTextMultiline(
+					a_label,
+					a_buffer.data,
+					a_buffer.capacity,
+					{
+						0.0f,
+						static_cast<float>(a_shape.lines) * ImGui::GetTextLineHeight() +
+							ImGui::GetStyle().FramePadding.y * 2.0f
+					},
+					flags,
+					callback,
+					userData) :
+				ImGui::InputTextWithHint(
+					a_label,
+					a_shape.hint ? a_shape.hint : "",
+					a_buffer.data,
+					a_buffer.capacity,
+					flags,
+					callback,
+					userData);
 			if (call.failure != DMUI_RESULT_OK)
 			{
 				RestoreState(call);
@@ -374,13 +423,16 @@ namespace DearModdingUI
 			return DMUI_RESULT_OK;
 		}
 
-		constexpr uint32_t kKnownEditFlags{
-			DMUI_UI_TEXT_EDIT_FLAGS_HISTORY_KEYS |
-			DMUI_UI_TEXT_EDIT_FLAGS_COMPLETION_KEY |
-			DMUI_UI_TEXT_EDIT_FLAGS_CAPTURE_CANCEL |
-			DMUI_UI_TEXT_EDIT_FLAGS_KEEP_FOCUS_ON_SUBMIT |
-			DMUI_UI_TEXT_EDIT_FLAGS_REQUEST_FOCUS |
-			DMUI_UI_TEXT_EDIT_FLAGS_RELOAD
+		constexpr uint32_t kKnownFlags{
+			DMUI_TEXT_INPUT_HISTORY_KEYS |
+			DMUI_TEXT_INPUT_COMPLETION_KEY |
+			DMUI_TEXT_INPUT_CAPTURE_CANCEL |
+			DMUI_TEXT_INPUT_KEEP_FOCUS_ON_SUBMIT |
+			DMUI_TEXT_INPUT_REQUEST_FOCUS |
+			DMUI_TEXT_INPUT_RELOAD
+		};
+		constexpr uint32_t kSingleLineFlags{
+			DMUI_TEXT_INPUT_HISTORY_KEYS | DMUI_TEXT_INPUT_COMPLETION_KEY
 		};
 
 		[[nodiscard]] bool IsCharacterBoundary(
@@ -394,29 +446,95 @@ namespace DearModdingUI
 				(static_cast<unsigned char>(a_buffer.data[a_offset]) & 0xC0u) != 0x80u;
 		}
 
+		struct StyledText
+		{
+			std::optional<TextRuns::SpanList> spans;
+			DMUI_Result failure{ DMUI_RESULT_OK };
+		};
+
+		[[nodiscard]] StyledText RequestSpans(
+			const DMUI_TextInputOptions& a_options,
+			const char* a_text,
+			size_t a_length)
+		{
+			StyledText styled;
+			const DMUI_TextSpan* spans{};
+			uint32_t count{};
+			{
+				const RenderExecution::ClientGuard guard{ DMUI_INVALID_CLIENT_HANDLE, false };
+				styled.failure = a_options.styleSpans(
+					a_options.styleUserData, a_text, a_length, &spans, &count);
+			}
+			if (styled.failure != DMUI_RESULT_OK)
+				return styled;
+			styled.spans = TextRuns::SpanList::Read(spans, count);
+			if (!styled.spans ||
+				TextRuns::Validate(
+					TextRuns::Consumer::kTextField,
+					{ a_text, a_length },
+					styled.spans->View()) != DMUI_RESULT_OK)
+			{
+				styled.spans.reset();
+				styled.failure = DMUI_RESULT_INVALID_ARGUMENT;
+			}
+			return styled;
+		}
+
+		// The input drew its text invisibly; this draws it where the input did.
+		void DrawStyledText(
+			ImGuiID a_id,
+			const char* a_text,
+			size_t a_length,
+			std::span<const DMUI_TextSpan> a_spans)
+		{
+			if (ImGui::GetCurrentWindow()->SkipItems)
+				return;
+			const auto min = ImGui::GetItemRectMin();
+			const auto max = ImGui::GetItemRectMax();
+			const auto* state = ImGui::GetInputTextState(a_id);
+			const auto scroll =
+				state && ImGui::GetCurrentContext()->ActiveId == a_id ? state->Scroll.x : 0.0f;
+			const auto padding = ImGui::GetStyle().FramePadding;
+			std::vector<TextRuns::Run> runs;
+			TextRuns::AppendRuns(
+				TextRuns::Consumer::kTextField,
+				a_text,
+				a_spans,
+				0,
+				a_length,
+				0.0f,
+				TextRuns::Resolve(TextRuns::Consumer::kTextField, nullptr),
+				runs);
+			TextRuns::Paint(
+				*ImGui::GetWindowDrawList(),
+				{ min.x + padding.x - scroll, min.y + padding.y },
+				ImGui::GetFontSize(),
+				runs,
+				{},
+				{ min.x, min.y, max.x, max.y });
+		}
+
 		[[nodiscard]] DMUI_Result DrawTextEditorImpl(
 			const char* a_label,
-			const char* a_hint,
 			DMUI_TextBuffer& a_buffer,
-			ImGuiInputTextFlags a_flags,
-			DMUI_UITextEditFlags a_editFlags,
-			size_t a_cursor,
-			DMUI_TextEditState& a_state)
+			const DMUI_TextInputOptions& a_options,
+			DMUI_TextInputState& a_state)
 		{
-			a_state = {};
-			const auto has = [a_editFlags](uint32_t a_flag) {
-				return (a_editFlags & a_flag) != 0;
+			a_state = Support::MakeSized<DMUI_TextInputState>();
+			const auto has = [&a_options](uint32_t a_flag) {
+				return (a_options.flags & a_flag) != 0;
 			};
-			if (!a_label || !a_hint || (a_editFlags & ~kKnownEditFlags) != 0 ||
-				(has(DMUI_UI_TEXT_EDIT_FLAGS_COMPLETION_KEY) &&
-					(a_flags & ImGuiInputTextFlags_AllowTabInput) != 0))
+			const auto multiline = a_options.lines > 1;
+			if (!a_label || (a_options.flags & ~kKnownFlags) != 0 ||
+				(multiline &&
+					((a_options.flags & kSingleLineFlags) != 0 || a_options.styleSpans)))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			if (!a_buffer.data || a_buffer.capacity == 0 ||
 				a_buffer.capacity > static_cast<size_t>(INT_MAX) ||
 				!std::memchr(a_buffer.data, '\0', a_buffer.capacity))
 				return DMUI_RESULT_INVALID_ARGUMENT;
-			if (has(DMUI_UI_TEXT_EDIT_FLAGS_RELOAD) &&
-				!IsCharacterBoundary(a_buffer, a_cursor))
+			if (has(DMUI_TEXT_INPUT_RELOAD) &&
+				!IsCharacterBoundary(a_buffer, a_options.cursor))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			if (!ImGui::GetCurrentContext())
 				return DMUI_RESULT_HOST_NOT_READY;
@@ -424,15 +542,15 @@ namespace DearModdingUI
 			auto& context = *ImGui::GetCurrentContext();
 			const auto id = ImGui::GetID(a_label);
 			const auto wasActive = context.ActiveId == id;
-			if (has(DMUI_UI_TEXT_EDIT_FLAGS_REQUEST_FOCUS) && !wasActive)
+			if (has(DMUI_TEXT_INPUT_REQUEST_FOCUS) && !wasActive)
 				ImGui::SetKeyboardFocusHere();
-			if (has(DMUI_UI_TEXT_EDIT_FLAGS_RELOAD) && wasActive)
+			if (has(DMUI_TEXT_INPUT_RELOAD) && wasActive)
 			{
 				if (auto* const state = ImGui::GetInputTextState(id))
 				{
 					// ImGui reloads before applying keys, so typing lands at the new cursor.
 					const auto cursor = static_cast<int>(
-						(std::min)(a_cursor, static_cast<size_t>(INT_MAX)));
+						(std::min)(a_options.cursor, static_cast<size_t>(INT_MAX)));
 					state->WantReloadUserBuf = true;
 					state->ReloadSelectionStart = cursor;
 					state->ReloadSelectionEnd = cursor;
@@ -440,10 +558,10 @@ namespace DearModdingUI
 			}
 
 			uint32_t events{};
-			if (has(DMUI_UI_TEXT_EDIT_FLAGS_CAPTURE_CANCEL) && wasActive &&
+			if (has(DMUI_TEXT_INPUT_CAPTURE_CANCEL) && wasActive &&
 				ImGui::IsKeyPressed(ImGuiKey_Escape, false))
 			{
-				events |= DMUI_UI_TEXT_EDIT_EVENTS_CANCELED;
+				events |= DMUI_TEXT_INPUT_EVENT_CANCELED;
 				// The host would otherwise clear the active field after this frame.
 				(void)ConsumeMenuEscapeTarget(MenuEscapeTarget::kInteraction);
 				// A foreign lock keeps InputText from reverting or deactivating on Escape.
@@ -453,10 +571,12 @@ namespace DearModdingUI
 					ImGuiInputFlags_LockThisFrame);
 			}
 
-			auto flags = a_flags | ImGuiInputTextFlags_EnterReturnsTrue;
-			if (has(DMUI_UI_TEXT_EDIT_FLAGS_HISTORY_KEYS))
+			ImGuiInputTextFlags flags = multiline ?
+				ImGuiInputTextFlags_None :
+				ImGuiInputTextFlags_EnterReturnsTrue;
+			if (has(DMUI_TEXT_INPUT_HISTORY_KEYS))
 				flags |= ImGuiInputTextFlags_CallbackHistory;
-			if (has(DMUI_UI_TEXT_EDIT_FLAGS_COMPLETION_KEY))
+			if (has(DMUI_TEXT_INPUT_COMPLETION_KEY))
 				flags |= ImGuiInputTextFlags_CallbackCompletion;
 
 			// The setting is process-wide, so it must be restored even when drawing throws.
@@ -471,25 +591,50 @@ namespace DearModdingUI
 				io.ConfigInputTextEnterKeepActive,
 				io.ConfigInputTextEnterKeepActive
 			};
-			io.ConfigInputTextEnterKeepActive =
-				has(DMUI_UI_TEXT_EDIT_FLAGS_KEEP_FOCUS_ON_SUBMIT);
-			InputOutcome outcome;
-			const auto result = DrawTextInputImpl(
-				a_label, a_hint, a_buffer, flags, outcome);
-			if (result != DMUI_RESULT_OK)
-				return result;
+			io.ConfigInputTextEnterKeepActive = has(DMUI_TEXT_INPUT_KEEP_FOCUS_ON_SUBMIT);
 
-			events |= outcome.keyEvents;
-			if (outcome.returned)
-				events |= DMUI_UI_TEXT_EDIT_EVENTS_SUBMITTED;
-			if (ImGui::IsItemEdited())
-				events |= DMUI_UI_TEXT_EDIT_EVENTS_EDITED;
+			const InputShape shape{ a_options.hint, a_options.lines, a_options.maxBytes };
+			const auto styled = a_options.styleSpans != nullptr;
+			InputOutcome outcome;
+			StyledText style;
+			{
+				std::optional<Theme::FontGuard> font;
+				if (styled)
+				{
+					font.emplace(Theme::FontRole::kMonospace);
+					ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
+				}
+				const auto result = DrawTextInputImpl(a_label, shape, a_buffer, flags, outcome);
+				if (styled)
+					ImGui::PopStyleColor();
+				if (result != DMUI_RESULT_OK)
+					return result;
+
+				events |= outcome.keyEvents;
+				if (outcome.returned && !multiline)
+					events |= DMUI_TEXT_INPUT_EVENT_SUBMITTED;
+				if (ImGui::IsItemEdited())
+					events |= DMUI_TEXT_INPUT_EVENT_EDITED;
+				if (ImGui::IsItemDeactivated())
+					events |= DMUI_TEXT_INPUT_EVENT_FOCUS_LOST;
+
+				if (styled)
+				{
+					const auto length = std::strlen(a_buffer.data);
+					style = RequestSpans(a_options, a_buffer.data, length);
+					DrawStyledText(
+						id,
+						a_buffer.data,
+						length,
+						style.spans ? style.spans->View() : std::span<const DMUI_TextSpan>{});
+				}
+			}
 			a_state.events = events;
 			if (context.ActiveId != id)
-				return DMUI_RESULT_OK;
+				return style.failure;
 
 			// Owning Tab keeps keyboard tabbing from leaving the field on the next press.
-			if (has(DMUI_UI_TEXT_EDIT_FLAGS_COMPLETION_KEY))
+			if (has(DMUI_TEXT_INPUT_COMPLETION_KEY))
 				ImGui::SetKeyOwner(ImGuiKey_Tab, id);
 			a_state.active = 1u;
 			if (const auto* state = ImGui::GetInputTextState(id); state && state->Stb)
@@ -510,22 +655,73 @@ namespace DearModdingUI
 				a_state.caretPosition = { ime.InputPos.x + 1.0f, ime.InputPos.y };
 				a_state.lineHeight = ime.InputLineHeight;
 			}
-			return DMUI_RESULT_OK;
+			return style.failure;
 		}
+	}
+
+	SearchFrame::SearchFrame() noexcept :
+		m_cursor(ImGui::GetCursorScreenPos()),
+		m_frameHeight(ImGui::GetFrameHeight())
+	{
+		const auto scale = Theme::SearchScale();
+		const auto iconSpace =
+			Theme::kSearchIconSize * scale + Theme::kSearchInputPaddingExtra * scale;
+		// Honor a caller width like every other item; default to full width.
+		const auto hasWidth = (ImGui::GetCurrentContext()->NextItemData.HasFlags &
+								  ImGuiNextItemDataFlags_HasWidth) != 0;
+		const auto width = hasWidth ?
+			ImGui::CalcItemWidth() :
+			ImGui::GetContentRegionAvail().x;
+		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4());
+		ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4());
+		ImGui::PushStyleColor(
+			ImGuiCol_FrameBgActive,
+			ImVec4(0.3f, 0.3f, 0.3f, 0.9f));
+		ImGui::PushStyleColor(ImGuiCol_Border, ImVec4());
+		ImGui::PushStyleColor(ImGuiCol_Text, Theme::kFullPalette[ImGuiCol_Text]);
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+		ImGui::PushStyleVar(
+			ImGuiStyleVar_FramePadding,
+			ImVec2(iconSpace, Theme::kSearchInputFramePaddingY * scale));
+		ImGui::SetNextItemWidth(width);
+	}
+
+	SearchFrame::~SearchFrame() noexcept
+	{
+		const auto scale = Theme::SearchScale();
+		const auto iconSize = Theme::kSearchIconSize * scale;
+		const ImVec2 iconPosition{
+			m_cursor.x + Theme::kSearchIconOffsetX * scale,
+			RowContentY(m_cursor.y, m_frameHeight, iconSize)
+		};
+		DrawCenteredIcon(
+			ImGui::GetWindowDrawList(),
+			PhosphorGlyph::kMagnifyingGlass,
+			{
+				iconPosition,
+				{ iconPosition.x + iconSize, iconPosition.y + iconSize }
+			},
+			iconSize,
+			IconColor(
+				ImGui::GetColorU32(ImGuiCol_Text),
+				Theme::kSearchIconAlpha));
+		ImGui::PopStyleVar(2);
+		ImGui::PopStyleColor(5);
 	}
 
 	DMUI_Result DrawTextInput(
 		const char* a_label,
 		const char* a_hint,
 		DMUI_TextBuffer& a_buffer,
-		bool& a_changed) noexcept
+		bool& a_changed,
+		size_t a_maximumBytes) noexcept
 	{
 		try
 		{
 			InputOutcome outcome;
 			const auto result = DrawTextInputImpl(
 				a_label,
-				a_hint,
+				{ a_hint, 0, a_maximumBytes },
 				a_buffer,
 				ImGuiInputTextFlags_None,
 				outcome);
@@ -541,27 +737,20 @@ namespace DearModdingUI
 
 	DMUI_Result DrawTextEditor(
 		const char* a_label,
-		const char* a_hint,
 		DMUI_TextBuffer& a_buffer,
-		ImGuiInputTextFlags a_flags,
-		DMUI_UITextEditFlags a_editFlags,
-		size_t a_cursor,
-		DMUI_TextEditState& a_state) noexcept
+		const DMUI_TextInputOptions& a_options,
+		DMUI_TextInputState& a_state) noexcept
 	{
 		try
 		{
-			return DrawTextEditorImpl(
-				a_label,
-				a_hint,
-				a_buffer,
-				a_flags,
-				a_editFlags,
-				a_cursor,
-				a_state);
+			std::optional<SearchFrame> frame;
+			if (a_options.style == DMUI_TEXT_INPUT_STYLE_SEARCH)
+				frame.emplace();
+			return DrawTextEditorImpl(a_label, a_buffer, a_options, a_state);
 		}
 		catch (const std::bad_alloc&)
 		{
-			a_state = {};
+			a_state = Support::MakeSized<DMUI_TextInputState>();
 			return DMUI_RESULT_RESOURCE_EXHAUSTED;
 		}
 	}

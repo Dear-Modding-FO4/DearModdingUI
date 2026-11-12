@@ -2,6 +2,7 @@
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <Support/BoundedString.h>
+#include <Support/SizedStruct.h>
 
 #include <algorithm>
 #include <cstring>
@@ -14,7 +15,12 @@ namespace DearModdingUI
 	{
 		inline constexpr size_t kActionIdCapacity{ 128 };
 		inline constexpr size_t kDisplayNameCapacity{ 256 };
-		inline constexpr size_t kChordCapacity{ sizeof(DMUI_HotkeyBindingInfo::chord) - 1 };
+		inline constexpr size_t kIconNameCapacity{ 128 };
+		inline constexpr size_t kTooltipCapacity{ 1024 };
+		inline constexpr DMUI_ActionFlags kKnownActionFlags{
+			DMUI_ACTION_TOOLBAR | DMUI_ACTION_BINDABLE
+		};
+		inline constexpr size_t kChordCapacity{ sizeof(DMUI_ActionBindingInfo::chord) - 1 };
 
 		[[nodiscard]] size_t ChordLength(HotkeyChord a_chord) noexcept
 		{
@@ -43,40 +49,37 @@ namespace DearModdingUI
 			});
 		}
 
-		[[nodiscard]] bool InvokeHotkeyCpp(
-			DMUI_HotkeyCallback a_callback,
-			DMUI_HotkeyActionHandle a_action,
-			bool a_pressed,
+		[[nodiscard]] DMUI_Result InvokeActionCpp(
+			DMUI_ActionCallback a_callback,
+			const DMUI_ActionEvent* a_event,
 			void* a_userData) noexcept
 		{
 			try
 			{
-				a_callback(a_action, a_pressed ? 1u : 0u, a_userData);
-				return true;
+				return a_callback(a_event, a_userData);
 			}
 			catch (...)
 			{
-				return false;
+				return DMUI_RESULT_CALLBACK_FAILED;
 			}
 		}
 
-		[[nodiscard]] bool InvokeHotkey(
-			DMUI_HotkeyCallback a_callback,
-			DMUI_HotkeyActionHandle a_action,
-			bool a_pressed,
+		[[nodiscard]] DMUI_Result InvokeAction(
+			DMUI_ActionCallback a_callback,
+			const DMUI_ActionEvent* a_event,
 			void* a_userData) noexcept
 		{
 #if defined(_MSC_VER)
 			__try
 			{
-				return InvokeHotkeyCpp(a_callback, a_action, a_pressed, a_userData);
+				return InvokeActionCpp(a_callback, a_event, a_userData);
 			}
 			__except (1)
 			{
-				return false;
+				return DMUI_RESULT_CALLBACK_FAILED;
 			}
 #else
-			return InvokeHotkeyCpp(a_callback, a_action, a_pressed, a_userData);
+			return InvokeActionCpp(a_callback, a_event, a_userData);
 #endif
 		}
 
@@ -260,66 +263,82 @@ namespace DearModdingUI
 
 	DMUI_Result HotkeyRegistry::Register(
 		DMUI_ClientHandle a_client,
-		const DMUI_HotkeyActionDescriptor* a_descriptor,
-		DMUI_HotkeyActionHandle* a_action,
+		const DMUI_ActionDescriptor& a_descriptor,
+		DMUI_ActionHandle& a_action,
 		std::string_view a_clientId) noexcept
 	{
-		if (!a_descriptor || !a_action ||
-			a_client == DMUI_INVALID_CLIENT_HANDLE)
+		a_action = DMUI_INVALID_ACTION_HANDLE;
+		const auto bindable = (a_descriptor.flags & DMUI_ACTION_BINDABLE) != 0;
+		if (a_client == DMUI_INVALID_CLIENT_HANDLE || !a_descriptor.callback ||
+			(a_descriptor.flags & ~kKnownActionFlags) != 0 ||
+			(bindable &&
+				a_descriptor.contextPolicy > DMUI_ACTION_CONTEXT_GAMEPLAY_UNOBSTRUCTED))
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		*a_action = DMUI_INVALID_HOTKEY_ACTION_HANDLE;
-		if (!a_descriptor->callback)
-			return DMUI_RESULT_INVALID_DESCRIPTOR;
-		const auto contextPolicy =
-			a_descriptor->contextPolicy;
-		if (contextPolicy > DMUI_HOTKEY_CONTEXT_GAMEPLAY_UNOBSTRUCTED)
-			return DMUI_RESULT_INVALID_DESCRIPTOR;
 
 		try
 		{
 			Action action;
 			action.client = a_client;
 			action.clientId = a_clientId;
-			action.callback = a_descriptor->callback;
-			action.userData = a_descriptor->userData;
-			action.contextPolicy = contextPolicy;
+			action.callback = a_descriptor.callback;
+			action.userData = a_descriptor.userData;
+			action.flags = a_descriptor.flags;
+			action.sortKey = a_descriptor.sortKey;
 			if (!Support::CopyBoundedString(
-					a_descriptor->id,
+					a_descriptor.id,
 					kActionIdCapacity,
 					false,
 					action.id) ||
 				!ValidHotkeyActionId(action.id))
 				return DMUI_RESULT_MALFORMED_ACTION_ID;
 			if (!Support::CopyBoundedString(
-					a_descriptor->displayName,
+					a_descriptor.displayName,
 					kDisplayNameCapacity,
 					false,
 					action.displayName) ||
-				!ValidDisplayName(action.displayName))
+				!ValidDisplayName(action.displayName) ||
+				!Support::CopyBoundedString(
+					a_descriptor.icon,
+					kIconNameCapacity,
+					true,
+					action.icon) ||
+				!Support::CopyBoundedString(
+					a_descriptor.tooltip,
+					kTooltipCapacity,
+					true,
+					action.tooltip) ||
+				!Support::ValidText(action.icon, true) ||
+				!Support::ValidText(action.tooltip, true))
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
-			if (!Support::CopyBoundedString(
-					a_descriptor->suggestedDefaultChord,
-					kChordCapacity,
-					false,
-					action.suggestedDefaultChord))
-				return DMUI_RESULT_UNKNOWN_CHORD;
-			const auto parsed = ParseHotkeyChord(action.suggestedDefaultChord);
-			if (!parsed.recognized || !parsed.chord.FitsSlot(HotkeySlot::kKeyboardMouse))
-				return DMUI_RESULT_UNKNOWN_CHORD;
-			action.suggestedDefault = parsed.chord;
-			action.suggestedDefaultChord = SerializeHotkeyChord(parsed.chord);
+			if (bindable)
+			{
+				action.contextPolicy = a_descriptor.contextPolicy;
+				if (!Support::CopyBoundedString(
+						a_descriptor.suggestedChord,
+						kChordCapacity,
+						true,
+						action.suggestedDefaultChord))
+					return DMUI_RESULT_UNKNOWN_CHORD;
+				if (action.suggestedDefaultChord.empty())
+					action.suggestedDefaultChord = "none";
+				const auto parsed = ParseHotkeyChord(action.suggestedDefaultChord);
+				if (!parsed.recognized || !parsed.chord.FitsSlot(HotkeySlot::kKeyboardMouse))
+					return DMUI_RESULT_UNKNOWN_CHORD;
+				action.suggestedDefault = parsed.chord;
+				action.suggestedDefaultChord = SerializeHotkeyChord(parsed.chord);
+			}
 
 			const std::scoped_lock lock{ m_mutex };
 			if (std::ranges::any_of(m_actions, [&](const auto& a_existing) {
 					return a_existing.live && a_existing.id == action.id;
 				}))
 				return DMUI_RESULT_DUPLICATE_ACTION_ID;
-			if (m_nextAction == DMUI_INVALID_HOTKEY_ACTION_HANDLE)
+			if (m_nextAction == DMUI_INVALID_ACTION_HANDLE)
 				return DMUI_RESULT_RESOURCE_EXHAUSTED;
 			action.handle = m_nextAction++;
 			m_actions.push_back(std::move(action));
 			RecomputeBindingsLocked();
-			*a_action = m_actions.back().handle;
+			a_action = m_actions.back().handle;
 			return DMUI_RESULT_OK;
 		}
 		catch (...)
@@ -330,18 +349,74 @@ namespace DearModdingUI
 
 	DMUI_Result HotkeyRegistry::SetEnabled(
 		DMUI_ClientHandle a_client,
-		DMUI_HotkeyActionHandle a_action,
+		DMUI_ActionHandle a_action,
 		bool a_enabled) noexcept
 	{
 		if (a_client == DMUI_INVALID_CLIENT_HANDLE ||
-			a_action == DMUI_INVALID_HOTKEY_ACTION_HANDLE)
+			a_action == DMUI_INVALID_ACTION_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		const std::scoped_lock lock{ m_mutex };
 		auto* action = FindActionLocked(a_action);
 		if (!action || action->client != a_client)
 			return DMUI_RESULT_ACTION_NOT_FOUND;
 		action->enabled = a_enabled;
+		m_revision.Advance();
 		return DMUI_RESULT_OK;
+	}
+
+	void HotkeyRegistry::Press(DMUI_ActionHandle a_action) noexcept
+	{
+		const std::scoped_lock lock{ m_mutex };
+		const auto* action = FindActionLocked(a_action);
+		if (!action || !action->enabled || action->callbackFailed ||
+			m_eventCount + m_reservedReleaseCount + 1 > m_events.size())
+			return;
+		const auto tail = (m_eventHead + m_eventCount) % m_events.size();
+		m_events[tail] = { a_action, true, DMUI_ACTION_SOURCE_BUTTON };
+		++m_eventCount;
+	}
+
+	void HotkeyRegistry::FailClient(DMUI_ClientHandle a_client) noexcept
+	{
+		const std::scoped_lock lock{ m_mutex };
+		for (auto& action : m_actions)
+		{
+			if (action.client == a_client)
+				action.callbackFailed = true;
+		}
+		m_revision.Advance();
+	}
+
+	std::vector<ActionRecord> HotkeyRegistry::Actions() const noexcept
+	{
+		try
+		{
+			const std::scoped_lock lock{ m_mutex };
+			std::vector<ActionRecord> records;
+			records.reserve(m_actions.size());
+			for (const auto& action : m_actions)
+			{
+				if (action.live)
+					records.push_back({
+						action.handle,
+						action.client,
+						action.clientId,
+						action.id,
+						action.displayName,
+						action.icon,
+						action.tooltip,
+						action.sortKey,
+						action.flags,
+						action.enabled,
+						action.callbackFailed
+					});
+			}
+			return records;
+		}
+		catch (...)
+		{
+			return {};
+		}
 	}
 
 	void HotkeyRegistry::SetContext(HotkeyContextState a_context) noexcept
@@ -432,11 +507,11 @@ namespace DearModdingUI
 		const Action& a_action, size_t a_slot, uint32_t a_keyCode, uint32_t a_modifiers) const noexcept
 	{
 		const auto contextAllowed =
-			a_action.contextPolicy == DMUI_HOTKEY_CONTEXT_ALWAYS ||
-			(a_action.contextPolicy == DMUI_HOTKEY_CONTEXT_HOST_INPUT_INACTIVE &&
+			a_action.contextPolicy == DMUI_ACTION_CONTEXT_ALWAYS ||
+			(a_action.contextPolicy == DMUI_ACTION_CONTEXT_HOST_INPUT_INACTIVE &&
 				m_context.inputMode == HostInputMode::kGameplay &&
 				!m_context.dialogVisible) ||
-			(a_action.contextPolicy == DMUI_HOTKEY_CONTEXT_GAMEPLAY_UNOBSTRUCTED &&
+			(a_action.contextPolicy == DMUI_ACTION_CONTEXT_GAMEPLAY_UNOBSTRUCTED &&
 				m_context.inputMode == HostInputMode::kGameplay &&
 				!m_context.dialogVisible &&
 				m_context.gameplaySafe);
@@ -444,7 +519,7 @@ namespace DearModdingUI
 			a_action.enabled &&
 			contextAllowed &&
 			!a_action.callbackFailed &&
-			a_action.bindings[a_slot].state == DMUI_HOTKEY_BINDING_BOUND &&
+			a_action.bindings[a_slot].state == DMUI_ACTION_BINDING_BOUND &&
 			ChordMatchesLocked(a_action.bindings[a_slot].effective, a_keyCode, a_modifiers);
 	}
 
@@ -491,37 +566,44 @@ namespace DearModdingUI
 
 	DMUI_Result HotkeyRegistry::Query(
 		DMUI_ClientHandle a_client,
-		DMUI_HotkeyActionHandle a_action,
-		DMUI_HotkeyBindingInfo* a_binding) const noexcept
+		DMUI_ActionHandle a_action,
+		DMUI_ActionBindingInfo& a_binding) const noexcept
 	{
-		if (!a_binding || a_client == DMUI_INVALID_CLIENT_HANDLE ||
-			a_action == DMUI_INVALID_HOTKEY_ACTION_HANDLE)
+		if (a_client == DMUI_INVALID_CLIENT_HANDLE ||
+			a_action == DMUI_INVALID_ACTION_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 
-		const std::scoped_lock lock{ m_mutex };
-		const auto* action = FindActionLocked(a_action);
-		if (!action || action->client != a_client)
-			return DMUI_RESULT_ACTION_NOT_FOUND;
-		const auto& binding = action->bindings[0];
-		a_binding->state = binding.state;
-		const auto chord = binding.state == DMUI_HOTKEY_BINDING_BOUND ?
-			SerializeHotkeyChord(binding.effective) :
-			std::string{ "none" };
-		std::memcpy(a_binding->chord, chord.c_str(), chord.size() + 1);
-		return DMUI_RESULT_OK;
+		try
+		{
+			const std::scoped_lock lock{ m_mutex };
+			const auto* action = FindActionLocked(a_action);
+			if (!action || action->client != a_client)
+				return DMUI_RESULT_ACTION_NOT_FOUND;
+			const auto& binding = action->bindings[0];
+			a_binding.state = binding.state;
+			a_binding.chord[0] = '\0';
+			if (binding.state == DMUI_ACTION_BINDING_BOUND)
+			{
+				const auto chord = SerializeHotkeyChord(binding.effective);
+				std::memcpy(a_binding.chord, chord.c_str(), chord.size() + 1);
+			}
+			return DMUI_RESULT_OK;
+		}
+		catch (...)
+		{
+			return DMUI_RESULT_RESOURCE_EXHAUSTED;
+		}
 	}
 
 	DMUI_Result HotkeyRegistry::Unregister(
 		DMUI_ClientHandle a_client,
-		DMUI_HotkeyActionHandle a_action) noexcept
+		DMUI_ActionHandle a_action) noexcept
 	{
 		if (a_client == DMUI_INVALID_CLIENT_HANDLE ||
-			a_action == DMUI_INVALID_HOTKEY_ACTION_HANDLE)
+			a_action == DMUI_INVALID_ACTION_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 
 		const std::scoped_lock lock{ m_mutex };
-		if (!RenderExecution::IsActive())
-			return DMUI_RESULT_WRONG_THREAD;
 		const auto action = std::ranges::find(m_actions, a_action, &Action::handle);
 		if (action == m_actions.end() || !action->live || action->client != a_client)
 			return DMUI_RESULT_ACTION_NOT_FOUND;
@@ -554,8 +636,8 @@ namespace DearModdingUI
 			overrides[found->id] = SerializeHotkeyChord(parsed.chord);
 			RecomputeBindingsLocked();
 			const auto state = found->bindings[static_cast<size_t>(a_slot)].state;
-			if (state == DMUI_HOTKEY_BINDING_BOUND ||
-				state == DMUI_HOTKEY_BINDING_UNBOUND_USER)
+			if (state == DMUI_ACTION_BINDING_BOUND ||
+				state == DMUI_ACTION_BINDING_UNBOUND_USER)
 				return DMUI_RESULT_OK;
 			if (hadPrevious)
 				overrides[found->id] = previousChord;
@@ -634,14 +716,14 @@ namespace DearModdingUI
 			active.captured = true;
 			return HotkeyMessageResult::kConsumed;
 		}
-		const auto hasActivation = [&](DMUI_HotkeyActionHandle a_action, bool a_toggle) {
+		const auto hasActivation = [&](DMUI_ActionHandle a_action, bool a_toggle) {
 			return std::ranges::any_of(m_activeKeys, [&](const auto& a_active) {
 				return a_active.slot == slot &&
 					(a_toggle ? a_active.toggle : a_active.action == a_action);
 			});
 		};
 		if (ChordMatchesLocked(m_reservedChords[index], a_keyCode, a_modifiers) &&
-			!hasActivation(DMUI_INVALID_HOTKEY_ACTION_HANDLE, true))
+			!hasActivation(DMUI_INVALID_ACTION_HANDLE, true))
 		{
 			active.toggle = true;
 			active.slot = slot;
@@ -673,8 +755,9 @@ namespace DearModdingUI
 		for (;;)
 		{
 			Event event;
-			DMUI_HotkeyCallback callback{ nullptr };
+			DMUI_ActionCallback callback{ nullptr };
 			void* userData{ nullptr };
+			DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
 			{
 				const std::scoped_lock lock{ m_mutex };
 				if (!m_eventCount)
@@ -687,12 +770,24 @@ namespace DearModdingUI
 					continue;
 				callback = action->callback;
 				userData = action->userData;
+				client = action->client;
 			}
-			if (InvokeHotkey(callback, event.action, event.pressed, userData))
+			auto info = Support::MakeSized<DMUI_ActionEvent>();
+			info.kind = event.pressed ? DMUI_ACTION_EVENT_PRESSED : DMUI_ACTION_EVENT_RELEASED;
+			info.source = event.source;
+			info.action = event.action;
+			const auto result = [&]() noexcept {
+				const RenderExecution::ClientGuard guard{ client, false };
+				return InvokeAction(callback, &info, userData);
+			}();
+			if (result == DMUI_RESULT_OK)
 				continue;
 			const std::scoped_lock lock{ m_mutex };
 			if (auto* action = FindActionLocked(event.action))
+			{
 				action->callbackFailed = true;
+				m_revision.Advance();
+			}
 		}
 	}
 
@@ -704,7 +799,7 @@ namespace DearModdingUI
 			std::map<std::string, HotkeyActionSnapshot> snapshots;
 			for (const auto& action : m_actions)
 			{
-				if (!action.live)
+				if (!action.live || (action.flags & DMUI_ACTION_BINDABLE) == 0)
 					continue;
 				auto& snapshot = snapshots[action.id];
 				snapshot.id = action.id;
@@ -717,7 +812,7 @@ namespace DearModdingUI
 					const auto index = static_cast<size_t>(slot);
 					const auto& binding = action.bindings[index];
 					snapshot.bindings[index].effectiveChord =
-						binding.state == DMUI_HOTKEY_BINDING_BOUND ?
+						binding.state == DMUI_ACTION_BINDING_BOUND ?
 							SerializeHotkeyChord(binding.effective) : "none";
 					snapshot.bindings[index].state = binding.state;
 				}
@@ -775,7 +870,7 @@ namespace DearModdingUI
 		ordered.reserve(m_actions.size());
 		for (auto& action : m_actions)
 		{
-			if (action.live)
+			if (action.live && (action.flags & DMUI_ACTION_BINDABLE) != 0)
 				ordered.push_back(&action);
 		}
 		std::ranges::sort(ordered, {}, [](const auto* a_action) {
@@ -800,17 +895,17 @@ namespace DearModdingUI
 							slot == HotkeySlot::kKeyboardMouse ? action->suggestedDefault : HotkeyChord{},
 							true };
 					if (!parsed.recognized || !parsed.chord.FitsSlot(slot))
-						binding.state = DMUI_HOTKEY_BINDING_UNBOUND_INVALID_OVERRIDE;
+						binding.state = DMUI_ACTION_BINDING_UNBOUND_INVALID_OVERRIDE;
 					else if (parsed.chord.IsNone())
-						binding.state = userOverride ? DMUI_HOTKEY_BINDING_UNBOUND_USER :
-							DMUI_HOTKEY_BINDING_UNBOUND_NEVER_SET;
+						binding.state = userOverride ? DMUI_ACTION_BINDING_UNBOUND_USER :
+							DMUI_ACTION_BINDING_UNBOUND_NEVER_SET;
 					else if (!occupied.insert(parsed.chord).second)
-						binding.state = userOverride ? DMUI_HOTKEY_BINDING_UNBOUND_OVERRIDE_CONFLICT :
-							DMUI_HOTKEY_BINDING_UNBOUND_DEFAULT_CONFLICT;
+						binding.state = userOverride ? DMUI_ACTION_BINDING_UNBOUND_OVERRIDE_CONFLICT :
+							DMUI_ACTION_BINDING_UNBOUND_DEFAULT_CONFLICT;
 					else
 					{
 						binding.effective = parsed.chord;
-						binding.state = DMUI_HOTKEY_BINDING_BOUND;
+						binding.state = DMUI_ACTION_BINDING_BOUND;
 					}
 				}
 			}
@@ -819,14 +914,14 @@ namespace DearModdingUI
 	}
 
 	HotkeyRegistry::Action* HotkeyRegistry::FindActionLocked(
-		DMUI_HotkeyActionHandle a_action) noexcept
+		DMUI_ActionHandle a_action) noexcept
 	{
 		const auto found = std::ranges::find(m_actions, a_action, &Action::handle);
 		return found != m_actions.end() && found->live ? &*found : nullptr;
 	}
 
 	const HotkeyRegistry::Action* HotkeyRegistry::FindActionLocked(
-		DMUI_HotkeyActionHandle a_action) const noexcept
+		DMUI_ActionHandle a_action) const noexcept
 	{
 		const auto found = std::ranges::find(m_actions, a_action, &Action::handle);
 		return found != m_actions.end() && found->live ? &*found : nullptr;
@@ -846,8 +941,8 @@ namespace DearModdingUI
 
 		DMUI_Result Register(
 			DMUI_ClientHandle a_client,
-			const DMUI_HotkeyActionDescriptor* a_descriptor,
-			DMUI_HotkeyActionHandle* a_action,
+			const DMUI_ActionDescriptor& a_descriptor,
+			DMUI_ActionHandle& a_action,
 			std::string_view a_clientId) noexcept
 		{
 			return RegistryInstance().Register(a_client, a_descriptor, a_action, a_clientId);
@@ -855,22 +950,37 @@ namespace DearModdingUI
 
 		DMUI_Result Query(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action,
-			DMUI_HotkeyBindingInfo* a_binding) noexcept
+			DMUI_ActionHandle a_action,
+			DMUI_ActionBindingInfo& a_binding) noexcept
 		{
 			return RegistryInstance().Query(a_client, a_action, a_binding);
 		}
 
+		void Press(DMUI_ActionHandle a_action) noexcept
+		{
+			RegistryInstance().Press(a_action);
+		}
+
+		void FailClient(DMUI_ClientHandle a_client) noexcept
+		{
+			RegistryInstance().FailClient(a_client);
+		}
+
+		std::vector<ActionRecord> Actions() noexcept
+		{
+			return RegistryInstance().Actions();
+		}
+
 		DMUI_Result Unregister(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action) noexcept
+			DMUI_ActionHandle a_action) noexcept
 		{
 			return RegistryInstance().Unregister(a_client, a_action);
 		}
 
 		DMUI_Result SetEnabled(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action,
+			DMUI_ActionHandle a_action,
 			bool a_enabled) noexcept
 		{
 			return RegistryInstance().SetEnabled(a_client, a_action, a_enabled);

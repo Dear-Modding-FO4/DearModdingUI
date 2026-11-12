@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DearModdingUI/IconGlyphs.h>
+#include <DearModdingUI/presentation/IconGlyphs.h>
 
 #include <algorithm>
 #include <array>

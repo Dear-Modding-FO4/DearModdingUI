@@ -57,12 +57,12 @@ namespace DearModdingUI
 		EndPageUnless(a_page, a_reason, []() noexcept { return false; });
 	}
 
-	DMUI_OverlayFocusInfo OverlayFocusState::Query(DMUI_PageHandle a_page) const noexcept
+	OverlayFocusInfo OverlayFocusState::Query(DMUI_PageHandle a_page) const noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		const auto* record = FindRecord(a_page);
 		return {
-			m_holder.load(std::memory_order_acquire) == a_page ? 1u : 0u,
+			m_holder.load(std::memory_order_acquire) == a_page,
 			record ? record->endReason : DMUI_OVERLAY_FOCUS_END_NONE,
 			record ? record->generation : 0u
 		};

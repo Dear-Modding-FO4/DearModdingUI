@@ -45,7 +45,7 @@ namespace DearModdingUI::FieldFeedback
 
 		[[nodiscard]] FormattedFeedbackText FormatText(
 			std::string_view a_message,
-			DMUI_FieldFeedbackSeverity a_severity) noexcept
+			DMUI_Severity a_severity) noexcept
 		{
 			FormattedFeedbackText text;
 			const std::string_view label{ SeverityLabel(a_severity) };
@@ -66,7 +66,7 @@ namespace DearModdingUI::FieldFeedback
 
 		[[nodiscard]] float ContentHeight(
 			std::string_view a_message,
-			DMUI_FieldFeedbackSeverity a_severity,
+			DMUI_Severity a_severity,
 			float a_width) noexcept
 		{
 			const Theme::FontGuard font{ Theme::FontRole::kSubtext };
@@ -80,7 +80,7 @@ namespace DearModdingUI::FieldFeedback
 
 		void DrawTextBlock(
 			std::string_view a_message,
-			DMUI_FieldFeedbackSeverity a_severity,
+			DMUI_Severity a_severity,
 			float a_width) noexcept
 		{
 			const Theme::FontGuard font{ Theme::FontRole::kSubtext };
@@ -118,11 +118,9 @@ namespace DearModdingUI::FieldFeedback
 	}
 
 	bool IsValidSeverity(
-		DMUI_FieldFeedbackSeverity a_severity) noexcept
+		DMUI_Severity a_severity) noexcept
 	{
-		return a_severity == DMUI_FIELD_FEEDBACK_SEVERITY_INFO ||
-			a_severity == DMUI_FIELD_FEEDBACK_SEVERITY_WARNING ||
-			a_severity == DMUI_FIELD_FEEDBACK_SEVERITY_ERROR;
+		return a_severity <= DMUI_SEVERITY_ERROR;
 	}
 
 	void SetAppearance(const Appearance& a_appearance) noexcept
@@ -157,14 +155,16 @@ namespace DearModdingUI::FieldFeedback
 	}
 
 	ImVec4 SeverityColor(
-		DMUI_FieldFeedbackSeverity a_severity) noexcept
+		DMUI_Severity a_severity) noexcept
 	{
 		switch (a_severity)
 		{
-		case DMUI_FIELD_FEEDBACK_SEVERITY_WARNING:
+		case DMUI_SEVERITY_SUCCESS:
+			return Theme::ToneColor(DMUI_TONE_SUCCESS);
+		case DMUI_SEVERITY_WARNING:
 			return DecodeColor(
 				s_warningColor.load(std::memory_order_acquire));
-		case DMUI_FIELD_FEEDBACK_SEVERITY_ERROR:
+		case DMUI_SEVERITY_ERROR:
 			return DecodeColor(
 				s_errorColor.load(std::memory_order_acquire));
 		default:
@@ -174,22 +174,24 @@ namespace DearModdingUI::FieldFeedback
 	}
 
 	const char* SeverityLabel(
-		DMUI_FieldFeedbackSeverity a_severity) noexcept
+		DMUI_Severity a_severity) noexcept
 	{
 		switch (a_severity)
 		{
-		case DMUI_FIELD_FEEDBACK_SEVERITY_WARNING:
-			return StatusSeverityLabel(DMUI_STATUS_SEVERITY_WARNING);
-		case DMUI_FIELD_FEEDBACK_SEVERITY_ERROR:
-			return StatusSeverityLabel(DMUI_STATUS_SEVERITY_ERROR);
+		case DMUI_SEVERITY_SUCCESS:
+			return StatusSeverityLabel(DMUI_SEVERITY_SUCCESS);
+		case DMUI_SEVERITY_WARNING:
+			return StatusSeverityLabel(DMUI_SEVERITY_WARNING);
+		case DMUI_SEVERITY_ERROR:
+			return StatusSeverityLabel(DMUI_SEVERITY_ERROR);
 		default:
-			return StatusSeverityLabel(DMUI_STATUS_SEVERITY_INFO);
+			return StatusSeverityLabel(DMUI_SEVERITY_INFO);
 		}
 	}
 
 	float Measure(
 		std::string_view a_message,
-		DMUI_FieldFeedbackSeverity a_severity,
+		DMUI_Severity a_severity,
 		float a_width,
 		bool a_strip) noexcept
 	{
@@ -230,7 +232,7 @@ namespace DearModdingUI::FieldFeedback
 
 	static void DrawFeedbackBlock(
 		std::string_view a_message,
-		DMUI_FieldFeedbackSeverity a_severity,
+		DMUI_Severity a_severity,
 		float a_width,
 		float a_contentExtent,
 		bool a_strip) noexcept

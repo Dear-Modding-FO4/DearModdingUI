@@ -1,6 +1,6 @@
 #include <DearModdingUI/controls/SettingsTable.h>
 
-#include <DearModdingUI/SettingsActions.h>
+#include <DearModdingUI/controls/SettingsActions.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/FieldFeedback.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -39,8 +39,8 @@ namespace DearModdingUI::SettingsTable
 			std::string label;
 			std::string description;
 			std::string feedback;
-			DMUI_FieldFeedbackSeverity feedbackSeverity{
-				DMUI_FIELD_FEEDBACK_SEVERITY_INFO
+			DMUI_Severity feedbackSeverity{
+				DMUI_SEVERITY_INFO
 			};
 			RowLayout layout{ RowLayout::kLabelValue };
 			bool fullSpanClipPushed{ false };
@@ -194,7 +194,7 @@ namespace DearModdingUI::SettingsTable
 			s_state.description.clear();
 			s_state.feedback.clear();
 			s_state.feedbackSeverity =
-				DMUI_FIELD_FEEDBACK_SEVERITY_INFO;
+				DMUI_SEVERITY_INFO;
 			s_state.layout = RowLayout::kLabelValue;
 			s_state.fullSpanClipPushed = false;
 			s_state.standalone = false;
@@ -354,7 +354,7 @@ namespace DearModdingUI::SettingsTable
 		if (!a_id || a_id[0] == '\0' || !a_label)
 			return { DMUI_RESULT_INVALID_ARGUMENT, false };
 		if (!HasExpectedTable(s_state.tableId, s_state.tableIdDepth))
-			return { DMUI_RESULT_UNBALANCED_BRACKET, false };
+			return { DMUI_RESULT_UNBALANCED_SCOPE, false };
 
 		try
 		{
@@ -477,7 +477,7 @@ namespace DearModdingUI::SettingsTable
 			!HasExpectedTable(
 				s_state.controlsId,
 				s_state.controlsIdDepth))
-			return DMUI_RESULT_UNBALANCED_BRACKET;
+			return DMUI_RESULT_UNBALANCED_SCOPE;
 		const auto* controls = ImGui::GetCurrentTable();
 		const auto controlsMaxY = controls->OuterRect.Max.y;
 		const auto controlContentRect = TableRowContentRect(controls, 0);
@@ -487,7 +487,7 @@ namespace DearModdingUI::SettingsTable
 		const auto* outerTable =
 			ImGui::GetCurrentContext()->Tables.GetByKey(s_state.tableId);
 		if (!outerTable)
-			return DMUI_RESULT_UNBALANCED_BRACKET;
+			return DMUI_RESULT_UNBALANCED_SCOPE;
 		const auto labelWidth = (std::max)(
 			outerTable->Columns[0].WorkMaxX -
 				outerTable->Columns[0].WorkMinX,
@@ -549,7 +549,7 @@ namespace DearModdingUI::SettingsTable
 		RestoreFullSpanContent();
 
 		if (!HasExpectedTable(s_state.tableId, s_state.rowIdDepth))
-			return DMUI_RESULT_UNBALANCED_BRACKET;
+			return DMUI_RESULT_UNBALANCED_SCOPE;
 		const auto* table = ImGui::GetCurrentTable();
 		(void)ImGui::TableSetColumnIndex(0);
 		const auto labelExtent = FieldFeedback::RequiredExtent(
@@ -653,7 +653,7 @@ namespace DearModdingUI::SettingsTable
 
 	DMUI_Result SetFieldFeedback(
 		DMUI_ClientHandle a_owner,
-		DMUI_FieldFeedbackSeverity a_severity,
+		DMUI_Severity a_severity,
 		std::string_view a_message) noexcept
 	{
 		if (s_state.bracket.CurrentPhase() != Phase::kRow ||
@@ -661,7 +661,7 @@ namespace DearModdingUI::SettingsTable
 			!HasExpectedTable(
 				s_state.controlsId,
 				s_state.controlsIdDepth))
-			return DMUI_RESULT_UNBALANCED_BRACKET;
+			return DMUI_RESULT_UNBALANCED_SCOPE;
 		if (!FieldFeedback::IsValidSeverity(a_severity))
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		try
@@ -686,7 +686,7 @@ namespace DearModdingUI::SettingsTable
 		bool& a_resetPressed) noexcept
 	{
 		if (s_state.bracket.CurrentPhase() != Phase::kRow)
-			return DMUI_RESULT_UNBALANCED_BRACKET;
+			return DMUI_RESULT_UNBALANCED_SCOPE;
 		const auto standalone = s_state.standalone;
 		const auto rowResult = EndRow(
 			a_owner,
@@ -706,7 +706,7 @@ namespace DearModdingUI::SettingsTable
 		if (s_state.bracket.CurrentPhase() != Phase::kTable ||
 			s_state.bracket.Owner() != a_owner ||
 			!HasExpectedTable(s_state.tableId, s_state.tableIdDepth))
-			return DMUI_RESULT_UNBALANCED_BRACKET;
+			return DMUI_RESULT_UNBALANCED_SCOPE;
 
 		ImGui::EndTable();
 		ClearTableState();

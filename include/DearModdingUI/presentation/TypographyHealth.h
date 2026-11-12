@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DearModdingUI/ThemeDefaults.h>
+#include <DearModdingUI/presentation/ThemeDefaults.h>
 #include <Support/Message.h>
 #include <Support/SubsystemHealth.h>
 

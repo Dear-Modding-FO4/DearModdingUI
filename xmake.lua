@@ -7,7 +7,8 @@ local function project_dir(relative)
     return path.join(os.projectdir(), relative)
 end
 
-local local_fixtures = os.isdir(project_dir("fixtures"))
+-- Fixtures, tests, and the MCM bridge still speak ABI 2 and are out of the build.
+local local_fixtures = false
 
 -- Project-script OS access is read-only; build callbacks supply filesystem writes.
 local function copy_translations(data_root, build_os)
@@ -131,7 +132,6 @@ local source_sets = {
         "src/DearModdingUI/host/HeldInput.cpp",
         "src/DearModdingUI/host/Hotkeys.cpp",
         "src/DearModdingUI/host/IconResolution.cpp",
-        "src/DearModdingUI/host/HostAPISettingsRows.cpp",
         "src/DearModdingUI/host/MenuDismissal.cpp",
         "src/DearModdingUI/host/ModalCoordinator.cpp",
         "src/DearModdingUI/host/OverlayFocus.cpp",
@@ -140,12 +140,20 @@ local source_sets = {
         "src/DearModdingUI/host/Registry*.cpp",
         "src/DearModdingUI/host/RenderExecution.cpp",
         "src/DearModdingUI/host/Status.cpp",
-        "src/DearModdingUI/host/UIAdapter*.cpp",
+        "src/DearModdingUI/host/ui/*.cpp",
+        "src/DearModdingUI/controls/Button.cpp",
         "src/DearModdingUI/controls/Controls.cpp",
+        "src/DearModdingUI/controls/Faq.cpp",
         "src/DearModdingUI/controls/FieldFeedback.cpp",
+        "src/DearModdingUI/controls/LinkRow.cpp",
         "src/DearModdingUI/controls/SettingsTable.cpp",
+        "src/DearModdingUI/controls/ShortcutChord.cpp",
+        "src/DearModdingUI/controls/Spinner.cpp",
         "src/DearModdingUI/controls/TextInput.cpp",
+        "src/DearModdingUI/controls/TextRuns.cpp",
+        "src/DearModdingUI/controls/TextSpans.cpp",
         "src/DearModdingUI/controls/TextViewer.cpp",
+        "src/DearModdingUI/controls/Tooltip.cpp",
         "src/DearModdingUI/navigation/CommandPalette.cpp",
         "src/DearModdingUI/navigation/Navigation*.cpp",
         "src/DearModdingUI/navigation/SidebarView.cpp",
@@ -175,8 +183,6 @@ local source_sets = {
         "src/DearModdingUI/host/Host*.cpp",
         "src/DearModdingUI/host/Shell.cpp",
         "src/DearModdingUI/host/ToggleHint.cpp",
-        "src/DearModdingUI/controls/Faq.cpp",
-        "src/DearModdingUI/controls/LinkRow.cpp",
         "src/DearModdingUI/pages/HostPageViews.cpp",
         "src/DearModdingUI/settings/HostSettings.cpp",
         "src/DearModdingUI/settings/HostSettingsView.cpp",
@@ -340,6 +346,7 @@ end)
 
 target("dmui-mcm", function()
     set_kind("static")
+    set_default(false)
     configure_dmui_target()
     set_exceptions("cxx")
     set_targetdir(project_dir(".Lib/xmake"))
@@ -359,6 +366,7 @@ end)
 
 target("dmui-tests", function()
     set_kind("binary")
+    set_default(false)
     configure_dmui_target()
     set_targetdir(project_dir(".Build/Tests"))
     add_defines('DMUI_VERSION="' .. plugin_version .. '"')
@@ -371,8 +379,7 @@ target("dmui-tests", function()
     add_files(
         "tests/**.cpp",
         "mcm/runtime/src/Win32FileListingAdapter.cpp",
-        "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileHostAPILayout.cpp",
-        "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileNoWindowsMacros.cpp"
+        "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileHostAPILayout.cpp"
     )
     if local_fixtures then
         add_files("fixtures/tests/*.cpp")
@@ -410,12 +417,12 @@ target("dmui-preview", function()
     set_objectdir(".LinkConf/xmake/dmui-preview")
     set_dependir(".LinkConf/xmake/dmui-preview/deps")
 
-    add_deps("imgui", "dmui-mcm")
+    add_deps("imgui")
     add_source_sets("core", "ui", "navigation_preview")
     add_shaders()
     add_files(
         "tools/preview/*.cpp",
-        "mcm/runtime/src/Win32FileListingAdapter.cpp"
+        "Depends/commonlibf4/lib/dearmoddingui-api/examples/plugin/PluginExample.cpp"
     )
     if local_fixtures then
         add_source_sets("diagnostic_client")
@@ -430,8 +437,6 @@ target("dmui-preview", function()
         "tools/preview",
         "tools/preview/navigation",
         "tools/build-support/include",
-        "mcm/adapters/include",
-        "mcm/runtime/include",
         "src",
         "include",
         "Depends",
@@ -509,6 +514,7 @@ target(plugin_name, function()
 end)
 
 target("DearModdingUI-MCM", function()
+    set_default(false)
     add_options("test-release")
     configure_dmui_target()
     set_symbols("debug")

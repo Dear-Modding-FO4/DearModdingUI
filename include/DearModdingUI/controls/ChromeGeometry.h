@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DearModdingUI/VisualDecisions.h>
+#include <DearModdingUI/presentation/VisualDecisions.h>
 
 namespace DearModdingUI
 {

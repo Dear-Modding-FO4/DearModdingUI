@@ -125,16 +125,16 @@ namespace DearModdingUI::PresentationServices
 				REX::DEBUG("DearModdingUI: notification queue full; dropped oldest queued toast");
 		}
 
-		[[nodiscard]] ImVec4 SeverityColor(DMUI_StatusSeverity a_severity) noexcept
+		[[nodiscard]] ImVec4 SeverityColor(DMUI_Severity a_severity) noexcept
 		{
 			switch (a_severity)
 			{
-			case DMUI_STATUS_SEVERITY_INFO:
-				return FieldFeedback::SeverityColor(DMUI_FIELD_FEEDBACK_SEVERITY_INFO);
-			case DMUI_STATUS_SEVERITY_WARNING:
-				return FieldFeedback::SeverityColor(DMUI_FIELD_FEEDBACK_SEVERITY_WARNING);
-			case DMUI_STATUS_SEVERITY_ERROR:
-				return FieldFeedback::SeverityColor(DMUI_FIELD_FEEDBACK_SEVERITY_ERROR);
+			case DMUI_SEVERITY_INFO:
+				return FieldFeedback::SeverityColor(DMUI_SEVERITY_INFO);
+			case DMUI_SEVERITY_WARNING:
+				return FieldFeedback::SeverityColor(DMUI_SEVERITY_WARNING);
+			case DMUI_SEVERITY_ERROR:
+				return FieldFeedback::SeverityColor(DMUI_SEVERITY_ERROR);
 			default:
 				return Theme::StatusTextColor(a_severity);
 			}
@@ -147,7 +147,7 @@ namespace DearModdingUI::PresentationServices
 		const DMUI_NotificationDescriptor* a_descriptor) noexcept
 	{
 		if (!a_descriptor || a_client == DMUI_INVALID_CLIENT_HANDLE ||
-			a_descriptor->severity > DMUI_STATUS_SEVERITY_ERROR)
+			a_descriptor->severity > DMUI_SEVERITY_ERROR)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		try
 		{
@@ -174,7 +174,7 @@ namespace DearModdingUI::PresentationServices
 	}
 
 	void PostHostNotification(
-		DMUI_StatusSeverity a_severity,
+		DMUI_Severity a_severity,
 		std::string_view a_title,
 		std::string_view a_message,
 		std::chrono::milliseconds a_duration) noexcept

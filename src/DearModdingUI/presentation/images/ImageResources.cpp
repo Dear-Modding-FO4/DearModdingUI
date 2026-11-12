@@ -1,5 +1,7 @@
 #include <DearModdingUI/presentation/PresentationServices.h>
+#include <DearModdingUI/controls/Units.h>
 #include <DearModdingUI/host/RenderExecution.h>
+#include <DearModdingUI/presentation/Theme.h>
 #include <Support/ProcessLifetime.h>
 #include <Support/BoundedString.h>
 #include <Support/PublishingLock.h>
@@ -244,8 +246,6 @@ namespace DearModdingUI::PresentationServices
 		{
 			if (a_descriptor.pixelFormat != DMUI_PIXEL_FORMAT_RGBA8_UNORM)
 				return DMUI_RESULT_UNSUPPORTED_RESOURCE;
-			if (a_descriptor.reserved != 0)
-				return DMUI_RESULT_INVALID_DESCRIPTOR;
 			if (!a_descriptor.pixels ||
 				a_descriptor.width == 0 ||
 				a_descriptor.height == 0)
@@ -621,19 +621,12 @@ namespace DearModdingUI::PresentationServices
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		if (!RenderExecution::IsActiveClient(a_client, true))
 			return DMUI_RESULT_WRONG_THREAD;
-		if (!std::isfinite(a_options->size.x) ||
-			!std::isfinite(a_options->size.y) ||
+		if (!std::isfinite(a_options->heightUnits) ||
+			a_options->heightUnits < 0.0f ||
 			!std::isfinite(a_options->uv0.x) ||
 			!std::isfinite(a_options->uv0.y) ||
 			!std::isfinite(a_options->uv1.x) ||
-			!std::isfinite(a_options->uv1.y) ||
-			!std::isfinite(a_options->tint.x) ||
-			!std::isfinite(a_options->tint.y) ||
-			!std::isfinite(a_options->tint.z) ||
-			!std::isfinite(a_options->tint.w) ||
-			a_options->reserved != 0 || a_options->preserveAspect > 1 ||
-			(!a_options->preserveAspect &&
-				((a_options->size.x > 0.0f) != (a_options->size.y > 0.0f))))
+			!std::isfinite(a_options->uv1.y))
 			return DMUI_RESULT_INVALID_ARGUMENT;
 
 		ImageResources::AcquiredImage acquired;
@@ -642,43 +635,40 @@ namespace DearModdingUI::PresentationServices
 			return result;
 		const auto [view, width, height] = acquired;
 
-		auto size = ImVec2{ a_options->size.x, a_options->size.y };
-		if (size.x <= 0.0f && size.y <= 0.0f)
-			size = { static_cast<float>(width), static_cast<float>(height) };
-		else if (a_options->preserveAspect)
-		{
-			const auto aspect = static_cast<float>(width) /
-				static_cast<float>(height);
-			if (size.x <= 0.0f)
-				size.x = size.y * aspect;
-			else if (size.y <= 0.0f)
-				size.y = size.x / aspect;
-			else
-			{
-				const auto fittedHeight = size.x / aspect;
-				if (fittedHeight <= size.y)
-					size.y = fittedHeight;
-				else
-					size.x = size.y * aspect;
-			}
-		}
-		if (size.x <= 0.0f || size.y <= 0.0f)
+		const auto uv0 = ImVec2{ a_options->uv0.x, a_options->uv0.y };
+		const auto wholeImage = a_options->uv1.x == 0.0f && a_options->uv1.y == 0.0f;
+		const auto uv1 = wholeImage ?
+			ImVec2{ 1.0f, 1.0f } :
+			ImVec2{ a_options->uv1.x, a_options->uv1.y };
+		// The shape is the part of the image shown.
+		const auto shownWidth = static_cast<float>(width) * (uv1.x - uv0.x);
+		const auto shownHeight = static_cast<float>(height) * (uv1.y - uv0.y);
+		if (shownWidth == 0.0f || shownHeight == 0.0f)
 			return DMUI_RESULT_INVALID_ARGUMENT;
+		const auto aspect = std::fabs(shownWidth / shownHeight);
+		ImVec2 size{
+			0.0f,
+			a_options->heightUnits > 0.0f ?
+				UnitsToPixels(a_options->heightUnits) :
+				std::fabs(shownHeight)
+		};
+		size.x = size.y * aspect;
+		// An image wider than its cell shrinks to it.
+		const auto available = ImGui::GetContentRegionAvail().x;
+		if (available > 0.0f && size.x > available)
+			size = { available, available / aspect };
 		ImGui::ImageWithBg(
 			ImTextureRef{
 				static_cast<ImTextureID>(
 					reinterpret_cast<uintptr_t>(view))
 			},
 			size,
-			{ a_options->uv0.x, a_options->uv0.y },
-			{ a_options->uv1.x, a_options->uv1.y },
+			uv0,
+			uv1,
 			{},
-			{
-				a_options->tint.x,
-				a_options->tint.y,
-				a_options->tint.z,
-				a_options->tint.w
-			});
+			a_options->tint == 0 ?
+				ImVec4{ 1.0f, 1.0f, 1.0f, 1.0f } :
+				Theme::UnpackRGBA(a_options->tint));
 		*a_drawn = 1;
 		return DMUI_RESULT_OK;
 	}

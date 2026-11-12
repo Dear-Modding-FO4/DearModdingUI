@@ -5,12 +5,15 @@
 #include <DearModdingUI/host/Hotkeys.h>
 #include <DearModdingUI/host/ImGuiRecovery.h>
 #include <DearModdingUI/host/UIAdapter.h>
+#include <DearModdingUI/localization/Localization.h>
+#include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
-#include <DearModdingUI/controls/SettingsTable.h>
 #include "HostAPIEntries.h"
 #include "HostContext.h"
+#include "ui/Scopes.h"
 
 #include <Support/Runtime.h>
+#include <Support/SizedStruct.h>
 
 #include <REX/REX.h>
 
@@ -18,8 +21,11 @@
 #include <imgui/imgui_internal.h>
 
 #include <algorithm>
+#include <format>
 #include <intrin.h>
 #include <string_view>
+#include <tuple>
+#include <utility>
 
 #ifndef IMGUI_HAS_DOCK
 #error "DearModdingUI requires the pinned Dear ImGui docking build"
@@ -59,8 +65,7 @@ namespace DearModdingUI
 				"client \"{}\" (\"{}\")] required ImGui recovery "
 				"(windows {}->{}, tables {}->{}, IDs {}->{}, trees {}->{}, "
 				"colors {}->{}, style vars {}->{}, fonts {}->{}, focus scopes {}->{}, "
-				"groups {}->{}, item flags {}->{}, popups {}->{}, disabled {}->{}, "
-				"client style vars {}->{}, panels {}->{})"sv,
+				"groups {}->{}, item flags {}->{}, popups {}->{}, disabled {}->{})"sv,
 				a_identity.kind,
 				a_identity.handle,
 				a_identity.id,
@@ -90,11 +95,7 @@ namespace DearModdingUI
 				before.popups,
 				after.popups,
 				before.disabled,
-				after.disabled,
-				before.layout.styles,
-				after.layout.styles,
-				before.layout.panels,
-				after.layout.panels);
+				after.disabled);
 		}
 
 		template <class InvokeCallback, class DisableCallback>
@@ -106,7 +107,6 @@ namespace DearModdingUI
 			auto recovery = ImGuiRecoverySnapshot::Capture();
 			if (!recovery)
 			{
-				g_clientFontPushes.clear();
 				a_disable();
 				REX::ERROR(
 					"DearModdingUI: {} callback {} [id \"{}\" (\"{}\"), "
@@ -119,19 +119,12 @@ namespace DearModdingUI
 					a_identity.clientDisplayName);
 				return false;
 			}
-			const auto result = [&]() {
-				const UI::DrawListClipScope clips;
-				const UI::ListClipperScope clippers;
-				const auto invoked = a_invoke();
-				return invoked == DMUI_RESULT_OK && !clips.Balanced() ?
-					DMUI_RESULT_INVALID_ARGUMENT : invoked;
-			}();
+			const auto result = a_invoke();
 			if (result != DMUI_RESULT_OK)
 			{
 				const auto recovered = recovery->RecoverFailure();
 				a_disable();
 				LogImGuiRecovery(a_identity, recovered);
-				g_clientFontPushes.clear();
 				REX::ERROR(
 					"DearModdingUI: {} callback {} [id \"{}\" (\"{}\"), "
 					"client \"{}\" (\"{}\")] failed with {} and was disabled"sv,
@@ -146,8 +139,28 @@ namespace DearModdingUI
 			}
 			const auto recovered = recovery->RecoverAfterCallback();
 			LogImGuiRecovery(a_identity, recovered);
-			g_clientFontPushes.clear();
 			return result == DMUI_RESULT_OK;
+		}
+
+		// The page keeps running, so each scope kind it leaves open is said once.
+		void ReportLeftOpen(
+			DMUI_ClientHandle a_client,
+			std::string_view a_pageId,
+			const char* a_scope) noexcept
+		{
+			try
+			{
+				const std::string scope{ a_pageId };
+				const auto summary = std::format(
+					"The page left a {} scope open; the host closed it", a_scope);
+				auto diagnostic = Support::MakeSized<DMUI_DiagnosticDescriptor>();
+				diagnostic.severity = DMUI_SEVERITY_WARNING;
+				diagnostic.scope = scope.c_str();
+				diagnostic.summary = summary.c_str();
+				(void)GetService().diagnostics.Report(a_client, diagnostic);
+			}
+			catch (...)
+			{}
 		}
 
 		// Frame observers run after Present, outside the frame, where there is nothing to isolate.
@@ -174,76 +187,46 @@ namespace DearModdingUI
 		}
 	}
 
+
 	const DMUI_HostAPI& HostAPI() noexcept
 	{
 		// /EHsc SEH would bypass registry lock destructors, so entry points stay direct.
 		static const DMUI_HostAPI api{
-			DMUI_ABI_MAJOR,
-			&UI::API(),
-			&ApiRegisterClient,
-			&ApiRegisterPage,
-			&ApiQueryState,
-			&ApiRequestFrame,
-			&ApiReleaseFrame,
-			&ApiIsMenuVisible,
-			&ApiSelectPage,
-			&ApiAttachSwapChain,
-			&ApiRegisterAction,
-			&ApiSetStatus,
-			&ApiPushFont,
-			&ApiPopFont,
-			&ApiDrawSectionHeader,
-			&ApiDrawSearchInput,
-			&ApiDrawCollapsingSectionHeader,
-			&ApiDrawSettingsActionButton,
-			&ApiSettingsActionButtonWidth,
-			&ApiSettingsActionButtonExtent,
-			&ApiRegisterFrameObserver,
-			&ApiQueryVideoMemory,
-			&ApiDrawBulletText,
-			&ApiRegisterHotkeyAction,
-			&ApiQueryHotkeyBinding,
-			&ApiUnregisterHotkeyAction,
-			&ApiBeginSettingsTable,
-			&ApiBeginSettingsRow,
-			&ApiEndSettingsRow,
-			&ApiEndSettingsTable,
-			&ApiBeginSettingsRowEx,
-			&ApiRegisterPageActivityObserver,
-			&ApiDrawLinkRow,
-			&ApiDrawFaq,
-			&ApiReportDiagnostic,
-
-			&ApiSetHotkeyActionEnabled,
-			&ApiImportD3D11Image,
-
-			&ApiReleaseImage,
-			&ApiQueryImage,
-			&ApiConfigureOverlay,
-			&ApiQueryOverlay,
-			&ApiResetOverlay,
-			&ApiPostNotification,
-
-			&ApiRequestDialog,
-			&ApiPollDialogEvent,
-			&ApiResolveDialogSubmission,
-			&ApiCancelDialog,
-			&ApiCreateImage,
-			&ApiUpdateImage,
-			&ApiRegisterCategory,
-			&ApiOpenExternal,
-
-			&ApiResolveIconGlyph,
-			&ApiBeginField,
-			&ApiSetFieldFeedback,
-			&ApiEndField,
-			&ApiDrawTextView,
-			&ApiDrawSearchInputBuffer,
-			&ApiLoadImageFile,
-			&ApiRequestOverlayFocus,
-			&ApiReleaseOverlayFocus,
-			&ApiQueryOverlayFocus,
-			&ApiResolveText
+			.abiMajor = DMUI_ABI_MAJOR,
+			.ui = &UI::API(),
+			.registerClient = &ApiRegisterClient,
+			.registerCategory = &ApiRegisterCategory,
+			.registerPage = &ApiRegisterPage,
+			.getState = &ApiGetState,
+			.selectPage = &ApiSelectPage,
+			.setFrameDemand = &ApiSetFrameDemand,
+			.registerFrameObserver = &ApiRegisterFrameObserver,
+			.registerPageActivityObserver = &ApiRegisterPageActivityObserver,
+			.declareFields = &ApiDeclareFields,
+			.revealField = &ApiRevealField,
+			.registerAction = &ApiRegisterAction,
+			.unregisterAction = &ApiUnregisterAction,
+			.setActionEnabled = &ApiSetActionEnabled,
+			.getActionBinding = &ApiGetActionBinding,
+			.setStatus = &ApiSetStatus,
+			.postNotification = &ApiPostNotification,
+			.reportDiagnostic = &ApiReportDiagnostic,
+			.requestDialog = &ApiRequestDialog,
+			.pollDialogEvent = &ApiPollDialogEvent,
+			.resolveDialogSubmission = &ApiResolveDialogSubmission,
+			.cancelDialog = &ApiCancelDialog,
+			.createImage = &ApiCreateImage,
+			.updateImage = &ApiUpdateImage,
+			.releaseImage = &ApiReleaseImage,
+			.getImageInfo = &ApiGetImageInfo,
+			.configureOverlay = &ApiConfigureOverlay,
+			.resetOverlay = &ApiResetOverlay,
+			.setOverlayFocus = &ApiSetOverlayFocus,
+			.getOverlayInfo = &ApiGetOverlayInfo,
+			.resolveText = &ApiResolveText,
+			.resolveIconGlyph = &ApiResolveIconGlyph,
+			.openExternal = &ApiOpenExternal,
+			.attachSwapChain = &ApiAttachSwapChain
 		};
 		return api;
 	}
@@ -311,10 +294,7 @@ namespace DearModdingUI
 				std::memory_order_acq_rel))
 			return;
 
-		const DMUI_HostReadyInfo info{
-			DMUI_ABI_MAJOR
-		};
-		service.registry.NotifyReady(info);
+		service.registry.NotifyReady();
 	}
 
 	void FailBackendInitialization() noexcept
@@ -421,11 +401,6 @@ namespace DearModdingUI
 			pages,
 			a_page,
 			&RegisteredPage::handle);
-		const SettingsTable::ClientCallbackGuard settingsTableGuard{
-			page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE,
-			page != pages.end() &&
-				page->kind == DMUI_PAGE_KIND_SETTINGS
-		};
 		const RenderExecution::ClientGuard executionGuard{
 			page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE,
 			true,
@@ -445,10 +420,14 @@ namespace DearModdingUI
 		const auto drawn = InvokeClientCallback(
 			identity,
 			[&]() noexcept {
+				UI::PageScopes scopes{
+					page != pages.end() ? std::string_view{ page->clientId } : std::string_view{}
+				};
 				const auto result = service.registry.InvokePage(a_page);
-				return ModalCoordinator::HasBracket({
-					page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE,
-					a_page }) ? DMUI_RESULT_INVALID_ARGUMENT : result;
+				if (const auto* leftOpen = scopes.CloseLeftOpen();
+					leftOpen && result == DMUI_RESULT_OK && page != pages.end())
+					ReportLeftOpen(page->client, page->id, leftOpen);
+				return result;
 			},
 			[&]() noexcept {
 				service.registry.MarkPageFailed(a_page);
@@ -469,43 +448,9 @@ namespace DearModdingUI
 			a_page);
 	}
 
-	bool InvokeAction(DMUI_ActionHandle a_action) noexcept
+	void PressAction(DMUI_ActionHandle a_action) noexcept
 	{
-		auto& service = GetService();
-		const auto& actions = service.registry.OrderedActions();
-		const auto action = std::ranges::find(
-			actions,
-			a_action,
-			&RegisteredAction::handle);
-		const auto identity = action != actions.end() ?
-			ClientCallbackIdentity{
-				"action",
-				a_action,
-				action->id,
-				action->displayLabel,
-				action->clientId,
-				action->clientDisplayName
-			} :
-			ClientCallbackIdentity{ "action", a_action };
-		const RenderExecution::ClientGuard executionGuard{
-			action != actions.end() ?
-			action->client :
-			DMUI_INVALID_CLIENT_HANDLE,
-			true
-		};
-		return InvokeClientCallback(
-			identity,
-			[&]() noexcept {
-				return service.registry.InvokeAction(a_action);
-			},
-			[&]() noexcept {
-				service.registry.MarkActionFailed(a_action);
-			});
-	}
-
-	bool ActionFailed(DMUI_ActionHandle a_action) noexcept
-	{
-		return GetService().registry.ActionFailed(a_action);
+		Hotkeys::Press(a_action);
 	}
 
 	void ObserveFrame() noexcept
@@ -597,16 +542,57 @@ namespace DearModdingUI
 
 	const std::vector<RegisteredAction>& OrderedActions() noexcept
 	{
-		return GetService().registry.OrderedActions();
+		// Actions register at any time; the shell reads this frame's set.
+		thread_local Support::Derived<uint64_t, std::vector<RegisteredAction>> actions;
+		return actions.Get(Hotkeys::Revision(), [](std::vector<RegisteredAction>& a_actions) {
+			a_actions.clear();
+			const auto& clients = RegisteredClients();
+			for (auto& record : Hotkeys::Actions())
+			{
+				const auto client = std::ranges::find(
+					clients, record.client, &RegisteredClient::handle);
+				RegisteredAction action;
+				action.handle = record.handle;
+				action.client = record.client;
+				action.clientDisplayName =
+					client != clients.end() ? client->displayName : record.clientId;
+				action.iconSelection = ResolveIconSelection(
+					record.icon, IconMetadata(record.clientId, record.displayName));
+				action.displayLabel = std::move(record.displayName);
+				action.tooltip = std::move(record.tooltip);
+				Localization::Translate(action.displayLabel, record.clientId);
+				Localization::Translate(action.tooltip, record.clientId);
+				action.clientId = std::move(record.clientId);
+				action.id = std::move(record.id);
+				action.iconName = std::move(record.icon);
+				action.sortKey = record.sortKey;
+				action.flags = record.flags;
+				action.enabled = record.enabled;
+				action.callbackFailed = record.callbackFailed;
+				a_actions.push_back(std::move(action));
+			}
+			std::ranges::sort(a_actions, [](const auto& a_left, const auto& a_right) {
+				return std::tie(a_left.client, a_left.sortKey, a_left.id) <
+					std::tie(a_right.client, a_right.sortKey, a_right.id);
+			});
+		});
 	}
 
 	const NavigationModel& Navigation() noexcept
 	{
-		return GetService().registry.Navigation();
+		// Search covers actions, so the index follows them as well as the pages.
+		thread_local Support::Derived<std::pair<uint64_t, uint64_t>, NavigationModel> model;
+		const auto& registry = GetService().registry;
+		return model.Get(
+			std::pair{ registry.Revision(), Hotkeys::Revision() },
+			[&](NavigationModel& a_model) {
+				a_model = registry.Navigation();
+				a_model.BuildSearchIndex(OrderedActions());
+			});
 	}
 
 	DMUI_Result SetHostStatus(
-		DMUI_StatusSeverity a_severity,
+		DMUI_Severity a_severity,
 		std::string_view a_message) noexcept
 	{
 		return GetService().status.Set(

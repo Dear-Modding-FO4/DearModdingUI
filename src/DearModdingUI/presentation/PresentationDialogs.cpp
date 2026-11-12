@@ -49,6 +49,8 @@ namespace DearModdingUI::PresentationServices
 			DMUI_DialogHandle nextDialog{ 1 };
 			uint64_t nextSubmission{ 1 };
 			Dialog dialog;
+			// Canceled off the render thread; its modal slot is still reserved.
+			DMUI_DialogHandle canceled{ DMUI_INVALID_DIALOG_HANDLE };
 			std::atomic<bool> active{};
 		};
 
@@ -64,10 +66,19 @@ namespace DearModdingUI::PresentationServices
 				const auto& dialog = a_service.dialog;
 				a_service.active.store(
 					dialog.handle != DMUI_INVALID_DIALOG_HANDLE &&
-						dialog.event != DMUI_DIALOG_EVENT_CANCELLED &&
+						dialog.event != DMUI_DIALOG_EVENT_CANCELED &&
 						dialog.event != DMUI_DIALOG_EVENT_COMPLETED,
 					std::memory_order_release);
 			} };
+		}
+
+		// Render thread only: the modal coordinator is not shared.
+		void ReleaseCanceledLocked(DialogService& a_service) noexcept
+		{
+			if (a_service.canceled == DMUI_INVALID_DIALOG_HANDLE)
+				return;
+			ModalCoordinator::ReleaseDialog(a_service.canceled);
+			a_service.canceled = DMUI_INVALID_DIALOG_HANDLE;
 		}
 
 		[[nodiscard]] DMUI_Result SubmitDialogLocked(
@@ -155,6 +166,7 @@ namespace DearModdingUI::PresentationServices
 			dialog.kind = a_descriptor->kind;
 			auto& service = GetDialogService();
 			const auto lock = LockDialogs(service);
+			ReleaseCanceledLocked(service);
 			if (service.dialog.handle != DMUI_INVALID_DIALOG_HANDLE)
 				return DMUI_RESULT_BUSY;
 			if (service.nextDialog == DMUI_INVALID_DIALOG_HANDLE)
@@ -202,7 +214,7 @@ namespace DearModdingUI::PresentationServices
 			return DMUI_RESULT_BUFFER_TOO_SMALL;
 		if (a_textBuffer && a_textCapacity)
 			std::memcpy(a_textBuffer, dialog.text.data(), required);
-		if (dialog.event == DMUI_DIALOG_EVENT_CANCELLED ||
+		if (dialog.event == DMUI_DIALOG_EVENT_CANCELED ||
 			dialog.event == DMUI_DIALOG_EVENT_COMPLETED)
 		{
 			ModalCoordinator::ReleaseDialog(dialog.handle);
@@ -267,9 +279,8 @@ namespace DearModdingUI::PresentationServices
 		auto& dialog = service.dialog;
 		if (dialog.handle != a_dialog || dialog.owner != a_client)
 			return DMUI_RESULT_STALE_HANDLE;
-		if (dialog.event == DMUI_DIALOG_EVENT_SUBMITTED)
-			return DMUI_RESULT_BUSY;
-		dialog.event = DMUI_DIALOG_EVENT_CANCELLED;
+		service.canceled = dialog.handle;
+		dialog = {};
 		return DMUI_RESULT_OK;
 	}
 
@@ -292,18 +303,19 @@ namespace DearModdingUI::PresentationServices
 			Dialog snapshot;
 			{
 				const auto lock = LockDialogs(service);
+				ReleaseCanceledLocked(service);
 				auto& dialog = service.dialog;
 				if (dialog.handle == DMUI_INVALID_DIALOG_HANDLE)
 					return;
 				if (!a_menuVisible)
 				{
 					if (dialog.event == DMUI_DIALOG_EVENT_PENDING)
-						dialog.event = DMUI_DIALOG_EVENT_CANCELLED;
+						dialog.event = DMUI_DIALOG_EVENT_CANCELED;
 					ModalCoordinator::ReleaseDialog(dialog.handle);
 					return;
 				}
 				if (dialog.event == DMUI_DIALOG_EVENT_COMPLETED ||
-					dialog.event == DMUI_DIALOG_EVENT_CANCELLED)
+					dialog.event == DMUI_DIALOG_EVENT_CANCELED)
 				{
 					ModalCoordinator::ReleaseDialog(dialog.handle);
 					return;
@@ -324,7 +336,7 @@ namespace DearModdingUI::PresentationServices
 					const auto lock = LockDialogs(service);
 					if (service.dialog.handle == snapshot.handle &&
 						service.dialog.event == DMUI_DIALOG_EVENT_PENDING)
-						service.dialog.event = DMUI_DIALOG_EVENT_CANCELLED;
+						service.dialog.event = DMUI_DIALOG_EVENT_CANCELED;
 				}
 				return;
 			}
@@ -341,7 +353,7 @@ namespace DearModdingUI::PresentationServices
 			}
 			if (!snapshot.error.empty())
 				ImGui::TextColored(
-					Theme::TextColor(dmui::TextTone::kStatusError),
+					Theme::ToneColor(DMUI_TONE_ERROR),
 					"%s",
 					snapshot.error.c_str());
 
@@ -389,7 +401,7 @@ namespace DearModdingUI::PresentationServices
 				(void)SubmitDialogLocked(service, dialog, dialog.handle);
 			else if (action == DialogAction::kCancel &&
 				dialog.event == DMUI_DIALOG_EVENT_PENDING)
-				dialog.event = DMUI_DIALOG_EVENT_CANCELLED;
+				dialog.event = DMUI_DIALOG_EVENT_CANCELED;
 		}
 		catch (...)
 		{
@@ -403,7 +415,7 @@ namespace DearModdingUI::PresentationServices
 		const auto lock = LockDialogs(service);
 		if (service.dialog.handle != DMUI_INVALID_DIALOG_HANDLE &&
 			service.dialog.event == DMUI_DIALOG_EVENT_PENDING)
-			service.dialog.event = DMUI_DIALOG_EVENT_CANCELLED;
+			service.dialog.event = DMUI_DIALOG_EVENT_CANCELED;
 	}
 
 	bool HasActiveDialog() noexcept
@@ -416,7 +428,7 @@ namespace DearModdingUI::PresentationServices
 		auto& service = GetDialogService();
 		const auto lock = LockDialogs(service);
 		if (service.dialog.handle == DMUI_INVALID_DIALOG_HANDLE ||
-			service.dialog.event == DMUI_DIALOG_EVENT_CANCELLED ||
+			service.dialog.event == DMUI_DIALOG_EVENT_CANCELED ||
 			service.dialog.event == DMUI_DIALOG_EVENT_COMPLETED)
 			return 0;
 		return ModalCoordinator::DialogPopupId();

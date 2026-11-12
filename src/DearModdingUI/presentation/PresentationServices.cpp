@@ -1,4 +1,5 @@
 #include <DearModdingUI/presentation/PresentationServices.h>
+#include <DearModdingUI/controls/Units.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include "PresentationServiceOwners.h"
@@ -14,7 +15,7 @@ namespace DearModdingUI::PresentationServices
 	namespace
 	{
 		inline constexpr size_t kPlotSampleLimit{ 1'000'000 };
-		inline constexpr size_t kPlotReferenceLimit{ 64 };
+		inline constexpr float kDefaultPlotHeightUnits{ 5.0f };
 	}
 
 	void SetDevice(ID3D11Device* a_device) noexcept
@@ -52,40 +53,38 @@ namespace DearModdingUI::PresentationServices
 	DMUI_Result DrawAnnotatedPlot(
 		DMUI_ClientHandle a_client,
 		const char* a_id,
-		const DMUI_AnnotatedPlotDescriptor* a_descriptor) noexcept
+		const DMUI_PlotDescriptor& a_plot,
+		std::span<const DMUI_PlotReferenceLine> a_referenceLines,
+		const char* a_overlayText) noexcept
 	{
-		if (!a_id || !*a_id || !a_descriptor ||
-			a_client == DMUI_INVALID_CLIENT_HANDLE)
+		if (!a_id || !*a_id || a_client == DMUI_INVALID_CLIENT_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		if (!RenderExecution::IsActiveClient(a_client, true))
 			return DMUI_RESULT_WRONG_THREAD;
-		if (a_descriptor->sampleCount > kPlotSampleLimit ||
-			a_descriptor->referenceLineCount > kPlotReferenceLimit ||
-			(a_descriptor->sampleCount && !a_descriptor->samples) ||
-			(a_descriptor->referenceLineCount && !a_descriptor->referenceLines) ||
-			!std::isfinite(a_descriptor->scaleMinimum) ||
-			!std::isfinite(a_descriptor->scaleMaximum) ||
-			a_descriptor->scaleMaximum <= a_descriptor->scaleMinimum ||
-			!std::isfinite(a_descriptor->size.x) ||
-			!std::isfinite(a_descriptor->size.y))
+		if (a_plot.sampleCount > kPlotSampleLimit ||
+			a_referenceLines.size() > kPlotReferenceLimit ||
+			(a_plot.sampleCount && !a_plot.samples) ||
+			!std::isfinite(a_plot.scaleMinimum) ||
+			!std::isfinite(a_plot.scaleMaximum) ||
+			a_plot.scaleMaximum <= a_plot.scaleMinimum ||
+			!std::isfinite(a_plot.heightUnits) ||
+			a_plot.heightUnits < 0.0f)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		for (size_t index = 0; index < a_descriptor->sampleCount; ++index)
-			if (!std::isfinite(a_descriptor->samples[index]))
+		for (size_t index = 0; index < a_plot.sampleCount; ++index)
+			if (!std::isfinite(a_plot.samples[index]))
 				return DMUI_RESULT_INVALID_ARGUMENT;
-		for (size_t index = 0; index < a_descriptor->referenceLineCount; ++index)
-			if (!std::isfinite(a_descriptor->referenceLines[index].value))
+		for (const auto& line : a_referenceLines)
+			if (!std::isfinite(line.value))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 
-		const auto sampleCount = static_cast<int>(a_descriptor->sampleCount);
+		const auto sampleCount = static_cast<int>(a_plot.sampleCount);
 		const auto sampleOffset = sampleCount ?
-			static_cast<int>(a_descriptor->sampleOffset %
-				a_descriptor->sampleCount) :
+			static_cast<int>(a_plot.sampleOffset % a_plot.sampleCount) :
 			0;
-		const auto labelSize = ImGui::CalcTextSize(a_id, nullptr, true);
-		const auto frameSize = ImGui::CalcItemSize(
-			{ a_descriptor->size.x, a_descriptor->size.y },
-			ImGui::CalcItemWidth(),
-			labelSize.y + ImGui::GetStyle().FramePadding.y * 2.0f);
+		const ImVec2 frameSize{
+			ImGui::GetContentRegionAvail().x,
+			UnitsToPixels(a_plot.heightUnits > 0.0f ? a_plot.heightUnits : kDefaultPlotHeightUnits)
+		};
 		const auto itemMinimum = ImGui::GetCursorScreenPos();
 		const auto padding = ImGui::GetStyle().FramePadding;
 		const ImVec2 plotMinimum{
@@ -101,21 +100,18 @@ namespace DearModdingUI::PresentationServices
 		if (visible)
 		{
 			// Plots are display surfaces, not input fields, so they share the panel surface.
-			const auto surface = Theme::ColorSnapshot().panel;
 			ImGui::RenderFrame(itemMinimum,
 				{ itemMinimum.x + frameSize.x, itemMinimum.y + frameSize.y },
-				ImGui::GetColorU32(ImVec4{ surface.x, surface.y, surface.z, surface.w }), true,
+				ImGui::GetColorU32(Theme::PanelColor()), true,
 				ImGui::GetStyle().FrameRounding);
 			drawList->PushClipRect(plotMinimum, plotMaximum, true);
-			for (size_t index = 0; index < a_descriptor->referenceLineCount; ++index)
+			for (const auto& line : a_referenceLines)
 			{
-				const auto& line = a_descriptor->referenceLines[index];
-				if (line.value < a_descriptor->scaleMinimum ||
-					line.value > a_descriptor->scaleMaximum)
+				if (line.value < a_plot.scaleMinimum || line.value > a_plot.scaleMaximum)
 					continue;
 				const auto ratio =
-					(line.value - a_descriptor->scaleMinimum) /
-					(a_descriptor->scaleMaximum - a_descriptor->scaleMinimum);
+					(line.value - a_plot.scaleMinimum) /
+					(a_plot.scaleMaximum - a_plot.scaleMinimum);
 				const auto y =
 					plotMaximum.y -
 					ratio * (plotMaximum.y - plotMinimum.y);
@@ -123,28 +119,29 @@ namespace DearModdingUI::PresentationServices
 					plotMinimum.x,
 					plotMaximum.x,
 					y,
-					ImGui::GetColorU32(ImVec4{
-						line.color.x,
-						line.color.y,
-						line.color.z,
-						line.color.w
-					}));
+					ImGui::GetColorU32(Theme::UnpackRGBA(line.color)));
 			}
 			drawList->PopClipRect();
 		}
 
 		// Keep ImGui's sampling, hover, and item behavior without repainting the frame.
+		ImGui::PushID(a_id);
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{});
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-		ImGui::PlotLines(a_id, a_descriptor->samples, sampleCount, sampleOffset,
-			nullptr, a_descriptor->scaleMinimum, a_descriptor->scaleMaximum,
-			{ a_descriptor->size.x, a_descriptor->size.y });
+		const auto toned = a_plot.tone != DMUI_TONE_INHERIT && a_plot.tone < DMUI_TONE_COUNT;
+		if (toned)
+			ImGui::PushStyleColor(ImGuiCol_PlotLines, Theme::ToneColor(a_plot.tone));
+		ImGui::PlotLines("##Plot", a_plot.samples, sampleCount, sampleOffset,
+			nullptr, a_plot.scaleMinimum, a_plot.scaleMaximum, frameSize);
+		if (toned)
+			ImGui::PopStyleColor();
 		ImGui::PopStyleVar();
 		ImGui::PopStyleColor();
-		if (visible && a_descriptor->overlayText && *a_descriptor->overlayText)
+		ImGui::PopID();
+		if (visible && a_overlayText && *a_overlayText)
 		{
 			const auto wrapWidth = (std::max)(1.0f, plotMaximum.x - plotMinimum.x - padding.x * 2.0f);
-			const auto textSize = ImGui::CalcTextSize(a_descriptor->overlayText, nullptr, false, wrapWidth);
+			const auto textSize = ImGui::CalcTextSize(a_overlayText, nullptr, false, wrapWidth);
 			const auto width = (std::min)(textSize.x, wrapWidth);
 			const ImVec2 textMinimum{
 				plotMinimum.x + (plotMaximum.x - plotMinimum.x - width) * 0.5f,
@@ -157,7 +154,7 @@ namespace DearModdingUI::PresentationServices
 				{ textMaximum.x + padding.x, textMaximum.y + padding.y },
 				ImGui::GetColorU32(ImGuiCol_WindowBg), ImGui::GetStyle().FrameRounding);
 			drawList->AddText(ImGui::GetFont(), ImGui::GetFontSize(), textMinimum,
-				ImGui::GetColorU32(ImGuiCol_Text), a_descriptor->overlayText, nullptr, wrapWidth);
+				ImGui::GetColorU32(ImGuiCol_Text), a_overlayText, nullptr, wrapWidth);
 			drawList->PopClipRect();
 		}
 		return DMUI_RESULT_OK;

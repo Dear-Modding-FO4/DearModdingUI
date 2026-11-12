@@ -29,7 +29,7 @@ namespace DearModdingUI
 			const ClientStatus* a_status) noexcept
 		{
 			return IsPersistentStatus(
-				a_status ? a_status->severity : DMUI_STATUS_SEVERITY_INFO) ?
+				a_status ? a_status->severity : DMUI_SEVERITY_INFO) ?
 				ImGui::GetFontSize() :
 				0.0f;
 		}
@@ -42,9 +42,9 @@ namespace DearModdingUI
 			if (!a_status || !IsPersistentStatus(a_status->severity))
 				return;
 			const auto color = Theme::StatusTextColor(
-				a_status->severity == DMUI_STATUS_SEVERITY_WARNING ?
-					DMUI_STATUS_SEVERITY_WARNING :
-					DMUI_STATUS_SEVERITY_ERROR);
+				a_status->severity == DMUI_SEVERITY_WARNING ?
+					DMUI_SEVERITY_WARNING :
+					DMUI_SEVERITY_ERROR);
 			const auto radius =
 				ImGui::GetFontSize() * Theme::kSearchIconStrokeRatio;
 			const auto& padding = ImGui::GetStyle().FramePadding;
@@ -181,7 +181,7 @@ namespace DearModdingUI
 					.hoveredTextColor = textColor,
 					.disabledColor = failed ?
 						std::optional<ImU32>{ ImGui::GetColorU32(
-							Theme::StatusTextColor(DMUI_STATUS_SEVERITY_ERROR)) } :
+							Theme::StatusTextColor(DMUI_SEVERITY_ERROR)) } :
 						std::nullopt
 				});
 				if (row.pressed)

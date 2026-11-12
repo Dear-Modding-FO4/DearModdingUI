@@ -2,58 +2,65 @@
 
 namespace DearModdingUI::Theme
 {
-	DMUI_ThemeColors MakeColorSnapshot(const ImVec4& a_accent) noexcept
+	ImVec4 ToneColor(DMUI_Tone a_tone) noexcept
 	{
-		const auto convert = [](const ImVec4& a_color) {
-			return DMUI_Vec4{ a_color.x, a_color.y, a_color.z, a_color.w };
-		};
-		auto mutedAccent = a_accent;
-		mutedAccent.w = colors::kMutedAccentOpacity;
-		return {
-			convert(kStatusPaletteDefaults.success),
-			convert(kStatusPaletteDefaults.warning),
-			convert(kStatusPaletteDefaults.error),
-			convert(kStatusPaletteDefaults.info),
-			convert(kStatusPaletteDefaults.disable),
-			convert(a_accent),
-			convert(mutedAccent),
-			convert(kFullPalette[ImGuiCol_TableRowBgAlt]),
-			convert(kStatusPaletteDefaults.disable),
-			convert(kStatusPaletteDefaults.error),
-			convert(kStatusPaletteDefaults.warning),
-			convert(kStatusPaletteDefaults.restartNeeded),
-			convert(kStatusPaletteDefaults.currentHotkey),
-			convert(kStatusPaletteDefaults.success),
-			convert(kStatusPaletteDefaults.info)
-		};
-	}
-
-	ImVec4 TextColor(dmui::TextTone a_tone) noexcept
-	{
-		const auto snapshot = ColorSnapshot();
-		const auto resolved = dmui::ResolveTextColor(snapshot, a_tone);
-		if (!resolved || !resolved.color)
+		switch (a_tone)
+		{
+		case DMUI_TONE_MUTED:
+		case DMUI_TONE_DISABLED:
+			return kStatusPaletteDefaults.disable;
+		case DMUI_TONE_ACCENT:
+			return colors::Accent();
+		case DMUI_TONE_ACCENT_MUTED:
+			return colors::AccentMuted();
+		case DMUI_TONE_INFO:
+			return kStatusPaletteDefaults.info;
+		case DMUI_TONE_SUCCESS:
+			return kStatusPaletteDefaults.success;
+		case DMUI_TONE_WARNING:
+			return kStatusPaletteDefaults.warning;
+		case DMUI_TONE_ERROR:
+			return kStatusPaletteDefaults.error;
+		default:
 			return kFullPalette[ImGuiCol_Text];
-		return {
-			resolved.color->x,
-			resolved.color->y,
-			resolved.color->z,
-			resolved.color->w
-		};
+		}
 	}
 
-	ImVec4 StatusTextColor(DMUI_StatusSeverity a_severity) noexcept
+	ImVec4 PanelColor() noexcept
+	{
+		return kFullPalette[ImGuiCol_TableRowBgAlt];
+	}
+
+	DMUI_ThemeTokens Tokens() noexcept
+	{
+		DMUI_ThemeTokens tokens{};
+		tokens.structSize = sizeof(tokens);
+		tokens.text = PackRGBA(ToneColor(DMUI_TONE_INHERIT));
+		tokens.muted = PackRGBA(ToneColor(DMUI_TONE_MUTED));
+		tokens.accent = PackRGBA(ToneColor(DMUI_TONE_ACCENT));
+		tokens.accentMuted = PackRGBA(ToneColor(DMUI_TONE_ACCENT_MUTED));
+		tokens.info = PackRGBA(ToneColor(DMUI_TONE_INFO));
+		tokens.success = PackRGBA(ToneColor(DMUI_TONE_SUCCESS));
+		tokens.warning = PackRGBA(ToneColor(DMUI_TONE_WARNING));
+		tokens.error = PackRGBA(ToneColor(DMUI_TONE_ERROR));
+		tokens.disabled = PackRGBA(ToneColor(DMUI_TONE_DISABLED));
+		tokens.rowAlt = PackRGBA(PanelColor());
+		tokens.windowBackground = PackRGBA(kFullPalette[ImGuiCol_WindowBg]);
+		return tokens;
+	}
+
+	ImVec4 StatusTextColor(DMUI_Severity a_severity) noexcept
 	{
 		switch (a_severity)
 		{
-		case DMUI_STATUS_SEVERITY_SUCCESS:
-			return TextColor(dmui::TextTone::kStatusSuccess);
-		case DMUI_STATUS_SEVERITY_WARNING:
-			return TextColor(dmui::TextTone::kStatusWarning);
-		case DMUI_STATUS_SEVERITY_ERROR:
-			return TextColor(dmui::TextTone::kStatusError);
+		case DMUI_SEVERITY_SUCCESS:
+			return ToneColor(DMUI_TONE_SUCCESS);
+		case DMUI_SEVERITY_WARNING:
+			return ToneColor(DMUI_TONE_WARNING);
+		case DMUI_SEVERITY_ERROR:
+			return ToneColor(DMUI_TONE_ERROR);
 		default:
-			return TextColor(dmui::TextTone::kStatusInfo);
+			return ToneColor(DMUI_TONE_INFO);
 		}
 	}
 }

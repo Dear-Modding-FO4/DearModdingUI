@@ -233,9 +233,9 @@ namespace DearModdingUI
 		{
 			static size_t selected{};
 			constexpr std::array severities{
-				DMUI_FIELD_FEEDBACK_SEVERITY_INFO,
-				DMUI_FIELD_FEEDBACK_SEVERITY_WARNING,
-				DMUI_FIELD_FEEDBACK_SEVERITY_ERROR
+				DMUI_SEVERITY_INFO,
+				DMUI_SEVERITY_WARNING,
+				DMUI_SEVERITY_ERROR
 			};
 			const std::array messages{
 				Localization::Text(
@@ -771,19 +771,19 @@ namespace DearModdingUI
 		}
 
 		[[nodiscard]] const char* HotkeyWarning(
-			DMUI_HotkeyBindingState a_state) noexcept
+			DMUI_ActionBindingState a_state) noexcept
 		{
 			switch (a_state)
 			{
-			case DMUI_HOTKEY_BINDING_UNBOUND_DEFAULT_CONFLICT:
+			case DMUI_ACTION_BINDING_UNBOUND_DEFAULT_CONFLICT:
 				return Localization::Text(
 						"$DMUI_Settings_HotkeyConflictDefault",
 						"Conflict: suggested default is already assigned.");
-			case DMUI_HOTKEY_BINDING_UNBOUND_OVERRIDE_CONFLICT:
+			case DMUI_ACTION_BINDING_UNBOUND_OVERRIDE_CONFLICT:
 				return Localization::Text(
 						"$DMUI_Settings_HotkeyConflictOverride",
 						"Conflict: saved binding is assigned to another action or menu toggle.");
-			case DMUI_HOTKEY_BINDING_UNBOUND_INVALID_OVERRIDE:
+			case DMUI_ACTION_BINDING_UNBOUND_INVALID_OVERRIDE:
 				return Localization::Text(
 						"$DMUI_Settings_HotkeyInvalidOverride",
 						"Invalid: saved binding is not recognized for this input device.");
@@ -1033,9 +1033,9 @@ namespace DearModdingUI
 					ImGui::TableSetColumnIndex(static_cast<int>(index) + 1);
 					const auto& binding = action.bindings[index];
 					ImGui::PushID(static_cast<int>(slot));
-					const auto& chord = binding.state == DMUI_HOTKEY_BINDING_BOUND ?
+					const auto& chord = binding.state == DMUI_ACTION_BINDING_BOUND ?
 						binding.effectiveChord :
-						binding.state == DMUI_HOTKEY_BINDING_UNBOUND_DEFAULT_CONFLICT ?
+						binding.state == DMUI_ACTION_BINDING_UNBOUND_DEFAULT_CONFLICT ?
 							action.suggestedDefaultChord : binding.overrideChord;
 					const auto* warning = !action.registered && !chord.empty() ?
 						Localization::Text(

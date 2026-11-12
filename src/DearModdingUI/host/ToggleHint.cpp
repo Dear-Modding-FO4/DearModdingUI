@@ -53,7 +53,7 @@ namespace DearModdingUI::ToggleHint
 					Support::Message{ kChangeKey } },
 				" "));
 			PresentationServices::PostHostNotification(
-				DMUI_STATUS_SEVERITY_INFO, title, body, kDuration);
+				DMUI_SEVERITY_INFO, title, body, kDuration);
 		}
 		catch (...)
 		{}

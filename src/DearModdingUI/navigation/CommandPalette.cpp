@@ -1,7 +1,7 @@
 #include <DearModdingUI/navigation/CommandPalette.h>
 
 #include <DearModdingUI/controls/Controls.h>
-#include <DearModdingUI/IconGlyphs.h>
+#include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/presentation/Theme.h>

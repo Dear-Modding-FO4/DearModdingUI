@@ -52,8 +52,8 @@ namespace DearModdingUI
 	void SetActivePage(DMUI_PageHandle a_page) noexcept;
 	[[nodiscard]] bool DrawPage(DMUI_PageHandle a_page) noexcept;
 	[[nodiscard]] bool PageFailed(DMUI_PageHandle a_page) noexcept;
-	[[nodiscard]] bool InvokeAction(DMUI_ActionHandle a_action) noexcept;
-	[[nodiscard]] bool ActionFailed(DMUI_ActionHandle a_action) noexcept;
+	// Queues the action's callback for the end of the frame.
+	void PressAction(DMUI_ActionHandle a_action) noexcept;
 	void ObserveFrame() noexcept;
 	void DrawDemandedOverlays() noexcept;
 	[[nodiscard]] const std::vector<RegisteredClient>& RegisteredClients() noexcept;
@@ -61,7 +61,7 @@ namespace DearModdingUI
 	[[nodiscard]] const std::vector<RegisteredAction>& OrderedActions() noexcept;
 	[[nodiscard]] const NavigationModel& Navigation() noexcept;
 	[[nodiscard]] DMUI_Result SetHostStatus(
-		DMUI_StatusSeverity a_severity,
+		DMUI_Severity a_severity,
 		std::string_view a_message) noexcept;
 	[[nodiscard]] std::optional<StatusMessage> CurrentStatus() noexcept;
 	[[nodiscard]] std::vector<ClientStatus> CurrentClientStatuses() noexcept;

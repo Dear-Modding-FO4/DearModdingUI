@@ -6,7 +6,6 @@
 #include <DearModdingUI/host/Status.h>
 
 #include <atomic>
-#include <vector>
 
 namespace DearModdingUI::HostInternal
 {
@@ -29,14 +28,6 @@ namespace DearModdingUI::HostInternal
 		DiagnosticStore diagnostics;
 		OverlayFocusState overlayFocus;
 	};
-
-	struct ClientFontPush
-	{
-		DMUI_ClientHandle client;
-		int depth;
-	};
-
-	extern thread_local std::vector<ClientFontPush> g_clientFontPushes;
 
 	[[nodiscard]] Service& GetService() noexcept;
 	void SetActivePageState(Service& a_service, DMUI_PageHandle a_page) noexcept;

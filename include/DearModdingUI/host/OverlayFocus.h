@@ -17,6 +17,13 @@ namespace DearModdingUI
 		kGranted
 	};
 
+	struct OverlayFocusInfo
+	{
+		bool focused{};
+		DMUI_OverlayFocusEndReason endReason{ DMUI_OVERLAY_FOCUS_END_NONE };
+		uint64_t generation{};
+	};
+
 	// Enders publish state before End and admission reads it under the lock: no grant outlives it.
 	class OverlayFocusState
 	{
@@ -49,7 +56,7 @@ namespace DearModdingUI
 
 		void End(DMUI_OverlayFocusEndReason a_reason) noexcept;
 		void EndPage(DMUI_PageHandle a_page, DMUI_OverlayFocusEndReason a_reason) noexcept;
-		[[nodiscard]] DMUI_OverlayFocusInfo Query(DMUI_PageHandle a_page) const noexcept;
+		[[nodiscard]] OverlayFocusInfo Query(DMUI_PageHandle a_page) const noexcept;
 		[[nodiscard]] bool IsActive() const noexcept;
 		[[nodiscard]] DMUI_PageHandle Holder() const noexcept;
 		// Render thread: kGranted is reported once per grant so the overlay takes window focus.

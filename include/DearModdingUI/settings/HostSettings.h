@@ -3,7 +3,7 @@
 #include <DearModdingUI/host/MenuToggleChord.h>
 #include <DearModdingUI/controls/FieldFeedback.h>
 #include <DearModdingUI/navigation/Sidebar.h>
-#include <DearModdingUI/ThemeDefaults.h>
+#include <DearModdingUI/presentation/ThemeDefaults.h>
 #include <Support/Message.h>
 
 #include <algorithm>

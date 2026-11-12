@@ -89,8 +89,8 @@ namespace DearModdingUI
 					const auto severity = EffectiveClientStatusSeverity(
 						a_client.callbackFailed,
 						FindClientStatus(a_statuses, a_client.handle));
-					return severity == DMUI_STATUS_SEVERITY_WARNING ||
-						severity == DMUI_STATUS_SEVERITY_ERROR;
+					return severity == DMUI_SEVERITY_WARNING ||
+						severity == DMUI_SEVERITY_ERROR;
 				}));
 		}
 
@@ -120,7 +120,7 @@ namespace DearModdingUI
 		{
 			std::string registry;
 			std::string summary;
-			DMUI_StatusSeverity severity{ DMUI_STATUS_SEVERITY_INFO };
+			DMUI_Severity severity{ DMUI_SEVERITY_INFO };
 			std::vector<HomeFaqEntry> faq;
 			// Views into faq; the model rebuilds in place.
 			std::vector<FaqRowEntry> faqRows;
@@ -236,7 +236,7 @@ namespace DearModdingUI
 			std::string description;
 			std::string version;
 			std::string status;
-			DMUI_StatusSeverity severity{ DMUI_STATUS_SEVERITY_INFO };
+			DMUI_Severity severity{ DMUI_SEVERITY_INFO };
 		};
 
 		struct HealthClientGroup

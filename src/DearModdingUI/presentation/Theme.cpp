@@ -581,14 +581,6 @@ namespace DearModdingUI::Theme
 			kFullPalette[ImGuiCol_Text]);
 	}
 
-	DMUI_ThemeColors ColorSnapshot() noexcept
-	{
-		thread_local Support::Derived<uint64_t, DMUI_ThemeColors> cache;
-		return cache.Get(HostSettings::Revision(), []() noexcept {
-			return MakeColorSnapshot(colors::Accent());
-		});
-	}
-
 	const std::vector<std::string>& AvailableBodyFontFamilies() noexcept
 	{
 		return g_fontFamilyNames;

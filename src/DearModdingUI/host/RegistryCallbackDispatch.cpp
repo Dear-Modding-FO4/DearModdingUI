@@ -138,13 +138,6 @@ namespace DearModdingUI::RegistryCallbackDispatch
 #endif
 	}
 
-	DMUI_Result InvokeAction(
-		DMUI_ActionCallback a_callback,
-		void* a_userData) noexcept
-	{
-		return InvokePage(a_callback, a_userData);
-	}
-
 	bool InvokeFrame(
 		DMUI_FrameCallback a_callback,
 		void* a_userData) noexcept

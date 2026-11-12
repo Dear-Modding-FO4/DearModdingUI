@@ -2,6 +2,7 @@
 
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <Support/BoundedString.h>
+#include <Support/SizedStruct.h>
 
 #include <new>
 
@@ -14,15 +15,16 @@ namespace DearModdingUI::HostAPIInternal
 		if (!a_glyph)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		*a_glyph = 0;
-		if (!a_request)
+		const auto request = Support::ReadSized(a_request);
+		if (!request)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 
 		const auto explicitName =
-			Support::ReadBoundedString(a_request->explicitName, 128, true);
+			Support::ReadBoundedString(request->explicitName, 128, true);
 		const auto primaryMetadata =
-			Support::ReadBoundedString(a_request->primaryMetadata, 256, true);
+			Support::ReadBoundedString(request->primaryMetadata, 256, true);
 		const auto secondaryMetadata =
-			Support::ReadBoundedString(a_request->secondaryMetadata, 256, true);
+			Support::ReadBoundedString(request->secondaryMetadata, 256, true);
 		if (!explicitName || !primaryMetadata || !secondaryMetadata ||
 			!Support::ValidText(*explicitName, true) ||
 			!Support::ValidText(*primaryMetadata, true) ||

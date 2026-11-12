@@ -1,6 +1,6 @@
 #include <Platform/input/CursorLoader.h>
 #include <Platform/input/EngineFocus.h>
-#include <DearModdingUI/VisualDecisions.h>
+#include <DearModdingUI/presentation/VisualDecisions.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 
 #include <Windows.h>

@@ -1,6 +1,9 @@
 #include "FixtureRunner.h"
 #include "PreviewOptions.h"
 
+// The kit's example plugin, registered the way a mod registers itself.
+void InitializeDearModdingUI();
+
 namespace DearModdingUIPreview
 {
 	struct FixtureRunner::Impl
@@ -14,13 +17,22 @@ namespace DearModdingUIPreview
 		const PreviewOptions& a_options,
 		std::wstring& a_error) noexcept
 	{
-		if (a_options.page || a_options.presentationScenario ||
+		if (a_options.presentationScenario ||
 			a_options.hotkeyState || a_options.syntheticHealth)
 		{
 			a_error = L"The requested preview scenario requires local fixtures.";
 			return false;
 		}
-		return true;
+		try
+		{
+			InitializeDearModdingUI();
+			return true;
+		}
+		catch (...)
+		{
+			a_error = L"The example plugin could not register.";
+			return false;
+		}
 	}
 
 	bool FixtureRunner::ActivatePresentationScenario(std::wstring&) noexcept { return true; }

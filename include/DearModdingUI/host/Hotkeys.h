@@ -124,7 +124,7 @@ namespace DearModdingUI
 	{
 		std::string overrideChord;
 		std::string effectiveChord;
-		DMUI_HotkeyBindingState state{ DMUI_HOTKEY_BINDING_UNBOUND_NEVER_SET };
+		DMUI_ActionBindingState state{ DMUI_ACTION_BINDING_UNBOUND_NEVER_SET };
 	};
 
 	struct HotkeyActionSnapshot
@@ -136,6 +136,24 @@ namespace DearModdingUI
 		bool registered{ false };
 	};
 
+	// One registered action as its owner holds it, before translation.
+	struct ActionRecord
+	{
+		DMUI_ActionHandle handle{ DMUI_INVALID_ACTION_HANDLE };
+		DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
+		std::string clientId;
+		std::string id;
+		std::string displayName;
+		std::string icon;
+		std::string tooltip;
+		int32_t sortKey{};
+		DMUI_ActionFlags flags{};
+		bool enabled{ true };
+		bool callbackFailed{};
+	};
+
+	// Owns every action a client registers: toolbar buttons, search entries,
+	// and key bindings share one id space, one callback, and one event queue.
 	class HotkeyRegistry
 	{
 	public:
@@ -145,20 +163,25 @@ namespace DearModdingUI
 			HotkeySlot a_slot = HotkeySlot::kKeyboardMouse) noexcept;
 		[[nodiscard]] DMUI_Result Register(
 			DMUI_ClientHandle a_client,
-			const DMUI_HotkeyActionDescriptor* a_descriptor,
-			DMUI_HotkeyActionHandle* a_action,
+			const DMUI_ActionDescriptor& a_descriptor,
+			DMUI_ActionHandle& a_action,
 			std::string_view a_clientId = {}) noexcept;
 		[[nodiscard]] DMUI_Result Query(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action,
-			DMUI_HotkeyBindingInfo* a_binding) const noexcept;
+			DMUI_ActionHandle a_action,
+			DMUI_ActionBindingInfo& a_binding) const noexcept;
 		[[nodiscard]] DMUI_Result Unregister(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action) noexcept;
+			DMUI_ActionHandle a_action) noexcept;
 		[[nodiscard]] DMUI_Result SetEnabled(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action,
+			DMUI_ActionHandle a_action,
 			bool a_enabled) noexcept;
+		// A toolbar or search activation: queues one PRESSED with no release.
+		void Press(DMUI_ActionHandle a_action) noexcept;
+		// Quarantines everything a client registered.
+		void FailClient(DMUI_ClientHandle a_client) noexcept;
+		[[nodiscard]] std::vector<ActionRecord> Actions() const noexcept;
 		void SetContext(HotkeyContextState a_context) noexcept;
 		// Returns how many held keys were dropped.
 		size_t ReleaseActiveKeys() noexcept;
@@ -193,22 +216,26 @@ namespace DearModdingUI
 		struct Binding
 		{
 			HotkeyChord effective;
-			DMUI_HotkeyBindingState state{ DMUI_HOTKEY_BINDING_UNBOUND_NEVER_SET };
+			DMUI_ActionBindingState state{ DMUI_ACTION_BINDING_UNBOUND_NEVER_SET };
 		};
 
 		struct Action
 		{
-			DMUI_HotkeyActionHandle handle{ DMUI_INVALID_HOTKEY_ACTION_HANDLE };
+			DMUI_ActionHandle handle{ DMUI_INVALID_ACTION_HANDLE };
 			DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
 			std::string clientId;
 			std::string id;
 			std::string displayName;
+			std::string icon;
+			std::string tooltip;
+			int32_t sortKey{};
+			DMUI_ActionFlags flags{};
 			HotkeyChord suggestedDefault;
 			std::string suggestedDefaultChord;
 			std::array<Binding, 2> bindings;
-			DMUI_HotkeyCallback callback{ nullptr };
+			DMUI_ActionCallback callback{ nullptr };
 			void* userData{ nullptr };
-			DMUI_HotkeyContextPolicy contextPolicy{ DMUI_HOTKEY_CONTEXT_ALWAYS };
+			DMUI_ActionContextPolicy contextPolicy{ DMUI_ACTION_CONTEXT_ALWAYS };
 			bool enabled{ true };
 			bool callbackFailed{ false };
 			// Erase invalidates references, so we do not erase action slots.
@@ -217,13 +244,14 @@ namespace DearModdingUI
 
 		struct Event
 		{
-			DMUI_HotkeyActionHandle action{ DMUI_INVALID_HOTKEY_ACTION_HANDLE };
+			DMUI_ActionHandle action{ DMUI_INVALID_ACTION_HANDLE };
 			bool pressed{ false };
+			DMUI_ActionSource source{ DMUI_ACTION_SOURCE_KEY };
 		};
 
 		struct ActiveKey
 		{
-			DMUI_HotkeyActionHandle action{ DMUI_INVALID_HOTKEY_ACTION_HANDLE };
+			DMUI_ActionHandle action{ DMUI_INVALID_ACTION_HANDLE };
 			bool queued{ false };
 			bool captured{ false };
 			bool toggle{ false };
@@ -232,7 +260,7 @@ namespace DearModdingUI
 
 			[[nodiscard]] bool IsOwned() const noexcept
 			{
-				return action != DMUI_INVALID_HOTKEY_ACTION_HANDLE || captured || toggle || claimed;
+				return action != DMUI_INVALID_ACTION_HANDLE || captured || toggle || claimed;
 			}
 		};
 
@@ -243,9 +271,9 @@ namespace DearModdingUI
 			HotkeyChord a_chord, uint32_t a_keyCode, uint32_t a_modifiers) const noexcept;
 		[[nodiscard]] bool ActionActsLocked(
 			const Action& a_action, size_t a_slot, uint32_t a_keyCode, uint32_t a_modifiers) const noexcept;
-		[[nodiscard]] Action* FindActionLocked(DMUI_HotkeyActionHandle a_action) noexcept;
+		[[nodiscard]] Action* FindActionLocked(DMUI_ActionHandle a_action) noexcept;
 		[[nodiscard]] const Action* FindActionLocked(
-			DMUI_HotkeyActionHandle a_action) const noexcept;
+			DMUI_ActionHandle a_action) const noexcept;
 
 		mutable std::mutex m_mutex;
 		Support::Revision m_revision;
@@ -257,7 +285,7 @@ namespace DearModdingUI
 		size_t m_eventHead{ 0 };
 		size_t m_eventCount{ 0 };
 		size_t m_reservedReleaseCount{ 0 };
-		DMUI_HotkeyActionHandle m_nextAction{ 1 };
+		DMUI_ActionHandle m_nextAction{ 1 };
 		std::array<HotkeyChord, 2> m_reservedChords;
 		std::array<HotkeyChord, 2> m_heldToggleChords;
 		HotkeyContextState m_context;
@@ -276,20 +304,23 @@ namespace DearModdingUI
 			HotkeySlot a_slot = HotkeySlot::kKeyboardMouse) noexcept;
 		[[nodiscard]] DMUI_Result Register(
 			DMUI_ClientHandle a_client,
-			const DMUI_HotkeyActionDescriptor* a_descriptor,
-			DMUI_HotkeyActionHandle* a_action,
+			const DMUI_ActionDescriptor& a_descriptor,
+			DMUI_ActionHandle& a_action,
 			std::string_view a_clientId = {}) noexcept;
 		[[nodiscard]] DMUI_Result Query(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action,
-			DMUI_HotkeyBindingInfo* a_binding) noexcept;
+			DMUI_ActionHandle a_action,
+			DMUI_ActionBindingInfo& a_binding) noexcept;
 		[[nodiscard]] DMUI_Result Unregister(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action) noexcept;
+			DMUI_ActionHandle a_action) noexcept;
 		[[nodiscard]] DMUI_Result SetEnabled(
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action,
+			DMUI_ActionHandle a_action,
 			bool a_enabled) noexcept;
+		void Press(DMUI_ActionHandle a_action) noexcept;
+		void FailClient(DMUI_ClientHandle a_client) noexcept;
+		[[nodiscard]] std::vector<ActionRecord> Actions() noexcept;
 		void SetContext(HotkeyContextState a_context) noexcept;
 		// Returns how many held keys were dropped.
 		size_t ReleaseActiveKeys() noexcept;

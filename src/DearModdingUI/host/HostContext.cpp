@@ -13,8 +13,6 @@
 
 namespace DearModdingUI::HostInternal
 {
-	thread_local std::vector<ClientFontPush> g_clientFontPushes;
-
 	Service& GetService() noexcept
 	{
 		static Service service;

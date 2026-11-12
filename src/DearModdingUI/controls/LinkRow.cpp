@@ -1,8 +1,9 @@
 #include <DearModdingUI/controls/LinkRow.h>
 
 #include <DearModdingUI/controls/Controls.h>
-#include <DearModdingUI/VisualDecisions.h>
+#include <DearModdingUI/presentation/VisualDecisions.h>
 #include <DearModdingUI/localization/Localization.h>
+#include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -70,21 +71,19 @@ namespace DearModdingUI
 					ImGui::SetClipboardText(link.external.target.c_str());
 				else
 				{
-					DMUI_ExternalOpenDescriptor descriptor{
-						link.external.targetKind,
-						link.external.target.empty() ?
-							nullptr :
-							link.external.target.c_str(),
-						link.external.application.empty() ?
-							nullptr :
-							link.external.application.c_str(),
-						nullptr,
-						static_cast<uint32_t>(link.external.arguments.size()),
-						0,
-						link.external.workingDirectory.empty() ?
-							nullptr :
-							link.external.workingDirectory.c_str()
-					};
+					auto descriptor = Support::MakeSized<DMUI_ExternalOpenDescriptor>();
+					descriptor.targetKind = link.external.targetKind;
+					descriptor.argumentCount =
+						static_cast<uint32_t>(link.external.arguments.size());
+					descriptor.target = link.external.target.empty() ?
+						nullptr :
+						link.external.target.c_str();
+					descriptor.application = link.external.application.empty() ?
+						nullptr :
+						link.external.application.c_str();
+					descriptor.workingDirectory = link.external.workingDirectory.empty() ?
+						nullptr :
+						link.external.workingDirectory.c_str();
 					std::vector<const char*> arguments;
 					arguments.reserve(link.external.arguments.size());
 					for (const auto& argument : link.external.arguments)
@@ -127,11 +126,11 @@ namespace DearModdingUI
 								"$DMUI_Controls_OpenWithSelectedApplication",
 								"Open with selected application"));
 				}
-				const auto detail = link.note.empty() ?
+				const auto detail = link.tooltip.empty() ?
 					std::string_view{ link.external.target } :
-					link.note;
+					link.tooltip;
 				if (!detail.empty())
-				ImGui::TextUnformatted(
+					ImGui::TextUnformatted(
 					detail.data(),
 					detail.data() + detail.size());
 				ImGui::EndTooltip();

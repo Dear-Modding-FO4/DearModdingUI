@@ -408,8 +408,7 @@ namespace DearModdingUI
 	{
 		if (!a_descriptor)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		if (a_descriptor->reserved != 0 ||
-			a_descriptor->argumentCount > kExternalArgumentCapacity ||
+		if (a_descriptor->argumentCount > kExternalArgumentCapacity ||
 			(a_descriptor->argumentCount != 0 && !a_descriptor->arguments))
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
 		if (a_descriptor->targetKind > DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT)

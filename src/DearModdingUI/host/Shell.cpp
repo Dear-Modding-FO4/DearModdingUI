@@ -5,7 +5,7 @@
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/settings/HostSettings.h>
-#include <DearModdingUI/IconGlyphs.h>
+#include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/host/Hotkeys.h>
 #include <DearModdingUI/navigation/NavigationController.h>
@@ -16,7 +16,7 @@
 #include <DearModdingUI/host/Status.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/Theme.h>
-#include <DearModdingUI/VisualDecisions.h>
+#include <DearModdingUI/presentation/VisualDecisions.h>
 #include <DearModdingUI/navigation/CommandPalette.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/pages/HostPageViews.h>
@@ -102,7 +102,7 @@ namespace DearModdingUI
 			if (!result.accepted)
 			{
 				(void)SetHostStatus(
-					DMUI_STATUS_SEVERITY_WARNING,
+					DMUI_SEVERITY_WARNING,
 					Localization::Text(
 						"$DMUI_Shell_NavigationRejected",
 						"Navigation request was rejected."));
@@ -238,7 +238,7 @@ namespace DearModdingUI
 					"{} could not be displayed",
 					a_page.displayName);
 				ImGui::TextColored(
-					Theme::StatusTextColor(DMUI_STATUS_SEVERITY_ERROR),
+					Theme::StatusTextColor(DMUI_SEVERITY_ERROR),
 					"%s",
 					title.c_str());
 			}
@@ -271,11 +271,12 @@ namespace DearModdingUI
 			std::vector<DMUI_ActionHandle> actions;
 			for (const auto& action : OrderedActions())
 			{
-				if (action.client != a_page.client)
+				if (action.client != a_page.client ||
+					(action.flags & DMUI_ACTION_TOOLBAR) == 0)
 					continue;
 				char32_t glyph{};
 				const auto hasGlyph = ActionHasGlyph(action, glyph);
-				const auto failed = ActionFailed(action.handle);
+				const auto failed = action.callbackFailed;
 				buttons.push_back({
 					action.id.c_str(),
 					ActionButtonWidth(
@@ -293,7 +294,7 @@ namespace DearModdingUI
 						(action.tooltip.empty() ?
 							action.displayLabel.c_str() :
 							action.tooltip.c_str()),
-					!failed
+					!failed && action.enabled
 				});
 				actions.push_back(action.handle);
 			}
@@ -307,7 +308,7 @@ namespace DearModdingUI
 					a_page.summary.c_str()
 			});
 			if (pressed)
-				(void)InvokeAction(actions[*pressed]);
+				PressAction(actions[*pressed]);
 		}
 
 		void DrawContent(
@@ -398,7 +399,7 @@ namespace DearModdingUI
 					presentation.visible.size());
 			ImGui::PopStyleColor();
 			const auto hasDetails =
-				a_status.severity == DMUI_STATUS_SEVERITY_ERROR;
+				a_status.severity == DMUI_SEVERITY_ERROR;
 			if (presentation.truncated &&
 				ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
 				ImGui::SetTooltip("%s", presentation.full.c_str());
@@ -827,7 +828,7 @@ namespace DearModdingUI
 						NavigationRequest::Page(activation->page),
 						state);
 				else
-					(void)InvokeAction(activation->action);
+					PressAction(activation->action);
 			}
 
 			ImGui::Spacing();

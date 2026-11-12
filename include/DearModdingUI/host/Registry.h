@@ -49,7 +49,7 @@ namespace DearModdingUI
 		DMUI_PageKind kind{ 0 };
 		DMUI_PageDrawCallback draw{ nullptr };
 		void* userData{ nullptr };
-		uint32_t frameDemand{ 0 };
+		bool frameDemand{ false };
 		bool callbackFailed{ false };
 		std::string iconName;
 	};
@@ -82,6 +82,7 @@ namespace DearModdingUI
 		std::string iconName;
 	};
 
+	// One action as the shell shows it: translated, with its icon resolved.
 	struct RegisteredAction
 	{
 		DMUI_ActionHandle handle{ DMUI_INVALID_ACTION_HANDLE };
@@ -93,8 +94,8 @@ namespace DearModdingUI
 		std::string iconName;
 		std::string tooltip;
 		int32_t sortKey{ 0 };
-		DMUI_ActionCallback callback{ nullptr };
-		void* userData{ nullptr };
+		DMUI_ActionFlags flags{ 0 };
+		bool enabled{ true };
 		bool callbackFailed{ false };
 		IconSelection iconSelection;
 	};
@@ -134,10 +135,6 @@ namespace DearModdingUI
 		[[nodiscard]] DMUI_Result RegisterCategory(
 			DMUI_ClientHandle a_client,
 			const DMUI_CategoryDescriptor* a_descriptor) noexcept;
-		[[nodiscard]] DMUI_Result RegisterAction(
-			DMUI_ClientHandle a_client,
-			const DMUI_ActionDescriptor* a_descriptor,
-			DMUI_ActionHandle* a_action) noexcept;
 		[[nodiscard]] DMUI_Result RegisterFrameObserver(
 			DMUI_ClientHandle a_client,
 			const DMUI_FrameObserverDescriptor* a_descriptor,
@@ -160,17 +157,14 @@ namespace DearModdingUI
 		[[nodiscard]] const std::vector<RegisteredCategory>&
 			RegisteredCategories() const noexcept;
 		[[nodiscard]] const std::vector<RegisteredPage>& OrderedPages() const noexcept;
-		[[nodiscard]] const std::vector<RegisteredAction>& OrderedActions() const noexcept;
 		[[nodiscard]] const std::vector<RegisteredFrameObserver>&
 			OrderedFrameObservers() const noexcept;
 		[[nodiscard]] bool HasActiveFrameObservers() const noexcept;
 		[[nodiscard]] const NavigationModel& Navigation() const noexcept;
-		[[nodiscard]] DMUI_Result RequestFrame(
+		[[nodiscard]] DMUI_Result SetFrameDemand(
 			DMUI_ClientHandle a_client,
-			DMUI_PageHandle a_page) noexcept;
-		[[nodiscard]] DMUI_Result ReleaseFrame(
-			DMUI_ClientHandle a_client,
-			DMUI_PageHandle a_page) noexcept;
+			DMUI_PageHandle a_page,
+			bool a_demanded) noexcept;
 		[[nodiscard]] bool IsFrameDemanded(DMUI_PageHandle a_page) const noexcept;
 		[[nodiscard]] DMUI_Result ValidatePage(
 			DMUI_ClientHandle a_client,
@@ -193,16 +187,13 @@ namespace DearModdingUI
 		// Sorted handles of pages whose callbacks have not failed.
 		[[nodiscard]] std::vector<DMUI_PageHandle> UsablePages() const noexcept;
 		void MarkPageFailed(DMUI_PageHandle a_page) noexcept;
-		[[nodiscard]] DMUI_Result InvokeAction(DMUI_ActionHandle a_action) noexcept;
-		[[nodiscard]] bool ActionFailed(DMUI_ActionHandle a_action) const noexcept;
-		void MarkActionFailed(DMUI_ActionHandle a_action) noexcept;
 		[[nodiscard]] DMUI_Result InvokeFrameObserver(
 			DMUI_FrameObserverHandle a_observer) noexcept;
 		void MarkFrameObserverFailed(DMUI_FrameObserverHandle a_observer) noexcept;
 		void NotifyPageActivity(
 			DMUI_PageHandle a_previousPage,
 			DMUI_PageHandle a_activePage) noexcept;
-		void NotifyReady(const DMUI_HostReadyInfo& a_info) noexcept;
+		void NotifyReady() noexcept;
 		void NotifyUnavailable(DMUI_UnavailableReason a_reason) noexcept;
 
 	private:
@@ -220,8 +211,6 @@ namespace DearModdingUI
 		[[nodiscard]] const RegisteredCategory* FindCategory(
 			DMUI_ClientHandle a_client,
 			std::string_view a_id) const noexcept;
-		[[nodiscard]] RegisteredAction* FindAction(DMUI_ActionHandle a_action) noexcept;
-		[[nodiscard]] const RegisteredAction* FindAction(DMUI_ActionHandle a_action) const noexcept;
 		[[nodiscard]] RegisteredFrameObserver* FindFrameObserver(
 			DMUI_FrameObserverHandle a_observer) noexcept;
 		[[nodiscard]] RegisteredPageActivityObserver* FindPageActivityObserver(
@@ -241,13 +230,11 @@ namespace DearModdingUI
 		std::vector<RegisteredClient> m_clients;
 		std::vector<RegisteredCategory> m_categories;
 		std::vector<RegisteredPage> m_pages;
-		std::vector<RegisteredAction> m_actions;
 		std::vector<RegisteredFrameObserver> m_frameObservers;
 		std::vector<RegisteredPageActivityObserver> m_pageActivityObservers;
 		NavigationModel m_navigation;
 		DMUI_ClientHandle m_nextClient{ 1 };
 		DMUI_PageHandle m_nextPage{ 1 };
-		DMUI_ActionHandle m_nextAction{ 1 };
 		DMUI_FrameObserverHandle m_nextFrameObserver{ 1 };
 		DMUI_PageActivityObserverHandle m_nextPageActivityObserver{ 1 };
 		std::atomic<size_t> m_activeFrameObserverCount{ 0 };

@@ -37,7 +37,7 @@ namespace DearModdingUI::PresentationServices
 			DMUI_ClientHandle owner{ DMUI_INVALID_CLIENT_HANDLE };
 			DMUI_PageHandle page{ DMUI_INVALID_PAGE_HANDLE };
 			DMUI_ManagedOverlayOptions options{};
-			DMUI_ManagedOverlayPlacement placement{};
+			DMUI_OverlayInfo placement{};
 			DMUI_Vec2 pendingSize{};
 			bool configured{};
 			bool positionPending{};
@@ -354,7 +354,7 @@ namespace DearModdingUI::PresentationServices
 	DMUI_Result QueryOverlay(
 		DMUI_ClientHandle a_client,
 		DMUI_PageHandle a_page,
-		DMUI_ManagedOverlayPlacement* a_placement) noexcept
+		DMUI_OverlayInfo* a_placement) noexcept
 	{
 		if (!a_placement || a_client == DMUI_INVALID_CLIENT_HANDLE ||
 			a_page == DMUI_INVALID_PAGE_HANDLE)
@@ -375,7 +375,7 @@ namespace DearModdingUI::PresentationServices
 		ManagedOverlayInput a_input) noexcept
 	{
 		DMUI_ManagedOverlayOptions options{};
-		DMUI_ManagedOverlayPlacement previous{};
+		DMUI_OverlayInfo previous{};
 		bool positionPending{};
 		bool sizePending{};
 		bool wasFocused{};

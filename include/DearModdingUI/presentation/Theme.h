@@ -1,7 +1,7 @@
 #pragma once
 
-#include <DearModdingUI/ThemeDefaults.h>
-#include <DearModdingUI/PresentationCore.h>
+#include <DearModdingUI/API.h>
+#include <DearModdingUI/presentation/ThemeDefaults.h>
 #include <DearModdingUI/presentation/ThemeLayout.h>
 
 #include <array>
@@ -33,6 +33,27 @@ namespace DearModdingUI::Theme
 		[[nodiscard]] ImVec4 AccentMuted() noexcept;
 	}
 
+	[[nodiscard]] constexpr ImVec4 UnpackRGBA(uint32_t a_rgba) noexcept
+	{
+		constexpr float scale{ 1.0f / 255.0f };
+		return {
+			static_cast<float>((a_rgba >> 24u) & 0xFFu) * scale,
+			static_cast<float>((a_rgba >> 16u) & 0xFFu) * scale,
+			static_cast<float>((a_rgba >> 8u) & 0xFFu) * scale,
+			static_cast<float>(a_rgba & 0xFFu) * scale
+		};
+	}
+
+	[[nodiscard]] constexpr uint32_t PackRGBA(const ImVec4& a_color) noexcept
+	{
+		const auto channel = [](float a_value) constexpr noexcept {
+			const auto clamped = a_value < 0.0f ? 0.0f : a_value > 1.0f ? 1.0f : a_value;
+			return static_cast<uint32_t>(clamped * 255.0f + 0.5f);
+		};
+		return channel(a_color.x) << 24u | channel(a_color.y) << 16u |
+			channel(a_color.z) << 8u | channel(a_color.w);
+	}
+
 	[[nodiscard]] inline std::array<ImVec4, ImGuiCol_COUNT> MakeHostPalette(
 		const ImVec4& a_accent,
 		float a_windowOpacity,
@@ -53,10 +74,11 @@ namespace DearModdingUI::Theme
 	[[nodiscard]] float Scale() noexcept;
 	[[nodiscard]] float SearchScale() noexcept;
 	[[nodiscard]] ImVec4 IconTint() noexcept;
-	[[nodiscard]] DMUI_ThemeColors MakeColorSnapshot(const ImVec4& a_accent) noexcept;
-	[[nodiscard]] DMUI_ThemeColors ColorSnapshot() noexcept;
-	[[nodiscard]] ImVec4 TextColor(dmui::TextTone a_tone) noexcept;
-	[[nodiscard]] ImVec4 StatusTextColor(DMUI_StatusSeverity a_severity) noexcept;
+	// INHERIT and a tone this host does not know are the text color.
+	[[nodiscard]] ImVec4 ToneColor(DMUI_Tone a_tone) noexcept;
+	[[nodiscard]] ImVec4 PanelColor() noexcept;
+	[[nodiscard]] DMUI_ThemeTokens Tokens() noexcept;
+	[[nodiscard]] ImVec4 StatusTextColor(DMUI_Severity a_severity) noexcept;
 	[[nodiscard]] const std::vector<std::string>& AvailableBodyFontFamilies() noexcept;
 	[[nodiscard]] std::string_view ResolveBodyFontFamily(
 		std::string_view a_requested) noexcept;

@@ -213,8 +213,7 @@ namespace DearModdingUI
 	NavigationModel BuildNavigationModel(
 		const std::vector<RegisteredClient>& a_clients,
 		const std::vector<RegisteredCategory>& a_categories,
-		const std::vector<RegisteredPage>& a_pages,
-		const std::vector<RegisteredAction>& a_actions)
+		const std::vector<RegisteredPage>& a_pages)
 	{
 		std::vector<const RegisteredClient*> orderedClients;
 		orderedClients.reserve(a_clients.size());
@@ -405,7 +404,7 @@ namespace DearModdingUI
 					return a_left.origin == DMUI_CLIENT_ORIGIN_NATIVE;
 				return a_left.bridgeSourceLabel < a_right.bridgeSourceLabel;
 			});
-		model.BuildSearchIndex(a_actions);
+		model.BuildSearchIndex({});
 		return model;
 	}
 

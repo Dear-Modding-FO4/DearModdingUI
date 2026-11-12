@@ -249,8 +249,7 @@ namespace DearModdingUI
 	[[nodiscard]] NavigationModel BuildNavigationModel(
 		const std::vector<RegisteredClient>& a_clients,
 		const std::vector<RegisteredCategory>& a_categories,
-		const std::vector<RegisteredPage>& a_pages,
-		const std::vector<RegisteredAction>& a_actions);
+		const std::vector<RegisteredPage>& a_pages);
 	[[nodiscard]] std::string NavigationClientSectionLabel(
 		DMUI_ClientOrigin a_origin,
 		std::string_view a_bridgeSourceLabel);

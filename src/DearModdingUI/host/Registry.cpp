@@ -1,6 +1,9 @@
 #include <DearModdingUI/host/Registry.h>
 #include "RegistryCallbackDispatch.h"
 
+#include <DearModdingUI/host/Hotkeys.h>
+#include <Support/SizedStruct.h>
+
 #include <algorithm>
 #include <limits>
 #include <new>
@@ -30,15 +33,6 @@ namespace DearModdingUI
 			Localization::Translate(page.summary, page.clientId);
 			page.clientDisplayName = FindClient(page.client)->displayName;
 			page.imguiLabel = PageImGuiLabel(page);
-		}
-		for (auto& action : m_actions)
-		{
-			action.iconSelection = ResolveIconSelection(
-				action.iconName,
-				IconMetadata(action.clientId, action.displayLabel));
-			Localization::Translate(action.displayLabel, action.clientId);
-			Localization::Translate(action.tooltip, action.clientId);
-			action.clientDisplayName = FindClient(action.client)->displayName;
 		}
 	}
 
@@ -89,15 +83,10 @@ namespace DearModdingUI
 						   a_right.displayName,
 						   a_right.id);
 			});
-			std::ranges::sort(m_actions, [](const auto& a_left, const auto& a_right) {
-				return std::tie(a_left.client, a_left.sortKey, a_left.id) <
-					std::tie(a_right.client, a_right.sortKey, a_right.id);
-			});
 			m_navigation = BuildNavigationModel(
 				m_clients,
 				m_categories,
-				m_pages,
-				m_actions);
+				m_pages);
 			m_open = false;
 			PublishLocked();
 			return true;
@@ -146,7 +135,7 @@ namespace DearModdingUI
 		m_demandedOverlayCount.store(
 			static_cast<size_t>(std::ranges::count_if(m_pages, [](const auto& a_page) {
 				return a_page.kind == DMUI_PAGE_KIND_OVERLAY &&
-					a_page.frameDemand != 0 &&
+					a_page.frameDemand &&
 					!a_page.callbackFailed;
 			})),
 			std::memory_order_release);
@@ -177,11 +166,6 @@ namespace DearModdingUI
 		return m_pages;
 	}
 
-	const std::vector<RegisteredAction>& Registry::OrderedActions() const noexcept
-	{
-		return m_actions;
-	}
-
 	const std::vector<RegisteredFrameObserver>&
 		Registry::OrderedFrameObservers() const noexcept
 	{
@@ -198,9 +182,10 @@ namespace DearModdingUI
 		return m_navigation;
 	}
 
-	DMUI_Result Registry::RequestFrame(
+	DMUI_Result Registry::SetFrameDemand(
 		DMUI_ClientHandle a_client,
-		DMUI_PageHandle a_page) noexcept
+		DMUI_PageHandle a_page,
+		bool a_demanded) noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		if (!OwnsPage(a_client, a_page))
@@ -208,27 +193,11 @@ namespace DearModdingUI
 		auto* page = FindPage(a_page);
 		if (page->kind != DMUI_PAGE_KIND_OVERLAY)
 			return DMUI_RESULT_INVALID_PAGE_KIND;
-		if (page->frameDemand == (std::numeric_limits<uint32_t>::max)())
-			return DMUI_RESULT_RESOURCE_EXHAUSTED;
-		++page->frameDemand;
-		PublishLocked();
-		return DMUI_RESULT_OK;
-	}
-
-	DMUI_Result Registry::ReleaseFrame(
-		DMUI_ClientHandle a_client,
-		DMUI_PageHandle a_page) noexcept
-	{
-		const std::scoped_lock lock{ m_mutex };
-		if (!OwnsPage(a_client, a_page))
-			return FindClient(a_client) ? DMUI_RESULT_PAGE_NOT_FOUND : DMUI_RESULT_CLIENT_NOT_FOUND;
-		auto* page = FindPage(a_page);
-		if (page->kind != DMUI_PAGE_KIND_OVERLAY)
-			return DMUI_RESULT_INVALID_PAGE_KIND;
-		if (!page->frameDemand)
-			return DMUI_RESULT_NO_FRAME_DEMAND;
-		--page->frameDemand;
-		PublishLocked();
+		if (page->frameDemand != a_demanded)
+		{
+			page->frameDemand = a_demanded;
+			PublishLocked();
+		}
 		return DMUI_RESULT_OK;
 	}
 
@@ -238,7 +207,7 @@ namespace DearModdingUI
 		const auto* page = FindPage(a_page);
 		return page &&
 			page->kind == DMUI_PAGE_KIND_OVERLAY &&
-			page->frameDemand != 0 &&
+			page->frameDemand &&
 			!page->callbackFailed;
 	}
 
@@ -393,51 +362,6 @@ namespace DearModdingUI
 		}
 	}
 
-	DMUI_Result Registry::InvokeAction(DMUI_ActionHandle a_action) noexcept
-	{
-		DMUI_ActionCallback callback{ nullptr };
-		void* userData{ nullptr };
-		{
-			const std::scoped_lock lock{ m_mutex };
-			auto* action = FindAction(a_action);
-			if (!action)
-				return DMUI_RESULT_ACTION_NOT_FOUND;
-			if (action->callbackFailed)
-				return DMUI_RESULT_CALLBACK_FAILED;
-			callback = action->callback;
-			userData = action->userData;
-		}
-
-		const auto result = RegistryCallbackDispatch::InvokeAction(callback, userData);
-		if (result == DMUI_RESULT_OK)
-			return DMUI_RESULT_OK;
-
-		const std::scoped_lock lock{ m_mutex };
-		if (auto* action = FindAction(a_action))
-		{
-			action->callbackFailed = true;
-			PublishLocked();
-		}
-		return result;
-	}
-
-	bool Registry::ActionFailed(DMUI_ActionHandle a_action) const noexcept
-	{
-		const std::scoped_lock lock{ m_mutex };
-		const auto* action = FindAction(a_action);
-		return !action || action->callbackFailed;
-	}
-
-	void Registry::MarkActionFailed(DMUI_ActionHandle a_action) noexcept
-	{
-		const std::scoped_lock lock{ m_mutex };
-		if (auto* action = FindAction(a_action))
-		{
-			action->callbackFailed = true;
-			PublishLocked();
-		}
-	}
-
 	DMUI_Result Registry::InvokeFrameObserver(
 		DMUI_FrameObserverHandle a_observer) noexcept
 	{
@@ -494,11 +418,10 @@ namespace DearModdingUI
 			DMUI_PageActivityKind a_kind,
 			DMUI_PageHandle a_previous,
 			DMUI_PageHandle a_active) {
-			const DMUI_PageActivityInfo info{
-				a_kind,
-				a_previous,
-				a_active
-			};
+			auto info = Support::MakeSized<DMUI_PageActivityInfo>();
+			info.kind = a_kind;
+			info.previousPage = a_previous;
+			info.activePage = a_active;
 			for (size_t index = 0;; ++index)
 			{
 				DMUI_PageActivityObserverHandle handle{
@@ -555,8 +478,10 @@ namespace DearModdingUI
 		}
 	}
 
-	void Registry::NotifyReady(const DMUI_HostReadyInfo& a_info) noexcept
+	void Registry::NotifyReady() noexcept
 	{
+		auto info = Support::MakeSized<DMUI_HostReadyInfo>();
+		info.abiMajor = DMUI_ABI_MAJOR;
 		{
 			const std::scoped_lock lock{ m_mutex };
 			if (m_notification != Notification::kNone)
@@ -583,7 +508,7 @@ namespace DearModdingUI
 			}
 
 			if (!RegistryCallbackDispatch::InvokeReady(
-					callback, &a_info, userData))
+					callback, &info, userData))
 			{
 				const std::scoped_lock lock{ m_mutex };
 				if (auto* client = FindClient(handle))
@@ -593,11 +518,7 @@ namespace DearModdingUI
 					if (page.client == handle)
 						page.callbackFailed = true;
 				}
-				for (auto& action : m_actions)
-				{
-					if (action.client == handle)
-						action.callbackFailed = true;
-				}
+				Hotkeys::FailClient(handle);
 				for (auto& observer : m_frameObservers)
 				{
 					if (observer.client == handle && !observer.callbackFailed)
@@ -699,22 +620,6 @@ namespace DearModdingUI
 					a_existing.id == a_id;
 			});
 		return found != m_categories.end() ? &*found : nullptr;
-	}
-
-	RegisteredAction* Registry::FindAction(DMUI_ActionHandle a_action) noexcept
-	{
-		const auto found = std::ranges::find_if(m_actions, [&](const auto& a_existing) {
-			return a_existing.handle == a_action;
-		});
-		return found != m_actions.end() ? &*found : nullptr;
-	}
-
-	const RegisteredAction* Registry::FindAction(DMUI_ActionHandle a_action) const noexcept
-	{
-		const auto found = std::ranges::find_if(m_actions, [&](const auto& a_existing) {
-			return a_existing.handle == a_action;
-		});
-		return found != m_actions.end() ? &*found : nullptr;
 	}
 
 	RegisteredFrameObserver* Registry::FindFrameObserver(

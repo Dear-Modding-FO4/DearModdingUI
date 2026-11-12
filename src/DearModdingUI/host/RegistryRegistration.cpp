@@ -65,7 +65,7 @@ namespace DearModdingUI
 					false,
 					client.displayName) ||
 				!Support::CopyBoundedString(
-					a_descriptor->iconName,
+					a_descriptor->icon,
 					kIconNameCapacity,
 					true,
 					client.iconName) ||
@@ -127,7 +127,7 @@ namespace DearModdingUI
 			page.draw = a_descriptor->draw;
 			page.userData = a_descriptor->userData;
 			const auto* iconName =
-				a_descriptor->iconName;
+				a_descriptor->icon;
 			if (!Support::CopyBoundedString(
 					a_descriptor->id, kIdCapacity, false, page.id) ||
 				!Support::CopyBoundedString(
@@ -191,8 +191,6 @@ namespace DearModdingUI
 	{
 		if (!a_descriptor || a_client == DMUI_INVALID_CLIENT_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		if (a_descriptor->reserved != 0)
-			return DMUI_RESULT_INVALID_DESCRIPTOR;
 
 		try
 		{
@@ -200,7 +198,7 @@ namespace DearModdingUI
 			category.client = a_client;
 			category.sortKey = a_descriptor->sortKey;
 			const auto* iconName =
-				a_descriptor->iconName;
+				a_descriptor->icon;
 			if (!Support::CopyBoundedString(
 					a_descriptor->id,
 					kCategoryIdCapacity,
@@ -233,75 +231,6 @@ namespace DearModdingUI
 			category.clientId = client->id;
 			m_categories.push_back(std::move(category));
 			PublishLocked();
-			return DMUI_RESULT_OK;
-		}
-		catch (...)
-		{
-			return DMUI_RESULT_RESOURCE_EXHAUSTED;
-		}
-	}
-
-	DMUI_Result Registry::RegisterAction(
-		DMUI_ClientHandle a_client,
-		const DMUI_ActionDescriptor* a_descriptor,
-		DMUI_ActionHandle* a_action) noexcept
-	{
-		if (!a_descriptor || !a_action || a_client == DMUI_INVALID_CLIENT_HANDLE)
-			return DMUI_RESULT_INVALID_ARGUMENT;
-		*a_action = DMUI_INVALID_ACTION_HANDLE;
-		if (!a_descriptor->callback)
-			return DMUI_RESULT_INVALID_DESCRIPTOR;
-
-		try
-		{
-			RegisteredAction action{};
-			action.client = a_client;
-			action.sortKey = a_descriptor->sortKey;
-			action.callback = a_descriptor->callback;
-			action.userData = a_descriptor->userData;
-			if (!Support::CopyBoundedString(
-					a_descriptor->id, kIdCapacity, false, action.id) ||
-				!Support::CopyBoundedString(
-					a_descriptor->displayLabel,
-					kDisplayNameCapacity,
-					false,
-					action.displayLabel) ||
-				!Support::CopyBoundedString(
-					a_descriptor->iconName,
-					kIconNameCapacity,
-					true,
-					action.iconName) ||
-				!Support::CopyBoundedString(
-					a_descriptor->tooltip,
-					kSummaryCapacity,
-					true,
-					action.tooltip) ||
-				!ValidId(action.id) ||
-				!Support::ValidText(action.displayLabel, false) ||
-				!Support::ValidText(action.iconName, true) ||
-				!Support::ValidText(action.tooltip, true))
-				return DMUI_RESULT_INVALID_DESCRIPTOR;
-
-			const std::scoped_lock lock{ m_mutex };
-			if (!m_open)
-				return DMUI_RESULT_REGISTRATION_CLOSED;
-			const auto* client = FindClient(a_client);
-			if (!client)
-				return DMUI_RESULT_CLIENT_NOT_FOUND;
-			if (std::ranges::any_of(m_actions, [&](const auto& a_existing) {
-					return a_existing.client == a_client &&
-						a_existing.id == action.id;
-				}))
-				return DMUI_RESULT_DUPLICATE_ACTION_ID;
-			if (m_nextAction == DMUI_INVALID_ACTION_HANDLE)
-				return DMUI_RESULT_RESOURCE_EXHAUSTED;
-
-			action.handle = m_nextAction++;
-			action.clientId = client->id;
-			action.clientDisplayName = client->displayName;
-			m_actions.push_back(std::move(action));
-			PublishLocked();
-			*a_action = m_actions.back().handle;
 			return DMUI_RESULT_OK;
 		}
 		catch (...)

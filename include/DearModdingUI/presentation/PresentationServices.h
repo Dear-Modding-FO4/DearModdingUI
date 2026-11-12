@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string_view>
 
 struct ID3D11Device;
@@ -71,7 +72,7 @@ namespace DearModdingUI::PresentationServices
 	[[nodiscard]] DMUI_Result QueryOverlay(
 		DMUI_ClientHandle a_client,
 		DMUI_PageHandle a_page,
-		DMUI_ManagedOverlayPlacement* a_placement) noexcept;
+		DMUI_OverlayInfo* a_placement) noexcept;
 	enum class ManagedOverlayBeginResult
 	{
 		kNotConfigured,
@@ -100,16 +101,22 @@ namespace DearModdingUI::PresentationServices
 		const DMUI_NotificationDescriptor* a_descriptor) noexcept;
 	// A toast from the host itself, outside the client duration bounds.
 	void PostHostNotification(
-		DMUI_StatusSeverity a_severity,
+		DMUI_Severity a_severity,
 		std::string_view a_title,
 		std::string_view a_message,
 		std::chrono::milliseconds a_duration) noexcept;
 	void DrawNotifications(bool a_cursorActive) noexcept;
 
+	inline constexpr size_t kPlotReferenceLimit{ 64 };
+
+	// a_plot is the host's copy; its samples are borrowed from the client, and
+	// the overlay text is the one to draw, or null for none.
 	[[nodiscard]] DMUI_Result DrawAnnotatedPlot(
 		DMUI_ClientHandle a_client,
 		const char* a_id,
-		const DMUI_AnnotatedPlotDescriptor* a_descriptor) noexcept;
+		const DMUI_PlotDescriptor& a_plot,
+		std::span<const DMUI_PlotReferenceLine> a_referenceLines,
+		const char* a_overlayText) noexcept;
 
 	[[nodiscard]] DMUI_Result RequestDialog(
 		DMUI_ClientHandle a_client,

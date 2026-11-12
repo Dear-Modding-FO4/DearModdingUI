@@ -3,9 +3,9 @@
 #include <DearModdingUI/API.h>
 #include <DearModdingUI/controls/ChromeGeometry.h>
 #include <DearModdingUI/host/Hotkeys.h>
-#include <DearModdingUI/SettingsActions.h>
+#include <DearModdingUI/controls/SettingsActions.h>
 #include <DearModdingUI/presentation/Theme.h>
-#include <DearModdingUI/VisualDecisions.h>
+#include <DearModdingUI/presentation/VisualDecisions.h>
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -180,7 +180,8 @@ namespace DearModdingUI
 		const char* a_id,
 		const char* a_hint,
 		DMUI_TextBuffer& a_buffer,
-		bool& a_changed) noexcept;
+		bool& a_changed,
+		size_t a_maximumBytes = 0) noexcept;
 	[[nodiscard]] DMUI_Result DrawSearchInput(
 		const char* a_id,
 		const char* a_hint,

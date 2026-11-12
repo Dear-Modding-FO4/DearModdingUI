@@ -25,7 +25,9 @@ namespace DearModdingUI
 		{
 			const auto& entry = a_entries[index];
 			auto expanded = expansion.try_emplace(
-				BuildFaqExpansionKey(a_id, index),
+				BuildFaqExpansionKey(
+					a_id,
+					entry.id.empty() ? std::to_string(index) : std::string{ entry.id }),
 				false).first;
 			ImGui::PushID(static_cast<int>(index));
 			{

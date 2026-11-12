@@ -50,8 +50,8 @@ namespace DearModdingUI
 		struct LayoutInput
 		{
 			std::string_view message;
-			DMUI_FieldFeedbackSeverity severity{
-				DMUI_FIELD_FEEDBACK_SEVERITY_INFO
+			DMUI_Severity severity{
+				DMUI_SEVERITY_INFO
 			};
 			bool hasLabelRegion{ true };
 			float labelWidth{};
@@ -63,8 +63,8 @@ namespace DearModdingUI
 		{
 			Region region{ Region::kNone };
 			std::string_view message;
-			DMUI_FieldFeedbackSeverity severity{
-				DMUI_FIELD_FEEDBACK_SEVERITY_INFO
+			DMUI_Severity severity{
+				DMUI_SEVERITY_INFO
 			};
 			float width{};
 			float leadingExtent{};
@@ -166,17 +166,17 @@ namespace DearModdingUI
 		};
 
 		[[nodiscard]] bool IsValidSeverity(
-			DMUI_FieldFeedbackSeverity a_severity) noexcept;
+			DMUI_Severity a_severity) noexcept;
 		void SetAppearance(const Appearance& a_appearance) noexcept;
 		[[nodiscard]] Appearance CurrentAppearance() noexcept;
 		[[nodiscard]] FieldFeedbackPlacement EffectivePlacement() noexcept;
 		[[nodiscard]] ImVec4 SeverityColor(
-			DMUI_FieldFeedbackSeverity a_severity) noexcept;
+			DMUI_Severity a_severity) noexcept;
 		[[nodiscard]] const char* SeverityLabel(
-			DMUI_FieldFeedbackSeverity a_severity) noexcept;
+			DMUI_Severity a_severity) noexcept;
 		[[nodiscard]] float Measure(
 			std::string_view a_message,
-			DMUI_FieldFeedbackSeverity a_severity,
+			DMUI_Severity a_severity,
 			float a_width,
 			bool a_strip) noexcept;
 		[[nodiscard]] LayoutPlan ResolveLayout(
