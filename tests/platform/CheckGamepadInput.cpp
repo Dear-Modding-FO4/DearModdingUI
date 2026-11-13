@@ -26,8 +26,8 @@ namespace vmm_tests
 			support::ImGuiTestContext imgui{ { .disableInputTrickle = true } };
 			Reset();
 			ResetMenuEscapeRequest();
-			Hotkeys::ReleaseActiveKeys();
-			Hotkeys::SetReservedChord(kMenuDefaultGamepadToggleChord, HotkeySlot::kGamepad);
+			Actions::ReleaseActiveKeys();
+			Actions::SetReservedChord(kMenuDefaultGamepadToggleChord, HotkeySlot::kGamepad);
 			auto& io = ImGui::GetIO();
 			io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
 			io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
@@ -59,7 +59,7 @@ namespace vmm_tests
 			for (const auto code : chord)
 				(void)route(code, false);
 			Reset();
-			Hotkeys::ReleaseActiveKeys();
+			Actions::ReleaseActiveKeys();
 			ResetMenuEscapeRequest();
 		}
 	}
@@ -69,7 +69,7 @@ namespace vmm_tests
 		runner.test("toggle queues stay blocked through chord release and recover on focus loss", [] {
 			using namespace DearModdingUI;
 			using namespace DearModdingUI::GameInput;
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			registry.SetReservedChord(kMenuDefaultGamepadToggleChord, HotkeySlot::kGamepad);
 			bool blocked = false;
 			const auto decide = [&] {

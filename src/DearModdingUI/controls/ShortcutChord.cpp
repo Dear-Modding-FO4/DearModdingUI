@@ -1,6 +1,6 @@
 #include <DearModdingUI/controls/ShortcutChord.h>
 
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 
 #include <imgui/imgui_internal.h>
 
@@ -112,7 +112,7 @@ namespace DearModdingUI
 		ImGuiID a_owner) noexcept
 	{
 		// The host acts on these keys first, so a page never sees them.
-		if (Hotkeys::WouldActOn(a_chord.keyCode, a_chord.modifiers))
+		if (Actions::WouldActOn(a_chord.keyCode, a_chord.modifiers))
 			return false;
 		return ImGui::Shortcut(a_chord.chord, a_flags, a_owner);
 	}

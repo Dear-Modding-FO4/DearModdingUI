@@ -1,7 +1,7 @@
 #include <DearModdingUI/host/Registry.h>
 #include "RegistryCallbackDispatch.h"
 
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <Support/SizedStruct.h>
 
 #include <algorithm>
@@ -518,7 +518,7 @@ namespace DearModdingUI
 					if (page.client == handle)
 						page.callbackFailed = true;
 				}
-				Hotkeys::FailClient(handle);
+				Actions::FailClient(handle);
 				for (auto& observer : m_frameObservers)
 				{
 					if (observer.client == handle && !observer.callbackFailed)

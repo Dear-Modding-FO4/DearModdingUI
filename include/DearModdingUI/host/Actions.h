@@ -156,7 +156,7 @@ namespace DearModdingUI
 	};
 
 	// Every action a client registers: one id space, one callback, one queue.
-	class HotkeyRegistry
+	class ActionRegistry
 	{
 	public:
 		void InitializeOverrides(std::map<std::string, std::string> a_overrides,
@@ -183,7 +183,7 @@ namespace DearModdingUI
 		void Press(DMUI_ActionHandle a_action) noexcept;
 		// Quarantines everything a client registered.
 		void FailClient(DMUI_ClientHandle a_client) noexcept;
-		[[nodiscard]] std::vector<RegisteredAction> Actions() const noexcept;
+		[[nodiscard]] std::vector<RegisteredAction> Registered() const noexcept;
 		void SetContext(HotkeyContextState a_context) noexcept;
 		// Returns how many held keys were dropped.
 		size_t ReleaseActiveKeys() noexcept;
@@ -209,7 +209,7 @@ namespace DearModdingUI
 			bool a_repeat) noexcept;
 		void DispatchQueued() noexcept;
 		[[nodiscard]] std::vector<HotkeyActionSnapshot> Snapshot() const noexcept;
-		// Advances whenever Actions() or Snapshot() may change.
+		// Advances whenever Registered() or Snapshot() may change.
 		[[nodiscard]] uint64_t Revision() const noexcept;
 		[[nodiscard]] std::map<std::string, std::string> Overrides(
 			HotkeySlot a_slot = HotkeySlot::kKeyboardMouse) const noexcept;
@@ -300,7 +300,7 @@ namespace DearModdingUI
 		std::optional<HotkeyChord> m_capture;
 	};
 
-	namespace Hotkeys
+	namespace Actions
 	{
 		void InitializeOverrides(std::map<std::string, std::string> a_overrides,
 			HotkeySlot a_slot = HotkeySlot::kKeyboardMouse) noexcept;
@@ -324,7 +324,7 @@ namespace DearModdingUI
 			bool a_enabled) noexcept;
 		void Press(DMUI_ActionHandle a_action) noexcept;
 		void FailClient(DMUI_ClientHandle a_client) noexcept;
-		[[nodiscard]] std::vector<RegisteredAction> Actions() noexcept;
+		[[nodiscard]] std::vector<RegisteredAction> Registered() noexcept;
 		void SetContext(HotkeyContextState a_context) noexcept;
 		// Returns how many held keys were dropped.
 		size_t ReleaseActiveKeys() noexcept;

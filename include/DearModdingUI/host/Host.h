@@ -2,7 +2,7 @@
 
 #include <DearModdingUI/API.h>
 #include <DearModdingUI/host/Diagnostics.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/Registry.h>
 #include <DearModdingUI/host/Status.h>
 #include <Support/Message.h>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 
 #include <cstddef>
 #include <cstdint>

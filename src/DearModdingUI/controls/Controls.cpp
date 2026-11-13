@@ -33,8 +33,8 @@ namespace DearModdingUI
 		std::optional<HotkeyChord> captured;
 		if (captureTarget == id)
 		{
-			captured = Hotkeys::TakeCapture();
-			if (captured || !Hotkeys::IsCapturing())
+			captured = Actions::TakeCapture();
+			if (captured || !Actions::IsCapturing())
 				captureTarget = 0;
 		}
 		ImGui::PushID(a_id);
@@ -63,7 +63,7 @@ namespace DearModdingUI
 		if (ImGui::Button((std::string{ text } + "###Capture").c_str(),
 				{ (std::max)(width - clearWidth, 1.0f), height }))
 		{
-			Hotkeys::BeginCapture(a_slot);
+			Actions::BeginCapture(a_slot);
 			captureTarget = id;
 		}
 		ImGui::EndDisabled();
@@ -95,7 +95,7 @@ namespace DearModdingUI
 					Localization::Text("$DMUI_Controls_Unbind", "Unbind"),
 					ImGui::GetColorU32(ImGuiCol_TextDisabled)))
 			{
-				(void)Hotkeys::CancelCapture();
+				(void)Actions::CancelCapture();
 				captureTarget = 0;
 				captured = HotkeyChord{};
 			}

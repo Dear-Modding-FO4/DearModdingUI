@@ -4,7 +4,7 @@
 
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/host/Host.h>
 #include <Platform/input/CursorLoader.h>
@@ -165,7 +165,7 @@ namespace DearModdingUIPreview
 		if (a_message == WM_KILLFOCUS || (a_message == WM_ACTIVATEAPP && !a_wparam))
 		{
 			ControllerNavigation::Reset();
-			Hotkeys::ReleaseActiveKeys();
+			Actions::ReleaseActiveKeys();
 		}
 		if (a_message == WM_SETCURSOR &&
 			CursorLoader::ApplySetCursor(a_window, LOWORD(a_lparam)))
@@ -179,11 +179,11 @@ namespace DearModdingUIPreview
 				// Bit 30 marks a repeat only on keydown.
 				keyPressed && (a_lparam & (1LL << 30)) != 0,
 				CurrentInputMode() != HostInputMode::kGameplay,
-				Hotkeys::OwnsKey(Platform::kEscapeKeyCode)) :
+				Actions::OwnsKey(Platform::kEscapeKeyCode)) :
 			Platform::EscapeDecision::kForward;
 		if (escapeDecision == Platform::EscapeDecision::kCapture)
 		{
-			Hotkeys::Claim(Platform::kEscapeKeyCode);
+			Actions::Claim(Platform::kEscapeKeyCode);
 			CaptureMenuEscapePress(
 				CurrentInputMode(),
 				PresentationServices::HasActiveDialog(),
@@ -191,7 +191,7 @@ namespace DearModdingUIPreview
 		}
 		else if (escapeDecision == Platform::EscapeDecision::kConsumeAndRelease ||
 			escapeDecision == Platform::EscapeDecision::kReleaseAndForward)
-			(void)Hotkeys::HandleKey(Platform::kEscapeKeyCode, 0, false, false);
+			(void)Actions::HandleKey(Platform::kEscapeKeyCode, 0, false, false);
 
 		const auto imguiHandled =
 			m_imguiBackendReady &&

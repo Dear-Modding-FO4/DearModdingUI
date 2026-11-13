@@ -1,6 +1,6 @@
 #include <DearModdingUI/host/ControllerNavigation.h>
 
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -121,13 +121,13 @@ namespace DearModdingUI::ControllerNavigation
 	{
 		if (ButtonKey(a_code) == ImGuiKey_None)
 			return HotkeyMessageResult::kPassThrough;
-		Hotkeys::SetContext(a_context);
-		const auto capturing = Hotkeys::IsCapturing();
+		Actions::SetContext(a_context);
+		const auto capturing = Actions::IsCapturing();
 		const auto shell = a_context.inputMode == HostInputMode::kShell;
 		const auto back = a_code == KeyCatalog::kPadB && a_context.inputMode != HostInputMode::kGameplay;
 		// A fresh B press retires any gameplay-owned B; holds keep the claim.
 		const auto result = back && a_pressed && a_repeat ? HotkeyMessageResult::kPassThrough :
-			Hotkeys::HandleKey(a_code, 0, a_pressed && !back, a_repeat);
+			Actions::HandleKey(a_code, 0, a_pressed && !back, a_repeat);
 		if (result == HotkeyMessageResult::kConsumedPairDropped)
 			REX::WARN("DearModdingUI: hotkey event queue overflowed; one press/release pair was dropped");
 		if (!ImGui::GetCurrentContext())
@@ -143,7 +143,7 @@ namespace DearModdingUI::ControllerNavigation
 			{
 				SetMode(DecideControllerMode(s_mode, false, a_code));
 				Back(a_context.inputMode);
-				Hotkeys::Claim(a_code);
+				Actions::Claim(a_code);
 			}
 		}
 		else if (down || forwarded)
@@ -434,7 +434,7 @@ namespace DearModdingUI::ControllerNavigation
 		const std::array stickDirections{ s_leftStick[2], s_leftStick[3], s_leftStick[0], s_leftStick[1] };
 		for (size_t slot = 0; slot < stickDirections.size(); ++slot)
 		{
-			const auto value = IsNavigating() && !Hotkeys::IsCapturing() ?
+			const auto value = IsNavigating() && !Actions::IsCapturing() ?
 				(s_down[slot] ? 1.0f : stickDirections[slot]) : 0.0f;
 			io.AddKeyAnalogEvent(kButtonKeys[slot], value > 0.0f, value);
 		}
@@ -483,7 +483,7 @@ namespace DearModdingUI::ControllerNavigation
 			g.NavHighlightItemUnderNav = true;
 		}
 		auto* window = IsNavigating() ? g.NavWindow : g.HoveredWindow;
-		if (!window || Hotkeys::IsCapturing())
+		if (!window || Actions::IsCapturing())
 			return;
 		const auto step = ImGui::GetFontSize() * g.IO.DeltaTime * 30.0f;
 		// Cursor mode follows the game: the right stick moves the cursor, so the left stick scrolls.

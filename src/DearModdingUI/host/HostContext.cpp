@@ -3,7 +3,7 @@
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/host/MenuDismissal.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
 
 #include <REX/REX.h>
@@ -43,7 +43,7 @@ namespace DearModdingUI::HostInternal
 
 		if (!a_visible)
 		{
-			(void)Hotkeys::CancelCapture();
+			(void)Actions::CancelCapture();
 			ResetMenuEscapeRequest();
 			PresentationServices::NotifyMenuClosed();
 			ModalCoordinator::NotifyMenuClosed();

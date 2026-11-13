@@ -130,7 +130,7 @@ local source_sets = {
     core = {
         "src/DearModdingUI/host/Diagnostics.cpp",
         "src/DearModdingUI/host/HeldInput.cpp",
-        "src/DearModdingUI/host/Hotkeys.cpp",
+        "src/DearModdingUI/host/Actions.cpp",
         "src/DearModdingUI/host/IconResolution.cpp",
         "src/DearModdingUI/host/MenuDismissal.cpp",
         "src/DearModdingUI/host/ModalCoordinator.cpp",

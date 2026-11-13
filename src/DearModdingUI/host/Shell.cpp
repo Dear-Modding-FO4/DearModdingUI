@@ -7,7 +7,7 @@
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/host/MenuDismissal.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/navigation/NavigationController.h>
 #include <DearModdingUI/navigation/NavigationPresentation.h>
 #if defined(DMUI_PREVIEW)
@@ -853,7 +853,7 @@ namespace DearModdingUI
 	{
 		if (ConsumeMenuEscapeTarget(MenuEscapeTarget::kKeyCapture))
 		{
-			(void)Hotkeys::CancelCapture();
+			(void)Actions::CancelCapture();
 			return;
 		}
 		if (ConsumeMenuEscapeTarget(MenuEscapeTarget::kInteraction))

@@ -377,7 +377,7 @@ namespace DearModdingUIPreview
 				if (hadGamepad && !(ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad))
 				{
 					ControllerNavigation::Reset();
-					Hotkeys::ReleaseActiveKeys();
+					Actions::ReleaseActiveKeys();
 				}
 				if (options.controllerNavigation)
 				{

@@ -2,7 +2,7 @@
 #include "../support/PresentationTestSupport.h"
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/host/MenuDismissal.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/Client.h>
@@ -227,11 +227,11 @@ namespace vmm_tests
 			const auto outerId = context->OpenPopupStack.back().PopupId;
 			ImGui::SetActiveID(interactionId, window);
 
-			Hotkeys::BeginCapture();
+			Actions::BeginCapture();
 			CaptureMenuEscapePress(HostInputMode::kShell, true, outerId);
 			require(!DismissCapturedMenuDialog() && !DismissCapturedMenuPopup() &&
 					ConsumeMenuEscapeTarget(MenuEscapeTarget::kKeyCapture) &&
-					Hotkeys::CancelCapture() &&
+					Actions::CancelCapture() &&
 					!ConsumeMenuEscapeTarget(MenuEscapeTarget::kHost) &&
 					!ConsumeMenuEscapeTarget(MenuEscapeTarget::kInteraction),
 				"capture Escape also reached a dialog, popup, interaction, or host");

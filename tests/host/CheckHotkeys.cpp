@@ -1,4 +1,4 @@
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/MenuToggleChord.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include "../Harness.h"
@@ -50,7 +50,7 @@ namespace vmm_tests
 		}
 
 		[[nodiscard]] DMUI_HotkeyActionHandle Register(
-			HotkeyRegistry& a_registry,
+			ActionRegistry& a_registry,
 			DMUI_ClientHandle a_client,
 			const char* a_id,
 			const char* a_chord,
@@ -64,7 +64,7 @@ namespace vmm_tests
 		}
 
 		[[nodiscard]] DMUI_HotkeyBindingInfo Query(
-			const HotkeyRegistry& a_registry,
+			const ActionRegistry& a_registry,
 			DMUI_ClientHandle a_client,
 			DMUI_HotkeyActionHandle a_action)
 		{
@@ -78,7 +78,7 @@ namespace vmm_tests
 	void run_hotkey_checks(Runner& runner)
 	{
 		runner.test("gamepad capture ignores the activation button already held", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			registry.SetContext({ HostInputMode::kShell });
 			(void)registry.HandleKey(KeyCatalog::kPadA, 0, true, false);
 			registry.BeginCapture(HotkeySlot::kGamepad);
@@ -136,7 +136,7 @@ namespace vmm_tests
 		});
 
 		runner.test("key capture owns edges before actions and cancels cleanly", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			(void)Register(registry, 1, "Example.Capture", "Ctrl+F5", state);
 			registry.SetContext({ HostInputMode::kShell });
@@ -182,7 +182,7 @@ namespace vmm_tests
 			require(!ValidHotkeyActionId("Addictol..Toggle"), "an empty segment was accepted");
 			require(!ValidHotkeyActionId("1Addictol.Toggle"), "a numeric segment start was accepted");
 			require(!ValidHotkeyActionId("Addictol.Toggle Overlay"), "a space was accepted");
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			auto malformed = Descriptor("ToggleOverlay", "F11", state);
 			DMUI_HotkeyActionHandle handle{};
@@ -239,7 +239,7 @@ namespace vmm_tests
 		});
 
 		runner.test("dual slots match held combinations and release the triggering key", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			const auto action = Register(registry, 1, "Example.Combo", "Ctrl+Mouse3", state);
 			require(registry.SetOverride("Example.Combo", "PadLB+PadRB+PadBack", HotkeySlot::kGamepad) ==
@@ -288,7 +288,7 @@ namespace vmm_tests
 		});
 
 		runner.test("slot conflicts and reserved toggles share one matching owner", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			registry.SetReservedChord(ParseHotkeyChord("Ctrl+F5").chord);
 			registry.SetReservedChord(ParseHotkeyChord("PadLB+PadRB+PadBack").chord, HotkeySlot::kGamepad);
@@ -329,7 +329,7 @@ namespace vmm_tests
 		});
 
 		runner.test("capture accumulates only the selected slot and consumes remaining releases", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			registry.SetReservedChord(ParseHotkeyChord("PadLB+PadRB+PadBack").chord, HotkeySlot::kGamepad);
 			registry.SetContext({ HostInputMode::kShell });
 			registry.BeginCapture(HotkeySlot::kGamepad);
@@ -370,7 +370,7 @@ namespace vmm_tests
 		});
 
 		runner.test("hotkey contexts are checked before consuming presses", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			auto descriptor = Descriptor("Example.Context", "Ctrl+P", state);
 			descriptor.contextPolicy =
@@ -400,7 +400,7 @@ namespace vmm_tests
 		});
 
 		runner.test("disabled hotkeys yield but retain owned releases", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			const auto action = Register(
 				registry, 1, "Example.Enabled", "G", state);
@@ -421,7 +421,7 @@ namespace vmm_tests
 		});
 
 		runner.test("focus loss synthesizes ordered owned releases", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			(void)Register(registry, 1, "Example.Focus", "H", state);
 			require(registry.HandleKey(0x23, 0, true, false) ==
@@ -439,7 +439,7 @@ namespace vmm_tests
 		});
 
 		runner.test("hotkey binding states track defaults and user clearing", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			const auto action = Register(
 				registry, 1, "Example.Toggle", "F10", state);
@@ -462,7 +462,7 @@ namespace vmm_tests
 		});
 
 		runner.test("default conflicts reassign when the winning action unregisters", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			RenderExecution::Guard execution{
 				RenderExecution::Phase::kFrameObservation
 			};
@@ -482,7 +482,7 @@ namespace vmm_tests
 		});
 
 		runner.test("persisted overrides survive orphaning and re-registration", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			registry.InitializeOverrides({
 				{ "RemovedMod.Toggle", "Shift+F11" }
 			});
@@ -534,7 +534,7 @@ namespace vmm_tests
 		});
 
 		runner.test("hotkey callbacks defer both edges to dispatch", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			(void)Register(registry, 1, "Example.Toggle", "Shift+F11", state);
 			require(registry.HandleKey(0x57, kHotkeyModifierShift, true, false) ==
@@ -555,7 +555,7 @@ namespace vmm_tests
 		});
 
 		runner.test("unregister enforces client ownership and render execution", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			RenderExecution::Guard execution{
 				RenderExecution::Phase::kFrameObservation
 			};
@@ -578,7 +578,7 @@ namespace vmm_tests
 		});
 
 		runner.test("unregister invalidates queued hotkey events", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			RenderExecution::Guard execution{
 				RenderExecution::Phase::kFrameObservation
 			};
@@ -607,7 +607,7 @@ namespace vmm_tests
 		});
 
 		runner.test("hotkey queue overflow drops only complete pairs", [] {
-			HotkeyRegistry registry;
+			ActionRegistry registry;
 			CallbackState state;
 			(void)Register(registry, 1, "Example.Toggle", "F10", state);
 			for (size_t index = 0; index < kHotkeyEventQueueCapacity / 2; ++index)

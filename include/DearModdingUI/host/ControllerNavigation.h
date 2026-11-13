@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <imgui/imgui.h>
 #include <array>
 #include <cstdint>

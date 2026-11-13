@@ -1,7 +1,7 @@
 #include <DearModdingUI/host/ToggleHint.h>
 
 #include <DearModdingUI/host/Host.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/settings/HostSettings.h>

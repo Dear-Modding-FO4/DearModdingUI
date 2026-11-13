@@ -3,7 +3,7 @@
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/settings/HostSettingsHealthState.h>
 #include <DearModdingUI/settings/HostSettingsPersistence.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <Support/Revision.h>
 #include <Support/Runtime.h>
@@ -161,8 +161,8 @@ namespace DearModdingUI::HostSettings
 		void UpdateMenuToggleChord() noexcept
 		{
 			const auto chord = ParseMenuToggleChord(s_settings.menuToggleKey).chord;
-			Hotkeys::SetReservedChord(chord);
-			Hotkeys::SetReservedChord(
+			Actions::SetReservedChord(chord);
+			Actions::SetReservedChord(
 				ParseMenuToggleChord(s_settings.menuToggleGamepad, HotkeySlot::kGamepad).chord,
 				HotkeySlot::kGamepad);
 		}
@@ -179,7 +179,7 @@ namespace DearModdingUI::HostSettings
 					s_toggleHintShown = loaded.toggleHintShown;
 					s_loaded = loaded.disposition != HostSettingsLoadDisposition::kFailed;
 					for (const auto slot : kHotkeySlots)
-						Hotkeys::InitializeOverrides(s_hotkeyOverrides[static_cast<size_t>(slot)], slot);
+						Actions::InitializeOverrides(s_hotkeyOverrides[static_cast<size_t>(slot)], slot);
 					UpdateMenuToggleChord();
 					s_revision.Advance();
 					{
@@ -312,14 +312,14 @@ namespace DearModdingUI::HostSettings
 			{
 				const std::scoped_lock lock{ s_settingsMutex };
 				auto updated = s_hotkeyOverrides;
-				updated[static_cast<size_t>(a_slot)] = Hotkeys::Overrides(a_slot);
+				updated[static_cast<size_t>(a_slot)] = Actions::Overrides(a_slot);
 				if (SaveSettings(s_settings, updated, s_toggleHintShown, error))
 				{
 					s_hotkeyOverrides = std::move(updated);
 					return true;
 				}
 			}
-			Hotkeys::InitializeOverrides(std::move(a_previous), a_slot);
+			Actions::InitializeOverrides(std::move(a_previous), a_slot);
 			(void)SetHostStatus(DMUI_SEVERITY_ERROR, Localization::Render(error));
 			return false;
 		}
@@ -494,8 +494,8 @@ namespace DearModdingUI::HostSettings
 		std::string_view a_chord, HotkeySlot a_slot) noexcept
 	{
 		EnsureLoaded();
-		auto previous = Hotkeys::Overrides(a_slot);
-		const auto result = Hotkeys::SetOverride(a_id, a_chord, a_slot);
+		auto previous = Actions::Overrides(a_slot);
+		const auto result = Actions::SetOverride(a_id, a_chord, a_slot);
 		if (result != DMUI_RESULT_OK)
 			return false;
 		return PersistHotkeyChange(a_slot, std::move(previous));
@@ -504,8 +504,8 @@ namespace DearModdingUI::HostSettings
 	bool RemoveHotkeyOverride(std::string_view a_id, HotkeySlot a_slot) noexcept
 	{
 		EnsureLoaded();
-		auto previous = Hotkeys::Overrides(a_slot);
-		if (!Hotkeys::RemoveOverride(a_id, a_slot))
+		auto previous = Actions::Overrides(a_slot);
+		if (!Actions::RemoveOverride(a_id, a_slot))
 			return false;
 		return PersistHotkeyChange(a_slot, std::move(previous));
 	}

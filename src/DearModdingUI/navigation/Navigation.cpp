@@ -1,6 +1,6 @@
 #include <DearModdingUI/navigation/Navigation.h>
 #include <DearModdingUI/presentation/IconResolver.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/Registry.h>
 #include <DearModdingUI/localization/Localization.h>
 

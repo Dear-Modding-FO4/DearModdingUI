@@ -10,7 +10,7 @@
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/host/HeldInput.h>
 #include <DearModdingUI/host/Host.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/host/PointerRouting.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
@@ -62,7 +62,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 			bool dropped{ false };
 			for (const auto code : a_codes)
 			{
-				const auto result = DearModdingUI::Hotkeys::HandleKey(code, a_modifiers, a_pressed, a_repeat);
+				const auto result = DearModdingUI::Actions::HandleKey(code, a_modifiers, a_pressed, a_repeat);
 				consumed |= result != DearModdingUI::HotkeyMessageResult::kPassThrough;
 				toggle |= result == DearModdingUI::HotkeyMessageResult::kMenuToggle;
 				dropped |= result == DearModdingUI::HotkeyMessageResult::kConsumedPairDropped;
@@ -125,10 +125,10 @@ namespace DearModdingUI::PlatformImGuiDetail
 				const auto decision = DecideEscapeEdge(
 					pressed, repeat,
 					CurrentInputMode() != HostInputMode::kGameplay,
-					Hotkeys::OwnsKey(kEscapeKeyCode));
+					Actions::OwnsKey(kEscapeKeyCode));
 				if (decision == EscapeDecision::kCapture)
 				{
-					Hotkeys::Claim(kEscapeKeyCode);
+					Actions::Claim(kEscapeKeyCode);
 					const ContextLock lock;
 					CaptureMenuEscapePress(
 						CurrentInputMode(),
@@ -136,7 +136,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 						PresentationServices::ActiveDialogPopupId());
 				}
 				else if (decision == EscapeDecision::kReleaseAndForward)
-					(void)Hotkeys::HandleKey(kEscapeKeyCode, 0, false, false);
+					(void)Actions::HandleKey(kEscapeKeyCode, 0, false, false);
 				escapeConsumed = decision != EscapeDecision::kForward &&
 					decision != EscapeDecision::kReleaseAndForward;
 			}
@@ -172,7 +172,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 				RequestToggle();
 			// Dismissal claims B without a hotkey result.
 			return a_edge.edge != Edge::kHold &&
-				(result != HotkeyMessageResult::kPassThrough || Hotkeys::OwnsKey(a_edge.id));
+				(result != HotkeyMessageResult::kPassThrough || Actions::OwnsKey(a_edge.id));
 		}
 
 		// Presses reach the page or ImGui; releases always settle held buttons.
@@ -244,7 +244,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 	void RefreshHotkeyContext() noexcept
 	{
-		DearModdingUI::Hotkeys::SetContext(CurrentHotkeyContextState());
+		DearModdingUI::Actions::SetContext(CurrentHotkeyContextState());
 	}
 
 	void DrainQueuedToggles() noexcept

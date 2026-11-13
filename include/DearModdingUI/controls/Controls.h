@@ -2,7 +2,7 @@
 
 #include <DearModdingUI/API.h>
 #include <DearModdingUI/controls/ChromeGeometry.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/controls/SettingsActions.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/presentation/VisualDecisions.h>

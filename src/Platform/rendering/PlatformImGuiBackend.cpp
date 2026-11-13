@@ -8,7 +8,7 @@
 #include <Platform/input/CursorLoader.h>
 #include <Platform/input/EngineFocus.h>
 #include <DearModdingUI/host/Host.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/host/PointerRouting.h>
 #include <DearModdingUI/presentation/PresentationServices.h>

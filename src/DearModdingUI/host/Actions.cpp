@@ -1,4 +1,4 @@
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <Support/BoundedString.h>
@@ -83,9 +83,9 @@ namespace DearModdingUI
 #endif
 		}
 
-		[[nodiscard]] HotkeyRegistry& RegistryInstance() noexcept
+		[[nodiscard]] ActionRegistry& RegistryInstance() noexcept
 		{
-			static HotkeyRegistry registry;
+			static ActionRegistry registry;
 			return registry;
 		}
 	}
@@ -246,7 +246,7 @@ namespace DearModdingUI
 		return value;
 	}
 
-	void HotkeyRegistry::InitializeOverrides(
+	void ActionRegistry::InitializeOverrides(
 		std::map<std::string, std::string> a_overrides, HotkeySlot a_slot) noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
@@ -254,14 +254,14 @@ namespace DearModdingUI
 		RecomputeBindingsLocked();
 	}
 
-	void HotkeyRegistry::SetReservedChord(HotkeyChord a_chord, HotkeySlot a_slot) noexcept
+	void ActionRegistry::SetReservedChord(HotkeyChord a_chord, HotkeySlot a_slot) noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		m_reservedChords[static_cast<size_t>(a_slot)] = a_chord;
 		RecomputeBindingsLocked();
 	}
 
-	DMUI_Result HotkeyRegistry::Register(
+	DMUI_Result ActionRegistry::Register(
 		DMUI_ClientHandle a_client,
 		const DMUI_ActionDescriptor& a_descriptor,
 		DMUI_ActionHandle& a_action,
@@ -347,7 +347,7 @@ namespace DearModdingUI
 		}
 	}
 
-	DMUI_Result HotkeyRegistry::SetEnabled(
+	DMUI_Result ActionRegistry::SetEnabled(
 		DMUI_ClientHandle a_client,
 		DMUI_ActionHandle a_action,
 		bool a_enabled) noexcept
@@ -364,7 +364,7 @@ namespace DearModdingUI
 		return DMUI_RESULT_OK;
 	}
 
-	void HotkeyRegistry::Press(DMUI_ActionHandle a_action) noexcept
+	void ActionRegistry::Press(DMUI_ActionHandle a_action) noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		const auto* action = FindActionLocked(a_action);
@@ -376,7 +376,7 @@ namespace DearModdingUI
 		++m_eventCount;
 	}
 
-	void HotkeyRegistry::FailClient(DMUI_ClientHandle a_client) noexcept
+	void ActionRegistry::FailClient(DMUI_ClientHandle a_client) noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		for (auto& action : m_actions)
@@ -387,7 +387,7 @@ namespace DearModdingUI
 		m_revision.Advance();
 	}
 
-	std::vector<RegisteredAction> HotkeyRegistry::Actions() const noexcept
+	std::vector<RegisteredAction> ActionRegistry::Registered() const noexcept
 	{
 		try
 		{
@@ -419,7 +419,7 @@ namespace DearModdingUI
 		}
 	}
 
-	void HotkeyRegistry::SetContext(HotkeyContextState a_context) noexcept
+	void ActionRegistry::SetContext(HotkeyContextState a_context) noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		m_context = a_context;
@@ -430,7 +430,7 @@ namespace DearModdingUI
 		}
 	}
 
-	void HotkeyRegistry::BeginCapture(HotkeySlot a_slot) noexcept
+	void ActionRegistry::BeginCapture(HotkeySlot a_slot) noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		m_capture.reset();
@@ -440,7 +440,7 @@ namespace DearModdingUI
 		m_capturing = true;
 	}
 
-	bool HotkeyRegistry::CancelCapture() noexcept
+	bool ActionRegistry::CancelCapture() noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		const auto capturing = m_capturing;
@@ -449,7 +449,7 @@ namespace DearModdingUI
 		return capturing;
 	}
 
-	std::optional<HotkeyChord> HotkeyRegistry::TakeCapture() noexcept
+	std::optional<HotkeyChord> ActionRegistry::TakeCapture() noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		const auto captured = m_capture;
@@ -457,13 +457,13 @@ namespace DearModdingUI
 		return captured;
 	}
 
-	bool HotkeyRegistry::IsCapturing() const noexcept
+	bool ActionRegistry::IsCapturing() const noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		return m_capturing;
 	}
 
-	size_t HotkeyRegistry::ReleaseActiveKeys() noexcept
+	size_t ActionRegistry::ReleaseActiveKeys() noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		const auto held = static_cast<size_t>(std::ranges::count(m_heldKeys, true));
@@ -476,7 +476,7 @@ namespace DearModdingUI
 		return held;
 	}
 
-	void HotkeyRegistry::Claim(uint32_t a_keyCode) noexcept
+	void ActionRegistry::Claim(uint32_t a_keyCode) noexcept
 	{
 		if (a_keyCode >= m_activeKeys.size())
 			return;
@@ -487,13 +487,13 @@ namespace DearModdingUI
 		m_heldKeys[a_keyCode] = true;
 	}
 
-	bool HotkeyRegistry::OwnsKey(uint32_t a_keyCode) const noexcept
+	bool ActionRegistry::OwnsKey(uint32_t a_keyCode) const noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		return a_keyCode < m_activeKeys.size() && m_activeKeys[a_keyCode].IsOwned();
 	}
 
-	bool HotkeyRegistry::ChordMatchesLocked(
+	bool ActionRegistry::ChordMatchesLocked(
 		HotkeyChord a_chord, uint32_t a_keyCode, uint32_t a_modifiers) const noexcept
 	{
 		return !a_chord.IsNone() && a_chord.modifiers == a_modifiers &&
@@ -503,7 +503,7 @@ namespace DearModdingUI
 			});
 	}
 
-	bool HotkeyRegistry::ActionActsLocked(
+	bool ActionRegistry::ActionActsLocked(
 		const Action& a_action, size_t a_slot, uint32_t a_keyCode, uint32_t a_modifiers) const noexcept
 	{
 		const auto contextAllowed =
@@ -523,7 +523,7 @@ namespace DearModdingUI
 			ChordMatchesLocked(a_action.bindings[a_slot].effective, a_keyCode, a_modifiers);
 	}
 
-	bool HotkeyRegistry::WouldActOn(uint32_t a_keyCode, uint32_t a_modifiers) const noexcept
+	bool ActionRegistry::WouldActOn(uint32_t a_keyCode, uint32_t a_modifiers) const noexcept
 	{
 		if (a_keyCode >= m_activeKeys.size())
 			return false;
@@ -539,20 +539,20 @@ namespace DearModdingUI
 		});
 	}
 
-	bool HotkeyRegistry::ToggleChordHeldLocked() const noexcept
+	bool ActionRegistry::ToggleChordHeldLocked() const noexcept
 	{
 		return std::ranges::any_of(m_heldToggleChords, [](const auto& a_chord) {
 			return !a_chord.IsNone();
 		});
 	}
 
-	bool HotkeyRegistry::IsToggleChordHeld() const noexcept
+	bool ActionRegistry::IsToggleChordHeld() const noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		return ToggleChordHeldLocked();
 	}
 
-	void HotkeyRegistry::ReleaseKeyLocked(ActiveKey& a_active) noexcept
+	void ActionRegistry::ReleaseKeyLocked(ActiveKey& a_active) noexcept
 	{
 		if (a_active.queued)
 		{
@@ -564,7 +564,7 @@ namespace DearModdingUI
 		a_active = {};
 	}
 
-	DMUI_Result HotkeyRegistry::Query(
+	DMUI_Result ActionRegistry::Query(
 		DMUI_ClientHandle a_client,
 		DMUI_ActionHandle a_action,
 		DMUI_ActionBindingInfo& a_binding) const noexcept
@@ -595,7 +595,7 @@ namespace DearModdingUI
 		}
 	}
 
-	DMUI_Result HotkeyRegistry::Unregister(
+	DMUI_Result ActionRegistry::Unregister(
 		DMUI_ClientHandle a_client,
 		DMUI_ActionHandle a_action) noexcept
 	{
@@ -616,7 +616,7 @@ namespace DearModdingUI
 		return DMUI_RESULT_OK;
 	}
 
-	DMUI_Result HotkeyRegistry::SetOverride(
+	DMUI_Result ActionRegistry::SetOverride(
 		std::string_view a_id,
 		std::string_view a_chord, HotkeySlot a_slot) noexcept
 	{
@@ -654,7 +654,7 @@ namespace DearModdingUI
 		}
 	}
 
-	bool HotkeyRegistry::RemoveOverride(std::string_view a_id, HotkeySlot a_slot) noexcept
+	bool ActionRegistry::RemoveOverride(std::string_view a_id, HotkeySlot a_slot) noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };
 		const auto erased = m_overrides[static_cast<size_t>(a_slot)].erase(std::string{ a_id }) != 0;
@@ -663,7 +663,7 @@ namespace DearModdingUI
 		return erased;
 	}
 
-	HotkeyMessageResult HotkeyRegistry::HandleKey(
+	HotkeyMessageResult ActionRegistry::HandleKey(
 		uint32_t a_keyCode,
 		uint32_t a_modifiers,
 		bool a_pressed,
@@ -752,7 +752,7 @@ namespace DearModdingUI
 		return HotkeyMessageResult::kConsumed;
 	}
 
-	void HotkeyRegistry::DispatchQueued() noexcept
+	void ActionRegistry::DispatchQueued() noexcept
 	{
 		for (;;)
 		{
@@ -794,7 +794,7 @@ namespace DearModdingUI
 		}
 	}
 
-	std::vector<HotkeyActionSnapshot> HotkeyRegistry::Snapshot() const noexcept
+	std::vector<HotkeyActionSnapshot> ActionRegistry::Snapshot() const noexcept
 	{
 		try
 		{
@@ -847,12 +847,12 @@ namespace DearModdingUI
 		}
 	}
 
-	uint64_t HotkeyRegistry::Revision() const noexcept
+	uint64_t ActionRegistry::Revision() const noexcept
 	{
 		return m_revision.Current();
 	}
 
-	std::map<std::string, std::string> HotkeyRegistry::Overrides(HotkeySlot a_slot) const noexcept
+	std::map<std::string, std::string> ActionRegistry::Overrides(HotkeySlot a_slot) const noexcept
 	{
 		try
 		{
@@ -865,7 +865,7 @@ namespace DearModdingUI
 		}
 	}
 
-	void HotkeyRegistry::RecomputeBindingsLocked() noexcept
+	void ActionRegistry::RecomputeBindingsLocked() noexcept
 	{
 		for (auto& action : m_actions)
 			action.bindings = {};
@@ -916,21 +916,21 @@ namespace DearModdingUI
 		m_revision.Advance();
 	}
 
-	HotkeyRegistry::Action* HotkeyRegistry::FindActionLocked(
+	ActionRegistry::Action* ActionRegistry::FindActionLocked(
 		DMUI_ActionHandle a_action) noexcept
 	{
 		const auto found = std::ranges::find(m_actions, a_action, &Action::handle);
 		return found != m_actions.end() && found->live ? &*found : nullptr;
 	}
 
-	const HotkeyRegistry::Action* HotkeyRegistry::FindActionLocked(
+	const ActionRegistry::Action* ActionRegistry::FindActionLocked(
 		DMUI_ActionHandle a_action) const noexcept
 	{
 		const auto found = std::ranges::find(m_actions, a_action, &Action::handle);
 		return found != m_actions.end() && found->live ? &*found : nullptr;
 	}
 
-	namespace Hotkeys
+	namespace Actions
 	{
 		void InitializeOverrides(std::map<std::string, std::string> a_overrides, HotkeySlot a_slot) noexcept
 		{
@@ -969,9 +969,9 @@ namespace DearModdingUI
 			RegistryInstance().FailClient(a_client);
 		}
 
-		std::vector<RegisteredAction> Actions() noexcept
+		std::vector<RegisteredAction> Registered() noexcept
 		{
-			return RegistryInstance().Actions();
+			return RegistryInstance().Registered();
 		}
 
 		DMUI_Result Unregister(

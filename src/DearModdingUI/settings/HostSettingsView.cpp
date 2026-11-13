@@ -3,7 +3,7 @@
 #include "HostSettingsColorControls.h"
 
 #include <DearModdingUI/settings/HostSettings.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/controls/SettingsTable.h>
 #include <DearModdingUI/controls/Controls.h>
@@ -973,7 +973,7 @@ namespace DearModdingUI
 				Localization::Text(
 					"$DMUI_Settings_ClientHotkeysHelp",
 					"Bindings are owned by DearModdingUI. Changes below are saved immediately."));
-			const auto& actions = g_hotkeys.Get(Hotkeys::Revision(), &Hotkeys::Snapshot);
+			const auto& actions = g_hotkeys.Get(Actions::Revision(), &Actions::Snapshot);
 			if (actions.empty())
 			{
 				ImGui::TextDisabled(

@@ -1,5 +1,5 @@
 #include <Platform/input/GameInput.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <Support/Detours.h>
 #include <Support/OnceFlag.h>
 #include <Platform/input/EngineFocus.h>
@@ -318,7 +318,7 @@ namespace DearModdingUI::GameInput
 				a_queueHead,
 				SuppressesGameInput(
 					s_suppressed.load(std::memory_order_acquire),
-					DearModdingUI::Hotkeys::IsToggleChordHeld()),
+					DearModdingUI::Actions::IsToggleChordHeld()),
 				[](const RE::InputEvent& a_event, uint32_t a_modifiers) noexcept {
 					return ObserveEvent(a_event, a_modifiers);
 				});

@@ -102,15 +102,15 @@ namespace vmm_tests
 
 		runner.test("Engine input reset ends an owned toggle chord so the next press toggles", [] {
 			const auto end = ToHotkeyCode(VK_END, UsLayout()).values[0];
-			Hotkeys::SetReservedChord(kMenuDefaultToggleChord);
-			Hotkeys::ReleaseActiveKeys();
-			require(Hotkeys::HandleKey(end, 0, true, false) == HotkeyMessageResult::kMenuToggle &&
-					Hotkeys::IsToggleChordHeld(),
+			Actions::SetReservedChord(kMenuDefaultToggleChord);
+			Actions::ReleaseActiveKeys();
+			require(Actions::HandleKey(end, 0, true, false) == HotkeyMessageResult::kMenuToggle &&
+					Actions::IsToggleChordHeld(),
 				"the toggle key did not open its chord");
 			// ClearInputState drops the key without a release edge.
 			(void)DearModdingUI::ReleaseHeldInput();
-			require(!Hotkeys::IsToggleChordHeld(), "the reset kept game input blocked");
-			require(Hotkeys::HandleKey(end, 0, true, false) == HotkeyMessageResult::kMenuToggle,
+			require(!Actions::IsToggleChordHeld(), "the reset kept game input blocked");
+			require(Actions::HandleKey(end, 0, true, false) == HotkeyMessageResult::kMenuToggle,
 				"a stale hold swallowed the next toggle press");
 			(void)DearModdingUI::ReleaseHeldInput();
 		});

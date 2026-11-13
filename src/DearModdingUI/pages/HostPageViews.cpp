@@ -9,7 +9,7 @@
 #include <DearModdingUI/settings/HostSettingsView.h>
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/controls/LinkRow.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/controls/SettingsTable.h>
 #include <DearModdingUI/host/Status.h>
 #include <DearModdingUI/localization/Localization.h>

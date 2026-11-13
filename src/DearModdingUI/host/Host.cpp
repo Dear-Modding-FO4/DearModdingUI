@@ -2,7 +2,7 @@
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
 #include <DearModdingUI/host/Host.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/ImGuiRecovery.h>
 #include <DearModdingUI/host/UIAdapter.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -450,7 +450,7 @@ namespace DearModdingUI
 
 	void PressAction(DMUI_ActionHandle a_action) noexcept
 	{
-		Hotkeys::Press(a_action);
+		Actions::Press(a_action);
 	}
 
 	void ObserveFrame() noexcept
@@ -461,7 +461,7 @@ namespace DearModdingUI
 			SetActivePageState(service, DMUI_INVALID_PAGE_HANDLE);
 		if (service.state.load(std::memory_order_acquire) != DMUI_HOST_STATE_READY)
 			return;
-		Hotkeys::DispatchQueued();
+		Actions::DispatchQueued();
 		if (!registry.HasActiveFrameObservers())
 			return;
 		for (const auto& observer : registry.OrderedFrameObservers())
@@ -544,8 +544,8 @@ namespace DearModdingUI
 	{
 		// Actions register at any time; the shell reads this frame's set.
 		thread_local Support::Derived<uint64_t, std::vector<RegisteredAction>> actions;
-		return actions.Get(Hotkeys::Revision(), [](std::vector<RegisteredAction>& a_actions) {
-			a_actions = Hotkeys::Actions();
+		return actions.Get(Actions::Revision(), [](std::vector<RegisteredAction>& a_actions) {
+			a_actions = Actions::Registered();
 			const auto& clients = RegisteredClients();
 			for (auto& action : a_actions)
 			{
@@ -572,7 +572,7 @@ namespace DearModdingUI
 		thread_local Support::Derived<std::pair<uint64_t, uint64_t>, NavigationModel> model;
 		const auto& registry = GetService().registry;
 		return model.Get(
-			std::pair{ registry.Revision(), Hotkeys::Revision() },
+			std::pair{ registry.Revision(), Actions::Revision() },
 			[&](NavigationModel& a_model) {
 				a_model = registry.Navigation();
 				a_model.BuildSearchIndex(OrderedActions());

@@ -1,5 +1,5 @@
 #include <DearModdingUI/host/MenuDismissal.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
 
 #include <imgui/imgui.h>
@@ -50,7 +50,7 @@ namespace DearModdingUI
 		s_popupId.store(topPopupId, std::memory_order_relaxed);
 		s_popupDepth.store(popupDepth, std::memory_order_relaxed);
 		s_target.store(
-			a_inputMode == HostInputMode::kShell && Hotkeys::IsCapturing() ?
+			a_inputMode == HostInputMode::kShell && Actions::IsCapturing() ?
 				MenuEscapeTarget::kKeyCapture : DecideMenuEscapeTarget({
 				a_inputMode,
 				activeInteraction,

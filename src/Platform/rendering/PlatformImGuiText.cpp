@@ -8,7 +8,7 @@
 #include <Platform/input/EngineKeys.h>
 #include <Platform/input/GameInput.h>
 #include <Platform/input/ThreadMessageTap.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 
 #include <imgui/imgui.h>
 
@@ -56,7 +56,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 			const auto modifiers = GameInput::HeldModifiers();
 			for (const auto code : EngineKeys::ToHotkeyCode(a_virtualKey))
 			{
-				if (Hotkeys::WouldActOn(code, modifiers))
+				if (Actions::WouldActOn(code, modifiers))
 					return true;
 			}
 			return false;

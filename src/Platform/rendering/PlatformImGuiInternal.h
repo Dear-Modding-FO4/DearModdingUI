@@ -1,6 +1,6 @@
 #pragma once
 
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <Platform/menus/HostMenu.h>
 #include <Platform/rendering/PlatformImGui.h>
 #include <Platform/rendering/FrameSubmission.h>

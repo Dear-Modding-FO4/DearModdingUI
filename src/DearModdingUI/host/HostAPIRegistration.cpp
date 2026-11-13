@@ -2,7 +2,7 @@
 #include "HostContext.h"
 
 #include <DearModdingUI/host/Host.h>
-#include <DearModdingUI/host/Hotkeys.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/SwapChainAttachment.h>
 #include <Platform/rendering/PlatformImGui.h>
 #include <Support/BoundedString.h>
@@ -240,7 +240,7 @@ namespace DearModdingUI::HostAPIInternal
 		std::string clientId;
 		auto result = service.registry.CopyClientId(a_client, clientId);
 		if (result == DMUI_RESULT_OK)
-			result = Hotkeys::Register(a_client, *descriptor, *a_action, clientId);
+			result = Actions::Register(a_client, *descriptor, *a_action, clientId);
 		return Reported(result, a_client, "Action"sv, descriptor->id);
 	}
 
@@ -249,7 +249,7 @@ namespace DearModdingUI::HostAPIInternal
 		DMUI_ActionHandle a_action) noexcept
 	{
 		const auto client = GetService().registry.ValidateClient(a_client);
-		return client != DMUI_RESULT_OK ? client : Hotkeys::Unregister(a_client, a_action);
+		return client != DMUI_RESULT_OK ? client : Actions::Unregister(a_client, a_action);
 	}
 
 	DMUI_Result DMUI_CALL ApiSetActionEnabled(
@@ -259,7 +259,7 @@ namespace DearModdingUI::HostAPIInternal
 	{
 		const auto client = GetService().registry.ValidateClient(a_client);
 		return client != DMUI_RESULT_OK ?
-			client : Hotkeys::SetEnabled(a_client, a_action, a_enabled != 0);
+			client : Actions::SetEnabled(a_client, a_action, a_enabled != 0);
 	}
 
 	DMUI_Result DMUI_CALL ApiGetActionBinding(
@@ -273,7 +273,7 @@ namespace DearModdingUI::HostAPIInternal
 		const auto client = GetService().registry.ValidateClient(a_client);
 		if (client != DMUI_RESULT_OK)
 			return client;
-		const auto result = Hotkeys::Query(a_client, a_action, *binding);
+		const auto result = Actions::Query(a_client, a_action, *binding);
 		if (result == DMUI_RESULT_OK)
 			(void)Support::WriteSized(a_binding, *binding);
 		return result;
