@@ -29,7 +29,7 @@ namespace DearModdingUI
 		bool& a_changed,
 		size_t a_maximumBytes = 0) noexcept;
 
-	// The caller reads the buffer and writes it back; the state is always rewritten.
+	// The state is rewritten whatever the result.
 	[[nodiscard]] DMUI_Result DrawTextEditor(
 		const char* a_label,
 		DMUI_TextBuffer& a_buffer,

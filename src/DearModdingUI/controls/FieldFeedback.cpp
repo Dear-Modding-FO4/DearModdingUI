@@ -117,12 +117,6 @@ namespace DearModdingUI::FieldFeedback
 		}
 	}
 
-	bool IsValidSeverity(
-		DMUI_Severity a_severity) noexcept
-	{
-		return a_severity <= DMUI_SEVERITY_ERROR;
-	}
-
 	void SetAppearance(const Appearance& a_appearance) noexcept
 	{
 		s_placement.store(

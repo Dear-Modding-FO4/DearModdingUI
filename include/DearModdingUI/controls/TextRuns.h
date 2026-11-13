@@ -1,7 +1,7 @@
 #pragma once
 
 #include <DearModdingUI/API.h>
-#include <DearModdingUI/controls/SizedList.h>
+#include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
 
@@ -33,7 +33,7 @@ namespace DearModdingUI::TextRuns
 				(static_cast<unsigned char>(a_text[a_offset]) & 0xC0u) != 0x80u);
 	}
 
-	using SpanList = SizedList<DMUI_TextSpan>;
+	using SpanList = Support::SizedList<DMUI_TextSpan>;
 
 	[[nodiscard]] DMUI_Result Validate(
 		Consumer a_consumer,

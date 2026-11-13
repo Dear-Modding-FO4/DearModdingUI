@@ -4,11 +4,10 @@
 #include <DearModdingUI/UIBindings.generated.h>
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
-#include <DearModdingUI/controls/SizedList.h>
 #include <DearModdingUI/controls/Spinner.h>
-#include <DearModdingUI/controls/Units.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/presentation/Theme.h>
+#include <DearModdingUI/presentation/Units.h>
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
@@ -193,17 +192,16 @@ namespace DearModdingUI::UI::Bindings
 		const auto overlay = ReadString(plot->overlayText, kMaxLabelBytes, true);
 		if (!id || !overlay)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
-		if (!call.draw)
-			return DMUI_RESULT_OK;
-
 		if (plot->referenceLineCount > PresentationServices::kPlotReferenceLimit)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 
 		return Guarded([&] {
-			const auto lines = SizedList<DMUI_PlotReferenceLine>::Read(
+			const auto lines = Support::SizedList<DMUI_PlotReferenceLine>::Read(
 				plot->referenceLines, plot->referenceLineCount);
 			if (!lines)
 				return DMUI_RESULT_INVALID_ARGUMENT;
+			if (!call.draw)
+				return DMUI_RESULT_OK;
 			const Translated overlayText{ *overlay };
 			return PresentationServices::DrawAnnotatedPlot(
 				a_client,

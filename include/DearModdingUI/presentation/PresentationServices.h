@@ -109,8 +109,7 @@ namespace DearModdingUI::PresentationServices
 
 	inline constexpr size_t kPlotReferenceLimit{ 64 };
 
-	// a_plot is the host's copy; its samples are borrowed from the client, and
-	// the overlay text is the one to draw, or null for none.
+	// a_overlayText is drawn as passed; null for none.
 	[[nodiscard]] DMUI_Result DrawAnnotatedPlot(
 		DMUI_ClientHandle a_client,
 		const char* a_id,

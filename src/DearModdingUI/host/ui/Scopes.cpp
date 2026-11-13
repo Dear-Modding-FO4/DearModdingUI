@@ -123,19 +123,6 @@ namespace DearModdingUI::UI
 		return DMUI_RESULT_OK;
 	}
 
-	bool InScope(Scope a_kind) noexcept
-	{
-		for (auto index = s_scopes.size(); index > s_floor; --index)
-		{
-			const auto kind = s_scopes[index - 1].kind;
-			if (kind == a_kind)
-				return true;
-			if (kind != Scope::kID && kind != Scope::kFont)
-				return false;
-		}
-		return false;
-	}
-
 	std::string_view PageClientId() noexcept
 	{
 		return s_clientId;

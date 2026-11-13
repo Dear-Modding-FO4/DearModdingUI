@@ -82,24 +82,6 @@ namespace DearModdingUI
 		std::string iconName;
 	};
 
-	// One action as the shell shows it: translated, with its icon resolved.
-	struct RegisteredAction
-	{
-		DMUI_ActionHandle handle{ DMUI_INVALID_ACTION_HANDLE };
-		DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
-		std::string clientId;
-		std::string clientDisplayName;
-		std::string id;
-		std::string displayLabel;
-		std::string iconName;
-		std::string tooltip;
-		int32_t sortKey{ 0 };
-		DMUI_ActionFlags flags{ 0 };
-		bool enabled{ true };
-		bool callbackFailed{ false };
-		IconSelection iconSelection;
-	};
-
 	struct RegisteredFrameObserver
 	{
 		DMUI_FrameObserverHandle handle{ DMUI_INVALID_FRAME_OBSERVER_HANDLE };

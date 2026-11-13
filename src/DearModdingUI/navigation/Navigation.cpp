@@ -1,5 +1,6 @@
 #include <DearModdingUI/navigation/Navigation.h>
 #include <DearModdingUI/presentation/IconResolver.h>
+#include <DearModdingUI/host/Hotkeys.h>
 #include <DearModdingUI/host/Registry.h>
 #include <DearModdingUI/localization/Localization.h>
 
@@ -404,7 +405,6 @@ namespace DearModdingUI
 					return a_left.origin == DMUI_CLIENT_ORIGIN_NATIVE;
 				return a_left.bridgeSourceLabel < a_right.bridgeSourceLabel;
 			});
-		model.BuildSearchIndex({});
 		return model;
 	}
 

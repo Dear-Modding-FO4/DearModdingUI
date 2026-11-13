@@ -13,6 +13,8 @@ namespace DearModdingUI
 		// Also shown while the button is disabled.
 		const char* tooltip{};
 		bool enabled{ true };
+		// Zero fits the content.
+		float width{};
 		DMUI_ButtonStyle style{ DMUI_BUTTON_STYLE_DEFAULT };
 	};
 

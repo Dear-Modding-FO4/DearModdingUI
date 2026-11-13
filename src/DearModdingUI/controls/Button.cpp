@@ -92,7 +92,9 @@ namespace DearModdingUI
 			ImGui::GetFontSize(),
 			style.ItemSpacing.x);
 		const ImVec2 size{
-			layout.contentWidth + style.FramePadding.x * 2.0f,
+			a_button.width > 0.0f ?
+				a_button.width :
+				layout.contentWidth + style.FramePadding.x * 2.0f,
 			ImGui::GetFrameHeight()
 		};
 

@@ -33,18 +33,9 @@ namespace DearModdingUI::UI::Bindings
 		const auto text = ReadText(a_text, a_textLength, kMaxTextBytes);
 		if (!text)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
-		auto options = Support::MakeSized<DMUI_TextOptions>();
-		if (a_options)
-		{
-			const auto read = Support::ReadSized(a_options);
-			if (!read)
-				return DMUI_RESULT_INVALID_ARGUMENT;
-			options = *read;
-		}
-		if ((options.flags & ~kKnownOptionFlags) != 0 || a_spanCount > kMaxSpans)
+		const auto options = ReadOptions(a_options);
+		if (!options || (options->flags & ~kKnownOptionFlags) != 0 || a_spanCount > kMaxSpans)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		if (!call.draw)
-			return DMUI_RESULT_OK;
 
 		return Guarded([&] {
 			const auto spans = TextRuns::SpanList::Read(a_spans, a_spanCount);
@@ -52,14 +43,16 @@ namespace DearModdingUI::UI::Bindings
 				TextRuns::Validate(TextRuns::Consumer::kText, *text, spans->View()) !=
 					DMUI_RESULT_OK)
 				return DMUI_RESULT_INVALID_ARGUMENT;
+			if (!call.draw)
+				return DMUI_RESULT_OK;
 			// Spans index the text as passed, so only unstyled text is translated.
 			if (spans->View().empty())
 			{
 				const Translated translated{ *text };
-				DrawTextSpans(translated.View(), {}, options);
+				DrawTextSpans(translated.View(), {}, *options);
 			}
 			else
-				DrawTextSpans(*text, spans->View(), options);
+				DrawTextSpans(*text, spans->View(), *options);
 			return DMUI_RESULT_OK;
 		});
 	}

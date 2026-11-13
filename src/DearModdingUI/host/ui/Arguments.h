@@ -40,16 +40,14 @@ namespace DearModdingUI::UI
 		}
 	}
 
-	// Control-free UTF-8 within a_limit, null when optional; else INVALID_DESCRIPTOR.
+	// UTF-8 within a_limit, null only when optional; else INVALID_DESCRIPTOR.
 	[[nodiscard]] inline std::optional<std::string_view> ReadString(
 		const char* a_text,
 		size_t a_limit,
 		bool a_optional) noexcept
 	{
 		const auto text = Support::ReadBoundedString(a_text, a_limit, a_optional);
-		return text &&
-				Support::ValidText(*text, a_optional) &&
-				(text->empty() || Support::IsValidUtf8(text->data(), text->size())) ?
+		return text && (text->empty() || Support::IsValidUtf8(text->data(), text->size())) ?
 			text :
 			std::nullopt;
 	}

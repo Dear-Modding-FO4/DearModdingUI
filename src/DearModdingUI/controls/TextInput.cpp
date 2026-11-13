@@ -435,17 +435,6 @@ namespace DearModdingUI
 			DMUI_TEXT_INPUT_HISTORY_KEYS | DMUI_TEXT_INPUT_COMPLETION_KEY
 		};
 
-		[[nodiscard]] bool IsCharacterBoundary(
-			const DMUI_TextBuffer& a_buffer,
-			size_t a_offset) noexcept
-		{
-			const auto* terminator = static_cast<const char*>(
-				std::memchr(a_buffer.data, '\0', a_buffer.capacity));
-			const auto length = static_cast<size_t>(terminator - a_buffer.data);
-			return a_offset >= length ||
-				(static_cast<unsigned char>(a_buffer.data[a_offset]) & 0xC0u) != 0x80u;
-		}
-
 		struct StyledText
 		{
 			std::optional<TextRuns::SpanList> spans;
@@ -533,8 +522,10 @@ namespace DearModdingUI
 				a_buffer.capacity > static_cast<size_t>(INT_MAX) ||
 				!std::memchr(a_buffer.data, '\0', a_buffer.capacity))
 				return DMUI_RESULT_INVALID_ARGUMENT;
-			if (has(DMUI_TEXT_INPUT_RELOAD) &&
-				!IsCharacterBoundary(a_buffer, a_options.cursor))
+			// A cursor past the end is clamped later; one inside a character is not.
+			if (const auto length = ::strnlen(a_buffer.data, a_buffer.capacity);
+				has(DMUI_TEXT_INPUT_RELOAD) && a_options.cursor < length &&
+				!TextRuns::IsUtf8Boundary(a_buffer.data, length, a_options.cursor))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			if (!ImGui::GetCurrentContext())
 				return DMUI_RESULT_HOST_NOT_READY;

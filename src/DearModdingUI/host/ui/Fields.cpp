@@ -4,6 +4,7 @@
 #include <DearModdingUI/UIBindings.generated.h>
 #include <DearModdingUI/controls/FieldFeedback.h>
 #include <DearModdingUI/controls/SettingsTable.h>
+#include <DearModdingUI/host/Status.h>
 #include <Support/SizedStruct.h>
 
 // Hand-written rows: the first opens a table that the next non-field call ends.
@@ -112,7 +113,7 @@ namespace DearModdingUI::UI
 			if (call.Refused())
 				return call.result;
 			const auto feedback = Support::ReadSized(a_feedback);
-			if (!feedback || !FieldFeedback::IsValidSeverity(feedback->severity))
+			if (!feedback || !IsValidStatusSeverity(feedback->severity))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			const auto message = ReadString(
 				feedback->message, DMUI_FIELD_FEEDBACK_MAX_MESSAGE_BYTES, true);

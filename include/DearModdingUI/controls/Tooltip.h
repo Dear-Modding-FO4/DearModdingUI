@@ -6,8 +6,7 @@
 
 namespace DearModdingUI::Tooltip
 {
-	// The one tooltip policy: the theme's normal hover delay or navigation
-	// focus, and also while the item is disabled.
+	// The one tooltip policy: the normal delay, and disabled items included.
 	inline constexpr ImGuiHoveredFlags kItemHoverFlags =
 		ImGuiHoveredFlags_AllowWhenDisabled |
 		ImGuiHoveredFlags_DelayNormal |

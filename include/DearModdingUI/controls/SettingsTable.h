@@ -107,23 +107,6 @@ namespace DearModdingUI::SettingsTable
 		kFullSpan
 	};
 
-	class ClientCallbackGuard
-	{
-	public:
-		explicit ClientCallbackGuard(
-			DMUI_ClientHandle a_client,
-			bool a_settingsAllowed = true) noexcept;
-		~ClientCallbackGuard() noexcept;
-
-		ClientCallbackGuard(const ClientCallbackGuard&) = delete;
-		ClientCallbackGuard(ClientCallbackGuard&&) = delete;
-		ClientCallbackGuard& operator=(const ClientCallbackGuard&) = delete;
-		ClientCallbackGuard& operator=(ClientCallbackGuard&&) = delete;
-	};
-
-	[[nodiscard]] bool AcceptsClient(DMUI_ClientHandle a_client) noexcept;
-	[[nodiscard]] bool AcceptsFieldClient(
-		DMUI_ClientHandle a_client) noexcept;
 	[[nodiscard]] BeginResult Begin(
 		DMUI_ClientHandle a_owner,
 		const char* a_id) noexcept;
@@ -153,5 +136,4 @@ namespace DearModdingUI::SettingsTable
 		DMUI_ClientHandle a_owner,
 		const FieldEndOptions& a_options,
 		bool& a_resetPressed) noexcept;
-	void ResetBracketState() noexcept;
 }

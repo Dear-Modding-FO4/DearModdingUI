@@ -16,14 +16,11 @@ namespace DearModdingUI
 		uint32_t modifiers{};
 	};
 
-	// Keyboard chords in the host hotkey grammar. Gamepad and mouse chords,
-	// multi-key chords, Escape (reserved for dismissal), and keys ImGui has
-	// no name for yield nothing.
+	// One keyboard key plus modifiers in the hotkey grammar, or nothing.
 	[[nodiscard]] std::optional<ShortcutChord> ParseShortcutChord(
 		std::string_view a_text) noexcept;
 
-	// True on the press frame unless a host hotkey would act on the chord.
-	// A nonzero owner routes the chord to that item instead of the window.
+	// False when a host hotkey acts on the chord; an owner routes it to an item.
 	[[nodiscard]] bool ShortcutPressed(
 		const ShortcutChord& a_chord,
 		ImGuiInputFlags a_flags,

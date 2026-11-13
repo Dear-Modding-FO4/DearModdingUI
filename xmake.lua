@@ -7,7 +7,7 @@ local function project_dir(relative)
     return path.join(os.projectdir(), relative)
 end
 
--- Fixtures, tests, and the MCM bridge still speak ABI 2 and are out of the build.
+-- Fixtures, tests, and the MCM bridge still speak ABI 2.
 local local_fixtures = false
 
 -- Project-script OS access is read-only; build callbacks supply filesystem writes.

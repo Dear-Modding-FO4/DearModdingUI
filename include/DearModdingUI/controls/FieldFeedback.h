@@ -165,8 +165,6 @@ namespace DearModdingUI
 			uint32_t errorColor{ kDefaultErrorColor };
 		};
 
-		[[nodiscard]] bool IsValidSeverity(
-			DMUI_Severity a_severity) noexcept;
 		void SetAppearance(const Appearance& a_appearance) noexcept;
 		[[nodiscard]] Appearance CurrentAppearance() noexcept;
 		[[nodiscard]] FieldFeedbackPlacement EffectivePlacement() noexcept;

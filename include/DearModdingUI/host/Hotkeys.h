@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DearModdingUI/API.h>
+#include <DearModdingUI/presentation/IconResolver.h>
 #include <Support/KeyCatalog.h>
 #include <Support/Revision.h>
 
@@ -136,24 +137,25 @@ namespace DearModdingUI
 		bool registered{ false };
 	};
 
-	// One registered action as its owner holds it, before translation.
-	struct ActionRecord
+	// One action as the shell shows it; the host fills the display name and icon.
+	struct RegisteredAction
 	{
 		DMUI_ActionHandle handle{ DMUI_INVALID_ACTION_HANDLE };
 		DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
 		std::string clientId;
+		std::string clientDisplayName;
 		std::string id;
-		std::string displayName;
-		std::string icon;
+		std::string displayLabel;
+		std::string iconName;
 		std::string tooltip;
-		int32_t sortKey{};
-		DMUI_ActionFlags flags{};
+		int32_t sortKey{ 0 };
+		DMUI_ActionFlags flags{ 0 };
 		bool enabled{ true };
-		bool callbackFailed{};
+		bool callbackFailed{ false };
+		IconSelection iconSelection;
 	};
 
-	// Owns every action a client registers: toolbar buttons, search entries,
-	// and key bindings share one id space, one callback, and one event queue.
+	// Every action a client registers: one id space, one callback, one queue.
 	class HotkeyRegistry
 	{
 	public:
@@ -181,7 +183,7 @@ namespace DearModdingUI
 		void Press(DMUI_ActionHandle a_action) noexcept;
 		// Quarantines everything a client registered.
 		void FailClient(DMUI_ClientHandle a_client) noexcept;
-		[[nodiscard]] std::vector<ActionRecord> Actions() const noexcept;
+		[[nodiscard]] std::vector<RegisteredAction> Actions() const noexcept;
 		void SetContext(HotkeyContextState a_context) noexcept;
 		// Returns how many held keys were dropped.
 		size_t ReleaseActiveKeys() noexcept;
@@ -207,7 +209,7 @@ namespace DearModdingUI
 			bool a_repeat) noexcept;
 		void DispatchQueued() noexcept;
 		[[nodiscard]] std::vector<HotkeyActionSnapshot> Snapshot() const noexcept;
-		// Advances whenever Snapshot() may change.
+		// Advances whenever Actions() or Snapshot() may change.
 		[[nodiscard]] uint64_t Revision() const noexcept;
 		[[nodiscard]] std::map<std::string, std::string> Overrides(
 			HotkeySlot a_slot = HotkeySlot::kKeyboardMouse) const noexcept;
@@ -275,6 +277,8 @@ namespace DearModdingUI
 		[[nodiscard]] const Action* FindActionLocked(
 			DMUI_ActionHandle a_action) const noexcept;
 
+		// Held across a callback, so Unregister on another thread waits it out.
+		std::recursive_mutex m_dispatching;
 		mutable std::mutex m_mutex;
 		Support::Revision m_revision;
 		std::vector<Action> m_actions;
@@ -320,7 +324,7 @@ namespace DearModdingUI
 			bool a_enabled) noexcept;
 		void Press(DMUI_ActionHandle a_action) noexcept;
 		void FailClient(DMUI_ClientHandle a_client) noexcept;
-		[[nodiscard]] std::vector<ActionRecord> Actions() noexcept;
+		[[nodiscard]] std::vector<RegisteredAction> Actions() noexcept;
 		void SetContext(HotkeyContextState a_context) noexcept;
 		// Returns how many held keys were dropped.
 		size_t ReleaseActiveKeys() noexcept;

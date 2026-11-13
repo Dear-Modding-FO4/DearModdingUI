@@ -22,7 +22,6 @@ namespace DearModdingUI::ModalCoordinator
 		Owner a_owner, const char* a_id, bool a_modal, bool* a_open,
 		ImGuiWindowFlags a_flags, bool a_hasCloseButton = true);
 	[[nodiscard]] bool IsOpen(Owner a_owner, const char* a_id) noexcept;
-	[[nodiscard]] bool HasBracket(Owner a_owner) noexcept;
 	[[nodiscard]] bool End(Owner a_owner) noexcept;
 	[[nodiscard]] bool CloseCurrent(Owner a_owner) noexcept;
 	void ClosePage(DMUI_PageHandle a_page) noexcept;

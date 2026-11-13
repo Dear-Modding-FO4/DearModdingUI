@@ -3,6 +3,7 @@
 #include <DearModdingUI/controls/SettingsActions.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/FieldFeedback.h>
+#include <DearModdingUI/host/Status.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
@@ -48,13 +49,6 @@ namespace DearModdingUI::SettingsTable
 		};
 
 		thread_local RenderState s_state;
-		thread_local DMUI_ClientHandle s_callbackClient{
-			DMUI_INVALID_CLIENT_HANDLE
-		};
-		thread_local uint32_t s_callbackDepth{ 0 };
-		thread_local bool s_settingsAllowed{ false };
-		thread_local ImGuiErrorRecoveryState s_callbackRecovery;
-		thread_local bool s_hasCallbackRecovery{ false };
 
 		[[nodiscard]] bool HasDrawingContext() noexcept
 		{
@@ -222,86 +216,6 @@ namespace DearModdingUI::SettingsTable
 			s_state.window = nullptr;
 			s_state.tableIdDepth = 0;
 		}
-
-		void RecoverOpenBrackets() noexcept
-		{
-			const auto owner = s_state.bracket.Owner();
-			const auto standalone = s_state.standalone;
-			auto tableClosed = false;
-			if (s_state.bracket.CurrentPhase() == Phase::kRow &&
-				HasExpectedTable(
-					s_state.controlsId,
-					s_state.controlsIdDepth))
-			{
-				ImGui::EndTable();
-				RestoreFullSpanContent();
-				if (HasExpectedTable(s_state.tableId, s_state.rowIdDepth))
-				{
-					ImGui::PopID();
-					ClearRowState();
-					(void)s_state.bracket.EndRow(owner);
-				}
-			}
-
-			if (s_state.bracket.CurrentPhase() == Phase::kTable &&
-				HasExpectedTable(s_state.tableId, s_state.tableIdDepth))
-			{
-				ImGui::EndTable();
-				ClearTableState();
-				(void)s_state.bracket.EndTable(owner);
-				tableClosed = true;
-			}
-			if (standalone && tableClosed)
-				ImGui::PopID();
-		}
-	}
-
-	ClientCallbackGuard::ClientCallbackGuard(
-		DMUI_ClientHandle a_client,
-		bool a_settingsAllowed) noexcept
-	{
-		if (s_callbackDepth == 0)
-		{
-			ResetBracketState();
-			s_callbackClient = a_client;
-			s_settingsAllowed = a_settingsAllowed;
-			s_hasCallbackRecovery = HasDrawingContext();
-			if (s_hasCallbackRecovery)
-				ImGui::ErrorRecoveryStoreState(&s_callbackRecovery);
-		}
-		++s_callbackDepth;
-	}
-
-	ClientCallbackGuard::~ClientCallbackGuard() noexcept
-	{
-		if (s_callbackDepth == 0)
-			return;
-		--s_callbackDepth;
-		if (s_callbackDepth == 0)
-		{
-			RecoverOpenBrackets();
-			if (s_hasCallbackRecovery && HasDrawingContext())
-				ImGui::ErrorRecoveryTryToRecoverState(&s_callbackRecovery);
-			ResetBracketState();
-			s_callbackClient = DMUI_INVALID_CLIENT_HANDLE;
-			s_settingsAllowed = false;
-			s_hasCallbackRecovery = false;
-		}
-	}
-
-	bool AcceptsClient(DMUI_ClientHandle a_client) noexcept
-	{
-		return s_callbackDepth == 1 &&
-			s_settingsAllowed &&
-			a_client != DMUI_INVALID_CLIENT_HANDLE &&
-			a_client == s_callbackClient;
-	}
-
-	bool AcceptsFieldClient(DMUI_ClientHandle a_client) noexcept
-	{
-		return s_callbackDepth == 1 &&
-			a_client != DMUI_INVALID_CLIENT_HANDLE &&
-			a_client == s_callbackClient;
 	}
 
 	BeginResult Begin(
@@ -662,7 +576,7 @@ namespace DearModdingUI::SettingsTable
 				s_state.controlsId,
 				s_state.controlsIdDepth))
 			return DMUI_RESULT_UNBALANCED_SCOPE;
-		if (!FieldFeedback::IsValidSeverity(a_severity))
+		if (!IsValidStatusSeverity(a_severity))
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		try
 		{
@@ -711,12 +625,5 @@ namespace DearModdingUI::SettingsTable
 		ImGui::EndTable();
 		ClearTableState();
 		return s_state.bracket.EndTable(a_owner);
-	}
-
-	void ResetBracketState() noexcept
-	{
-		s_state.bracket.Reset();
-		ClearRowState();
-		ClearTableState();
 	}
 }

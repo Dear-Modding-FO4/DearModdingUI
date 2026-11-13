@@ -37,23 +37,23 @@ namespace DearModdingUI::UI::Bindings
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		if (!ReadString(view->id, kMaxIdBytes, false))
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
-		if (!call.draw)
-		{
-			// Nothing happened to the view this frame.
-			state->events = 0;
-			state->spanIndex = DMUI_TEXT_VIEW_NO_OFFSET;
-			state->userId = 0;
-			return Support::WriteSized(a_state, *state) ?
-				DMUI_RESULT_OK :
-				DMUI_RESULT_INVALID_ARGUMENT;
-		}
-		if (!Theme::FontsReady())
-			return DMUI_RESULT_HOST_NOT_READY;
 
 		return Guarded([&] {
 			const auto spans = TextRuns::SpanList::Read(view->spans, view->spanCount);
 			if (!spans)
 				return DMUI_RESULT_INVALID_ARGUMENT;
+			if (!call.draw)
+			{
+				// Nothing happened to the view this frame.
+				state->events = 0;
+				state->spanIndex = DMUI_TEXT_VIEW_NO_OFFSET;
+				state->userId = 0;
+				return Support::WriteSized(a_state, *state) ?
+					DMUI_RESULT_OK :
+					DMUI_RESULT_INVALID_ARGUMENT;
+			}
+			if (!Theme::FontsReady())
+				return DMUI_RESULT_HOST_NOT_READY;
 			view->spans = spans->View().data();
 			const auto result = DrawTextView(a_client, *view, *state);
 			if (result != DMUI_RESULT_OK)
@@ -115,13 +115,11 @@ namespace DearModdingUI::UI::Bindings
 		const auto id = ReadString(a_id, kMaxIdBytes, false);
 		if (!id)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
-		const auto links = Support::SizedArray<DMUI_LinkDescriptor>::Read(a_links, a_count);
-		if (!links)
-			return DMUI_RESULT_INVALID_ARGUMENT;
-		if (!call.draw || a_count == 0)
-			return DMUI_RESULT_OK;
 
 		return Guarded([&] {
+			const auto links = Support::SizedList<DMUI_LinkDescriptor>::Read(a_links, a_count);
+			if (!links)
+				return DMUI_RESULT_INVALID_ARGUMENT;
 			struct Strings
 			{
 				std::string label;
@@ -132,9 +130,8 @@ namespace DearModdingUI::UI::Bindings
 			strings.reserve(a_count);
 			std::vector<LinkRowEntry> entries;
 			entries.reserve(a_count);
-			for (uint32_t index = 0; index < a_count; ++index)
+			for (const auto& link : links->View())
 			{
-				const auto link = (*links)[index];
 				if ((link.action != DMUI_LINK_ACTION_COPY_TARGET &&
 						link.action != DMUI_LINK_ACTION_OPEN_EXTERNAL) ||
 					!link.external)
@@ -171,7 +168,7 @@ namespace DearModdingUI::UI::Bindings
 					link.action
 				});
 			}
-			return DrawLinkRow(id->data(), entries);
+			return call.draw ? DrawLinkRow(id->data(), entries) : DMUI_RESULT_OK;
 		});
 	}
 
@@ -187,13 +184,11 @@ namespace DearModdingUI::UI::Bindings
 		const auto id = ReadString(a_id, kMaxIdBytes, false);
 		if (!id)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
-		const auto entries = Support::SizedArray<DMUI_FaqEntry>::Read(a_entries, a_count);
-		if (!entries)
-			return DMUI_RESULT_INVALID_ARGUMENT;
-		if (!call.draw || a_count == 0)
-			return DMUI_RESULT_OK;
 
 		return Guarded([&] {
+			const auto entries = Support::SizedList<DMUI_FaqEntry>::Read(a_entries, a_count);
+			if (!entries)
+				return DMUI_RESULT_INVALID_ARGUMENT;
 			struct Strings
 			{
 				std::string question;
@@ -205,9 +200,8 @@ namespace DearModdingUI::UI::Bindings
 			strings.reserve(a_count);
 			std::vector<FaqRowEntry> rows;
 			rows.reserve(a_count);
-			for (uint32_t index = 0; index < a_count; ++index)
+			for (const auto& entry : entries->View())
 			{
-				const auto entry = (*entries)[index];
 				const auto entryId = ReadString(entry.id, kMaxIdBytes, false);
 				const auto question = ReadString(entry.question, kMaxLabelBytes, false);
 				const auto answer = ReadString(entry.answer, kMaxAnswerBytes, false);
@@ -221,7 +215,8 @@ namespace DearModdingUI::UI::Bindings
 					std::string{ *entryId });
 				rows.push_back({ kept.question, kept.answer, kept.id });
 			}
-			DrawFaq(id->data(), rows);
+			if (call.draw)
+				DrawFaq(id->data(), rows);
 			return DMUI_RESULT_OK;
 		});
 	}

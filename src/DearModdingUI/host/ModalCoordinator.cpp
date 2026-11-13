@@ -264,16 +264,6 @@ namespace DearModdingUI::ModalCoordinator
 		return popup && popup->state != State::kClosed;
 	}
 
-	bool HasBracket(Owner a_owner) noexcept
-	{
-		if (const auto* context = ImGui::GetCurrentContext())
-			for (const auto& bracket : context->BeginPopupStack)
-				for (const auto& popup : s_popups)
-					if (NativeId(popup) == bracket.PopupId && popup.owner == a_owner)
-						return true;
-		return false;
-	}
-
 	bool End(Owner a_owner) noexcept
 	{
 		if (!CurrentOwned(a_owner))

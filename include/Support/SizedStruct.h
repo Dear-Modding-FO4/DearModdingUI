@@ -6,9 +6,10 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <span>
+#include <vector>
 
-// ABI structs start with structSize, set by whoever allocated them. Each side
-// touches only the bytes inside that size, so a minor version can append fields.
+// Each side touches only the bytes inside structSize, so a minor can append.
 namespace DearModdingUI::Support
 {
 	template <class T>
@@ -57,43 +58,49 @@ namespace DearModdingUI::Support
 		return true;
 	}
 
-	// An array of structs, walked by its first element's structSize.
+	// A caller's array as this build knows it: borrowed at our size, else copied.
 	template <SizedStruct T>
-	class SizedArray
+	class SizedList
 	{
 	public:
-		[[nodiscard]] static std::optional<SizedArray> Read(
-			const T* a_first,
-			size_t a_count) noexcept
+		// Nothing for a null array or elements smaller than the type began with.
+		[[nodiscard]] static std::optional<SizedList> Read(const T* a_first, size_t a_count)
 		{
+			SizedList list;
 			if (a_count == 0)
-				return SizedArray{};
+				return list;
 			if (!a_first || a_first->structSize < kIntroducedSize<T>)
 				return std::nullopt;
-			return SizedArray{ a_first, a_count, a_first->structSize };
+			const size_t stride{ a_first->structSize };
+			if (stride == sizeof(T))
+			{
+				list.m_view = { a_first, a_count };
+				return list;
+			}
+			list.m_copy.resize(a_count, MakeSized<T>());
+			for (size_t index = 0; index < a_count; ++index)
+			{
+				std::memcpy(
+					static_cast<void*>(&list.m_copy[index]),
+					reinterpret_cast<const std::byte*>(a_first) + index * stride,
+					(std::min)(stride, sizeof(T)));
+				list.m_copy[index].structSize = sizeof(T);
+			}
+			list.m_view = list.m_copy;
+			return list;
 		}
 
-		[[nodiscard]] size_t size() const noexcept { return m_count; }
+		SizedList(const SizedList&) = delete;
+		SizedList& operator=(const SizedList&) = delete;
+		SizedList(SizedList&&) noexcept = default;
+		SizedList& operator=(SizedList&&) noexcept = default;
 
-		[[nodiscard]] T operator[](size_t a_index) const noexcept
-		{
-			auto value = MakeSized<T>();
-			std::memcpy(
-				static_cast<void*>(&value),
-				reinterpret_cast<const std::byte*>(m_first) + a_index * m_stride,
-				(std::min<size_t>)(m_stride, sizeof(T)));
-			value.structSize = sizeof(T);
-			return value;
-		}
+		[[nodiscard]] std::span<const T> View() const noexcept { return m_view; }
 
 	private:
-		SizedArray() noexcept = default;
-		SizedArray(const T* a_first, size_t a_count, uint32_t a_stride) noexcept :
-			m_first(a_first), m_count(a_count), m_stride(a_stride)
-		{}
+		SizedList() noexcept = default;
 
-		const T* m_first{};
-		size_t m_count{};
-		uint32_t m_stride{};
+		std::vector<T> m_copy;
+		std::span<const T> m_view;
 	};
 }

@@ -3,8 +3,7 @@
 #include <DearModdingUI/UIBindings.generated.h>
 #include <Support/SizedStruct.h>
 
-// Calls not built yet. UNSUPPORTED_ABI means what it means for a newer minor:
-// nothing was drawn and no scope was opened, so the client sends no end.
+// Calls not built yet: as for a newer minor, nothing opens and no end follows.
 namespace DearModdingUI::UI::Bindings
 {
 	namespace

@@ -1,4 +1,5 @@
 #include <DearModdingUI/presentation/Theme.h>
+#include <Support/SizedStruct.h>
 
 namespace DearModdingUI::Theme
 {
@@ -33,8 +34,7 @@ namespace DearModdingUI::Theme
 
 	DMUI_ThemeTokens Tokens() noexcept
 	{
-		DMUI_ThemeTokens tokens{};
-		tokens.structSize = sizeof(tokens);
+		auto tokens = Support::MakeSized<DMUI_ThemeTokens>();
 		tokens.text = PackRGBA(ToneColor(DMUI_TONE_INHERIT));
 		tokens.muted = PackRGBA(ToneColor(DMUI_TONE_MUTED));
 		tokens.accent = PackRGBA(ToneColor(DMUI_TONE_ACCENT));

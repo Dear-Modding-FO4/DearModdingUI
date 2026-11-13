@@ -77,8 +77,6 @@ namespace DearModdingUI::Theme
 		ImVec4 disable{ 0.5f, 0.5f, 0.5f, 1.0f };
 		ImVec4 error{ 1.0f, 0.4f, 0.4f, 1.0f };
 		ImVec4 warning{ 1.0f, 0.6f, 0.2f, 1.0f };
-		ImVec4 restartNeeded{ 0.4f, 1.0f, 0.4f, 1.0f };
-		ImVec4 currentHotkey{ 1.0f, 1.0f, 0.0f, 1.0f };
 		ImVec4 success{ 0.0f, 1.0f, 0.0f, 1.0f };
 		ImVec4 info{ 0.2f, 1.0f, 0.328f, 1.0f };
 	};

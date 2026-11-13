@@ -387,29 +387,29 @@ namespace DearModdingUI
 		m_revision.Advance();
 	}
 
-	std::vector<ActionRecord> HotkeyRegistry::Actions() const noexcept
+	std::vector<RegisteredAction> HotkeyRegistry::Actions() const noexcept
 	{
 		try
 		{
 			const std::scoped_lock lock{ m_mutex };
-			std::vector<ActionRecord> records;
+			std::vector<RegisteredAction> records;
 			records.reserve(m_actions.size());
 			for (const auto& action : m_actions)
 			{
-				if (action.live)
-					records.push_back({
-						action.handle,
-						action.client,
-						action.clientId,
-						action.id,
-						action.displayName,
-						action.icon,
-						action.tooltip,
-						action.sortKey,
-						action.flags,
-						action.enabled,
-						action.callbackFailed
-					});
+				if (!action.live)
+					continue;
+				auto& record = records.emplace_back();
+				record.handle = action.handle;
+				record.client = action.client;
+				record.clientId = action.clientId;
+				record.id = action.id;
+				record.displayLabel = action.displayName;
+				record.iconName = action.icon;
+				record.tooltip = action.tooltip;
+				record.sortKey = action.sortKey;
+				record.flags = action.flags;
+				record.enabled = action.enabled;
+				record.callbackFailed = action.callbackFailed;
 			}
 			return records;
 		}
@@ -603,6 +603,8 @@ namespace DearModdingUI
 			a_action == DMUI_INVALID_ACTION_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 
+		// Recursive, so the action's own callback passes straight through.
+		const std::scoped_lock dispatching{ m_dispatching };
 		const std::scoped_lock lock{ m_mutex };
 		const auto action = std::ranges::find(m_actions, a_action, &Action::handle);
 		if (action == m_actions.end() || !action->live || action->client != a_client)
@@ -758,6 +760,7 @@ namespace DearModdingUI
 			DMUI_ActionCallback callback{ nullptr };
 			void* userData{ nullptr };
 			DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
+			const std::scoped_lock dispatching{ m_dispatching };
 			{
 				const std::scoped_lock lock{ m_mutex };
 				if (!m_eventCount)
@@ -966,7 +969,7 @@ namespace DearModdingUI
 			RegistryInstance().FailClient(a_client);
 		}
 
-		std::vector<ActionRecord> Actions() noexcept
+		std::vector<RegisteredAction> Actions() noexcept
 		{
 			return RegistryInstance().Actions();
 		}

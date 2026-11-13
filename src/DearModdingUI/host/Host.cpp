@@ -545,31 +545,19 @@ namespace DearModdingUI
 		// Actions register at any time; the shell reads this frame's set.
 		thread_local Support::Derived<uint64_t, std::vector<RegisteredAction>> actions;
 		return actions.Get(Hotkeys::Revision(), [](std::vector<RegisteredAction>& a_actions) {
-			a_actions.clear();
+			a_actions = Hotkeys::Actions();
 			const auto& clients = RegisteredClients();
-			for (auto& record : Hotkeys::Actions())
+			for (auto& action : a_actions)
 			{
 				const auto client = std::ranges::find(
-					clients, record.client, &RegisteredClient::handle);
-				RegisteredAction action;
-				action.handle = record.handle;
-				action.client = record.client;
+					clients, action.client, &RegisteredClient::handle);
 				action.clientDisplayName =
-					client != clients.end() ? client->displayName : record.clientId;
+					client != clients.end() ? client->displayName : action.clientId;
+				// The icon is picked from the name as registered, before translation.
 				action.iconSelection = ResolveIconSelection(
-					record.icon, IconMetadata(record.clientId, record.displayName));
-				action.displayLabel = std::move(record.displayName);
-				action.tooltip = std::move(record.tooltip);
-				Localization::Translate(action.displayLabel, record.clientId);
-				Localization::Translate(action.tooltip, record.clientId);
-				action.clientId = std::move(record.clientId);
-				action.id = std::move(record.id);
-				action.iconName = std::move(record.icon);
-				action.sortKey = record.sortKey;
-				action.flags = record.flags;
-				action.enabled = record.enabled;
-				action.callbackFailed = record.callbackFailed;
-				a_actions.push_back(std::move(action));
+					action.iconName, IconMetadata(action.clientId, action.displayLabel));
+				Localization::Translate(action.displayLabel, action.clientId);
+				Localization::Translate(action.tooltip, action.clientId);
 			}
 			std::ranges::sort(a_actions, [](const auto& a_left, const auto& a_right) {
 				return std::tie(a_left.client, a_left.sortKey, a_left.id) <

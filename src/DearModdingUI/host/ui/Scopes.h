@@ -6,8 +6,7 @@
 #include <cstdint>
 #include <string_view>
 
-// The one stack behind every begin and end of the UI table, and the check every
-// UI call starts with.
+// The stack behind every begin and end, and the check each call starts with.
 namespace DearModdingUI::UI
 {
 	// The public scope kinds, and the field row that endField closes.
@@ -36,16 +35,14 @@ namespace DearModdingUI::UI
 		[[nodiscard]] bool Refused() const noexcept { return result != DMUI_RESULT_OK; }
 	};
 
-	// Every UI call starts here. A refused call returns result and opens nothing.
-	// A call that may not draw returns OK with its results at their inputs.
+	// A refused call opens nothing; one that may not draw still returns OK.
 	[[nodiscard]] Call Enter(DMUI_ClientHandle a_client) noexcept;
 	// As Enter, for the field calls, which keep the table the first field opened.
 	[[nodiscard]] Call EnterField(DMUI_ClientHandle a_client) noexcept;
 	// Ends the first field's table unless a row is open; field calls skip it.
 	void EndFieldTable() noexcept;
 
-	// Ends whatever the begin opened natively; also runs when the host closes a
-	// scope the client left open.
+	// Ends what the begin opened natively, also for a scope the client left open.
 	using CloseScope = void (*)(uint64_t a_data) noexcept;
 
 	// Opens a scope whose contents draw. On failure it is closed again.
@@ -53,8 +50,7 @@ namespace DearModdingUI::UI
 		Scope a_kind,
 		CloseScope a_close = nullptr,
 		uint64_t a_data = 0) noexcept;
-	// Opens a scope whose contents draw nothing: collapsed, clipped, inside a
-	// hidden scope, or begun with bad arguments. Returns a_result.
+	// Opens a scope whose contents draw nothing, and returns a_result.
 	[[nodiscard]] DMUI_Result OpenHiddenScope(
 		Scope a_kind,
 		DMUI_Result a_result = DMUI_RESULT_OK,
@@ -62,8 +58,6 @@ namespace DearModdingUI::UI
 		uint64_t a_data = 0) noexcept;
 	// UNBALANCED_SCOPE unless the innermost open scope is a_kind.
 	[[nodiscard]] DMUI_Result CloseInnermostScope(Scope a_kind) noexcept;
-	// The innermost open scope of a_kind, with only pushID and font scopes above it.
-	[[nodiscard]] bool InScope(Scope a_kind) noexcept;
 
 	// The id of the client whose page is drawing: the owner of its "$key" text.
 	[[nodiscard]] std::string_view PageClientId() noexcept;
