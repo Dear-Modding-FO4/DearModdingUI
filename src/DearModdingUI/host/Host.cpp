@@ -1,4 +1,5 @@
 #define DMUI_HOST_EXPORTS
+#include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
 #include <DearModdingUI/host/Host.h>
@@ -423,6 +424,7 @@ namespace DearModdingUI
 				UI::PageScopes scopes{
 					page != pages.end() ? std::string_view{ page->clientId } : std::string_view{}
 				};
+				MarkSectionContentStart();
 				const auto result = service.registry.InvokePage(a_page);
 				if (const auto* leftOpen = scopes.CloseLeftOpen();
 					leftOpen && result == DMUI_RESULT_OK && page != pages.end())

@@ -3,6 +3,7 @@ $DMUI_Controls_PressKeys	Tasten drücken...
 $DMUI_Controls_CheckBinding	Belegung prüfen
 $DMUI_Controls_ReleaseToBind	Loslassen zum Belegen. Esc / B bricht ab.
 $DMUI_Controls_Unbind	Trennen
+$DMUI_Controls_RemoveItem	Entfernen
 $DMUI_Controls_FeedbackUnderLabel	Unter Bezeichnung
 $DMUI_Controls_FeedbackUnderControl	Unter Steuerelement
 $DMUI_Controls_FeedbackStrip	Vollbreite Leiste
@@ -15,10 +16,8 @@ $DMUI_Controls_OpenContainingFolder	Physischen Ordner öffnen
 $DMUI_Controls_OpenWithSystemDefault	Mit Systemstandard öffnen
 $DMUI_Controls_OpenWithSelectedApplication	Mit ausgewählter Anwendung öffnen
 $DMUI_Controls_Reset	Zurücksetzen
-$DMUI_Controls_SettingColumn	Einstellung
-$DMUI_Controls_ValueColumn	Wert
+$DMUI_Controls_RestartRequiredTooltip	Wird nach einem Neustart des Spiels wirksam.
 $DMUI_Controls_ResetSettingTooltip	Diese Einstellung auf ihren Standardwert zurücksetzen.
-$DMUI_Controls_AlreadyDefaultTooltip	Diese Einstellung verwendet bereits ihren Standardwert.
 $DMUI_Controller_Confirm	Bestätigen
 $DMUI_Controller_Select	Auswählen
 $DMUI_Controller_Back	Zurück

@@ -4,7 +4,6 @@
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/localization/Localization.h>
-#include <DearModdingUI/controls/SettingsTable.h>
 #include <DearModdingUI/presentation/VisualDecisions.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <Support/SizedStruct.h>
@@ -22,90 +21,6 @@
 
 namespace DearModdingUI
 {
-	std::optional<HotkeyChord> DrawKeyCapture(
-		const char* a_id,
-		const char* a_binding,
-		float a_width, HotkeySlot a_slot, bool a_allowClear, const char* a_details,
-		bool a_captureEnabled, const char* a_warning) noexcept
-	{
-		static ImGuiID captureTarget{};
-		const auto id = ImGui::GetID(a_id);
-		std::optional<HotkeyChord> captured;
-		if (captureTarget == id)
-		{
-			captured = Actions::TakeCapture();
-			if (captured || !Actions::IsCapturing())
-				captureTarget = 0;
-		}
-		ImGui::PushID(a_id);
-		const auto capturing = captureTarget == id;
-		const auto bound = a_binding && *a_binding &&
-			!EqualsIgnoringCase(a_binding, "none") &&
-			std::string_view{ a_binding } != "Not set";
-		const auto width = a_width > 0.0f ? a_width : ImGui::GetContentRegionAvail().x;
-		const auto height = ImGui::GetFrameHeight();
-		const auto clearWidth = height;
-		const auto origin = ImGui::GetCursorScreenPos();
-		const auto display = FormatHotkeyChord(a_binding ? a_binding : "");
-		const auto text = capturing ?
-			(a_slot == HotkeySlot::kGamepad ?
-					Localization::Text("$DMUI_Controls_PressButtons", "Press buttons...") :
-					Localization::Text("$DMUI_Controls_PressKeys", "Press keys...")) :
-			(bound ? display.c_str() :
-					a_warning ?
-				Localization::Text("$DMUI_Controls_CheckBinding", "Check binding") :
-				HotkeyNotSetText());
-		ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
-		ImGui::PushStyleColor(ImGuiCol_Text, a_warning && !capturing ?
-			Theme::StatusTextColor(DMUI_SEVERITY_WARNING) : ImGui::GetStyleColorVec4(
-			bound || capturing ? ImGuiCol_Text : ImGuiCol_TextDisabled));
-		ImGui::BeginDisabled(!a_captureEnabled);
-		if (ImGui::Button((std::string{ text } + "###Capture").c_str(),
-				{ (std::max)(width - clearWidth, 1.0f), height }))
-		{
-			Actions::BeginCapture(a_slot);
-			captureTarget = id;
-		}
-		ImGui::EndDisabled();
-		ImGui::PopStyleColor(2);
-		if (capturing)
-		{
-			auto color = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
-			color.w *= 0.65f + 0.25f * std::sin(static_cast<float>(ImGui::GetTime()) * 4.0f);
-			ImGui::GetWindowDrawList()->AddRect(
-				origin, ImGui::GetItemRectMax(), ImGui::GetColorU32(color),
-				ImGui::GetStyle().FrameRounding, 1.5f);
-		}
-		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) || ImGui::IsItemFocused())
-			ImGui::SetTooltip("%s%s%s%s%s%s%s",
-				a_details ? a_details : "", a_details ? "\n" : "", text,
-				a_warning ? "\n" : "", a_warning ? a_warning : "",
-				a_captureEnabled ? "\n" : "",
-				a_captureEnabled ?
-					Localization::Text(
-						"$DMUI_Controls_ReleaseToBind",
-						"Release to bind. Esc / B cancels.") :
-					"");
-		if (bound && a_allowClear && !capturing)
-		{
-			ImGui::SameLine(0.0f, 0.0f);
-			if (DrawCompactChromeButton("##Clear",
-					{ origin.x + width - clearWidth, origin.y }, { clearWidth, height },
-					PhosphorGlyph::kX, "x",
-					Localization::Text("$DMUI_Controls_Unbind", "Unbind"),
-					ImGui::GetColorU32(ImGuiCol_TextDisabled)))
-			{
-				(void)Actions::CancelCapture();
-				captureTarget = 0;
-				captured = HotkeyChord{};
-			}
-		}
-		ImGui::SetCursorScreenPos(origin);
-		ImGui::Dummy({ width, height });
-		ImGui::PopID();
-		return captured;
-	}
-
 	namespace
 	{
 		inline constexpr ImVec4 kTransparentButtonChrome{ 0, 0, 0, 0 };
@@ -1009,17 +924,11 @@ namespace DearModdingUI
 		const auto labelWidth = a_fallbackLabel ?
 			ImGui::CalcTextSize(a_fallbackLabel).x :
 			0.0f;
-		return a_action == SettingsAction::kReset ?
-			SettingsTable::ResolveResetColumnWidth(
-				!presentation.useTextFallback,
-				labelWidth,
-				a_buttonExtent,
-				ImGui::GetStyle().FramePadding.x) :
-			ActionButtonWidth(
-				!presentation.useTextFallback,
-				labelWidth,
-				a_buttonExtent,
-				ImGui::GetStyle().FramePadding.x);
+		return ActionButtonWidth(
+			!presentation.useTextFallback,
+			labelWidth,
+			a_buttonExtent,
+			ImGui::GetStyle().FramePadding.x);
 	}
 
 	bool DrawSettingsActionButton(

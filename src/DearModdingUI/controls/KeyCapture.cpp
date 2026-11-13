@@ -1,0 +1,170 @@
+#include <DearModdingUI/controls/KeyCapture.h>
+
+#include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/localization/Localization.h>
+#include <DearModdingUI/presentation/IconGlyphs.h>
+#include <DearModdingUI/presentation/Theme.h>
+#include <Support/KeyCatalog.h>
+#include <Support/SizedStruct.h>
+
+#include <imgui/imgui.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <string>
+#include <string_view>
+
+namespace DearModdingUI
+{
+	namespace
+	{
+		constexpr DMUI_KeyCaptureFlags kKnownFlags{
+			DMUI_KEY_CAPTURE_ALLOW_CLEAR | DMUI_KEY_CAPTURE_READ_ONLY
+		};
+
+		[[nodiscard]] bool Present(const char* a_text) noexcept
+		{
+			return a_text && a_text[0] != '\0';
+		}
+
+		[[nodiscard]] bool IsBound(const char* a_binding) noexcept
+		{
+			return Present(a_binding) && !EqualsIgnoringCase(a_binding, "none") &&
+				std::string_view{ a_binding } != "Not set";
+		}
+	}
+
+	std::optional<HotkeyChord> DrawKeyCapture(const KeyCaptureSpec& a_capture) noexcept
+	{
+		// One capture runs at a time, owned by the control that started it.
+		static ImGuiID captureTarget{};
+		const auto id = ImGui::GetID(a_capture.id);
+		std::optional<HotkeyChord> captured;
+		if (captureTarget == id)
+		{
+			captured = Actions::TakeCapture();
+			if (captured || !Actions::IsCapturing())
+				captureTarget = 0;
+		}
+		ImGui::PushID(a_capture.id);
+		const auto capturing = captureTarget == id;
+		const auto hasDisplay = Present(a_capture.displayText);
+		const auto bound = hasDisplay || IsBound(a_capture.binding);
+		const auto warning = Present(a_capture.warning) ? a_capture.warning : nullptr;
+		const auto width = a_capture.width > 0.0f ?
+			a_capture.width :
+			ImGui::GetContentRegionAvail().x;
+		const auto height = ImGui::GetFrameHeight();
+		const auto clearWidth = height;
+		const auto origin = ImGui::GetCursorScreenPos();
+		const auto display = hasDisplay || !IsBound(a_capture.binding) ?
+			std::string{} :
+			FormatHotkeyChord(a_capture.binding);
+		const auto* text = capturing ?
+			(a_capture.slot == HotkeySlot::kGamepad ?
+					Localization::Text("$DMUI_Controls_PressButtons", "Press buttons...") :
+					Localization::Text("$DMUI_Controls_PressKeys", "Press keys...")) :
+			hasDisplay ? a_capture.displayText :
+			bound ? display.c_str() :
+			warning ? Localization::Text("$DMUI_Controls_CheckBinding", "Check binding") :
+					  HotkeyNotSetText();
+		ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
+		ImGui::PushStyleColor(ImGuiCol_Text, warning && !capturing ?
+			Theme::StatusTextColor(DMUI_SEVERITY_WARNING) : ImGui::GetStyleColorVec4(
+			bound || capturing ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+		ImGui::BeginDisabled(!a_capture.captureEnabled);
+		if (ImGui::Button((std::string{ text } + "###Capture").c_str(),
+				{ (std::max)(width - clearWidth, 1.0f), height }))
+		{
+			Actions::BeginCapture(a_capture.slot);
+			captureTarget = id;
+		}
+		ImGui::EndDisabled();
+		ImGui::PopStyleColor(2);
+		if (capturing)
+		{
+			auto color = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+			color.w *= 0.65f + 0.25f * std::sin(static_cast<float>(ImGui::GetTime()) * 4.0f);
+			ImGui::GetWindowDrawList()->AddRect(
+				origin, ImGui::GetItemRectMax(), ImGui::GetColorU32(color),
+				ImGui::GetStyle().FrameRounding, 1.5f);
+		}
+		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) || ImGui::IsItemFocused())
+		{
+			const auto* tooltip = Present(a_capture.tooltip) ? a_capture.tooltip : nullptr;
+			ImGui::SetTooltip("%s%s%s%s%s%s%s",
+				tooltip ? tooltip : "", tooltip ? "\n" : "", text,
+				warning ? "\n" : "", warning ? warning : "",
+				a_capture.captureEnabled ? "\n" : "",
+				a_capture.captureEnabled ?
+					Localization::Text(
+						"$DMUI_Controls_ReleaseToBind",
+						"Release to bind. Esc / B cancels.") :
+					"");
+		}
+		if (bound && a_capture.allowClear && !capturing)
+		{
+			ImGui::SameLine(0.0f, 0.0f);
+			if (DrawCompactChromeButton("##Clear",
+					{ origin.x + width - clearWidth, origin.y }, { clearWidth, height },
+					PhosphorGlyph::kX, "x",
+					Localization::Text("$DMUI_Controls_Unbind", "Unbind"),
+					ImGui::GetColorU32(ImGuiCol_TextDisabled)))
+			{
+				(void)Actions::CancelCapture();
+				captureTarget = 0;
+				captured = HotkeyChord{};
+			}
+		}
+		ImGui::SetCursorScreenPos(origin);
+		ImGui::Dummy({ width, height });
+		ImGui::PopID();
+		return captured;
+	}
+
+	DMUI_Result ValidateKeyCapture(const DMUI_KeyCaptureDescriptor& a_capture) noexcept
+	{
+		return (a_capture.flags & ~kKnownFlags) != 0 ?
+			DMUI_RESULT_INVALID_ARGUMENT :
+			DMUI_RESULT_OK;
+	}
+
+	DMUI_KeyCaptureResult DrawKeyCapture(const DMUI_KeyCaptureDescriptor& a_capture)
+	{
+		const auto readOnly = (a_capture.flags & DMUI_KEY_CAPTURE_READ_ONLY) != 0;
+		const auto captured = DrawKeyCapture(KeyCaptureSpec{
+			.id = a_capture.id,
+			.binding = a_capture.binding,
+			.displayText = a_capture.displayText,
+			.tooltip = a_capture.tooltip,
+			.warning = a_capture.warning,
+			.slot = a_capture.slot == DMUI_KEY_CAPTURE_SLOT_GAMEPAD ?
+				HotkeySlot::kGamepad :
+				HotkeySlot::kKeyboardMouse,
+			.allowClear = (a_capture.flags & DMUI_KEY_CAPTURE_ALLOW_CLEAR) != 0 && !readOnly,
+			.captureEnabled = !readOnly
+		});
+
+		auto result = Support::MakeSized<DMUI_KeyCaptureResult>();
+		if (!captured)
+			return result;
+		// The same chord again ends the edit without changing the binding; shown
+		// text stands for a binding the host cannot compare.
+		const auto input = ParseHotkeyChord(a_capture.binding ? a_capture.binding : "");
+		result.changed = Present(a_capture.displayText) || !input.recognized ||
+				input.chord != *captured ?
+			1u :
+			0u;
+		result.completed = 1u;
+		if (result.changed != 0)
+		{
+			const auto chord = SerializeHotkeyChord(*captured);
+			std::memcpy(
+				result.chord,
+				chord.c_str(),
+				(std::min)(chord.size(), sizeof(result.chord) - 1));
+		}
+		return result;
+	}
+}

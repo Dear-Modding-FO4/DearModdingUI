@@ -3,6 +3,7 @@ $DMUI_Controls_PressKeys	Press keys...
 $DMUI_Controls_CheckBinding	Check binding
 $DMUI_Controls_ReleaseToBind	Release to bind. Esc / B cancels.
 $DMUI_Controls_Unbind	Unbind
+$DMUI_Controls_RemoveItem	Remove
 $DMUI_Controls_FeedbackUnderLabel	Under label
 $DMUI_Controls_FeedbackUnderControl	Under control
 $DMUI_Controls_FeedbackStrip	Full-width strip
@@ -15,10 +16,8 @@ $DMUI_Controls_OpenContainingFolder	Open physical containing folder
 $DMUI_Controls_OpenWithSystemDefault	Open with system default
 $DMUI_Controls_OpenWithSelectedApplication	Open with selected application
 $DMUI_Controls_Reset	Reset
-$DMUI_Controls_SettingColumn	Setting
-$DMUI_Controls_ValueColumn	Value
+$DMUI_Controls_RestartRequiredTooltip	Takes effect after the game restarts.
 $DMUI_Controls_ResetSettingTooltip	Reset this setting to its default.
-$DMUI_Controls_AlreadyDefaultTooltip	This setting already uses its default.
 $DMUI_Controller_Confirm	Confirm
 $DMUI_Controller_Select	Select
 $DMUI_Controller_Back	Back

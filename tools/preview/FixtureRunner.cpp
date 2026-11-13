@@ -3,6 +3,7 @@
 
 // The kit's example plugin, registered the way a mod registers itself.
 void InitializeDearModdingUI();
+void RegisterPreviewCatalog();
 
 namespace DearModdingUIPreview
 {
@@ -26,6 +27,7 @@ namespace DearModdingUIPreview
 		try
 		{
 			InitializeDearModdingUI();
+			RegisterPreviewCatalog();
 			return true;
 		}
 		catch (...)

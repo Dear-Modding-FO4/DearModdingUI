@@ -82,7 +82,7 @@ namespace DearModdingUI::UI
 		}
 	}
 
-	Call EnterField(DMUI_ClientHandle a_client) noexcept
+	Call Enter(DMUI_ClientHandle a_client) noexcept
 	{
 		if (a_client == DMUI_INVALID_CLIENT_HANDLE)
 			return { DMUI_RESULT_INVALID_ARGUMENT };
@@ -91,14 +91,6 @@ namespace DearModdingUI::UI
 		if (!ImGui::GetCurrentContext())
 			return { DMUI_RESULT_HOST_NOT_READY };
 		return { DMUI_RESULT_OK, s_hidden == 0 };
-	}
-
-	Call Enter(DMUI_ClientHandle a_client) noexcept
-	{
-		const auto call = EnterField(a_client);
-		if (!call.Refused())
-			EndFieldTable();
-		return call;
 	}
 
 	DMUI_Result OpenScope(Scope a_kind, CloseScope a_close, uint64_t a_data) noexcept
@@ -154,10 +146,8 @@ namespace DearModdingUI::UI
 		{
 			if (!innermost)
 				innermost = ScopeName(s_scopes.back().kind);
-			EndFieldTable();
 			CloseInnermost();
 		}
-		EndFieldTable();
 		return innermost;
 	}
 }

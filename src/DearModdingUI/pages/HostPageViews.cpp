@@ -10,7 +10,7 @@
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/controls/LinkRow.h>
 #include <DearModdingUI/host/Actions.h>
-#include <DearModdingUI/controls/SettingsTable.h>
+#include <DearModdingUI/controls/FieldRow.h>
 #include <DearModdingUI/host/Status.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/Theme.h>
@@ -64,19 +64,10 @@ namespace DearModdingUI
 			const char* a_description,
 			DrawValue&& a_drawValue) noexcept
 		{
-			const auto result = SettingsTable::BeginRow(
-				DMUI_INVALID_CLIENT_HANDLE,
-				a_id,
-				a_label,
-				a_description);
-			if (result.result != DMUI_RESULT_OK || !result.visible)
+			if (!FieldRow::Begin({ .id = a_id, .label = a_label, .help = a_description }))
 				return;
 			a_drawValue();
-			bool resetPressed{};
-			(void)SettingsTable::EndRow(
-				DMUI_INVALID_CLIENT_HANDLE,
-				{ false, false },
-				resetPressed);
+			(void)FieldRow::End();
 		}
 
 		[[nodiscard]] size_t CountClientsNeedingAttention(
@@ -361,10 +352,7 @@ namespace DearModdingUI
 				DrawBulletText(Localization::Text(
 					"$DMUI_Health_NoSubsystemObservations",
 					"No host subsystem observations are available."));
-			else if (const auto table = SettingsTable::Begin(
-					DMUI_INVALID_CLIENT_HANDLE,
-					"##DearModdingUI.HostHealthSubsystems");
-				table.result == DMUI_RESULT_OK && table.visible)
+			else
 			{
 				for (const auto& subsystem : model.subsystems)
 				{
@@ -380,7 +368,6 @@ namespace DearModdingUI
 								subsystem.status.c_str());
 						});
 				}
-				(void)SettingsTable::End(DMUI_INVALID_CLIENT_HANDLE);
 			}
 
 			for (size_t sectionIndex = 0;
@@ -398,27 +385,20 @@ namespace DearModdingUI
 					continue;
 				}
 				ImGui::PushID(static_cast<int>(sectionIndex));
-				const auto table = SettingsTable::Begin(
-					DMUI_INVALID_CLIENT_HANDLE,
-					"##DearModdingUI.HostHealthClients");
-				if (table.result == DMUI_RESULT_OK && table.visible)
+				for (const auto& row : section.clients)
 				{
-					for (const auto& row : section.clients)
-					{
-						DrawHostDetailRow(
-							row.id.c_str(),
-							row.client->displayName.c_str(),
-							row.description.c_str(),
-							[&]() noexcept {
-								ImGui::TextUnformatted(row.version.c_str());
-								ImGui::SameLine();
-								ImGui::TextColored(
-									Theme::StatusTextColor(row.severity),
-									"%s",
-									row.status.c_str());
-							});
-					}
-					(void)SettingsTable::End(DMUI_INVALID_CLIENT_HANDLE);
+					DrawHostDetailRow(
+						row.id.c_str(),
+						row.client->displayName.c_str(),
+						row.description.c_str(),
+						[&]() noexcept {
+							ImGui::TextUnformatted(row.version.c_str());
+							ImGui::SameLine();
+							ImGui::TextColored(
+								Theme::StatusTextColor(row.severity),
+								"%s",
+								row.status.c_str());
+						});
 				}
 				ImGui::PopID();
 			}
@@ -457,28 +437,21 @@ namespace DearModdingUI
 					continue;
 				ImGui::Indent();
 				ImGui::PushID(section.clientId.c_str());
-				const auto table = SettingsTable::Begin(
-					DMUI_INVALID_CLIENT_HANDLE,
-					"##DearModdingUI.HostReportedProblems");
-				if (table.result == DMUI_RESULT_OK && table.visible)
+				for (size_t index = 0; index < section.rows.size(); ++index)
 				{
-					for (size_t index = 0; index < section.rows.size(); ++index)
-					{
-						const auto& row = section.rows[index];
-						char id[32]{};
-						std::snprintf(id, sizeof(id), "Diagnostic/%zu", index);
-						DrawHostDetailRow(
-							id,
-							row.summary.c_str(),
-							row.description.c_str(),
-							[&]() noexcept {
-								ImGui::TextColored(
-									Theme::StatusTextColor(row.severity),
-									"%s",
-									row.occurrenceLabel.c_str());
-							});
-					}
-					(void)SettingsTable::End(DMUI_INVALID_CLIENT_HANDLE);
+					const auto& row = section.rows[index];
+					char id[32]{};
+					std::snprintf(id, sizeof(id), "Diagnostic/%zu", index);
+					DrawHostDetailRow(
+						id,
+						row.summary.c_str(),
+						row.description.c_str(),
+						[&]() noexcept {
+							ImGui::TextColored(
+								Theme::StatusTextColor(row.severity),
+								"%s",
+								row.occurrenceLabel.c_str());
+						});
 				}
 				if (!section.droppedReportLabel.empty())
 					ImGui::TextDisabled(

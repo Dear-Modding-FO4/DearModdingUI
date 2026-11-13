@@ -3,6 +3,7 @@ $DMUI_Controls_PressKeys	Нажмите клавиши...
 $DMUI_Controls_CheckBinding	Проверить назначение
 $DMUI_Controls_ReleaseToBind	Отпустите для назначения. Esc / B — отмена.
 $DMUI_Controls_Unbind	Снять назначение
+$DMUI_Controls_RemoveItem	Удалить
 $DMUI_Controls_FeedbackUnderLabel	Под меткой
 $DMUI_Controls_FeedbackUnderControl	Под элементом
 $DMUI_Controls_FeedbackStrip	Полоса на всю ширину
@@ -15,10 +16,8 @@ $DMUI_Controls_OpenContainingFolder	Открыть физическую папк
 $DMUI_Controls_OpenWithSystemDefault	Открыть в системе по умолчанию
 $DMUI_Controls_OpenWithSelectedApplication	Открыть в выбранном приложении
 $DMUI_Controls_Reset	Сбросить
-$DMUI_Controls_SettingColumn	Настройка
-$DMUI_Controls_ValueColumn	Значение
+$DMUI_Controls_RestartRequiredTooltip	Вступит в силу после перезапуска игры.
 $DMUI_Controls_ResetSettingTooltip	Сбросить эту настройку на значение по умолчанию.
-$DMUI_Controls_AlreadyDefaultTooltip	Эта настройка уже использует значение по умолчанию.
 $DMUI_Controller_Confirm	Подтвердить
 $DMUI_Controller_Select	Выбрать
 $DMUI_Controller_Back	Назад

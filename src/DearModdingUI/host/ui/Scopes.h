@@ -37,10 +37,6 @@ namespace DearModdingUI::UI
 
 	// A refused call opens nothing; one that may not draw still returns OK.
 	[[nodiscard]] Call Enter(DMUI_ClientHandle a_client) noexcept;
-	// As Enter, for the field calls, which keep the table the first field opened.
-	[[nodiscard]] Call EnterField(DMUI_ClientHandle a_client) noexcept;
-	// Ends the first field's table unless a row is open; field calls skip it.
-	void EndFieldTable() noexcept;
 
 	// Ends what the begin opened natively, also for a scope the client left open.
 	using CloseScope = void (*)(uint64_t a_data) noexcept;

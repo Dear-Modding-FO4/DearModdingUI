@@ -3,6 +3,7 @@ $DMUI_Controls_PressKeys	Appuyer sur les touches...
 $DMUI_Controls_CheckBinding	Vérifier l'assignation
 $DMUI_Controls_ReleaseToBind	Relâcher pour assigner. Échap / B pour annuler.
 $DMUI_Controls_Unbind	Désassigner
+$DMUI_Controls_RemoveItem	Supprimer
 $DMUI_Controls_FeedbackUnderLabel	Sous l'étiquette
 $DMUI_Controls_FeedbackUnderControl	Sous le contrôle
 $DMUI_Controls_FeedbackStrip	Bandeau pleine largeur
@@ -15,10 +16,8 @@ $DMUI_Controls_OpenContainingFolder	Ouvrir le dossier conteneur physique
 $DMUI_Controls_OpenWithSystemDefault	Ouvrir avec l'application par défaut du système
 $DMUI_Controls_OpenWithSelectedApplication	Ouvrir avec l'application sélectionnée
 $DMUI_Controls_Reset	Réinitialiser
-$DMUI_Controls_SettingColumn	Paramètre
-$DMUI_Controls_ValueColumn	Valeur
+$DMUI_Controls_RestartRequiredTooltip	Prend effet après le redémarrage du jeu.
 $DMUI_Controls_ResetSettingTooltip	Réinitialiser ce paramètre à sa valeur par défaut.
-$DMUI_Controls_AlreadyDefaultTooltip	Ce paramètre utilise déjà sa valeur par défaut.
 $DMUI_Controller_Confirm	Confirmer
 $DMUI_Controller_Select	Sélectionner
 $DMUI_Controller_Back	Retour

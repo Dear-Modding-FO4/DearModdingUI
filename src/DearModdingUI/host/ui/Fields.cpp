@@ -2,150 +2,166 @@
 #include "Scopes.h"
 
 #include <DearModdingUI/UIBindings.generated.h>
-#include <DearModdingUI/controls/FieldFeedback.h>
-#include <DearModdingUI/controls/SettingsTable.h>
+#include <DearModdingUI/controls/FieldRow.h>
+#include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/host/Status.h>
 #include <Support/SizedStruct.h>
 
-// Hand-written rows: the first opens a table that the next non-field call ends.
-namespace DearModdingUI::UI
+// Hand-written rows and the sections around them.
+namespace DearModdingUI::UI::Bindings
 {
 	namespace
 	{
-		constexpr uint32_t kKnownFlags{ DMUI_FIELD_CHANGED | DMUI_FIELD_RESTART_REQUIRED };
-		// Bits of a field scope's data.
-		constexpr uint64_t kRowOpen{ 1 };
-		constexpr uint64_t kResetShown{ 2 };
+		constexpr uint32_t kKnownFieldFlags{ DMUI_FIELD_CHANGED | DMUI_FIELD_RESTART_REQUIRED };
+		constexpr uint32_t kKnownSectionFlags{
+			DMUI_SECTION_HAS_COUNT | DMUI_SECTION_COLLAPSIBLE | DMUI_SECTION_COLLAPSED
+		};
 
-		thread_local DMUI_ClientHandle s_owner{ DMUI_INVALID_CLIENT_HANDLE };
-		thread_local bool s_tableOpen{};
-		thread_local bool s_rowOpen{};
+		// Set when a row closes, for the endField that closed it.
 		thread_local bool s_resetPressed{};
 
-		void CloseRow(uint64_t a_data) noexcept
+		void CloseRow(uint64_t) noexcept
 		{
-			if ((a_data & kRowOpen) == 0)
-				return;
-			const auto resetShown = (a_data & kResetShown) != 0;
-			bool reset{};
-			(void)SettingsTable::EndRow(s_owner, { resetShown, resetShown }, reset);
-			s_rowOpen = false;
-			s_resetPressed = reset;
+			s_resetPressed = FieldRow::End();
 		}
 
-		[[nodiscard]] DMUI_Result OpenHiddenField(DMUI_Result a_result) noexcept
+		void CloseSection(uint64_t) noexcept
 		{
-			return OpenHiddenScope(Scope::kField, a_result);
+			EndSection();
 		}
 	}
 
-	void EndFieldTable() noexcept
+	DMUI_Result DMUI_CALL BeginField(
+		DMUI_ClientHandle a_client,
+		const DMUI_FieldDescriptor* a_field,
+		uint32_t* a_visible) noexcept
 	{
-		if (!s_tableOpen || s_rowOpen)
-			return;
-		(void)SettingsTable::End(s_owner);
-		s_tableOpen = false;
+		const auto call = Enter(a_client);
+		if (call.Refused())
+			return call.result;
+		const auto hasVisible = Clear(a_visible);
+		const auto field = Support::ReadSized(a_field);
+		if (!hasVisible || !field || (field->flags & ~kKnownFieldFlags) != 0 ||
+			(field->layout != DMUI_FIELD_LAYOUT_LABEL_VALUE &&
+				field->layout != DMUI_FIELD_LAYOUT_FULL_SPAN))
+			return OpenHiddenScope(Scope::kField, DMUI_RESULT_INVALID_ARGUMENT);
+
+		const auto id = ReadString(field->id, kMaxIdBytes, false);
+		const auto label = ReadString(field->label, kMaxLabelBytes, true);
+		const auto help = ReadString(field->help, kMaxLabelBytes, true);
+		if (!id || !label || !help ||
+			(field->layout == DMUI_FIELD_LAYOUT_LABEL_VALUE && label->empty()))
+			return OpenHiddenScope(Scope::kField, DMUI_RESULT_INVALID_DESCRIPTOR);
+		if (!call.draw)
+			return OpenHiddenScope(Scope::kField);
+		// A row holds controls, never another row.
+		if (FieldRow::IsOpen())
+			return OpenHiddenScope(Scope::kField, DMUI_RESULT_UNBALANCED_SCOPE);
+
+		return Guarded([&] {
+			const Translated labelText{ *label };
+			const Translated helpText{ *help };
+			if (!FieldRow::Begin({
+					.id = id->data(),
+					.label = labelText.CStr(),
+					.help = helpText.CStr(),
+					.layout = field->layout == DMUI_FIELD_LAYOUT_FULL_SPAN ?
+						FieldRow::Layout::kFullSpan :
+						FieldRow::Layout::kLabelValue,
+					.changed = (field->flags & DMUI_FIELD_CHANGED) != 0,
+					.restartRequired = (field->flags & DMUI_FIELD_RESTART_REQUIRED) != 0
+				}))
+				return OpenHiddenScope(Scope::kField);
+			const auto opened = OpenScope(Scope::kField, &CloseRow);
+			*a_visible = opened == DMUI_RESULT_OK ? 1u : 0u;
+			return opened;
+		});
 	}
 
-	namespace Bindings
+	DMUI_Result DMUI_CALL SetFieldFeedback(
+		DMUI_ClientHandle a_client,
+		const DMUI_FieldFeedback* a_feedback) noexcept
 	{
-		DMUI_Result DMUI_CALL BeginField(
-			DMUI_ClientHandle a_client,
-			const DMUI_FieldDescriptor* a_field,
-			uint32_t* a_visible) noexcept
-		{
-			const auto call = EnterField(a_client);
-			if (call.Refused())
-				return call.result;
-			const auto hasVisible = Clear(a_visible);
-			const auto field = Support::ReadSized(a_field);
-			if (!hasVisible || !field || (field->flags & ~kKnownFlags) != 0 ||
-				(field->layout != DMUI_FIELD_LAYOUT_LABEL_VALUE &&
-					field->layout != DMUI_FIELD_LAYOUT_FULL_SPAN))
-				return OpenHiddenField(DMUI_RESULT_INVALID_ARGUMENT);
-
-			const auto id = ReadString(field->id, kMaxIdBytes, false);
-			const auto label = ReadString(field->label, kMaxLabelBytes, true);
-			const auto help = ReadString(field->help, kMaxLabelBytes, true);
-			if (!id || !label || !help ||
-				(field->layout == DMUI_FIELD_LAYOUT_LABEL_VALUE && label->empty()))
-				return OpenHiddenField(DMUI_RESULT_INVALID_DESCRIPTOR);
-			if (!call.draw)
-				return OpenHiddenField(DMUI_RESULT_OK);
-
-			return Guarded([&] {
-				const Translated labelText{ *label };
-				const Translated helpText{ *help };
-				if (!s_tableOpen)
-				{
-					const auto table =
-						SettingsTable::Begin(a_client, "##DearModdingUI.ClientFields");
-					if (table.result != DMUI_RESULT_OK || !table.visible)
-						return OpenHiddenField(table.result);
-					s_owner = a_client;
-					s_tableOpen = true;
-				}
-				const auto row = SettingsTable::BeginRow(
-					s_owner,
-					id->data(),
-					labelText.CStr(),
-					helpText.CStr(),
-					field->layout == DMUI_FIELD_LAYOUT_FULL_SPAN ?
-						SettingsTable::RowLayout::kFullSpan :
-						SettingsTable::RowLayout::kLabelValue);
-				if (row.result != DMUI_RESULT_OK || !row.visible)
-					return OpenHiddenField(row.result);
-				s_rowOpen = true;
-				const auto opened = OpenScope(
-					Scope::kField,
-					&CloseRow,
-					kRowOpen | ((field->flags & DMUI_FIELD_CHANGED) != 0 ? kResetShown : 0));
-				*a_visible = opened == DMUI_RESULT_OK ? 1u : 0u;
-				return opened;
-			});
-		}
-
-		DMUI_Result DMUI_CALL SetFieldFeedback(
-			DMUI_ClientHandle a_client,
-			const DMUI_FieldFeedback* a_feedback) noexcept
-		{
-			const auto call = EnterField(a_client);
-			if (call.Refused())
-				return call.result;
-			const auto feedback = Support::ReadSized(a_feedback);
-			if (!feedback || !IsValidStatusSeverity(feedback->severity))
-				return DMUI_RESULT_INVALID_ARGUMENT;
-			const auto message = ReadString(
-				feedback->message, DMUI_FIELD_FEEDBACK_MAX_MESSAGE_BYTES, true);
-			if (!message)
-				return DMUI_RESULT_INVALID_DESCRIPTOR;
-			if (!call.draw)
-				return DMUI_RESULT_OK;
-			if (!s_rowOpen)
-				return DMUI_RESULT_UNBALANCED_SCOPE;
-			return Guarded([&] {
-				const Translated text{ *message };
-				return SettingsTable::SetFieldFeedback(s_owner, feedback->severity, text.View());
-			});
-		}
-
-		DMUI_Result DMUI_CALL EndField(
-			DMUI_ClientHandle a_client,
-			uint32_t* a_resetPressed) noexcept
-		{
-			const auto call = EnterField(a_client);
-			if (call.Refused())
-				return call.result;
-			const auto hasOut = Clear(a_resetPressed);
-			s_resetPressed = false;
-			const auto closed = CloseInnermostScope(Scope::kField);
-			if (closed != DMUI_RESULT_OK)
-				return closed;
-			// The field ends either way, so a bad pointer cannot unbalance the page.
-			if (!hasOut)
-				return DMUI_RESULT_INVALID_ARGUMENT;
-			*a_resetPressed = s_resetPressed ? 1u : 0u;
+		const auto call = Enter(a_client);
+		if (call.Refused())
+			return call.result;
+		const auto feedback = Support::ReadSized(a_feedback);
+		if (!feedback || !IsValidStatusSeverity(feedback->severity))
+			return DMUI_RESULT_INVALID_ARGUMENT;
+		const auto message = ReadString(
+			feedback->message, DMUI_FIELD_FEEDBACK_MAX_MESSAGE_BYTES, true);
+		if (!message)
+			return DMUI_RESULT_INVALID_DESCRIPTOR;
+		if (!call.draw)
 			return DMUI_RESULT_OK;
-		}
+		if (!FieldRow::IsOpen())
+			return DMUI_RESULT_UNBALANCED_SCOPE;
+		return Guarded([&] {
+			const Translated text{ *message };
+			FieldRow::SetFeedback(feedback->severity, text.View());
+			return DMUI_RESULT_OK;
+		});
+	}
+
+	DMUI_Result DMUI_CALL EndField(
+		DMUI_ClientHandle a_client,
+		uint32_t* a_resetPressed) noexcept
+	{
+		const auto call = Enter(a_client);
+		if (call.Refused())
+			return call.result;
+		const auto hasOut = Clear(a_resetPressed);
+		s_resetPressed = false;
+		const auto closed = CloseInnermostScope(Scope::kField);
+		if (closed != DMUI_RESULT_OK)
+			return closed;
+		// The field ends either way, so a bad pointer cannot unbalance the page.
+		if (!hasOut)
+			return DMUI_RESULT_INVALID_ARGUMENT;
+		*a_resetPressed = s_resetPressed ? 1u : 0u;
+		return DMUI_RESULT_OK;
+	}
+
+	DMUI_Result DMUI_CALL BeginSection(
+		DMUI_ClientHandle a_client,
+		const DMUI_SectionDescriptor* a_section,
+		uint32_t* a_visible) noexcept
+	{
+		const auto call = Enter(a_client);
+		if (call.Refused())
+			return call.result;
+		const auto hasVisible = Clear(a_visible);
+		const auto section = Support::ReadSized(a_section);
+		if (!hasVisible || !section || (section->flags & ~kKnownSectionFlags) != 0)
+			return OpenHiddenScope(Scope::kSection, DMUI_RESULT_INVALID_ARGUMENT);
+		const auto id = ReadString(section->id, kMaxIdBytes, false);
+		const auto title = ReadString(section->title, kMaxLabelBytes, true);
+		const auto icon = ReadString(section->icon, kMaxIconBytes, true);
+		if (!id || !title || !icon)
+			return OpenHiddenScope(Scope::kSection, DMUI_RESULT_INVALID_DESCRIPTOR);
+		if (!call.draw)
+			return OpenHiddenScope(Scope::kSection);
+		// A section holds rows, so it cannot start inside one.
+		if (FieldRow::IsOpen())
+			return OpenHiddenScope(Scope::kSection, DMUI_RESULT_UNBALANCED_SCOPE);
+
+		return Guarded([&] {
+			const Translated titleText{ *title };
+			SectionSpec spec;
+			spec.id = id->data();
+			spec.title = titleText.CStr();
+			// An untitled section gets an icon only when it names one.
+			if (!title->empty() || !icon->empty())
+				spec.glyph = ResolveIcon(*icon, titleText.IconTitle());
+			if ((section->flags & DMUI_SECTION_HAS_COUNT) != 0)
+				spec.count = section->count;
+			spec.collapsible = (section->flags & DMUI_SECTION_COLLAPSIBLE) != 0;
+			spec.startCollapsed = (section->flags & DMUI_SECTION_COLLAPSED) != 0;
+			if (!DearModdingUI::BeginSection(spec))
+				return OpenHiddenScope(Scope::kSection, DMUI_RESULT_OK, &CloseSection);
+			const auto opened = OpenScope(Scope::kSection, &CloseSection);
+			*a_visible = opened == DMUI_RESULT_OK ? 1u : 0u;
+			return opened;
+		});
 	}
 }
