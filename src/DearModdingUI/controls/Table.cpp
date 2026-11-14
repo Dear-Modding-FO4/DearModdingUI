@@ -1,7 +1,7 @@
 #include <DearModdingUI/controls/Table.h>
 
+#include <DearModdingUI/controls/Cells.h>
 #include <DearModdingUI/presentation/Theme.h>
-#include <DearModdingUI/presentation/Units.h>
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <cfloat>
+#include <climits>
 #include <cmath>
 #include <memory>
 #include <vector>
@@ -21,7 +22,6 @@ namespace DearModdingUI::Table
 		// Rows reported before a row's height has been measured.
 		constexpr uint32_t kUnmeasuredRows{ 64 };
 
-		// Sizes are known only after drawing, so a table uses last frame's.
 		enum class Memo : uint32_t
 		{
 			kCellHeight,
@@ -31,8 +31,7 @@ namespace DearModdingUI::Table
 
 		struct Entry
 		{
-			ImGuiStorage* storage{};
-			ImGuiID id{};
+			Cells::Memory memory;
 			uint32_t count{};
 			std::array<DMUI_LayoutCellKind, DMUI_LAYOUT_MAX_CELLS> kinds{};
 			std::array<float, DMUI_LAYOUT_MAX_CELLS> heights{};
@@ -46,12 +45,6 @@ namespace DearModdingUI::Table
 		};
 
 		thread_local std::vector<Entry> s_tables;
-
-		[[nodiscard]] ImGuiID Key(const Entry& a_entry, Memo a_memo, uint32_t a_index) noexcept
-		{
-			const std::array<uint32_t, 2> key{ static_cast<uint32_t>(a_memo), a_index };
-			return ImHashData(key.data(), sizeof(key), a_entry.id);
-		}
 
 		void CloseCell(Entry& a_entry) noexcept
 		{
@@ -70,13 +63,13 @@ namespace DearModdingUI::Table
 			if (a_column.cell.kind == DMUI_LAYOUT_CELL_FILL)
 			{
 				flags |= ImGuiTableColumnFlags_WidthStretch;
-				size = a_column.cell.value > 0.0f ? a_column.cell.value : 1.0f;
+				size = Cells::Weight(a_column.cell);
 			}
 			else
 			{
 				flags |= ImGuiTableColumnFlags_WidthFixed;
 				if (a_column.cell.kind == DMUI_LAYOUT_CELL_UNITS)
-					size = std::round(UnitsToPixels(a_column.cell.value));
+					size = Cells::Pixels(a_column.cell);
 			}
 			if ((a_column.flags & DMUI_TABLE_COLUMN_DEFAULT_SORT) != 0)
 				flags |= ImGuiTableColumnFlags_DefaultSort;
@@ -88,18 +81,21 @@ namespace DearModdingUI::Table
 		void ReportSort(DMUI_TableResult& a_result) noexcept
 		{
 			auto* specs = ImGui::TableGetSortSpecs();
-			if (!specs || specs->SpecsCount <= 0)
+			if (!specs)
+				return;
+			// Clearing the sort is a change too, and leaves no column to name.
+			a_result.sortChanged = specs->SpecsDirty ? 1u : 0u;
+			specs->SpecsDirty = false;
+			if (specs->SpecsCount <= 0)
 				return;
 			a_result.sortColumn = static_cast<uint32_t>(specs->Specs[0].ColumnIndex);
 			a_result.sortDescending =
 				specs->Specs[0].SortDirection == ImGuiSortDirection_Descending ? 1u : 0u;
-			a_result.sortChanged = specs->SpecsDirty ? 1u : 0u;
-			specs->SpecsDirty = false;
 		}
 
 		void ReportRows(Entry& a_entry, uint32_t a_rowCount, DMUI_TableResult& a_result)
 		{
-			const auto stride = a_entry.storage->GetFloat(Key(a_entry, Memo::kRowStride, 0));
+			const auto stride = a_entry.memory.Recall(Memo::kRowStride, 0);
 			// Until a row has been measured, a first batch stands in.
 			if (stride <= 0.0f)
 			{
@@ -107,7 +103,9 @@ namespace DearModdingUI::Table
 				return;
 			}
 			a_entry.clipper = std::make_unique<ImGuiListClipper>();
-			a_entry.clipper->Begin(static_cast<int>(a_rowCount), stride);
+			// The clipper counts in int; more rows than that cannot be told apart.
+			a_entry.clipper->Begin(
+				static_cast<int>((std::min)(a_rowCount, static_cast<uint32_t>(INT_MAX))), stride);
 			if (a_entry.clipper->Step())
 			{
 				a_result.firstRow = static_cast<uint32_t>(a_entry.clipper->DisplayStart);
@@ -145,8 +143,7 @@ namespace DearModdingUI::Table
 			flags |= ImGuiTableFlags_ScrollY;
 
 		ImGui::PushID(a_table.id);
-		const auto id = parent->GetID("##DearModdingUI.Table");
-		auto* storage = &parent->StateStorage;
+		const Cells::Memory memory{ parent->StateStorage, parent->GetID("##DearModdingUI.Table") };
 		if (!ImGui::BeginTable(
 				"##Table",
 				static_cast<int>(a_table.columns.size()),
@@ -159,8 +156,7 @@ namespace DearModdingUI::Table
 		}
 
 		auto& entry = s_tables.back();
-		entry.storage = storage;
-		entry.id = id;
+		entry.memory = memory;
 		entry.count = static_cast<uint32_t>(a_table.columns.size());
 		if (scrolls && header)
 			ImGui::TableSetupScrollFreeze(0, 1);
@@ -209,14 +205,12 @@ namespace DearModdingUI::Table
 			if (entry.rowsDrawn == 0)
 				entry.firstRowY = y;
 			else if (entry.rowsDrawn == 1)
-				entry.storage->SetFloat(Key(entry, Memo::kRowStride, 0), y - entry.firstRowY);
+				entry.memory.Remember(Memo::kRowStride, 0, y - entry.firstRowY);
 			++entry.rowsDrawn;
 		}
 		// Rows are alike, so one height per column centers every row.
-		const auto offset = (std::max)(
-			std::floor((entry.storage->GetFloat(Key(entry, Memo::kRowHeight, 0)) -
-				entry.storage->GetFloat(Key(entry, Memo::kCellHeight, column))) * 0.5f),
-			0.0f);
+		const auto offset = Cells::CenterOffset(
+			entry.memory.Recall(Memo::kRowHeight, 0), entry.memory.Recall(Memo::kCellHeight, column));
 		if (offset > 0.0f)
 			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + offset);
 		if (entry.kinds[column] != DMUI_LAYOUT_CELL_FIT)
@@ -237,10 +231,10 @@ namespace DearModdingUI::Table
 			auto rowHeight = 0.0f;
 			for (uint32_t column = 0; column < entry.count; ++column)
 			{
-				entry.storage->SetFloat(Key(entry, Memo::kCellHeight, column), entry.heights[column]);
+				entry.memory.Remember(Memo::kCellHeight, column, entry.heights[column]);
 				rowHeight = (std::max)(rowHeight, entry.heights[column]);
 			}
-			entry.storage->SetFloat(Key(entry, Memo::kRowHeight, 0), rowHeight);
+			entry.memory.Remember(Memo::kRowHeight, 0, rowHeight);
 		}
 		if (entry.clipper)
 			entry.clipper->End();

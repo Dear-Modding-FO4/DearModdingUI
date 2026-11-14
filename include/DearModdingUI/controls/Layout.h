@@ -19,7 +19,7 @@ namespace DearModdingUI::Layout
 
 	// For a piece drawn straight into the innermost layout's open cell:
 
-	// The width to fill, in a FILL or UNITS cell of a line.
+	// The width to fill: a FILL or UNITS cell of a line, any cell of a column.
 	[[nodiscard]] float FillWidth() noexcept;
 	// The height to fill, in a FILL or UNITS cell of a column.
 	[[nodiscard]] float FillHeight() noexcept;

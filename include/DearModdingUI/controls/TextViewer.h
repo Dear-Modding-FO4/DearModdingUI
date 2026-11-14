@@ -8,5 +8,6 @@ namespace DearModdingUI
 	[[nodiscard]] DMUI_Result DrawTextView(
 		DMUI_ClientHandle a_client,
 		const DMUI_TextViewDescriptor& a_descriptor,
-		DMUI_TextViewState& a_state);
+		DMUI_TextViewState& a_state,
+		float a_height);
 }

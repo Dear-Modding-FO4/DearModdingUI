@@ -1,5 +1,6 @@
 #include <DearModdingUI/controls/Layout.h>
 
+#include <DearModdingUI/controls/Cells.h>
 #include <DearModdingUI/presentation/Units.h>
 
 #include <imgui/imgui.h>
@@ -18,7 +19,6 @@ namespace DearModdingUI::Layout
 		constexpr float kMinimumFillWidthUnits{ 8.0f };
 		constexpr float kMinimumFillHeightUnits{ 3.0f };
 
-		// Sizes are known only after drawing, so a cell uses last frame's.
 		enum class Memo : uint32_t
 		{
 			kCellHeight,
@@ -30,7 +30,7 @@ namespace DearModdingUI::Layout
 		struct Entry
 		{
 			ImGuiWindow* window{};
-			ImGuiID id{};
+			Cells::Memory memory;
 			bool vertical{};
 			uint32_t count{};
 			std::array<DMUI_LayoutCellKind, DMUI_LAYOUT_MAX_CELLS> kinds{};
@@ -49,6 +49,8 @@ namespace DearModdingUI::Layout
 			float y{};
 			uint32_t line{};
 			float lineHeight{};
+			// How far below its line's top the open cell started, to center it.
+			float centering{};
 			float stretch{};
 			ImRect savedWork;
 			ImRect savedContent;
@@ -56,30 +58,20 @@ namespace DearModdingUI::Layout
 
 		thread_local std::vector<Entry> s_layouts;
 
-		[[nodiscard]] ImGuiID Key(const Entry& a_entry, Memo a_memo, uint32_t a_index) noexcept
-		{
-			const std::array<uint32_t, 2> key{ static_cast<uint32_t>(a_memo), a_index };
-			return ImHashData(key.data(), sizeof(key), a_entry.id);
-		}
-
-		[[nodiscard]] float Recall(const Entry& a_entry, Memo a_memo, uint32_t a_index) noexcept
-		{
-			return a_entry.window->StateStorage.GetFloat(Key(a_entry, a_memo, a_index));
-		}
-
-		void Remember(const Entry& a_entry, Memo a_memo, uint32_t a_index, float a_value) noexcept
-		{
-			a_entry.window->StateStorage.SetFloat(Key(a_entry, a_memo, a_index), a_value);
-		}
-
 		[[nodiscard]] bool Fits(const Entry& a_entry, uint32_t a_cell) noexcept
 		{
 			return a_entry.kinds[a_cell] == DMUI_LAYOUT_CELL_FIT;
 		}
 
-		[[nodiscard]] float Weight(const DMUI_LayoutCell& a_cell) noexcept
+		// A column's cells are all as wide as the column.
+		[[nodiscard]] bool FillsWidth(const Entry& a_entry, uint32_t a_cell) noexcept
 		{
-			return a_cell.value > 0.0f ? a_cell.value : 1.0f;
+			return a_entry.vertical || !Fits(a_entry, a_cell);
+		}
+
+		[[nodiscard]] uint32_t OpenIndex(const Entry& a_entry) noexcept
+		{
+			return a_entry.vertical ? a_entry.index : a_entry.index % a_entry.count;
 		}
 
 		[[nodiscard]] Entry* OpenCell() noexcept
@@ -87,7 +79,6 @@ namespace DearModdingUI::Layout
 			return !s_layouts.empty() && s_layouts.back().open ? &s_layouts.back() : nullptr;
 		}
 
-		// Packs the cells onto as many lines as the width needs.
 		void ResolveLine(Entry& a_entry, std::span<const DMUI_LayoutCell> a_cells) noexcept
 		{
 			const auto spacing = ImGui::GetStyle().ItemSpacing.x;
@@ -97,9 +88,8 @@ namespace DearModdingUI::Layout
 			{
 				needed[cell] =
 					a_cells[cell].kind == DMUI_LAYOUT_CELL_FILL ? minimumFill :
-					a_cells[cell].kind == DMUI_LAYOUT_CELL_UNITS ?
-						std::round(UnitsToPixels(a_cells[cell].value)) :
-						Recall(a_entry, Memo::kFitWidth, cell);
+					a_cells[cell].kind == DMUI_LAYOUT_CELL_UNITS ? Cells::Pixels(a_cells[cell]) :
+					a_entry.memory.Recall(Memo::kFitWidth, cell);
 			}
 
 			for (uint32_t first = 0, line = 0; first < a_entry.count; ++line)
@@ -114,18 +104,17 @@ namespace DearModdingUI::Layout
 				for (auto cell = first; cell <= last; ++cell)
 				{
 					if (a_cells[cell].kind == DMUI_LAYOUT_CELL_FILL)
-						weights += Weight(a_cells[cell]);
+						weights += Cells::Weight(a_cells[cell]);
 					else
 						fixed += needed[cell];
 				}
-				// Fill cells share what the others leave, in whole pixels.
 				const auto spare = (std::max)(a_entry.width - fixed, 0.0f);
 				auto x = 0.0f;
 				for (auto cell = first; cell <= last; ++cell)
 				{
 					auto size = needed[cell];
 					if (a_cells[cell].kind == DMUI_LAYOUT_CELL_FILL)
-						size = std::floor(spare * Weight(a_cells[cell]) / weights);
+						size = std::floor(spare * Cells::Weight(a_cells[cell]) / weights);
 					a_entry.offsets[cell] = x;
 					a_entry.lines[cell] = line;
 					a_entry.sizes[cell] = size;
@@ -135,30 +124,46 @@ namespace DearModdingUI::Layout
 			}
 		}
 
-		// Fill cells share the height left below the fixed ones.
+		// Only the page, a sized panel, or a column's sized cell gives a height.
+		[[nodiscard]] bool IsBounded(const ImGuiWindow& a_window) noexcept
+		{
+			if (ImGui::GetCurrentContext()->CurrentTable ||
+				(a_window.ChildFlags & ImGuiChildFlags_AutoResizeY) != 0 ||
+				(a_window.Flags & ImGuiWindowFlags_AlwaysAutoResize) != 0)
+				return false;
+			// The new layout is the last entry; the one around it is before it.
+			if (s_layouts.size() < 2)
+				return true;
+			const auto& outer = s_layouts[s_layouts.size() - 2];
+			return outer.window != &a_window || !outer.open ||
+				(outer.vertical && !Fits(outer, outer.index));
+		}
+
 		void ResolveColumn(Entry& a_entry, std::span<const DMUI_LayoutCell> a_cells) noexcept
 		{
-			auto left = ImGui::GetContentRegionAvail().y -
-				ImGui::GetStyle().ItemSpacing.y * static_cast<float>(a_entry.count - 1);
+			auto left = IsBounded(*a_entry.window) ?
+				ImGui::GetContentRegionAvail().y -
+					ImGui::GetStyle().ItemSpacing.y * static_cast<float>(a_entry.count - 1) :
+				0.0f;
 			auto weights = 0.0f;
 			for (uint32_t cell = 0; cell < a_entry.count; ++cell)
 			{
 				if (a_cells[cell].kind == DMUI_LAYOUT_CELL_FILL)
 				{
-					weights += Weight(a_cells[cell]);
+					weights += Cells::Weight(a_cells[cell]);
 					continue;
 				}
 				a_entry.sizes[cell] = a_cells[cell].kind == DMUI_LAYOUT_CELL_UNITS ?
-					std::round(UnitsToPixels(a_cells[cell].value)) :
-					Recall(a_entry, Memo::kFitHeight, cell);
+					Cells::Pixels(a_cells[cell]) :
+					a_entry.memory.Recall(Memo::kFitHeight, cell);
 				left -= a_entry.sizes[cell];
 			}
 			const auto minimum = std::round(UnitsToPixels(kMinimumFillHeightUnits));
 			for (uint32_t cell = 0; cell < a_entry.count; ++cell)
 			{
 				if (a_cells[cell].kind == DMUI_LAYOUT_CELL_FILL)
-					a_entry.sizes[cell] =
-						(std::max)(std::floor(left * Weight(a_cells[cell]) / weights), minimum);
+					a_entry.sizes[cell] = (std::max)(
+						std::floor(left * Cells::Weight(a_cells[cell]) / weights), minimum);
 			}
 		}
 
@@ -198,7 +203,7 @@ namespace DearModdingUI::Layout
 
 		void CloseCell(Entry& a_entry) noexcept
 		{
-			const auto cell = a_entry.vertical ? a_entry.index : a_entry.index % a_entry.count;
+			const auto cell = OpenIndex(a_entry);
 			ImGui::PopItemWidth();
 			ImGui::EndGroup();
 			const auto size = ImGui::GetItemRectSize();
@@ -209,7 +214,7 @@ namespace DearModdingUI::Layout
 				if (Fits(a_entry, cell))
 				{
 					a_entry.sizes[cell] = size.y;
-					Remember(a_entry, Memo::kFitHeight, cell, std::ceil(size.y));
+					a_entry.memory.Remember(Memo::kFitHeight, cell, std::ceil(size.y));
 				}
 				a_entry.y += a_entry.sizes[cell] + ImGui::GetStyle().ItemSpacing.y;
 			}
@@ -217,7 +222,11 @@ namespace DearModdingUI::Layout
 			{
 				if (Fits(a_entry, cell))
 					a_entry.fitWidths[cell] = (std::max)(a_entry.fitWidths[cell], std::ceil(size.x));
-				Remember(a_entry, Memo::kCellHeight, a_entry.index, size.y);
+				// A cell that stretched takes the whole line, so it stops being centered.
+				a_entry.memory.Remember(
+					Memo::kCellHeight,
+					a_entry.index,
+					a_entry.stretch > 0.0f ? size.y + a_entry.centering : size.y);
 				a_entry.lineHeight = (std::max)(a_entry.lineHeight, size.y - a_entry.stretch);
 			}
 			++a_entry.index;
@@ -234,8 +243,7 @@ namespace DearModdingUI::Layout
 					ImRect{ a_position, { a_position.x + a_entry.sizes[a_cell], a_position.y } });
 			}
 			ImGui::BeginGroup();
-			// Pieces fill a cell that has a width of its own, and any cell of a column.
-			ImGui::PushItemWidth(a_entry.vertical || !Fits(a_entry, a_cell) ? -FLT_MIN : 0.0f);
+			ImGui::PushItemWidth(FillsWidth(a_entry, a_cell) ? -FLT_MIN : 0.0f);
 			a_entry.stretch = 0.0f;
 			a_entry.open = true;
 		}
@@ -265,7 +273,7 @@ namespace DearModdingUI::Layout
 		for (uint32_t cell = 0; cell < entry.count; ++cell)
 			entry.kinds[cell] = a_cells[cell].kind;
 		ImGui::PushID(a_id);
-		entry.id = window->GetID("##DearModdingUI.Layout");
+		entry.memory = { window->StateStorage, window->GetID("##DearModdingUI.Layout") };
 		ImGui::BeginGroup();
 		entry.origin = ImGui::GetCursorScreenPos();
 		entry.y = entry.origin.y;
@@ -297,17 +305,16 @@ namespace DearModdingUI::Layout
 		const auto wraps = cell == 0 || entry.lines[cell] != entry.lines[cell - 1];
 		if (wraps && entry.index != 0)
 		{
-			Remember(entry, Memo::kLineHeight, entry.line, entry.lineHeight);
+			entry.memory.Remember(Memo::kLineHeight, entry.line, entry.lineHeight);
 			entry.y += entry.lineHeight + ImGui::GetStyle().ItemSpacing.y;
 			entry.lineHeight = 0.0f;
 			++entry.line;
 		}
-		// Cells are centered on their line.
-		const auto offset = (std::max)(
-			std::floor((Recall(entry, Memo::kLineHeight, entry.line) -
-				Recall(entry, Memo::kCellHeight, entry.index)) * 0.5f),
-			0.0f);
-		OpenCellAt(entry, { entry.origin.x + entry.offsets[cell], entry.y + offset }, cell);
+		entry.centering = Cells::CenterOffset(
+			entry.memory.Recall(Memo::kLineHeight, entry.line),
+			entry.memory.Recall(Memo::kCellHeight, entry.index));
+		OpenCellAt(
+			entry, { entry.origin.x + entry.offsets[cell], entry.y + entry.centering }, cell);
 		return true;
 	}
 
@@ -327,11 +334,11 @@ namespace DearModdingUI::Layout
 		else
 		{
 			bottom += entry.lineHeight;
-			Remember(entry, Memo::kLineHeight, entry.line, entry.lineHeight);
+			entry.memory.Remember(Memo::kLineHeight, entry.line, entry.lineHeight);
 			for (uint32_t cell = 0; cell < (std::min)(entry.count, entry.index); ++cell)
 			{
 				if (Fits(entry, cell))
-					Remember(entry, Memo::kFitWidth, cell, entry.fitWidths[cell]);
+					entry.memory.Remember(Memo::kFitWidth, cell, entry.fitWidths[cell]);
 			}
 		}
 		// One item over every cell, so what follows starts below the layout.
@@ -345,7 +352,7 @@ namespace DearModdingUI::Layout
 	float FillWidth() noexcept
 	{
 		const auto* entry = OpenCell();
-		return entry && !entry->vertical && !Fits(*entry, entry->index % entry->count) ?
+		return entry && FillsWidth(*entry, OpenIndex(*entry)) ?
 			(std::max)(ImGui::GetContentRegionAvail().x, 1.0f) :
 			0.0f;
 	}
@@ -363,7 +370,7 @@ namespace DearModdingUI::Layout
 		const auto* entry = OpenCell();
 		if (!entry || entry->vertical)
 			return 0.0f;
-		const auto bottom = entry->y + Recall(*entry, Memo::kLineHeight, entry->line);
+		const auto bottom = entry->y + entry->memory.Recall(Memo::kLineHeight, entry->line);
 		return (std::max)(bottom - ImGui::GetCursorScreenPos().y, 0.0f);
 	}
 

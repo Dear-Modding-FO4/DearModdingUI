@@ -18,10 +18,10 @@ namespace DearModdingUI::ModalCoordinator
 		{
 			Owner owner;
 			ImGuiID id;
-			State state{ State::kClosed };
-			// The client asked for it open and has not been told it closed.
-			bool wanted{};
+			State state{ State::kPending };
+			// The last frame its page drew, and the last it was begun.
 			int frame{};
+			int begun{};
 			ImVec2 anchor{};
 		};
 		std::vector<Popup> s_popups;
@@ -89,7 +89,6 @@ namespace DearModdingUI::ModalCoordinator
 					}
 		}
 
-		// Modal names are also window identities; never reuse a window across pages.
 		bool BeginModal(ImGuiID a_id, const char* a_title, bool* a_open,
 			ImGuiWindowFlags a_flags)
 		{
@@ -169,15 +168,20 @@ namespace DearModdingUI::ModalCoordinator
 
 	namespace
 	{
-		// The entry stays, so the client's next begin learns the popup closed.
 		void Close(Popup& a_popup) noexcept
 		{
 			if (a_popup.state == State::kOpen)
 				CloseNative(a_popup.id);
 			a_popup.state = State::kClosed;
 		}
+
+		void Erase(const Popup* a_popup) noexcept
+		{
+			s_popups.erase(s_popups.begin() + (a_popup - s_popups.data()));
+		}
 	}
 
+	// An entry the host closed stays until the client's next begin is told.
 	bool BeginPopup(
 		Owner a_owner, const char* a_id, bool& a_open, const PopupPlacement* a_placement)
 	{
@@ -188,28 +192,23 @@ namespace DearModdingUI::ModalCoordinator
 			if (popup)
 			{
 				Close(*popup);
-				popup->wanted = false;
+				Erase(popup);
 			}
+			return false;
+		}
+		if (popup && popup->state == State::kClosed)
+		{
+			Erase(popup);
+			a_open = false;
 			return false;
 		}
 		if (!popup)
 		{
 			s_popups.push_back({ a_owner, PopupId(a_owner, a_id) });
 			popup = &s_popups.back();
-		}
-		popup->frame = ImGui::GetFrameCount();
-		if (!popup->wanted)
-		{
-			popup->wanted = true;
-			popup->state = State::kPending;
 			popup->anchor = { ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y };
 		}
-		else if (popup->state == State::kClosed)
-		{
-			popup->wanted = false;
-			a_open = false;
-			return false;
-		}
+		popup->frame = popup->begun = ImGui::GetFrameCount();
 		if (popup->state == State::kPending)
 		{
 			// A popup waits for a dialog to leave.
@@ -227,6 +226,12 @@ namespace DearModdingUI::ModalCoordinator
 			popup->id,
 			ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar |
 				ImGuiWindowFlags_NoSavedSettings);
+	}
+
+	void KeepPopup(Owner a_owner, const char* a_id) noexcept
+	{
+		if (auto* popup = Find(a_owner, a_id))
+			popup->begun = ImGui::GetFrameCount();
 	}
 
 	void EndPopup() noexcept
@@ -271,10 +276,14 @@ namespace DearModdingUI::ModalCoordinator
 	void FinishFrame() noexcept
 	{
 		BeginFrame();
-		// A popup whose page did not draw this frame has nothing to draw it.
+		const auto frame = ImGui::GetFrameCount();
 		for (auto& popup : s_popups)
-			if (popup.frame != ImGui::GetFrameCount())
+			if (popup.frame != frame || popup.begun != frame)
 				Close(popup);
+		// A page that drew without its popup no longer wants it.
+		std::erase_if(s_popups, [=](const Popup& a_popup) {
+			return a_popup.frame == frame && a_popup.begun != frame;
+		});
 		Refresh();
 	}
 

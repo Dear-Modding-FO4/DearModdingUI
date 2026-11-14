@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scopes.h"
+
 #include <DearModdingUI/API.h>
 #include <Support/BoundedString.h>
 #include <Support/SizedStruct.h>
@@ -37,6 +39,24 @@ namespace DearModdingUI::UI
 		catch (...)
 		{
 			return DMUI_RESULT_CALLBACK_FAILED;
+		}
+	}
+
+	// A begin that throws still opens its scope, hidden, so its end balances.
+	template <class Body>
+	[[nodiscard]] DMUI_Result GuardedBegin(Scope a_kind, Body&& a_body) noexcept
+	{
+		try
+		{
+			return a_body();
+		}
+		catch (const std::bad_alloc&)
+		{
+			return OpenHiddenScope(a_kind, DMUI_RESULT_RESOURCE_EXHAUSTED);
+		}
+		catch (...)
+		{
+			return OpenHiddenScope(a_kind, DMUI_RESULT_CALLBACK_FAILED);
 		}
 	}
 

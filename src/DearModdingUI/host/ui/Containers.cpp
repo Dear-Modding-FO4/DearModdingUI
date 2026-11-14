@@ -11,7 +11,6 @@
 #include <Support/SizedStruct.h>
 
 #include <algorithm>
-#include <climits>
 #include <cmath>
 #include <deque>
 #include <span>
@@ -86,13 +85,13 @@ namespace DearModdingUI::UI::Bindings
 		const auto table = Support::ReadSized(a_table);
 		if (!hasVisible || !hasResult || !table || (table->flags & ~kKnownTableFlags) != 0 ||
 			table->columnCount == 0 || table->columnCount > DMUI_LAYOUT_MAX_CELLS ||
-			table->rowCount >= static_cast<uint32_t>(INT_MAX) || !IsHeight(table->heightUnits))
+			!IsHeight(table->heightUnits))
 			return OpenHiddenScope(Scope::kTable, DMUI_RESULT_INVALID_ARGUMENT);
 		const auto id = ReadString(table->id, kMaxIdBytes, false);
 		if (!id)
 			return OpenHiddenScope(Scope::kTable, DMUI_RESULT_INVALID_DESCRIPTOR);
 
-		return Guarded([&] {
+		return GuardedBegin(Scope::kTable, [&] {
 			const auto columns =
 				Support::SizedList<DMUI_TableColumn>::Read(table->columns, table->columnCount);
 			if (!columns)
@@ -101,7 +100,6 @@ namespace DearModdingUI::UI::Bindings
 			{
 				if ((column.flags & ~kKnownColumnFlags) != 0 || !IsValid(column.cell))
 					return OpenHiddenScope(Scope::kTable, DMUI_RESULT_INVALID_ARGUMENT);
-				// The header text is required, and may be empty.
 				if (!column.label || !ReadString(column.label, kMaxLabelBytes, true))
 					return OpenHiddenScope(Scope::kTable, DMUI_RESULT_INVALID_DESCRIPTOR);
 			}
@@ -112,7 +110,6 @@ namespace DearModdingUI::UI::Bindings
 			std::vector<DMUI_TableColumn> shown{ columns->View().begin(), columns->View().end() };
 			for (auto& column : shown)
 				column.label = labels.emplace_back(column.label).CStr();
-			// A table with no height of its own fills a column's cell.
 			const auto height = table->heightUnits > 0.0f ?
 				UnitsToPixels(table->heightUnits) :
 				FillHeight();
@@ -145,7 +142,6 @@ namespace DearModdingUI::UI::Bindings
 			Table::NextCell(options->background);
 			return DMUI_RESULT_OK;
 		}
-		// A column has exactly the cells it declared.
 		return Layout::NextCell() ? DMUI_RESULT_OK : DMUI_RESULT_INVALID_ARGUMENT;
 	}
 
@@ -171,7 +167,6 @@ namespace DearModdingUI::UI::Bindings
 		const auto inLayout = InnermostContainer() == Scope::kLayout;
 		PanelSpec spec;
 		spec.id = id->data();
-		// With no height of its own it fills a column's cell or reaches a line's end.
 		spec.height = panel->heightUnits > 0.0f ? UnitsToPixels(panel->heightUnits) : FillHeight();
 		spec.minimumHeight = inLayout ? Layout::StretchHeight() : 0.0f;
 		spec.background = (panel->flags & DMUI_PANEL_NO_BACKGROUND) == 0;
@@ -207,12 +202,16 @@ namespace DearModdingUI::UI::Bindings
 		const auto id = ReadString(popup->id, kMaxIdBytes, false);
 		if (!id)
 			return OpenHiddenScope(Scope::kPopup, DMUI_RESULT_INVALID_DESCRIPTOR);
-		// A popup belongs to a page, and one in a hidden scope stays as it is.
 		const auto page = RenderExecution::ActivePage();
-		if (!call.draw || page == DMUI_INVALID_PAGE_HANDLE)
+		if (page == DMUI_INVALID_PAGE_HANDLE)
 			return OpenHiddenScope(Scope::kPopup);
+		if (!call.draw)
+		{
+			ModalCoordinator::KeepPopup({ a_client, page }, id->data());
+			return OpenHiddenScope(Scope::kPopup);
+		}
 
-		return Guarded([&] {
+		return GuardedBegin(Scope::kPopup, [&] {
 			ModalCoordinator::PopupPlacement placement;
 			if (const auto* at = popup->placement)
 				placement = { { at->position.x, at->position.y }, { at->pivot.x, at->pivot.y } };

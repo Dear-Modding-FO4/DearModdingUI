@@ -3,7 +3,6 @@
 
 #include <DearModdingUI/controls/ShortcutChord.h>
 #include <DearModdingUI/controls/TextRuns.h>
-#include <DearModdingUI/presentation/Units.h>
 #include <DearModdingUI/presentation/Theme.h>
 
 #include <imgui/imgui.h>
@@ -731,7 +730,8 @@ namespace DearModdingUI
 	DMUI_Result DrawTextView(
 		DMUI_ClientHandle a_client,
 		const DMUI_TextViewDescriptor& a_descriptor,
-		DMUI_TextViewState& a_state)
+		DMUI_TextViewState& a_state,
+		float a_height)
 	{
 		if (const auto validation = ValidateBasic(a_descriptor);
 			validation != DMUI_RESULT_OK)
@@ -882,9 +882,8 @@ namespace DearModdingUI
 		// Without a height the view shows every line.
 		const ChildScope child{
 			a_descriptor.id,
-			{ 0.0f, UnitsToPixels(a_descriptor.heightUnits) },
-			ImGuiChildFlags_Borders |
-				(a_descriptor.heightUnits == 0.0f ? ImGuiChildFlags_AutoResizeY : 0),
+			{ 0.0f, a_height },
+			ImGuiChildFlags_Borders | (a_height <= 0.0f ? ImGuiChildFlags_AutoResizeY : 0),
 			ImGuiWindowFlags_HorizontalScrollbar
 		};
 		bool revealConsumed{};

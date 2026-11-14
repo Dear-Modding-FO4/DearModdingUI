@@ -27,6 +27,8 @@ namespace DearModdingUI::ModalCoordinator
 	[[nodiscard]] bool BeginPopup(
 		Owner a_owner, const char* a_id, bool& a_open, const PopupPlacement* a_placement);
 	void EndPopup() noexcept;
+	// For a begin that draws nothing: the popup stays as it is.
+	void KeepPopup(Owner a_owner, const char* a_id) noexcept;
 	void ClosePage(DMUI_PageHandle a_page) noexcept;
 	void ClosePages() noexcept;
 	void NotifyMenuClosed() noexcept;

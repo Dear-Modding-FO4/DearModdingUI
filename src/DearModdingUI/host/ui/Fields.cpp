@@ -58,7 +58,7 @@ namespace DearModdingUI::UI::Bindings
 		if (FieldRow::IsOpen())
 			return OpenHiddenScope(Scope::kField, DMUI_RESULT_UNBALANCED_SCOPE);
 
-		return Guarded([&] {
+		return GuardedBegin(Scope::kField, [&] {
 			const Translated labelText{ *label };
 			const Translated helpText{ *help };
 			if (!FieldRow::Begin({
@@ -145,7 +145,7 @@ namespace DearModdingUI::UI::Bindings
 		if (FieldRow::IsOpen())
 			return OpenHiddenScope(Scope::kSection, DMUI_RESULT_UNBALANCED_SCOPE);
 
-		return Guarded([&] {
+		return GuardedBegin(Scope::kSection, [&] {
 			const Translated titleText{ *title };
 			SectionSpec spec;
 			spec.id = id->data();

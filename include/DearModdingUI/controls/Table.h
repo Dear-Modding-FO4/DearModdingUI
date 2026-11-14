@@ -11,7 +11,7 @@ namespace DearModdingUI::Table
 	struct Spec
 	{
 		const char* id{};
-		// In this build's layout, with the labels already translated.
+		// The labels are drawn as given.
 		std::span<const DMUI_TableColumn> columns;
 		DMUI_TableFlags flags{};
 		// Zero: the caller draws every row.

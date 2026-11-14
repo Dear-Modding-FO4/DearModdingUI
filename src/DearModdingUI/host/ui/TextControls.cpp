@@ -56,10 +56,11 @@ namespace DearModdingUI::UI::Bindings
 			if (!Theme::FontsReady())
 				return DMUI_RESULT_HOST_NOT_READY;
 			view->spans = spans->View().data();
-			// A view with no height of its own fills a column's cell.
-			if (const auto fill = FillHeight(); view->heightUnits == 0.0f && fill > 0.0f)
-				view->heightUnits = fill / UnitsToPixels(1.0f);
-			const auto result = DrawTextView(a_client, *view, *state);
+			const auto result = DrawTextView(
+				a_client,
+				*view,
+				*state,
+				view->heightUnits > 0.0f ? UnitsToPixels(view->heightUnits) : FillHeight());
 			if (result != DMUI_RESULT_OK)
 				return result;
 			return Support::WriteSized(a_state, *state) ?
