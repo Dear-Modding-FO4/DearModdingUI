@@ -4,8 +4,11 @@
 #include <DearModdingUI/UIBindings.generated.h>
 #include <DearModdingUI/controls/FieldRow.h>
 #include <DearModdingUI/controls/Section.h>
+#include <DearModdingUI/host/PageFilter.h>
 #include <DearModdingUI/host/Status.h>
 #include <Support/SizedStruct.h>
+
+#include <imgui/imgui.h>
 
 // Hand-written rows and the sections around them.
 namespace DearModdingUI::UI::Bindings
@@ -52,15 +55,23 @@ namespace DearModdingUI::UI::Bindings
 		if (!id || !label || !help ||
 			(field->layout == DMUI_FIELD_LAYOUT_LABEL_VALUE && label->empty()))
 			return OpenHiddenScope(Scope::kField, DMUI_RESULT_INVALID_DESCRIPTOR);
-		if (!call.draw)
-			return OpenHiddenScope(Scope::kField);
 		// A row holds controls, never another row.
-		if (FieldRow::IsOpen())
+		if (call.draw && FieldRow::IsOpen())
 			return OpenHiddenScope(Scope::kField, DMUI_RESULT_UNBALANCED_SCOPE);
 
 		return GuardedBegin(Scope::kField, [&] {
 			const Translated labelText{ *label };
 			const Translated helpText{ *help };
+			const auto changed = (field->flags & DMUI_FIELD_CHANGED) != 0;
+			const auto fate =
+				JudgeRow(call, { *id, labelText.View(), helpText.View(), {}, changed });
+			if (fate == RowFate::kHide)
+				return OpenHiddenScope(Scope::kField);
+			// On a filtered page a row brings the headers of its sections.
+			if (call.probe)
+				FlushSectionHeaders();
+			if (fate == RowFate::kReveal)
+				ImGui::SetScrollHereY(0.5f);
 			if (!FieldRow::Begin({
 					.id = id->data(),
 					.label = labelText.CStr(),
@@ -68,11 +79,12 @@ namespace DearModdingUI::UI::Bindings
 					.layout = field->layout == DMUI_FIELD_LAYOUT_FULL_SPAN ?
 						FieldRow::Layout::kFullSpan :
 						FieldRow::Layout::kLabelValue,
-					.changed = (field->flags & DMUI_FIELD_CHANGED) != 0,
-					.restartRequired = (field->flags & DMUI_FIELD_RESTART_REQUIRED) != 0
+					.changed = changed,
+					.restartRequired = (field->flags & DMUI_FIELD_RESTART_REQUIRED) != 0,
+					.highlight = fate == RowFate::kReveal || PageFilter::IsHighlighted(*id)
 				}))
 				return OpenHiddenScope(Scope::kField);
-			const auto opened = OpenScope(Scope::kField, &CloseRow);
+			const auto opened = OpenRowScope(&CloseRow);
 			*a_visible = opened == DMUI_RESULT_OK ? 1u : 0u;
 			return opened;
 		});
@@ -139,10 +151,10 @@ namespace DearModdingUI::UI::Bindings
 		const auto icon = ReadString(section->icon, kMaxIconBytes, true);
 		if (!id || !title || !icon)
 			return OpenHiddenScope(Scope::kSection, DMUI_RESULT_INVALID_DESCRIPTOR);
-		if (!call.draw)
+		if (!call.draw && !call.probe)
 			return OpenHiddenScope(Scope::kSection);
 		// A section holds rows, so it cannot start inside one.
-		if (FieldRow::IsOpen())
+		if (call.draw && FieldRow::IsOpen())
 			return OpenHiddenScope(Scope::kSection, DMUI_RESULT_UNBALANCED_SCOPE);
 
 		return GuardedBegin(Scope::kSection, [&] {
@@ -157,9 +169,22 @@ namespace DearModdingUI::UI::Bindings
 				spec.count = section->count;
 			spec.collapsible = (section->flags & DMUI_SECTION_COLLAPSIBLE) != 0;
 			spec.startCollapsed = (section->flags & DMUI_SECTION_COLLAPSED) != 0;
-			if (!DearModdingUI::BeginSection(spec))
+			// A probed section reports visible, so the page reaches the rows in it.
+			DMUI_Result opened{};
+			bool* open{};
+			if (call.probe && IsFiltering())
+			{
+				BeginSectionDeferred(spec);
+				opened = OpenScope(Scope::kSection, &CloseSection);
+			}
+			else if (call.probe)
+				opened = OpenProbeScope(Scope::kSection, &CloseSection, ProbeSection(spec));
+			else if (DearModdingUI::BeginSection(spec, &open))
+				opened = OpenScope(Scope::kSection, &CloseSection);
+			else if (IsRevealing())
+				opened = OpenProbeScope(Scope::kSection, &CloseSection, open);
+			else
 				return OpenHiddenScope(Scope::kSection, DMUI_RESULT_OK, &CloseSection);
-			const auto opened = OpenScope(Scope::kSection, &CloseSection);
 			*a_visible = opened == DMUI_RESULT_OK ? 1u : 0u;
 			return opened;
 		});

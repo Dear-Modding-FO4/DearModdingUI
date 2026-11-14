@@ -374,3 +374,5 @@ $DMUI_ToggleHint_Title	Press {} to open the menu
 $DMUI_ToggleHint_TitleGamepad	Press {} or {} to open the menu
 $DMUI_ToggleHint_SettingsRow	Or select {} in the game's Settings menu.
 $DMUI_ToggleHint_ChangeKey	Rebind it in its settings.
+$DMUI_Page_SearchHint	Search this page...
+$DMUI_Page_ChangedOnly	Changed only

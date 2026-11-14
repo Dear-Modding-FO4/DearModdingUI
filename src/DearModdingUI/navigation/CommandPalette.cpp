@@ -88,8 +88,11 @@ namespace DearModdingUI
 			case NavigationItemKind::kAction:
 				label.append("action/");
 				break;
-			default:
+			case NavigationItemKind::kPage:
 				label.append("page/");
+				break;
+			case NavigationItemKind::kField:
+				label.append("setting/");
 				break;
 			}
 			label.append(a_entry.clientId);

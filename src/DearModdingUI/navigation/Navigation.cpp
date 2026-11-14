@@ -11,6 +11,7 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 namespace DearModdingUI
 {
@@ -36,6 +37,21 @@ namespace DearModdingUI
 				if (!result.empty())
 					result.push_back(' ');
 				result.append(category.displayName);
+			}
+			return result;
+		}
+
+		[[nodiscard]] std::string FieldBreadcrumb(
+			const std::vector<std::string>& a_path)
+		{
+			std::string result;
+			for (const auto& part : a_path)
+			{
+				if (part.empty())
+					continue;
+				if (!result.empty())
+					result.append(" > ");
+				result.append(part);
 			}
 			return result;
 		}
@@ -84,8 +100,12 @@ namespace DearModdingUI
 			case NavigationItemKind::kAction:
 				result.stableId.append("action/");
 				break;
-			default:
+			case NavigationItemKind::kPage:
 				result.stableId.append("page/");
+				break;
+			case NavigationItemKind::kField:
+				// Sorts after "page/" so a page outranks a field of the same name.
+				result.stableId.append("setting/");
 				break;
 			}
 			result.stableId.append(a_entry.id);
@@ -420,10 +440,11 @@ namespace DearModdingUI
 	}
 
 	void NavigationModel::BuildSearchIndex(
-		const std::vector<RegisteredAction>& a_actions)
+		const std::vector<RegisteredAction>& a_actions,
+		const std::vector<NavigationField>& a_fields)
 	{
 		m_searchIndex.clear();
-		auto entryCount = clients.size() + a_actions.size();
+		auto entryCount = clients.size() + a_actions.size() + a_fields.size();
 		for (const auto& client : clients)
 		{
 			for (const auto& category : client.categories)
@@ -489,6 +510,31 @@ namespace DearModdingUI
 				action.iconSelection
 			}));
 		}
+
+		for (const auto& field : a_fields)
+		{
+			auto& record = m_searchIndex.emplace_back(MakeSearchRecord({
+				NavigationItemKind::kField,
+				field.client,
+				field.page,
+				DMUI_INVALID_ACTION_HANDLE,
+				field.clientId,
+				field.clientDisplayName,
+				field.id,
+				field.label,
+				{},
+				FieldBreadcrumb(field.path),
+				field.help,
+				0,
+				field.iconSelection
+			}));
+			// The summary match is the lowest rung, so words fit there unseen.
+			if (!field.searchWords.empty())
+			{
+				record.normalizedSummary.push_back(' ');
+				record.normalizedSummary.append(Lower(field.searchWords));
+			}
+		}
 	}
 
 	char32_t ResolveNavigationSearchEntryGlyph(
@@ -502,9 +548,12 @@ namespace DearModdingUI
 		case NavigationItemKind::kAction:
 			return a_entry.iconSelection.GlyphOr(
 				PhosphorGlyph::kTerminalWindow);
-		default:
+		case NavigationItemKind::kField:
+			return a_entry.iconSelection.GlyphOr(PhosphorGlyph::kGear);
+		case NavigationItemKind::kPage:
 			return a_entry.iconSelection.GlyphOr(PhosphorGlyph::kFiles);
 		}
+		std::unreachable();
 	}
 
 	std::vector<NavigationSearchHit> SearchNavigation(

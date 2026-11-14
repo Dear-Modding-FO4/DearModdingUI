@@ -11,6 +11,7 @@
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/host/MenuDismissal.h>
+#include <DearModdingUI/host/PageFilter.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
@@ -173,6 +174,7 @@ namespace DearModdingUIPreview
 			if (options.contentScrollY)
 				ConfigurePreviewContentScroll(
 					static_cast<float>(*options.contentScrollY));
+			PageFilter::ConfigurePreview(options.pageSearch, options.changedOnly, options.revealRow);
 			return ConfigureSidebar(a_error);
 		}
 

@@ -104,6 +104,9 @@ namespace DearModdingUIPreview
 			<< L"  --page <client-id/page-id>  Open a registered settings page\n"
 			<< L"  --host-page <home|health|settings>  Open a host page\n"
 			<< L"  --scroll-y <pixels>      Scroll the page content before capture\n"
+			<< L"  --page-search <text>     Filter the page's rows by text\n"
+			<< L"  --changed-only           Show only the page's changed rows\n"
+			<< L"  --reveal <row-id>        Reveal one row of the page\n"
 			<< L"  --sidebar <tree|twopane|drilldown|iconrail>  Select the sidebar layout\n"
 			<< L"  --navigation <grouped|destinations>  Enable a preview-only navigation comparison\n"
 			<< L"  --origin <native|bridged>  Select the destinations comparison tab\n"
@@ -141,6 +144,11 @@ namespace DearModdingUIPreview
 			if (argument == L"--menu-closed")
 			{
 				a_options.menuClosed = true;
+				continue;
+			}
+			if (argument == L"--changed-only")
+			{
+				a_options.changedOnly = true;
 				continue;
 			}
 			if (argument == L"--collapse-all")
@@ -234,6 +242,16 @@ namespace DearModdingUIPreview
 					a_error = L"Host page must be home, health, or settings.";
 					return false;
 				}
+			}
+			else if (argument == L"--page-search" || argument == L"--reveal")
+			{
+				const auto text = WideToUtf8(value);
+				if (!text || text->empty())
+				{
+					a_error = L"The page search and the row to reveal must be nonempty UTF-8.";
+					return false;
+				}
+				(argument == L"--reveal" ? a_options.revealRow : a_options.pageSearch) = *text;
 			}
 			else if (argument == L"--scroll-y")
 			{

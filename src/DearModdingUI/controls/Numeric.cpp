@@ -11,6 +11,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstdint>
+#include <cstring>
 #include <limits>
 #include <optional>
 #include <span>
@@ -538,6 +539,41 @@ namespace DearModdingUI
 				return DrawScalars<decltype(a_tag)>(a_request);
 			});
 		}
+	}
+
+	size_t NumericSize(DMUI_NumericType a_type) noexcept
+	{
+		if (a_type < DMUI_NUMERIC_TYPE_S8 || a_type > DMUI_NUMERIC_TYPE_DOUBLE)
+			return 0;
+		return WithScalar(a_type, [](auto a_tag) { return sizeof(a_tag); });
+	}
+
+	DMUI_NumericValue LoadNumeric(DMUI_NumericType a_type, const void* a_memory) noexcept
+	{
+		return WithScalar(a_type, [&](auto a_tag) {
+			std::memcpy(&a_tag, a_memory, sizeof(a_tag));
+			return Write(a_tag);
+		});
+	}
+
+	void StoreNumeric(DMUI_NumericType a_type, void* a_memory, const DMUI_NumericValue& a_value) noexcept
+	{
+		WithScalar(a_type, [&](auto a_tag) {
+			a_tag = Narrow<decltype(a_tag)>(a_value);
+			std::memcpy(a_memory, &a_tag, sizeof(a_tag));
+		});
+	}
+
+	int CompareNumeric(
+		DMUI_NumericType a_type,
+		const DMUI_NumericValue& a_left,
+		const DMUI_NumericValue& a_right) noexcept
+	{
+		return WithScalar(a_type, [&](auto a_tag) {
+			const auto left = Read<decltype(a_tag)>(a_left);
+			const auto right = Read<decltype(a_tag)>(a_right);
+			return left < right ? -1 : left > right ? 1 : 0;
+		});
 	}
 
 	DMUI_Result ValidateNumeric(

@@ -2,6 +2,8 @@
 #include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
+#include <DearModdingUI/host/FieldRegistry.h>
+#include <DearModdingUI/host/PageFilter.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/ImGuiRecovery.h>
@@ -421,14 +423,19 @@ namespace DearModdingUI
 		const auto drawn = InvokeClientCallback(
 			identity,
 			[&]() noexcept {
-				UI::PageScopes scopes{
-					page != pages.end() ? std::string_view{ page->clientId } : std::string_view{}
-				};
+				const auto filter = PageFilter::BeginDraw(a_page);
+				UI::PageScopes scopes{ {
+					page != pages.end() ? std::string_view{ page->clientId } : std::string_view{},
+					filter.search,
+					filter.changedOnly,
+					filter.reveal
+				} };
 				MarkSectionContentStart();
 				const auto result = service.registry.InvokePage(a_page);
 				if (const auto* leftOpen = scopes.CloseLeftOpen();
 					leftOpen && result == DMUI_RESULT_OK && page != pages.end())
 					ReportLeftOpen(page->client, page->id, leftOpen);
+				PageFilter::EndDraw(a_page, scopes.Rows(), scopes.Revealed());
 				return result;
 			},
 			[&]() noexcept {
@@ -568,16 +575,62 @@ namespace DearModdingUI
 		});
 	}
 
+	// Fields whose page is not registered are skipped; they have nowhere to open.
+	static std::vector<NavigationField> SearchableFields(const NavigationModel& a_model)
+	{
+		std::vector<NavigationField> fields;
+		for (const auto& declared : FieldRegistry::All())
+		{
+			const auto* client = a_model.FindClient(declared->client);
+			if (!client)
+				continue;
+			for (const auto& field : declared->fields)
+			{
+				const NavigationPage* page{};
+				for (const auto& category : client->categories)
+				{
+					const auto found = std::ranges::find(
+						category.pages, field.pageId, &NavigationPage::id);
+					if (found != category.pages.end())
+						page = &*found;
+				}
+				if (!page)
+					continue;
+				NavigationField entry{
+					.client = client->handle,
+					.page = page->handle,
+					.clientId = client->id,
+					.clientDisplayName = client->displayName,
+					.id = field.id,
+					.label = field.label,
+					.help = field.help,
+					.searchWords = field.searchWords,
+					.path = { page->displayName },
+					.iconSelection = page->iconSelection
+				};
+				Localization::Translate(entry.label, client->id);
+				Localization::Translate(entry.help, client->id);
+				for (const auto& section : field.sections)
+				{
+					auto& title = entry.path.emplace_back(section.title);
+					Localization::Translate(title, client->id);
+				}
+				fields.push_back(std::move(entry));
+			}
+		}
+		return fields;
+	}
+
 	const NavigationModel& Navigation() noexcept
 	{
-		// Search covers actions, so the index follows them as well as the pages.
-		thread_local Support::Derived<std::pair<uint64_t, uint64_t>, NavigationModel> model;
+		// Search covers actions and fields, so the index follows them too.
+		thread_local Support::Derived<std::tuple<uint64_t, uint64_t, uint64_t>, NavigationModel> model;
 		const auto& registry = GetService().registry;
 		return model.Get(
-			std::pair{ registry.Revision(), Actions::Revision() },
+			std::tuple{ registry.Revision(), Actions::Revision(), FieldRegistry::Revision() },
 			[&](NavigationModel& a_model) {
 				a_model = registry.Navigation();
-				a_model.BuildSearchIndex(OrderedActions());
+				a_model.BuildSearchIndex(OrderedActions(), SearchableFields(a_model));
 			});
 	}
 

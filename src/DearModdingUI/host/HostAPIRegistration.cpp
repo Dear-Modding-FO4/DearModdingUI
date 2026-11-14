@@ -3,6 +3,8 @@
 
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/Actions.h>
+#include <DearModdingUI/host/FieldRegistry.h>
+#include <DearModdingUI/host/PageFilter.h>
 #include <DearModdingUI/host/SwapChainAttachment.h>
 #include <Platform/rendering/PlatformImGui.h>
 #include <Support/BoundedString.h>
@@ -203,23 +205,34 @@ namespace DearModdingUI::HostAPIInternal
 		return Reported(result, a_client, "Page activity observer"sv, nullptr);
 	}
 
-	// Declared fields are not built yet; the host says so instead of dropping them.
 	DMUI_Result DMUI_CALL ApiDeclareFields(
 		DMUI_ClientHandle a_client,
-		const DMUI_FieldDeclaration*,
-		uint32_t) noexcept
+		const DMUI_FieldDeclaration* a_fields,
+		uint32_t a_count) noexcept
 	{
-		const auto client = GetService().registry.ValidateClient(a_client);
-		return client != DMUI_RESULT_OK ? client : DMUI_RESULT_UNSUPPORTED_ABI;
+		auto& service = GetService();
+		auto result = service.registry.ValidateClient(a_client);
+		std::string clientId;
+		if (result == DMUI_RESULT_OK)
+			result = service.registry.CopyClientId(a_client, clientId);
+		if (result == DMUI_RESULT_OK)
+			result = FieldRegistry::Declare(a_client, clientId, a_fields, a_count);
+		return Reported(result, a_client, "Field declarations"sv, nullptr);
 	}
 
 	DMUI_Result DMUI_CALL ApiRevealField(
 		DMUI_ClientHandle a_client,
-		DMUI_PageHandle,
-		const char*) noexcept
+		DMUI_PageHandle a_page,
+		const char* a_fieldId) noexcept
 	{
-		const auto client = GetService().registry.ValidateClient(a_client);
-		return client != DMUI_RESULT_OK ? client : DMUI_RESULT_UNSUPPORTED_ABI;
+		const auto row = Support::ReadBoundedString(a_fieldId, 256, false);
+		if (!row)
+			return DMUI_RESULT_INVALID_DESCRIPTOR;
+		// Selecting the page checks the client, the page, and the host's state.
+		const auto selected = ApiSelectPage(a_client, a_page);
+		if (selected == DMUI_RESULT_OK)
+			PageFilter::RequestReveal(a_page, *row);
+		return selected;
 	}
 
 	DMUI_Result DMUI_CALL ApiRegisterAction(

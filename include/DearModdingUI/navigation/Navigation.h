@@ -80,7 +80,8 @@ namespace DearModdingUI
 	{
 		kPage,
 		kAction,
-		kClient
+		kClient,
+		kField
 	};
 
 	enum class NavigationMatchQuality : uint32_t
@@ -108,6 +109,23 @@ namespace DearModdingUI
 		std::string category;
 		std::string summary;
 		int32_t sortKey{ 0 };
+		IconSelection iconSelection;
+	};
+
+	// A declared field prepared by the host: text translated, page resolved.
+	struct NavigationField
+	{
+		DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
+		DMUI_PageHandle page{ DMUI_INVALID_PAGE_HANDLE };
+		std::string clientId;
+		std::string clientDisplayName;
+		std::string id;
+		std::string label;
+		std::string help;
+		// Matched, never shown.
+		std::string searchWords;
+		// Page name, then section titles, outermost first.
+		std::vector<std::string> path;
 		IconSelection iconSelection;
 	};
 
@@ -144,7 +162,8 @@ namespace DearModdingUI
 			DMUI_ClientHandle a_client) const noexcept;
 		[[nodiscard]] DMUI_PageHandle FirstPage() const noexcept;
 		void BuildSearchIndex(
-			const std::vector<RegisteredAction>& a_actions);
+			const std::vector<RegisteredAction>& a_actions,
+			const std::vector<NavigationField>& a_fields);
 		[[nodiscard]] std::span<const NavigationSearchRecord>
 			SearchIndex() const noexcept
 		{

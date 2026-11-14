@@ -1,5 +1,6 @@
 #include <DearModdingUI/controls/FieldRow.h>
 
+#include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/FieldFeedback.h>
 #include <DearModdingUI/controls/SettingsActions.h>
@@ -40,7 +41,10 @@ namespace DearModdingUI::FieldRow
 			Layout layout{ Layout::kLabelValue };
 			bool changed{};
 			bool restartRequired{};
+			bool highlight{};
 			bool fullSpanClipPushed{};
+			// A compact row's Reset is drawn with its label, before the control.
+			bool resetPressed{};
 		};
 
 		// Where the last row ended, so the next one can sit flush under it.
@@ -170,6 +174,76 @@ namespace DearModdingUI::FieldRow
 		}
 	}
 
+	namespace
+	{
+		[[nodiscard]] bool DrawReset() noexcept
+		{
+			return DrawButton({
+				.id = "Reset",
+				.glyph = SettingsActionGlyph(SettingsAction::kReset),
+				.tooltip = Localization::Text(
+					"$DMUI_Controls_ResetSettingTooltip",
+					"Reset this setting to its default.")
+			});
+		}
+
+		void DrawHighlight() noexcept
+		{
+			ImGui::GetWindowDrawList()->AddRect(
+				ImGui::GetItemRectMin(),
+				ImGui::GetItemRectMax(),
+				ImGui::GetColorU32(Theme::colors::Accent()),
+				ImGui::GetStyle().FrameRounding,
+				0,
+				2.0f);
+		}
+
+		void BeginCompact(const char* a_id) noexcept
+		{
+			ImGui::PushID(a_id);
+			ImGui::BeginGroup();
+			if (!s_label.empty())
+			{
+				ImGui::AlignTextToFramePadding();
+				ImGui::TextUnformatted(s_label.c_str());
+				if (!s_help.empty())
+					Tooltip::Item(s_help);
+				if (s_row.changed)
+				{
+					ImGui::SameLine();
+					s_row.resetPressed = DrawReset();
+				}
+			}
+			ImGui::PushItemWidth(-FLT_MIN);
+			s_row.open = true;
+		}
+
+		[[nodiscard]] bool EndCompact() noexcept
+		{
+			ImGui::PopItemWidth();
+			auto resetPressed = s_row.resetPressed;
+			// With no label line, Reset follows the control.
+			if (s_label.empty() && s_row.changed)
+			{
+				ImGui::SameLine();
+				resetPressed = DrawReset();
+			}
+			if (!s_feedback.empty())
+			{
+				ImGui::PushStyleColor(
+					ImGuiCol_Text, FieldFeedback::SeverityColor(s_row.feedbackSeverity));
+				ImGui::TextWrapped("%s", s_feedback.c_str());
+				ImGui::PopStyleColor();
+			}
+			ImGui::EndGroup();
+			if (s_row.highlight)
+				DrawHighlight();
+			ImGui::PopID();
+			Close();
+			return resetPressed;
+		}
+	}
+
 	bool IsOpen() noexcept
 	{
 		return s_row.open;
@@ -197,6 +271,12 @@ namespace DearModdingUI::FieldRow
 		s_row.layout = a_row.layout;
 		s_row.changed = a_row.changed;
 		s_row.restartRequired = a_row.restartRequired;
+		s_row.highlight = a_row.highlight;
+		if (s_row.layout == Layout::kCompact)
+		{
+			BeginCompact(a_row.id);
+			return true;
+		}
 
 		auto* window = ImGui::GetCurrentWindow();
 		const auto cursor = ImGui::GetCursorScreenPos();
@@ -309,6 +389,8 @@ namespace DearModdingUI::FieldRow
 	{
 		if (!s_row.open)
 			return false;
+		if (s_row.layout == Layout::kCompact)
+			return EndCompact();
 
 		const auto* controls = ImGui::GetCurrentTable();
 		const auto controlsMaxY = controls->OuterRect.Max.y;
@@ -404,6 +486,8 @@ namespace DearModdingUI::FieldRow
 		ImGui::PopID();
 
 		const ImRect bounds{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
+		if (s_row.highlight)
+			DrawHighlight();
 		// Rows of one run share a rule, as rows of one table would.
 		if (s_row.index > 0)
 			s_row.window->DrawList->AddLine(

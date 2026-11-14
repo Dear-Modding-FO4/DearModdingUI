@@ -131,6 +131,8 @@ local source_sets = {
         "src/DearModdingUI/host/Diagnostics.cpp",
         "src/DearModdingUI/host/HeldInput.cpp",
         "src/DearModdingUI/host/Actions.cpp",
+        "src/DearModdingUI/host/FieldRegistry.cpp",
+        "src/DearModdingUI/host/PageFilter.cpp",
         "src/DearModdingUI/host/IconResolution.cpp",
         "src/DearModdingUI/host/MenuDismissal.cpp",
         "src/DearModdingUI/host/ModalCoordinator.cpp",

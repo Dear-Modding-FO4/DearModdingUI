@@ -107,7 +107,11 @@ namespace
 			}
 		}
 		if (ui::Section section{ "closed", { .title = "Starts collapsed", .collapsible = true, .collapsed = true } })
+		{
 			ui::Text("Hidden until opened.");
+			if (ui::Field field{ "hidden", { .label = "A row in a closed section" } })
+				ui::Toggle("value", g_state.enabled);
+		}
 		if (ui::Section section{ "rule" })
 			ui::Text("A section with no title is a plain rule.");
 	}

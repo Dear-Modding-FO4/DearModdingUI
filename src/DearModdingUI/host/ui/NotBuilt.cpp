@@ -14,17 +14,6 @@ namespace DearModdingUI::UI::Bindings
 		}
 	}
 
-	DMUI_Result DMUI_CALL Field(
-		DMUI_ClientHandle a_client,
-		const char*,
-		void*,
-		uint32_t,
-		const DMUI_FieldOptions*,
-		DMUI_FieldResult*) noexcept
-	{
-		return Unsupported(a_client);
-	}
-
 	DMUI_Result DMUI_CALL Canvas(
 		DMUI_ClientHandle a_client,
 		const DMUI_CanvasDescriptor*,

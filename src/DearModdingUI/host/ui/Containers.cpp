@@ -62,9 +62,12 @@ namespace DearModdingUI::UI::Bindings
 		const auto id = ReadString(layout->id, kMaxIdBytes, false);
 		if (!id)
 			return OpenHiddenScope(Scope::kLayout, DMUI_RESULT_INVALID_DESCRIPTOR);
-		if (!call.draw || !Layout::Begin(id->data(), layout->direction, cells))
+		// A probed layout places nothing; the page still reaches the rows in it.
+		if (!call.probe && (!call.draw || !Layout::Begin(id->data(), layout->direction, cells)))
 			return OpenHiddenScope(Scope::kLayout);
-		const auto opened = OpenScope(Scope::kLayout, [](uint64_t) noexcept { Layout::End(); });
+		const auto opened = call.probe ?
+			OpenScope(Scope::kLayout) :
+			OpenScope(Scope::kLayout, [](uint64_t) noexcept { Layout::End(); });
 		*a_visible = opened == DMUI_RESULT_OK ? 1u : 0u;
 		return opened;
 	}
@@ -102,6 +105,13 @@ namespace DearModdingUI::UI::Bindings
 					return OpenHiddenScope(Scope::kTable, DMUI_RESULT_INVALID_ARGUMENT);
 				if (!column.label || !ReadString(column.label, kMaxLabelBytes, true))
 					return OpenHiddenScope(Scope::kTable, DMUI_RESULT_INVALID_DESCRIPTOR);
+			}
+			if (call.probe)
+			{
+				result.lastRow = table->rowCount;
+				(void)Support::WriteSized(a_result, result);
+				*a_visible = 1u;
+				return OpenScope(Scope::kTable);
 			}
 			if (!call.draw)
 				return OpenHiddenScope(Scope::kTable);
@@ -161,6 +171,11 @@ namespace DearModdingUI::UI::Bindings
 		const auto id = ReadString(panel->id, kMaxIdBytes, false);
 		if (!id)
 			return OpenHiddenScope(Scope::kPanel, DMUI_RESULT_INVALID_DESCRIPTOR);
+		if (call.probe)
+		{
+			*a_visible = 1u;
+			return OpenScope(Scope::kPanel);
+		}
 		if (!call.draw)
 			return OpenHiddenScope(Scope::kPanel);
 

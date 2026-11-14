@@ -7,6 +7,7 @@
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/host/MenuDismissal.h>
+#include <DearModdingUI/host/PageFilter.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/navigation/NavigationController.h>
 #include <DearModdingUI/navigation/NavigationPresentation.h>
@@ -359,6 +360,7 @@ namespace DearModdingUI
 				DrawFailure(*page);
 			else if (presentation == PagePresentation::kContent)
 			{
+				PageFilter::DrawBar(page->handle);
 				ImGui::PushID(static_cast<int>(page->handle));
 				if (!DrawPage(page->handle))
 				{
@@ -817,18 +819,31 @@ namespace DearModdingUI
 			if (const auto* activation =
 					DrawCommandPalette(model, state, state.palette))
 			{
-				if (activation->kind == NavigationItemKind::kClient)
+				switch (activation->kind)
+				{
+				case NavigationItemKind::kClient:
 					(void)ApplyShellNavigationRequest(
 						model,
 						NavigationRequest::Client(activation->client),
 						state);
-				else if (activation->kind == NavigationItemKind::kPage)
+					break;
+				case NavigationItemKind::kPage:
 					(void)ApplyShellNavigationRequest(
 						model,
 						NavigationRequest::Page(activation->page),
 						state);
-				else
+					break;
+				case NavigationItemKind::kField:
+					(void)ApplyShellNavigationRequest(
+						model,
+						NavigationRequest::Page(activation->page),
+						state);
+					PageFilter::RequestReveal(activation->page, activation->id);
+					break;
+				case NavigationItemKind::kAction:
 					PressAction(activation->action);
+					break;
+				}
 			}
 
 			ImGui::Spacing();

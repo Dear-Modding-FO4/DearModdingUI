@@ -11,7 +11,9 @@ namespace DearModdingUI::FieldRow
 	enum class Layout : uint32_t
 	{
 		kLabelValue,
-		kFullSpan
+		kFullSpan,
+		// For a cell: the label above the control, the help in a tooltip.
+		kCompact
 	};
 
 	struct Spec
@@ -24,6 +26,8 @@ namespace DearModdingUI::FieldRow
 		// Shows Reset.
 		bool changed{};
 		bool restartRequired{};
+		// Outlines the row, for one a reveal points at.
+		bool highlight{};
 	};
 
 	// False when no row opened: the window is not drawing, or one is open.
