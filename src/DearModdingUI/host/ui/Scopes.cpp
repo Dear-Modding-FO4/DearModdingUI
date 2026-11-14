@@ -1,5 +1,7 @@
 #include "Scopes.h"
 
+#include <DearModdingUI/controls/Layout.h>
+#include <DearModdingUI/controls/Table.h>
 #include <DearModdingUI/host/RenderExecution.h>
 
 #include <imgui/imgui.h>
@@ -113,6 +115,35 @@ namespace DearModdingUI::UI
 			return DMUI_RESULT_UNBALANCED_SCOPE;
 		CloseInnermost();
 		return DMUI_RESULT_OK;
+	}
+
+	Scope InnermostContainer() noexcept
+	{
+		for (auto index = s_scopes.size(); index > s_floor; --index)
+		{
+			const auto kind = s_scopes[index - 1].kind;
+			if (kind != Scope::kID && kind != Scope::kFont && kind != Scope::kDisabled)
+				return kind;
+		}
+		return Scope::kNone;
+	}
+
+	float FillWidth() noexcept
+	{
+		switch (InnermostContainer())
+		{
+		case Scope::kLayout:
+			return Layout::FillWidth();
+		case Scope::kTable:
+			return Table::FillWidth();
+		default:
+			return 0.0f;
+		}
+	}
+
+	float FillHeight() noexcept
+	{
+		return InnermostContainer() == Scope::kLayout ? Layout::FillHeight() : 0.0f;
 	}
 
 	std::string_view PageClientId() noexcept

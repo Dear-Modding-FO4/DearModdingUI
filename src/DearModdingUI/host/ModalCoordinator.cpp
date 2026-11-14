@@ -6,7 +6,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -19,13 +18,13 @@ namespace DearModdingUI::ModalCoordinator
 		{
 			Owner owner;
 			ImGuiID id;
-			State state{ State::kPending };
-			bool modal{};
+			State state{ State::kClosed };
+			// The client asked for it open and has not been told it closed.
+			bool wanted{};
 			int frame{};
 			ImVec2 anchor{};
 		};
 		std::vector<Popup> s_popups;
-		std::optional<Owner> s_modalOwner;
 		DMUI_DialogHandle s_dialog{};
 		std::atomic<ImGuiID> s_dialogPopup{};
 		bool s_dialogOpened{};
@@ -57,27 +56,14 @@ namespace DearModdingUI::ModalCoordinator
 			return ImHashStr(label);
 		}
 
-		ImGuiID NativeId(const Popup& a_popup) noexcept
-		{
-			return a_popup.modal ? ModalId(a_popup.id) : a_popup.id;
-		}
-
 		void Refresh() noexcept
 		{
 			for (auto& popup : s_popups)
-				if (popup.state == State::kOpen && !NativeOpen(NativeId(popup)))
+				if (popup.state == State::kOpen && !NativeOpen(popup.id))
 					popup.state = State::kClosed;
-			if (s_dialog && (!s_dialogOpened || NativeOpen(DialogPopupId())))
-				s_modalOwner = Owner{};
-			else
-			{
-				const auto modal = std::ranges::find_if(s_popups, [](const Popup& a_popup) {
-					return a_popup.modal && a_popup.state == State::kOpen;
-				});
-				s_modalOwner = modal == s_popups.end() ?
-					std::nullopt : std::optional{ modal->owner };
-			}
-			s_modalActive.store(s_modalOwner.has_value(), std::memory_order_release);
+			s_modalActive.store(
+				s_dialog && (!s_dialogOpened || NativeOpen(DialogPopupId())),
+				std::memory_order_release);
 		}
 
 		void CloseToLevel(int a_level) noexcept
@@ -130,26 +116,13 @@ namespace DearModdingUI::ModalCoordinator
 			return found == s_popups.end() ? nullptr : &*found;
 		}
 
-		bool CurrentOwned(Owner a_owner) noexcept
-		{
-			const auto* context = ImGui::GetCurrentContext();
-			if (!context || context->BeginPopupStack.empty() ||
-				context->BeginPopupStack.back().Window != context->CurrentWindow)
-				return false;
-			const auto id = context->BeginPopupStack.back().PopupId;
-			return std::ranges::any_of(s_popups, [&](const Popup& a_popup) {
-				return NativeId(a_popup) == id && a_popup.owner == a_owner;
-			});
-		}
 	}
 
 	bool ReserveDialog(DMUI_DialogHandle a_dialog) noexcept
 	{
 		Refresh();
-		if (s_modalOwner || s_dialog ||
-			(ImGui::GetCurrentContext() && ImGui::GetTopMostPopupModal()))
+		if (s_dialog || (ImGui::GetCurrentContext() && ImGui::GetTopMostPopupModal()))
 			return false;
-		s_modalOwner = Owner{};
 		s_modalActive.store(true, std::memory_order_release);
 		s_dialog = a_dialog;
 		s_dialogPopup = 0;
@@ -194,107 +167,87 @@ namespace DearModdingUI::ModalCoordinator
 		return BeginModal(s_dialogPopup, a_title, a_open, ImGuiWindowFlags_AlwaysAutoResize);
 	}
 
-	void Open(Owner a_owner, const char* a_id)
+	namespace
+	{
+		// The entry stays, so the client's next begin learns the popup closed.
+		void Close(Popup& a_popup) noexcept
+		{
+			if (a_popup.state == State::kOpen)
+				CloseNative(a_popup.id);
+			a_popup.state = State::kClosed;
+		}
+	}
+
+	bool BeginPopup(
+		Owner a_owner, const char* a_id, bool& a_open, const PopupPlacement* a_placement)
 	{
 		Refresh();
 		auto* popup = Find(a_owner, a_id);
+		if (!a_open)
+		{
+			if (popup)
+			{
+				Close(*popup);
+				popup->wanted = false;
+			}
+			return false;
+		}
 		if (!popup)
 		{
 			s_popups.push_back({ a_owner, PopupId(a_owner, a_id) });
 			popup = &s_popups.back();
 		}
-		if (popup->state == State::kOpen)
-			return;
-		popup->state = State::kPending;
 		popup->frame = ImGui::GetFrameCount();
-		popup->anchor = { ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y };
-	}
-
-	bool Begin(Owner a_owner, const char* a_id, bool a_modal, bool* a_open,
-		ImGuiWindowFlags a_flags, bool a_hasCloseButton)
-	{
-		Refresh();
-		auto* popup = Find(a_owner, a_id);
-		if (!popup)
+		if (!popup->wanted)
 		{
-			if (a_open)
-				*a_open = false;
-			return false;
+			popup->wanted = true;
+			popup->state = State::kPending;
+			popup->anchor = { ImGui::GetItemRectMin().x, ImGui::GetItemRectMax().y };
 		}
-		if (a_open && !*a_open)
+		else if (popup->state == State::kClosed)
 		{
-			CloseNative(NativeId(*popup));
-			popup->state = State::kClosed;
-			Refresh();
-			return false;
-		}
-		if (popup->state == State::kClosed)
-		{
-			if (a_open)
-				*a_open = false;
+			popup->wanted = false;
+			a_open = false;
 			return false;
 		}
 		if (popup->state == State::kPending)
 		{
-			if ((s_modalOwner && *s_modalOwner != a_owner) ||
-				(!s_modalOwner && ImGui::GetTopMostPopupModal()))
+			// A popup waits for a dialog to leave.
+			if (s_dialog || ImGui::GetTopMostPopupModal())
 				return false;
-			popup->modal = a_modal;
-			if (a_modal)
-			{
-				s_modalOwner = a_owner;
-				s_modalActive.store(true, std::memory_order_release);
-			}
-			ImGui::OpenPopupEx(NativeId(*popup));
+			ImGui::OpenPopupEx(popup->id);
 			popup->state = State::kOpen;
-			if (!a_modal)
+			if (a_placement)
+				ImGui::SetNextWindowPos(
+					a_placement->position, ImGuiCond_Appearing, a_placement->pivot);
+			else
 				ImGui::SetNextWindowPos(popup->anchor, ImGuiCond_Appearing);
 		}
-		return a_modal ?
-			BeginModal(popup->id, a_id, a_hasCloseButton ? a_open : nullptr, a_flags) :
-			ImGui::BeginPopupEx(popup->id,
-				a_flags | ImGuiWindowFlags_AlwaysAutoResize |
-				ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings);
+		return ImGui::BeginPopupEx(
+			popup->id,
+			ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar |
+				ImGuiWindowFlags_NoSavedSettings);
 	}
 
-	bool IsOpen(Owner a_owner, const char* a_id) noexcept
+	void EndPopup() noexcept
 	{
-		Refresh();
-		const auto* popup = Find(a_owner, a_id);
-		return popup && popup->state != State::kClosed;
-	}
-
-	bool End(Owner a_owner) noexcept
-	{
-		if (!CurrentOwned(a_owner))
-			return false;
 		ImGui::EndPopup();
 		Refresh();
-		return true;
-	}
-
-	bool CloseCurrent(Owner a_owner) noexcept
-	{
-		if (!CurrentOwned(a_owner))
-			return false;
-		CloseToLevel(GImGui->BeginPopupStack.Size - 1);
-		Refresh();
-		return true;
 	}
 
 	void ClosePage(DMUI_PageHandle a_page) noexcept
 	{
-		for (const auto& popup : s_popups)
+		for (auto& popup : s_popups)
 			if (popup.owner.page == a_page)
-				CloseNative(NativeId(popup));
-		std::erase_if(s_popups, [=](const Popup& a_popup) { return a_popup.owner.page == a_page; });
+				Close(popup);
 		Refresh();
 	}
 
 	void ClosePages() noexcept
 	{
-		while (!s_popups.empty())
-			ClosePage(s_popups.back().owner.page);
+		for (auto& popup : s_popups)
+			Close(popup);
+		Refresh();
 	}
 
 	void NotifyMenuClosed() noexcept
@@ -318,15 +271,10 @@ namespace DearModdingUI::ModalCoordinator
 	void FinishFrame() noexcept
 	{
 		BeginFrame();
-		for (;;)
-		{
-			const auto absent = std::ranges::find_if(s_popups, [](const Popup& a_popup) {
-				return a_popup.frame != ImGui::GetFrameCount();
-			});
-			if (absent == s_popups.end())
-				break;
-			ClosePage(absent->owner.page);
-		}
+		// A popup whose page did not draw this frame has nothing to draw it.
+		for (auto& popup : s_popups)
+			if (popup.frame != ImGui::GetFrameCount())
+				Close(popup);
 		Refresh();
 	}
 

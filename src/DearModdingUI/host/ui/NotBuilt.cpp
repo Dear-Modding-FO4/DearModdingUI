@@ -1,7 +1,6 @@
 #include "Scopes.h"
 
 #include <DearModdingUI/UIBindings.generated.h>
-#include <Support/SizedStruct.h>
 
 // Calls not built yet: as for a newer minor, nothing opens and no end follows.
 namespace DearModdingUI::UI::Bindings
@@ -12,15 +11,6 @@ namespace DearModdingUI::UI::Bindings
 		{
 			const auto call = Enter(a_client);
 			return call.Refused() ? call.result : DMUI_RESULT_UNSUPPORTED_ABI;
-		}
-
-		[[nodiscard]] DMUI_Result UnsupportedBegin(
-			DMUI_ClientHandle a_client,
-			uint32_t* a_visible) noexcept
-		{
-			if (a_visible)
-				*a_visible = 0;
-			return Unsupported(a_client);
 		}
 	}
 
@@ -33,50 +23,6 @@ namespace DearModdingUI::UI::Bindings
 		DMUI_FieldResult*) noexcept
 	{
 		return Unsupported(a_client);
-	}
-
-	DMUI_Result DMUI_CALL BeginPanel(
-		DMUI_ClientHandle a_client,
-		const DMUI_PanelDescriptor*,
-		uint32_t* a_visible) noexcept
-	{
-		return UnsupportedBegin(a_client, a_visible);
-	}
-
-	DMUI_Result DMUI_CALL BeginLayout(
-		DMUI_ClientHandle a_client,
-		const DMUI_LayoutDescriptor*,
-		uint32_t* a_visible) noexcept
-	{
-		return UnsupportedBegin(a_client, a_visible);
-	}
-
-	DMUI_Result DMUI_CALL BeginTable(
-		DMUI_ClientHandle a_client,
-		const DMUI_TableDescriptor*,
-		DMUI_TableResult* a_result,
-		uint32_t* a_visible) noexcept
-	{
-		auto unsorted = Support::MakeSized<DMUI_TableResult>();
-		unsorted.sortColumn = DMUI_TABLE_NO_SORT;
-		(void)Support::WriteSized(a_result, unsorted);
-		return UnsupportedBegin(a_client, a_visible);
-	}
-
-	DMUI_Result DMUI_CALL NextCell(
-		DMUI_ClientHandle a_client,
-		const DMUI_CellOptions*) noexcept
-	{
-		return Unsupported(a_client);
-	}
-
-	DMUI_Result DMUI_CALL BeginPopup(
-		DMUI_ClientHandle a_client,
-		const DMUI_PopupDescriptor*,
-		uint32_t*,
-		uint32_t* a_visible) noexcept
-	{
-		return UnsupportedBegin(a_client, a_visible);
 	}
 
 	DMUI_Result DMUI_CALL Canvas(

@@ -17,13 +17,16 @@ namespace DearModdingUI::ModalCoordinator
 	void ReleaseDialog(DMUI_DialogHandle a_dialog) noexcept;
 	[[nodiscard]] ImGuiID DialogPopupId() noexcept;
 	[[nodiscard]] bool BeginDialog(const char* a_title, bool* a_open);
-	void Open(Owner a_owner, const char* a_id);
-	[[nodiscard]] bool Begin(
-		Owner a_owner, const char* a_id, bool a_modal, bool* a_open,
-		ImGuiWindowFlags a_flags, bool a_hasCloseButton = true);
-	[[nodiscard]] bool IsOpen(Owner a_owner, const char* a_id) noexcept;
-	[[nodiscard]] bool End(Owner a_owner) noexcept;
-	[[nodiscard]] bool CloseCurrent(Owner a_owner) noexcept;
+	struct PopupPlacement
+	{
+		ImVec2 position;
+		ImVec2 pivot;
+	};
+
+	// Clears a_open once the popup is dismissed or the host closed it itself.
+	[[nodiscard]] bool BeginPopup(
+		Owner a_owner, const char* a_id, bool& a_open, const PopupPlacement* a_placement);
+	void EndPopup() noexcept;
 	void ClosePage(DMUI_PageHandle a_page) noexcept;
 	void ClosePages() noexcept;
 	void NotifyMenuClosed() noexcept;

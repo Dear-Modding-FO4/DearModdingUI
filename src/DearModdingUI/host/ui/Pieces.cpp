@@ -50,6 +50,7 @@ namespace DearModdingUI::UI::Bindings
 			spec.glyph = ResolveIcon(*icon, labelText.IconTitle());
 			spec.tooltip = tooltip->empty() ? nullptr : tooltipText.CStr();
 			spec.enabled = button->enabled != 0;
+			spec.width = FillWidth();
 			spec.style = button->style;
 			*a_pressed = DrawButton(spec) ? 1u : 0u;
 			return DMUI_RESULT_OK;

@@ -1,4 +1,5 @@
 #include <DearModdingUI/Client.h>
+#include <DearModdingUI/TextView.h>
 
 #include <array>
 #include <string>
@@ -34,6 +35,9 @@ namespace
 		std::array<float, 3> offset{ 0.0f, 1.0f, 2.0f };
 		std::array<int32_t, 2> size{ 1920, 1080 };
 		std::vector<std::string> names{ "Sanctuary", "Diamond City" };
+		bool popup{ true };
+		dmui::TextLog log{ 200 };
+		ui::TextViewState logView;
 	};
 
 	constexpr float kDefaultStrength{ 0.5f };
@@ -160,6 +164,136 @@ namespace
 				ui::StringList("value", g_state.names, { .addHint = "Add a place" });
 		}
 	}
+
+	void DrawLayouts()
+	{
+		if (ui::Section section{ "line", { .title = "A line of cells" } })
+		{
+			ui::Text("Fit, fit, fill, and 8 units.", { .tone = ui::Tone::kMuted });
+			if (ui::Layout line{ "kinds", { ui::Fit(), ui::Fit(), ui::Fill(), ui::Units(8) } })
+			{
+				line.Next();
+				ui::Button({ .label = "Fit" });
+				line.Next();
+				ui::Button({ .label = "Also fit" });
+				line.Next();
+				ui::Button({ .label = "Fill takes the rest" });
+				line.Next();
+				ui::Button({ .label = "8 units" });
+			}
+			ui::Text("Fill weights 1 and 3.", { .tone = ui::Tone::kMuted });
+			if (ui::Layout line{ "weights", { ui::Fill(1), ui::Fill(3) } })
+			{
+				line.Next();
+				ui::ProgressBar(0.25f, { .overlayText = "1" });
+				line.Next();
+				ui::ProgressBar(0.75f, { .overlayText = "3" });
+			}
+			ui::Text("Seven cells in three columns: cells past the last start a new line.", { .tone = ui::Tone::kMuted });
+			if (ui::Layout grid{ "grid", { ui::Fill(), ui::Fill(), ui::Fill() } })
+			{
+				for (int index = 0; index < 7; ++index)
+				{
+					const ui::Id id{ index };
+					grid.Next();
+					ui::Button({ .label = "Cell" });
+				}
+			}
+			ui::Text("Six cells of 12 units: cells that do not fit wrap.", { .tone = ui::Tone::kMuted });
+			if (ui::Layout wrap{ "wrap", { ui::Units(12), ui::Units(12), ui::Units(12), ui::Units(12), ui::Units(12), ui::Units(12) } })
+			{
+				for (int index = 0; index < 6; ++index)
+				{
+					const ui::Id id{ index };
+					wrap.Next();
+					ui::Button({ .label = "12 units" });
+				}
+			}
+		}
+		if (ui::Section section{ "heights", { .title = "Heights on a line" } })
+		{
+			ui::Text("Cells are centered on their line; panels reach its bottom.", { .tone = ui::Tone::kMuted });
+			if (ui::Layout line{ "panels", { ui::Fit(), ui::Fill(), ui::Fill() } })
+			{
+				line.Next();
+				ui::Text("Centered");
+				line.Next();
+				if (ui::Panel panel{ "short" })
+					ui::Text("One line.");
+				line.Next();
+				if (ui::Panel panel{ "tall" })
+				{
+					ui::Text("Three");
+					ui::Text("lines");
+					ui::Text("here.");
+				}
+			}
+		}
+		if (ui::Section section{ "column", { .title = "A column in a panel 16 units tall" } })
+		{
+			if (ui::Panel panel{ "console", { .heightUnits = 16 } })
+			{
+				if (ui::Layout column{ "column", ui::kVertical, { ui::Units(2), ui::Fill(), ui::Fit() } })
+				{
+					column.Next();
+					ui::Text("A 2 unit cell, a fill cell, and a fit cell.", { .tone = ui::Tone::kMuted });
+					column.Next();
+					ui::TextView("log", g_state.log, g_state.logView);
+					column.Next();
+					ui::Button({ .label = "The fit cell stays under the fill cell" });
+				}
+			}
+		}
+	}
+
+	void DrawTables()
+	{
+		if (ui::Section section{ "sorted", { .title = "Sortable, 500 rows, 10 units tall" } })
+		{
+			if (ui::Table table{ "rows", { .rowCount = 500, .heightUnits = 10, .sortable = true,
+					.columns = { { .label = "Row", .cell = ui::Units(6), .defaultSort = true },
+						{ .label = "Name" }, { .label = "Action", .cell = ui::Fit() } } } })
+			{
+				for (const auto row : table.Rows())
+				{
+					const auto shown = table.SortDescending() ? 499 - row : row;
+					const ui::Id id{ shown };
+					table.Next();
+					ui::Text(std::to_string(shown));
+					table.Next(shown % 5 == 0 ? ui::CellOptions{ .background = 0x33CC6640 } : ui::CellOptions{});
+					ui::Text("Settlement " + std::to_string(shown));
+					table.Next();
+					ui::Button({ .label = "Visit" });
+				}
+			}
+		}
+		if (ui::Section section{ "plain", { .title = "No header, every row drawn" } })
+		{
+			if (ui::Table table{ "facts", { .noHeader = true,
+					.columns = { { .label = "Key", .cell = ui::Units(10) }, { .label = "Value" } } } })
+			{
+				for (const auto* key : { "Units column", "Fill column" })
+				{
+					const ui::Id id{ key };
+					table.Next();
+					ui::Text(key);
+					table.Next();
+					ui::Button({ .label = "A button fills a fill column" });
+				}
+			}
+		}
+		if (ui::Section section{ "popup", { .title = "Popup" } })
+		{
+			if (ui::Button({ .label = "Open the popup" }))
+				g_state.popup = true;
+			if (ui::Popup popup{ "menu", g_state.popup })
+			{
+				ui::Text("Opens under the last piece.", { .tone = ui::Tone::kMuted });
+				if (ui::Selectable("Close"))
+					g_state.popup = false;
+			}
+		}
+	}
 }
 
 void RegisterPreviewCatalog()
@@ -169,4 +303,8 @@ void RegisterPreviewCatalog()
 	g_client.AddPage({ .id = "rows", .name = "Rows", .icon = "rows" }, DrawRows);
 	g_client.AddPage({ .id = "sections", .name = "Sections", .icon = "list" }, DrawSections);
 	g_client.AddPage({ .id = "controls", .name = "Controls", .icon = "sliders" }, DrawControls);
+	g_client.AddPage({ .id = "layouts", .name = "Layouts", .icon = "layout" }, DrawLayouts);
+	g_client.AddPage({ .id = "tables", .name = "Tables", .icon = "table" }, DrawTables);
+	for (int line = 1; line <= 40; ++line)
+		g_state.log.Add("Log line " + std::to_string(line));
 }

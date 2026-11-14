@@ -12,6 +12,7 @@
 #include <DearModdingUI/controls/KeyCapture.h>
 #include <DearModdingUI/controls/Numeric.h>
 #include <DearModdingUI/controls/Section.h>
+#include <DearModdingUI/controls/Table.h>
 #include <DearModdingUI/controls/Toggle.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Platform/settings/GameColors.h>
@@ -839,35 +840,26 @@ namespace DearModdingUI
 				return;
 			}
 
-			if (!ImGui::BeginTable(
-					"##DearModdingUI.Hotkeys",
-					3,
-					ImGuiTableFlags_BordersInnerH |
-						ImGuiTableFlags_RowBg |
-						ImGuiTableFlags_SizingStretchProp))
-				return;
-			const std::array columns{
-				Localization::Text("$DMUI_Settings_HotkeyColumnAction", "Action"),
-				Localization::Text("$DMUI_Settings_HotkeyColumnKeyboard", "Keyboard / mouse"),
-				Localization::Text("$DMUI_Settings_HotkeyColumnController", "Controller")
+			const auto column = [](const char* a_label, float a_weight) noexcept {
+				auto shown = Support::MakeSized<DMUI_TableColumn>();
+				shown.label = a_label;
+				shown.cell = { DMUI_LAYOUT_CELL_FILL, a_weight };
+				return shown;
 			};
-			ImGui::TableSetupColumn(columns[0], ImGuiTableColumnFlags_WidthStretch, 1.5f);
-			ImGui::TableSetupColumn(columns[1], ImGuiTableColumnFlags_WidthStretch, 1.15f);
-			ImGui::TableSetupColumn(columns[2], ImGuiTableColumnFlags_WidthStretch, 1.15f);
-			ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
-			ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(0, 0, 0, 0));
-			for (const auto* label : columns)
-			{
-				ImGui::TableNextColumn();
-				ImGui::TextDisabled("%s", label);
-			}
+			const std::array columns{
+				column(Localization::Text("$DMUI_Settings_HotkeyColumnAction", "Action"), 1.5f),
+				column(
+					Localization::Text("$DMUI_Settings_HotkeyColumnKeyboard", "Keyboard / mouse"),
+					1.15f),
+				column(Localization::Text("$DMUI_Settings_HotkeyColumnController", "Controller"), 1.15f)
+			};
+			DMUI_TableResult rows;
+			if (!Table::Begin({ .id = "Hotkeys", .columns = columns }, rows))
+				return;
 			for (const auto& action : actions)
 			{
 				ImGui::PushID(action.id.c_str());
-				ImGui::TableNextRow();
-				ImGui::TableSetColumnIndex(0);
-				const auto rowStart = ImGui::GetCursorScreenPos();
-				ImGui::AlignTextToFramePadding();
+				Table::NextCell(0);
 				if (action.registered)
 					ImGui::TextUnformatted(action.displayName.c_str());
 				else
@@ -884,9 +876,8 @@ namespace DearModdingUI
 
 				for (const auto slot : kHotkeySlots)
 				{
-					const auto index = static_cast<size_t>(slot);
-					ImGui::TableSetColumnIndex(static_cast<int>(index) + 1);
-					const auto& binding = action.bindings[index];
+					Table::NextCell(0);
+					const auto& binding = action.bindings[static_cast<size_t>(slot)];
 					ImGui::PushID(static_cast<int>(slot));
 					const auto& chord = binding.state == DMUI_ACTION_BINDING_BOUND ?
 						binding.effectiveChord :
@@ -913,13 +904,9 @@ namespace DearModdingUI
 					}
 					ImGui::PopID();
 				}
-				if (ImGui::IsWindowHovered() &&
-					ImGui::IsMouseHoveringRect(rowStart, ImGui::GetItemRectMax()))
-					ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
-						ImGui::GetColorU32(ImGuiCol_HeaderHovered));
 				ImGui::PopID();
 			}
-			ImGui::EndTable();
+			Table::End();
 		}
 
 		void DrawReadOnlyHostFact(

@@ -12,6 +12,7 @@ namespace DearModdingUI::UI
 	// The public scope kinds, and the field row that endField closes.
 	enum class Scope : uint32_t
 	{
+		kNone = DMUI_UI_SCOPE_KIND_NONE,
 		kSection = DMUI_UI_SCOPE_KIND_SECTION,
 		kPanel = DMUI_UI_SCOPE_KIND_PANEL,
 		kLayout = DMUI_UI_SCOPE_KIND_LAYOUT,
@@ -54,6 +55,12 @@ namespace DearModdingUI::UI
 		uint64_t a_data = 0) noexcept;
 	// UNBALANCED_SCOPE unless the innermost open scope is a_kind.
 	[[nodiscard]] DMUI_Result CloseInnermostScope(Scope a_kind) noexcept;
+
+	// Skips id, font, and disabled scopes, which hold nothing of their own.
+	[[nodiscard]] Scope InnermostContainer() noexcept;
+	// The width or height a piece drawn here fills; zero when it keeps its own.
+	[[nodiscard]] float FillWidth() noexcept;
+	[[nodiscard]] float FillHeight() noexcept;
 
 	// The id of the client whose page is drawing: the owner of its "$key" text.
 	[[nodiscard]] std::string_view PageClientId() noexcept;

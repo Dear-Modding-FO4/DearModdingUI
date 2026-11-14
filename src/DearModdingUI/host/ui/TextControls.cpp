@@ -8,6 +8,7 @@
 #include <DearModdingUI/controls/TextRuns.h>
 #include <DearModdingUI/controls/TextViewer.h>
 #include <DearModdingUI/presentation/Theme.h>
+#include <DearModdingUI/presentation/Units.h>
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
@@ -55,6 +56,9 @@ namespace DearModdingUI::UI::Bindings
 			if (!Theme::FontsReady())
 				return DMUI_RESULT_HOST_NOT_READY;
 			view->spans = spans->View().data();
+			// A view with no height of its own fills a column's cell.
+			if (const auto fill = FillHeight(); view->heightUnits == 0.0f && fill > 0.0f)
+				view->heightUnits = fill / UnitsToPixels(1.0f);
 			const auto result = DrawTextView(a_client, *view, *state);
 			if (result != DMUI_RESULT_OK)
 				return result;
