@@ -18,10 +18,26 @@ namespace DearModdingUI
 		bool startCollapsed{};
 	};
 
-	// Draws the header and opens the id scope; false while collapsed. Either way
-	// pair it with EndSection.
+	// False while collapsed; pair it with EndSection either way.
 	[[nodiscard]] bool BeginSection(const SectionSpec& a_section) noexcept;
 	void EndSection() noexcept;
 	// A section that starts here gets no gap above it.
 	void MarkSectionContentStart() noexcept;
+
+	class SectionScope
+	{
+	public:
+		explicit SectionScope(const SectionSpec& a_section) noexcept :
+			m_open(BeginSection(a_section))
+		{}
+		~SectionScope() noexcept { EndSection(); }
+
+		SectionScope(const SectionScope&) = delete;
+		SectionScope& operator=(const SectionScope&) = delete;
+
+		[[nodiscard]] explicit operator bool() const noexcept { return m_open; }
+
+	private:
+		bool m_open;
+	};
 }

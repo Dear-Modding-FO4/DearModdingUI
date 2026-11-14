@@ -7,8 +7,7 @@
 
 namespace DearModdingUI
 {
-	// The key binding editor. It edits nothing itself; the caller applies a
-	// captured chord. Text is drawn as given.
+	// Edits nothing itself: the caller applies the chord it returns.
 	struct KeyCaptureSpec
 	{
 		// Scopes the control and is never drawn.
@@ -25,22 +24,17 @@ namespace DearModdingUI
 		bool allowClear{ true };
 		// False shows the binding and starts no capture.
 		bool captureEnabled{ true };
-		// Zero or less is the available width.
-		float width{};
 	};
 
-	// Draws at the cursor. Returns the chord captured this frame, or an empty
-	// chord when the binding was cleared.
+	// The chord captured this frame; an empty one when the binding was cleared.
 	[[nodiscard]] std::optional<HotkeyChord> DrawKeyCapture(
 		const KeyCaptureSpec& a_capture) noexcept;
 
-	// Flags only; the strings are not checked.
+	// The slot and flags; the strings are not checked.
 	[[nodiscard]] DMUI_Result ValidateKeyCapture(
 		const DMUI_KeyCaptureDescriptor& a_capture) noexcept;
 
-	// As above for the ABI descriptor, across the width given. The id is set and
-	// the display text, tooltip, and warning, null for none, are already
-	// translated.
+	// The same for the ABI descriptor; its text is already translated.
 	[[nodiscard]] DMUI_KeyCaptureResult DrawKeyCapture(
 		const DMUI_KeyCaptureDescriptor& a_capture);
 }

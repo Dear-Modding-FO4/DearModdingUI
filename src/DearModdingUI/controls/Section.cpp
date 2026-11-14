@@ -5,6 +5,7 @@
 
 #include <imgui/imgui.h>
 
+#include <cfloat>
 #include <cmath>
 
 namespace DearModdingUI
@@ -56,5 +57,7 @@ namespace DearModdingUI
 	{
 		--s_depth;
 		ImGui::PopID();
+		// A sibling never starts where this one's contents did, even collapsed.
+		s_contentStartY = -FLT_MAX;
 	}
 }

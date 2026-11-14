@@ -959,22 +959,6 @@ namespace DearModdingUI
 			});
 	}
 
-	void DrawCollapsingSectionHeader(
-		const char* a_key,
-		const char* a_text,
-		char32_t a_glyph,
-		bool& a_expanded,
-		size_t a_count) noexcept
-	{
-		DrawRuledHeading({
-			.key = a_key,
-			.text = a_text,
-			.glyph = a_glyph,
-			.count = a_count,
-			.expanded = &a_expanded
-		});
-	}
-
 	void DrawBulletText(const char* a_text) noexcept
 	{
 		ImGui::Bullet();

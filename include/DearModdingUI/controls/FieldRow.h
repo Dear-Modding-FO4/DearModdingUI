@@ -5,7 +5,6 @@
 #include <cstdint>
 #include <string_view>
 
-// One settings row: label on the left, the caller's controls on the right.
 // Every row stands alone, so rows line up wherever they are drawn.
 namespace DearModdingUI::FieldRow
 {
@@ -27,7 +26,7 @@ namespace DearModdingUI::FieldRow
 		bool restartRequired{};
 	};
 
-	// False when nothing was opened: the row is clipped, or one is already open.
+	// False when no row opened: the window is not drawing, or one is open.
 	[[nodiscard]] bool Begin(const Spec& a_row) noexcept;
 	[[nodiscard]] bool IsOpen() noexcept;
 	// The message drawn with the open row; an empty one clears it.

@@ -11,6 +11,7 @@
 #include <DearModdingUI/controls/LinkRow.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/controls/FieldRow.h>
+#include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/host/Status.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/Theme.h>
@@ -56,6 +57,15 @@ namespace DearModdingUI
 			const char* tooltip;
 			float width;
 		};
+
+		// Sections directly under a page's title sit flush with it.
+		[[nodiscard]] std::optional<size_t> DrawPageTitle(
+			const TitleRowOptions& a_options) noexcept
+		{
+			const auto pressed = DrawTitleRow(a_options);
+			MarkSectionContentStart();
+			return pressed;
+		}
 
 		template <class DrawValue>
 		void DrawHostDetailRow(
@@ -168,48 +178,55 @@ namespace DearModdingUI
 		{
 			static Support::Derived<HostPageInputs, HomeModel> cache;
 			const auto& model = cache.Get(CurrentHostPageInputs(), &BuildHome);
-			(void)DrawTitleRow({
+			(void)DrawPageTitle({
 				.title = HostPageName(HostPageKind::kHome),
 				.titleScale = Theme::kFeatureTitleScale,
 				.summary = HostPageSummary(HostPageKind::kHome)
 			});
 
-			DrawSectionHeader(
-				Localization::Text("$DMUI_Home_AboutHeader", "About"),
-				FindPhosphorSlugGlyphOrZero("info"));
 			{
+				const SectionScope section{ {
+					.id = "About",
+					.title = Localization::Text("$DMUI_Home_AboutHeader", "About"),
+					.glyph = FindPhosphorSlugGlyphOrZero("info")
+				} };
 				const Theme::FontGuard font{ Theme::FontRole::kSubtext };
 				ImGui::TextWrapped("%s", HomeAboutText().data());
 			}
-			Theme::SectionSpacing();
-			DrawSectionHeader(
-				Localization::Text("$DMUI_Home_OverviewHeader", "Overview"),
-				FindPhosphorSlugGlyphOrZero(kHostHomePage.iconName));
-			char identity[128]{};
-			std::snprintf(
-				identity,
-				sizeof(identity),
-				"%.*s %.*s",
-				static_cast<int>(kHostDisplayName.size()),
-				kHostDisplayName.data(),
-				static_cast<int>(kHostVersion.size()),
-				kHostVersion.data());
-			DrawBulletText(identity);
-			DrawBulletText(model.registry.c_str());
-			ImGui::PushStyleColor(ImGuiCol_Text, Theme::StatusTextColor(model.severity));
-			DrawBulletText(model.summary.c_str());
-			ImGui::PopStyleColor();
-
-			Theme::SectionSpacing();
-			DrawSectionHeader(
-				Localization::Text("$DMUI_Home_QuickLinksHeader", "Quick Links"),
-				FindPhosphorSlugGlyphOrZero("link"));
-			(void)DrawLinkRow("##DearModdingUI.HomeQuickLinks", HomeQuickLinkRows());
-
-			Theme::SectionSpacing();
-			DrawSectionHeader(
-				Localization::Text("$DMUI_Home_FaqHeader", "FAQ"),
-				PhosphorGlyph::kQuestion);
+			{
+				const SectionScope section{ {
+					.id = "Overview",
+					.title = Localization::Text("$DMUI_Home_OverviewHeader", "Overview"),
+					.glyph = FindPhosphorSlugGlyphOrZero(kHostHomePage.iconName)
+				} };
+				char identity[128]{};
+				std::snprintf(
+					identity,
+					sizeof(identity),
+					"%.*s %.*s",
+					static_cast<int>(kHostDisplayName.size()),
+					kHostDisplayName.data(),
+					static_cast<int>(kHostVersion.size()),
+					kHostVersion.data());
+				DrawBulletText(identity);
+				DrawBulletText(model.registry.c_str());
+				ImGui::PushStyleColor(ImGuiCol_Text, Theme::StatusTextColor(model.severity));
+				DrawBulletText(model.summary.c_str());
+				ImGui::PopStyleColor();
+			}
+			{
+				const SectionScope section{ {
+					.id = "QuickLinks",
+					.title = Localization::Text("$DMUI_Home_QuickLinksHeader", "Quick Links"),
+					.glyph = FindPhosphorSlugGlyphOrZero("link")
+				} };
+				(void)DrawLinkRow("##DearModdingUI.HomeQuickLinks", HomeQuickLinkRows());
+			}
+			const SectionScope section{ {
+				.id = "Faq",
+				.title = Localization::Text("$DMUI_Home_FaqHeader", "FAQ"),
+				.glyph = PhosphorGlyph::kQuestion
+			} };
 			DrawFaq("##DearModdingUI.HomeFaq", model.faqRows);
 		}
 
@@ -336,7 +353,7 @@ namespace DearModdingUI
 						"Copy a diagnostics report to the clipboard.")
 				}
 			};
-			if (DrawTitleRow({
+			if (DrawPageTitle({
 					.title = HostPageName(HostPageKind::kHealth),
 					.titleScale = Theme::kFeatureTitleScale,
 					.buttons = buttons,
@@ -345,28 +362,33 @@ namespace DearModdingUI
 				}))
 				CopyHealthReport();
 
-			DrawSectionHeader(
-				Localization::Text("$DMUI_Health_HostSubsystemsHeader", "Host subsystems"),
-				FindPhosphorSlugGlyphOrZero(kHostHealthPage.iconName));
-			if (model.subsystems.empty())
-				DrawBulletText(Localization::Text(
-					"$DMUI_Health_NoSubsystemObservations",
-					"No host subsystem observations are available."));
-			else
 			{
-				for (const auto& subsystem : model.subsystems)
+				const SectionScope subsystems{ {
+					.id = "Subsystems",
+					.title = Localization::Text(
+						"$DMUI_Health_HostSubsystemsHeader", "Host subsystems"),
+					.glyph = FindPhosphorSlugGlyphOrZero(kHostHealthPage.iconName)
+				} };
+				if (model.subsystems.empty())
+					DrawBulletText(Localization::Text(
+						"$DMUI_Health_NoSubsystemObservations",
+						"No host subsystem observations are available."));
+				else
 				{
-					DrawHostDetailRow(
-						subsystem.id.c_str(),
-						subsystem.row.displayName.c_str(),
-						subsystem.row.reason.c_str(),
-						[&]() noexcept {
-							ImGui::TextColored(
-								Theme::StatusTextColor(
-									HealthStatusSeverity(subsystem.row.severity)),
-								"%s",
-								subsystem.status.c_str());
-						});
+					for (const auto& subsystem : model.subsystems)
+					{
+						DrawHostDetailRow(
+							subsystem.id.c_str(),
+							subsystem.row.displayName.c_str(),
+							subsystem.row.reason.c_str(),
+							[&]() noexcept {
+								ImGui::TextColored(
+									Theme::StatusTextColor(
+										HealthStatusSeverity(subsystem.row.severity)),
+									"%s",
+									subsystem.status.c_str());
+							});
+					}
 				}
 			}
 
@@ -374,9 +396,12 @@ namespace DearModdingUI
 				sectionIndex < model.clientGroups.size();
 				++sectionIndex)
 			{
-				Theme::SectionSpacing();
 				const auto& section = model.clientGroups[sectionIndex];
-				DrawSectionHeader(section.heading.c_str(), section.glyph);
+				const SectionScope group{ {
+					.id = section.heading.c_str(),
+					.title = section.heading.c_str(),
+					.glyph = section.glyph
+				} };
 				if (section.clients.empty())
 				{
 					DrawBulletText(Localization::Text(
@@ -403,10 +428,12 @@ namespace DearModdingUI
 				ImGui::PopID();
 			}
 
-			Theme::SectionSpacing();
-			DrawSectionHeader(
-				Localization::Text("$DMUI_Health_ReportedProblemsHeader", "Reported problems"),
-				FindPhosphorSlugGlyphOrZero("warning-circle"));
+			const SectionScope problems{ {
+				.id = "Problems",
+				.title = Localization::Text(
+					"$DMUI_Health_ReportedProblemsHeader", "Reported problems"),
+				.glyph = FindPhosphorSlugGlyphOrZero("warning-circle")
+			} };
 			const auto& diagnosticSections = model.diagnostics;
 			if (diagnosticSections.empty())
 			{
@@ -532,7 +559,7 @@ namespace DearModdingUI
 					SettingsActionEnabled(action.action, dirty)
 				};
 			}
-			const auto pressed = DrawTitleRow({
+			const auto pressed = DrawPageTitle({
 				.title = HostPageName(HostPageKind::kSettings),
 				.titleScale = Theme::kFeatureTitleScale,
 				.buttons = buttons,

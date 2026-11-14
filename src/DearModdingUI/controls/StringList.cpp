@@ -23,7 +23,6 @@ namespace DearModdingUI
 	{
 		constexpr size_t kInitialCapacity{ 64 };
 
-		// What each add input holds between frames.
 		struct AddState
 		{
 			// Always ends in a terminator, which a growing buffer keeps.
@@ -32,7 +31,7 @@ namespace DearModdingUI
 			bool reload{};
 		};
 
-		// An AddState's text lent as a growable text buffer.
+		// The text input writes into, and may grow, an AddState's own string.
 		class AddBuffer
 		{
 		public:
@@ -130,7 +129,8 @@ namespace DearModdingUI
 		for (uint32_t index = 0; index < a_list.itemCount; ++index)
 		{
 			ImGui::PushID(static_cast<int>(index));
-			if (DrawItem(a_list.items[index]) && result.event == DMUI_STRING_LIST_EVENT_NONE)
+			const auto* item = a_list.items[index];
+			if (DrawItem(item ? item : "") && result.event == DMUI_STRING_LIST_EVENT_NONE)
 			{
 				result.event = DMUI_STRING_LIST_EVENT_REMOVED;
 				result.index = index;

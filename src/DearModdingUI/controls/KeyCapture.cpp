@@ -30,8 +30,7 @@ namespace DearModdingUI
 
 		[[nodiscard]] bool IsBound(const char* a_binding) noexcept
 		{
-			return Present(a_binding) && !EqualsIgnoringCase(a_binding, "none") &&
-				std::string_view{ a_binding } != "Not set";
+			return Present(a_binding) && !EqualsIgnoringCase(a_binding, "none");
 		}
 	}
 
@@ -52,9 +51,7 @@ namespace DearModdingUI
 		const auto hasDisplay = Present(a_capture.displayText);
 		const auto bound = hasDisplay || IsBound(a_capture.binding);
 		const auto warning = Present(a_capture.warning) ? a_capture.warning : nullptr;
-		const auto width = a_capture.width > 0.0f ?
-			a_capture.width :
-			ImGui::GetContentRegionAvail().x;
+		const auto width = ImGui::GetContentRegionAvail().x;
 		const auto height = ImGui::GetFrameHeight();
 		const auto clearWidth = height;
 		const auto origin = ImGui::GetCursorScreenPos();
@@ -125,7 +122,8 @@ namespace DearModdingUI
 
 	DMUI_Result ValidateKeyCapture(const DMUI_KeyCaptureDescriptor& a_capture) noexcept
 	{
-		return (a_capture.flags & ~kKnownFlags) != 0 ?
+		return (a_capture.flags & ~kKnownFlags) != 0 ||
+				a_capture.slot > DMUI_KEY_CAPTURE_SLOT_GAMEPAD ?
 			DMUI_RESULT_INVALID_ARGUMENT :
 			DMUI_RESULT_OK;
 	}
@@ -149,8 +147,7 @@ namespace DearModdingUI
 		auto result = Support::MakeSized<DMUI_KeyCaptureResult>();
 		if (!captured)
 			return result;
-		// The same chord again ends the edit without changing the binding; shown
-		// text stands for a binding the host cannot compare.
+		// Shown text stands for a binding the host cannot compare, so it counts.
 		const auto input = ParseHotkeyChord(a_capture.binding ? a_capture.binding : "");
 		result.changed = Present(a_capture.displayText) || !input.recognized ||
 				input.chord != *captured ?

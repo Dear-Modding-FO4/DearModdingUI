@@ -5,6 +5,7 @@
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -26,16 +27,20 @@ namespace DearModdingUI
 				Tooltip::Item(a_option.tooltip);
 		}
 
-		// One selectable row; a_height zero is the text's own.
+		// In a popup the frame reaches past the text; in a list it holds it.
 		[[nodiscard]] bool DrawRow(
 			const DMUI_ChoiceOption& a_option,
 			bool a_selected,
-			float a_height) noexcept
+			bool a_list) noexcept
 		{
-			// A selectable's frame reaches past the cursor; its text starts at it.
-			const auto textX = ImGui::GetCursorScreenPos().x;
+			const auto textX = ImGui::GetCursorScreenPos().x +
+				(a_list ? ImGui::GetStyle().FramePadding.x : 0.0f);
 			ImGui::BeginDisabled(a_option.enabled == 0);
-			const auto pressed = ImGui::Selectable("##Option", a_selected, 0, { 0.0f, a_height });
+			const auto pressed = ImGui::Selectable(
+				"##Option",
+				a_selected,
+				a_list ? ImGuiSelectableFlags_NoPadWithHalfSpacing : ImGuiSelectableFlags_None,
+				{ 0.0f, a_list ? ImGui::GetFrameHeight() : 0.0f });
 			ImGui::EndDisabled();
 			if (a_selected)
 				ImGui::SetItemDefaultFocus();
@@ -76,7 +81,7 @@ namespace DearModdingUI
 			for (size_t index = 0; index < a_options.size(); ++index)
 			{
 				ImGui::PushID(static_cast<int>(index));
-				if (DrawRow(a_options[index], static_cast<int32_t>(index) == a_choice.selected, 0.0f))
+				if (DrawRow(a_options[index], static_cast<int32_t>(index) == a_choice.selected, false))
 					picked = static_cast<int>(index);
 				ImGui::PopID();
 			}
@@ -92,17 +97,14 @@ namespace DearModdingUI
 			for (size_t index = 0; index < a_options.size(); ++index)
 			{
 				ImGui::PushID(static_cast<int>(index));
-				if (DrawRow(
-						a_options[index],
-						static_cast<int32_t>(index) == a_choice.selected,
-						ImGui::GetFrameHeight()))
+				if (DrawRow(a_options[index], static_cast<int32_t>(index) == a_choice.selected, true))
 					picked = static_cast<int>(index);
 				ImGui::PopID();
 			}
 			return picked;
 		}
 
-		// Equal cells in as few rows as keep every label whole.
+		// Equal cells, so a run of options reads as one control.
 		[[nodiscard]] int DrawButtons(
 			const DMUI_ChoiceDescriptor& a_choice,
 			std::span<const DMUI_ChoiceOption> a_options)

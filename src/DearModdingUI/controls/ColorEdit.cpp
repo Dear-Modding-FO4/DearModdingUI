@@ -106,8 +106,7 @@ namespace DearModdingUI
 		result.rgba = a_color.rgba;
 		const auto alpha = (a_color.flags & DMUI_COLOR_EDIT_ALPHA) != 0;
 
-		// A change ends its edit on the first frame nothing is held, which it
-		// may already be, as for a pasted value.
+		// ImGui hides the picker's drags, so an edit ends when nothing is held.
 		static ImGuiID pendingEdit{};
 		ImGui::PushID(a_color.id);
 		const auto id = ImGui::GetID("Color");

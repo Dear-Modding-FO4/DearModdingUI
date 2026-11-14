@@ -11,7 +11,9 @@
 #include <Support/SizedStruct.h>
 
 #include <algorithm>
+#include <deque>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -21,7 +23,7 @@ namespace DearModdingUI::UI::Bindings
 {
 	namespace
 	{
-		// What a call that drew nothing reports: the input, unchanged.
+		// A call that draws nothing still reports its input.
 		[[nodiscard]] DMUI_ToggleResult Unchanged(const DMUI_ToggleDescriptor& a_toggle) noexcept
 		{
 			auto result = Support::MakeSized<DMUI_ToggleResult>();
@@ -67,8 +69,7 @@ namespace DearModdingUI::UI::Bindings
 			return Support::MakeSized<DMUI_StringListResult>();
 		}
 
-		// The descriptor as this build knows it, with the result already holding
-		// the input; null for a short descriptor or result.
+		// Fills the result with the input first, so every later return leaves it sane.
 		template <Support::SizedStruct Descriptor, Support::SizedStruct Result>
 		[[nodiscard]] std::optional<Descriptor> Open(
 			const Descriptor* a_descriptor,
@@ -88,7 +89,6 @@ namespace DearModdingUI::UI::Bindings
 				DMUI_RESULT_INVALID_ARGUMENT;
 		}
 
-		// Null when empty, else the translation.
 		[[nodiscard]] const char* Shown(
 			std::string_view a_text,
 			const Translated& a_translated) noexcept
@@ -96,22 +96,24 @@ namespace DearModdingUI::UI::Bindings
 			return a_text.empty() ? nullptr : a_translated.CStr();
 		}
 
-		// A name and tooltip as drawn, kept apart from the client's strings.
-		struct ShownText
+		// Copies of the entries that point at translations, which a_texts keeps alive.
+		template <class Entry>
+		[[nodiscard]] std::vector<Entry> Shown(
+			std::span<const Entry> a_entries,
+			const char* Entry::* a_name,
+			std::deque<Translated>& a_texts)
 		{
-			std::string text;
-			std::string tooltip;
-			bool hasTooltip{};
-		};
-
-		[[nodiscard]] ShownText Translate(std::string_view a_text, std::string_view a_tooltip)
-		{
-			const Translated text{ a_text };
-			const Translated tooltip{ a_tooltip };
-			return { std::string{ text.View() }, std::string{ tooltip.View() }, !a_tooltip.empty() };
+			std::vector<Entry> shown{ a_entries.begin(), a_entries.end() };
+			for (auto& entry : shown)
+			{
+				entry.*a_name = a_texts.emplace_back(entry.*a_name ? entry.*a_name : "").CStr();
+				entry.tooltip = entry.tooltip && entry.tooltip[0] != '\0' ?
+					a_texts.emplace_back(entry.tooltip).CStr() :
+					nullptr;
+			}
+			return shown;
 		}
 
-		// Both strings of an entry that has a name and a tooltip.
 		template <class Entry>
 		[[nodiscard]] bool ReadNames(const Entry& a_entry, const char* a_name) noexcept
 		{
@@ -164,10 +166,9 @@ namespace DearModdingUI::UI::Bindings
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
 
 		return Guarded([&] {
-			if (const auto valid = ValidateNumeric(*numeric); valid != DMUI_RESULT_OK)
+			if (const auto valid = ValidateNumeric(*numeric, *format, *unit);
+				valid != DMUI_RESULT_OK)
 				return valid;
-			if (!BuildNumericFormat(*format, *unit, numeric->type))
-				return DMUI_RESULT_INVALID_DESCRIPTOR;
 			if (!call.draw)
 				return DMUI_RESULT_OK;
 			numeric->id = id->data();
@@ -195,10 +196,9 @@ namespace DearModdingUI::UI::Bindings
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
 
 		return Guarded([&] {
-			if (const auto valid = ValidateVector(*vector); valid != DMUI_RESULT_OK)
+			if (const auto valid = ValidateVector(*vector, *format, *unit);
+				valid != DMUI_RESULT_OK)
 				return valid;
-			if (!BuildNumericFormat(*format, *unit, vector->type))
-				return DMUI_RESULT_INVALID_DESCRIPTOR;
 			if (!call.draw)
 				return DMUI_RESULT_OK;
 			vector->id = id->data();
@@ -237,18 +237,8 @@ namespace DearModdingUI::UI::Bindings
 			if (!call.draw)
 				return DMUI_RESULT_OK;
 
-			// Reserved up front so the pointers into it stay put.
-			std::vector<ShownText> texts;
-			texts.reserve(options->View().size());
-			for (const auto& option : options->View())
-				texts.push_back(Translate(option.label ? option.label : "",
-					option.tooltip ? option.tooltip : ""));
-			std::vector<DMUI_ChoiceOption> shown{ options->View().begin(), options->View().end() };
-			for (size_t index = 0; index < shown.size(); ++index)
-			{
-				shown[index].label = texts[index].text.c_str();
-				shown[index].tooltip = texts[index].hasTooltip ? texts[index].tooltip.c_str() : nullptr;
-			}
+			std::deque<Translated> texts;
+			const auto shown = Shown(options->View(), &DMUI_ChoiceOption::label, texts);
 			const Translated unmatchedText{ *unmatched };
 			choice->id = id->data();
 			choice->unmatchedLabel = Shown(*unmatched, unmatchedText);
@@ -287,18 +277,8 @@ namespace DearModdingUI::UI::Bindings
 			if (!call.draw)
 				return DMUI_RESULT_OK;
 
-			// Reserved up front so the pointers into it stay put.
-			std::vector<ShownText> texts;
-			texts.reserve(presets->View().size());
-			for (const auto& preset : presets->View())
-				texts.push_back(Translate(preset.name ? preset.name : "",
-					preset.tooltip ? preset.tooltip : ""));
-			std::vector<DMUI_ColorPreset> shown{ presets->View().begin(), presets->View().end() };
-			for (size_t index = 0; index < shown.size(); ++index)
-			{
-				shown[index].name = texts[index].text.c_str();
-				shown[index].tooltip = texts[index].hasTooltip ? texts[index].tooltip.c_str() : nullptr;
-			}
+			std::deque<Translated> texts;
+			const auto shown = Shown(presets->View(), &DMUI_ColorPreset::name, texts);
 			const Translated labelText{ *label };
 			color->id = id->data();
 			color->presetsLabel = Shown(*label, labelText);
@@ -361,7 +341,8 @@ namespace DearModdingUI::UI::Bindings
 			return valid;
 		for (uint32_t index = 0; index < list->itemCount; ++index)
 		{
-			if (!ReadString(list->items[index], kMaxLabelBytes, false))
+			// An item is as long as an added one may be, and may be empty.
+			if (!ReadString(list->items[index], kMaxTextBytes, true))
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
 		}
 		if (!call.draw)

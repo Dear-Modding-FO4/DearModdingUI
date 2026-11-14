@@ -6,12 +6,17 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cfloat>
 #include <cmath>
 #include <concepts>
 #include <cstdint>
-#include <cstring>
+#include <limits>
+#include <optional>
 #include <span>
+#include <string>
+#include <type_traits>
+#include <utility>
 
 namespace DearModdingUI
 {
@@ -28,152 +33,6 @@ namespace DearModdingUI
 			DMUI_NUMERIC_HAS_MINIMUM | DMUI_NUMERIC_HAS_MAXIMUM
 		};
 
-		enum class Storage
-		{
-			kSigned,
-			kUnsigned,
-			kFloating
-		};
-
-		struct TypeInfo
-		{
-			DMUI_NumericType type;
-			Storage storage;
-			ImGuiDataType imgui;
-			const char* defaultFormat;
-			// The representable range, in the member the storage names.
-			DMUI_NumericValue lowest;
-			DMUI_NumericValue highest;
-		};
-
-		[[nodiscard]] constexpr DMUI_NumericValue Signed(int64_t a_value) noexcept
-		{
-			DMUI_NumericValue value{};
-			value.i = a_value;
-			return value;
-		}
-
-		[[nodiscard]] constexpr DMUI_NumericValue Unsigned(uint64_t a_value) noexcept
-		{
-			DMUI_NumericValue value{};
-			value.u = a_value;
-			return value;
-		}
-
-		[[nodiscard]] constexpr DMUI_NumericValue Floating(double a_value) noexcept
-		{
-			DMUI_NumericValue value{};
-			value.f = a_value;
-			return value;
-		}
-
-		[[nodiscard]] std::optional<TypeInfo> InfoFor(DMUI_NumericType a_type) noexcept
-		{
-			switch (a_type)
-			{
-			case DMUI_NUMERIC_TYPE_S8:
-				return TypeInfo{ a_type, Storage::kSigned, ImGuiDataType_S8, "%d",
-					Signed(INT8_MIN), Signed(INT8_MAX) };
-			case DMUI_NUMERIC_TYPE_U8:
-				return TypeInfo{ a_type, Storage::kUnsigned, ImGuiDataType_U8, "%u",
-					Unsigned(0), Unsigned(UINT8_MAX) };
-			case DMUI_NUMERIC_TYPE_S16:
-				return TypeInfo{ a_type, Storage::kSigned, ImGuiDataType_S16, "%d",
-					Signed(INT16_MIN), Signed(INT16_MAX) };
-			case DMUI_NUMERIC_TYPE_U16:
-				return TypeInfo{ a_type, Storage::kUnsigned, ImGuiDataType_U16, "%u",
-					Unsigned(0), Unsigned(UINT16_MAX) };
-			case DMUI_NUMERIC_TYPE_S32:
-				return TypeInfo{ a_type, Storage::kSigned, ImGuiDataType_S32, "%d",
-					Signed(INT32_MIN), Signed(INT32_MAX) };
-			case DMUI_NUMERIC_TYPE_U32:
-				return TypeInfo{ a_type, Storage::kUnsigned, ImGuiDataType_U32, "%u",
-					Unsigned(0), Unsigned(UINT32_MAX) };
-			case DMUI_NUMERIC_TYPE_S64:
-				return TypeInfo{ a_type, Storage::kSigned, ImGuiDataType_S64, "%lld",
-					Signed(INT64_MIN), Signed(INT64_MAX) };
-			case DMUI_NUMERIC_TYPE_U64:
-				return TypeInfo{ a_type, Storage::kUnsigned, ImGuiDataType_U64, "%llu",
-					Unsigned(0), Unsigned(UINT64_MAX) };
-			case DMUI_NUMERIC_TYPE_FLOAT:
-				return TypeInfo{ a_type, Storage::kFloating, ImGuiDataType_Float, "%.3f",
-					Floating(-FLT_MAX), Floating(FLT_MAX) };
-			case DMUI_NUMERIC_TYPE_DOUBLE:
-				return TypeInfo{ a_type, Storage::kFloating, ImGuiDataType_Double, "%.3f",
-					Floating(-DBL_MAX), Floating(DBL_MAX) };
-			default:
-				return std::nullopt;
-			}
-		}
-
-		[[nodiscard]] bool InRange(
-			const TypeInfo& a_info,
-			const DMUI_NumericValue& a_value) noexcept
-		{
-			switch (a_info.storage)
-			{
-			case Storage::kSigned:
-				return a_value.i >= a_info.lowest.i && a_value.i <= a_info.highest.i;
-			case Storage::kUnsigned:
-				return a_value.u <= a_info.highest.u;
-			case Storage::kFloating:
-				return std::isfinite(a_value.f) &&
-					a_value.f >= a_info.lowest.f && a_value.f <= a_info.highest.f;
-			}
-			return false;
-		}
-
-		[[nodiscard]] bool Equal(
-			const TypeInfo& a_info,
-			const DMUI_NumericValue& a_left,
-			const DMUI_NumericValue& a_right) noexcept
-		{
-			switch (a_info.storage)
-			{
-			case Storage::kSigned:
-				return a_left.i == a_right.i;
-			case Storage::kUnsigned:
-				return a_left.u == a_right.u;
-			case Storage::kFloating:
-				return a_left.f == a_right.f;
-			}
-			return false;
-		}
-
-		[[nodiscard]] bool Greater(
-			const TypeInfo& a_info,
-			const DMUI_NumericValue& a_left,
-			const DMUI_NumericValue& a_right) noexcept
-		{
-			switch (a_info.storage)
-			{
-			case Storage::kSigned:
-				return a_left.i > a_right.i;
-			case Storage::kUnsigned:
-				return a_left.u > a_right.u;
-			case Storage::kFloating:
-				return a_left.f > a_right.f;
-			}
-			return false;
-		}
-
-		[[nodiscard]] bool IsPositive(
-			const TypeInfo& a_info,
-			const DMUI_NumericValue& a_value) noexcept
-		{
-			switch (a_info.storage)
-			{
-			case Storage::kSigned:
-				return a_value.i > 0;
-			case Storage::kUnsigned:
-				return a_value.u > 0;
-			case Storage::kFloating:
-				return a_value.f > 0.0;
-			}
-			return false;
-		}
-
-		// Calls a_function with the C++ type that backs the numeric type.
 		template <class Function>
 		decltype(auto) WithScalar(DMUI_NumericType a_type, Function&& a_function)
 		{
@@ -202,84 +61,66 @@ namespace DearModdingUI
 			}
 		}
 
+		// The type the union carries for T, and the one integer math runs in.
 		template <class T>
-		[[nodiscard]] T Narrow(const DMUI_NumericValue& a_value) noexcept
-		{
-			if constexpr (std::floating_point<T>)
-				return static_cast<T>(a_value.f);
-			else if constexpr (std::signed_integral<T>)
-				return static_cast<T>(a_value.i);
-			else
-				return static_cast<T>(a_value.u);
-		}
+		using Wide = std::conditional_t<std::floating_point<T>, double,
+			std::conditional_t<std::signed_integral<T>, int64_t, uint64_t>>;
 
 		template <class T>
-		[[nodiscard]] DMUI_NumericValue Widen(T a_value) noexcept
+		inline constexpr ImGuiDataType kDataType = std::floating_point<T> ?
+			(sizeof(T) == 4 ? ImGuiDataType_Float : ImGuiDataType_Double) :
+			static_cast<ImGuiDataType>(
+				2 * (std::bit_width(sizeof(T)) - 1) + std::unsigned_integral<T>);
+
+		// The integer order in ImGui's enum is what kDataType computes.
+		static_assert(
+			kDataType<int8_t> == ImGuiDataType_S8 && kDataType<uint8_t> == ImGuiDataType_U8 &&
+			kDataType<int16_t> == ImGuiDataType_S16 && kDataType<uint16_t> == ImGuiDataType_U16 &&
+			kDataType<int32_t> == ImGuiDataType_S32 && kDataType<uint32_t> == ImGuiDataType_U32 &&
+			kDataType<int64_t> == ImGuiDataType_S64 && kDataType<uint64_t> == ImGuiDataType_U64);
+
+		template <class T>
+		[[nodiscard]] Wide<T> Read(const DMUI_NumericValue& a_value) noexcept
 		{
 			if constexpr (std::floating_point<T>)
-				return Floating(static_cast<double>(a_value));
-			else if constexpr (std::signed_integral<T>)
-				return Signed(static_cast<int64_t>(a_value));
-			else
-				return Unsigned(static_cast<uint64_t>(a_value));
-		}
-
-		// The member of the union a storage class reads: double, int64_t, or uint64_t.
-		template <class Class>
-		[[nodiscard]] Class Member(const DMUI_NumericValue& a_value) noexcept
-		{
-			if constexpr (std::same_as<Class, double>)
 				return a_value.f;
-			else if constexpr (std::same_as<Class, int64_t>)
+			else if constexpr (std::signed_integral<T>)
 				return a_value.i;
 			else
 				return a_value.u;
 		}
 
-		// Up to four values packed as the type's own width, as the widgets edit them.
-		class Scalars
+		template <class T>
+		[[nodiscard]] T Narrow(const DMUI_NumericValue& a_value) noexcept
 		{
-		public:
-			explicit Scalars(const TypeInfo& a_info) noexcept :
-				m_type(a_info.type)
-			{}
+			return static_cast<T>(Read<T>(a_value));
+		}
 
-			void Store(size_t a_index, const DMUI_NumericValue& a_value) noexcept
+		template <class T>
+		[[nodiscard]] DMUI_NumericValue Write(T a_value) noexcept
+		{
+			DMUI_NumericValue value{};
+			if constexpr (std::floating_point<T>)
+				value.f = a_value;
+			else if constexpr (std::signed_integral<T>)
+				value.i = a_value;
+			else
+				value.u = a_value;
+			return value;
+		}
+
+		template <class T>
+		[[nodiscard]] bool Fits(const DMUI_NumericValue& a_value) noexcept
+		{
+			const auto value = Read<T>(a_value);
+			if constexpr (std::floating_point<T>)
 			{
-				WithScalar(m_type, [&](auto a_tag) noexcept {
-					using T = decltype(a_tag);
-					const auto scalar = Narrow<T>(a_value);
-					std::memcpy(m_bytes + a_index * sizeof(T), &scalar, sizeof(T));
-				});
+				return value >= static_cast<double>(std::numeric_limits<T>::lowest()) &&
+					value <= static_cast<double>(std::numeric_limits<T>::max());
 			}
-
-			[[nodiscard]] DMUI_NumericValue Load(size_t a_index) const noexcept
-			{
-				return WithScalar(m_type, [&](auto a_tag) noexcept {
-					using T = decltype(a_tag);
-					T scalar{};
-					std::memcpy(&scalar, m_bytes + a_index * sizeof(T), sizeof(T));
-					return Widen<T>(scalar);
-				});
-			}
-
-			[[nodiscard]] bool SameAt(const Scalars& a_other, size_t a_index) const noexcept
-			{
-				return WithScalar(m_type, [&](auto a_tag) noexcept {
-					using T = decltype(a_tag);
-					return std::memcmp(
-							   m_bytes + a_index * sizeof(T),
-							   a_other.m_bytes + a_index * sizeof(T),
-							   sizeof(T)) == 0;
-				});
-			}
-
-			[[nodiscard]] void* Data() noexcept { return m_bytes; }
-
-		private:
-			DMUI_NumericType m_type;
-			alignas(8) std::byte m_bytes[kMaxComponents * 8]{};
-		};
+			else
+				return std::in_range<T>(value);
+		}
 
 		struct Constraints
 		{
@@ -289,17 +130,6 @@ namespace DearModdingUI
 			DMUI_NumericValue step{};
 			DMUI_NumericValue stepOrigin{};
 		};
-
-		// A reversed pair is swapped; the widgets expect ascending bounds.
-		[[nodiscard]] Constraints Normalized(
-			const TypeInfo& a_info,
-			Constraints a_constraints) noexcept
-		{
-			if ((a_constraints.flags & kBothBounds) == kBothBounds &&
-				Greater(a_info, a_constraints.minimum, a_constraints.maximum))
-				std::swap(a_constraints.minimum, a_constraints.maximum);
-			return a_constraints;
-		}
 
 		enum class Rounding
 		{
@@ -346,7 +176,7 @@ namespace DearModdingUI
 				return static_cast<Class>(a_key);
 		}
 
-		// Saturates at the ends of Class; the caller clamps to the type.
+		// Saturates at the ends of the 64-bit range; the caller clamps.
 		template <std::integral Class>
 		[[nodiscard]] Class Snap(
 			Class a_value,
@@ -373,108 +203,150 @@ namespace DearModdingUI
 		}
 
 		// The one place an edit is held inside the bounds and snapped to the step.
-		template <class Class>
-		[[nodiscard]] Class Settle(
-			Class a_edited,
-			const TypeInfo& a_info,
-			const Constraints& a_constraints) noexcept
+		template <class T>
+		[[nodiscard]] T Settle(T a_edited, const Constraints& a_constraints) noexcept
 		{
-			auto lowest = Member<Class>(a_info.lowest);
-			auto highest = Member<Class>(a_info.highest);
-			if ((a_constraints.flags & DMUI_NUMERIC_CLAMP) != 0)
+			using W = Wide<T>;
+			const auto has = [&](DMUI_NumericFlags a_flag) noexcept {
+				return (a_constraints.flags & a_flag) != 0;
+			};
+			const auto edited = static_cast<W>(a_edited);
+			const auto lowest = has(DMUI_NUMERIC_HAS_MINIMUM) ?
+				Read<T>(a_constraints.minimum) :
+				static_cast<W>(std::numeric_limits<T>::lowest());
+			const auto highest = has(DMUI_NUMERIC_HAS_MAXIMUM) ?
+				Read<T>(a_constraints.maximum) :
+				static_cast<W>(std::numeric_limits<T>::max());
+			// Only a typed value that already left the bounds may stay outside.
+			const auto held = has(DMUI_NUMERIC_CLAMP) || (edited >= lowest && edited <= highest);
+			const auto low = held ? lowest : static_cast<W>(std::numeric_limits<T>::lowest());
+			const auto high = held ? highest : static_cast<W>(std::numeric_limits<T>::max());
+
+			auto value = (std::clamp)(edited, low, high);
+			if (has(DMUI_NUMERIC_HAS_STEP))
 			{
-				if ((a_constraints.flags & DMUI_NUMERIC_HAS_MINIMUM) != 0)
-					lowest = (std::max)(lowest, Member<Class>(a_constraints.minimum));
-				if ((a_constraints.flags & DMUI_NUMERIC_HAS_MAXIMUM) != 0)
-					highest = (std::min)(highest, Member<Class>(a_constraints.maximum));
+				const auto step = Read<T>(a_constraints.step);
+				const auto origin = Read<T>(a_constraints.stepOrigin);
+				value = Snap(value, step, origin, Rounding::kNearest);
+				if (value > high)
+					value = Snap(high, step, origin, Rounding::kDown);
+				else if (value < low)
+					value = Snap(low, step, origin, Rounding::kUp);
+				// With no grid point inside the bounds, the bounds win.
+				value = (std::clamp)(value, low, high);
 			}
-			auto value = (std::clamp)(a_edited, lowest, highest);
-			if ((a_constraints.flags & DMUI_NUMERIC_HAS_STEP) == 0)
-				return value;
-			const auto step = Member<Class>(a_constraints.step);
-			const auto origin = Member<Class>(a_constraints.stepOrigin);
-			value = Snap(value, step, origin, Rounding::kNearest);
-			if (value > highest)
-				value = Snap(highest, step, origin, Rounding::kDown);
-			else if (value < lowest)
-				value = Snap(lowest, step, origin, Rounding::kUp);
-			// With no grid point inside the bounds, the bounds win.
-			return (std::clamp)(value, lowest, highest);
+			return static_cast<T>(value);
 		}
 
-		// The settled value as the type stores it, so a float compares as held.
-		[[nodiscard]] DMUI_NumericValue Settled(
-			const TypeInfo& a_info,
-			const Constraints& a_constraints,
-			const DMUI_NumericValue& a_edited) noexcept
-		{
-			DMUI_NumericValue settled{};
-			switch (a_info.storage)
-			{
-			case Storage::kSigned:
-				settled = Signed(Settle<int64_t>(a_edited.i, a_info, a_constraints));
-				break;
-			case Storage::kUnsigned:
-				settled = Unsigned(Settle<uint64_t>(a_edited.u, a_info, a_constraints));
-				break;
-			case Storage::kFloating:
-				settled = Floating(Settle<double>(a_edited.f, a_info, a_constraints));
-				break;
-			}
-			Scalars native{ a_info };
-			native.Store(0, settled);
-			return native.Load(0);
-		}
-
-		[[nodiscard]] bool ConversionFits(Storage a_storage, char a_conversion) noexcept
-		{
-			constexpr std::string_view floating{ "fFeEgG" };
-			constexpr std::string_view integer{ "diuxX" };
-			return (a_storage == Storage::kFloating ? floating : integer)
-				.find(a_conversion) != std::string_view::npos;
-		}
-
-		[[nodiscard]] bool ConsumeDigits(
+		template <class T>
+		[[nodiscard]] std::optional<std::string> BuildFormat(
 			std::string_view a_format,
-			size_t& a_index,
-			std::string& a_spec) noexcept
+			std::string_view a_unit)
 		{
-			size_t digits{};
-			while (a_index < a_format.size() &&
-				a_format[a_index] >= '0' && a_format[a_index] <= '9')
+			constexpr bool floating = std::floating_point<T>;
+			constexpr std::string_view conversions{ floating ? "fFeEgG" : "diuxX" };
+			constexpr std::string_view defaultFormat{
+				floating ? "%.3f" : std::signed_integral<T> ? "%d" : "%u"
+			};
+			const auto format = a_format.empty() ? defaultFormat : a_format;
+
+			const auto digits = [&](size_t& a_index, std::string& a_spec) {
+				size_t count{};
+				while (a_index < format.size() && format[a_index] >= '0' && format[a_index] <= '9')
+				{
+					if (++count > kMaxSpecDigits)
+						return false;
+					a_spec += format[a_index++];
+				}
+				return true;
+			};
+
+			std::string rebuilt;
+			size_t converted{};
+			for (size_t index = 0; index < format.size();)
 			{
-				if (++digits > kMaxSpecDigits)
-					return false;
-				a_spec += a_format[a_index++];
+				const auto character = format[index++];
+				if (character != '%')
+				{
+					rebuilt += character;
+					continue;
+				}
+				if (index >= format.size())
+					return std::nullopt;
+				if (format[index] == '%')
+				{
+					rebuilt += "%%";
+					++index;
+					continue;
+				}
+
+				std::string spec;
+				while (index < format.size() &&
+					std::string_view{ "-+ #0" }.find(format[index]) != std::string_view::npos)
+					spec += format[index++];
+				if (!digits(index, spec))
+					return std::nullopt;
+				if (index < format.size() && format[index] == '.')
+				{
+					spec += format[index++];
+					if (!digits(index, spec))
+						return std::nullopt;
+				}
+				// The caller's length modifiers give way to the type's own.
+				size_t lengths{};
+				while (index < format.size() &&
+					std::string_view{ "hlLzjt" }.find(format[index]) != std::string_view::npos)
+				{
+					if (++lengths > 2)
+						return std::nullopt;
+					++index;
+				}
+				if (index >= format.size() ||
+					conversions.find(format[index]) == std::string_view::npos || ++converted > 1)
+					return std::nullopt;
+				rebuilt += '%';
+				rebuilt += spec;
+				if constexpr (!floating && sizeof(T) == 8)
+					rebuilt += "ll";
+				rebuilt += format[index++];
 			}
-			return true;
+			if (converted != 1)
+				return std::nullopt;
+			for (const auto character : a_unit)
+			{
+				rebuilt += character;
+				if (character == '%')
+					rebuilt += '%';
+			}
+			return rebuilt;
 		}
 
 		[[nodiscard]] DMUI_Result ValidateScalars(
 			DMUI_NumericType a_type,
 			const Constraints& a_constraints,
-			std::span<const DMUI_NumericValue> a_values) noexcept
+			std::span<const DMUI_NumericValue> a_values,
+			std::string_view a_format,
+			std::string_view a_unit)
 		{
-			const auto info = InfoFor(a_type);
-			if (!info || (a_constraints.flags & ~kKnownFlags) != 0)
+			if (a_type < DMUI_NUMERIC_TYPE_S8 || a_type > DMUI_NUMERIC_TYPE_DOUBLE ||
+				(a_constraints.flags & ~kKnownFlags) != 0)
 				return DMUI_RESULT_INVALID_ARGUMENT;
-			for (const auto& value : a_values)
-			{
-				if (!InRange(*info, value))
+			return WithScalar(a_type, [&](auto a_tag) -> DMUI_Result {
+				using T = decltype(a_tag);
+				const auto flagged = [&](DMUI_NumericFlags a_flag, const DMUI_NumericValue& a_value) {
+					return (a_constraints.flags & a_flag) == 0 || Fits<T>(a_value);
+				};
+				if (!std::ranges::all_of(a_values, Fits<T>) ||
+					!flagged(DMUI_NUMERIC_HAS_MINIMUM, a_constraints.minimum) ||
+					!flagged(DMUI_NUMERIC_HAS_MAXIMUM, a_constraints.maximum))
 					return DMUI_RESULT_INVALID_ARGUMENT;
-			}
-			const auto flagged = [&](DMUI_NumericFlags a_flag, const DMUI_NumericValue& a_value) noexcept {
-				return (a_constraints.flags & a_flag) == 0 || InRange(*info, a_value);
-			};
-			if (!flagged(DMUI_NUMERIC_HAS_MINIMUM, a_constraints.minimum) ||
-				!flagged(DMUI_NUMERIC_HAS_MAXIMUM, a_constraints.maximum))
-				return DMUI_RESULT_INVALID_ARGUMENT;
-			if ((a_constraints.flags & DMUI_NUMERIC_HAS_STEP) != 0 &&
-				(!IsPositive(*info, a_constraints.step) ||
-					!InRange(*info, a_constraints.step) ||
-					!InRange(*info, a_constraints.stepOrigin)))
-				return DMUI_RESULT_INVALID_ARGUMENT;
-			return DMUI_RESULT_OK;
+				if ((a_constraints.flags & DMUI_NUMERIC_HAS_STEP) != 0 &&
+					!(Read<T>(a_constraints.step) > 0 && Fits<T>(a_constraints.step) &&
+						Fits<T>(a_constraints.stepOrigin)))
+					return DMUI_RESULT_INVALID_ARGUMENT;
+				return BuildFormat<T>(a_format, a_unit) ? DMUI_RESULT_OK :
+														   DMUI_RESULT_INVALID_DESCRIPTOR;
+			});
 		}
 
 		// An unknown presentation draws as the default: a slider where it can.
@@ -569,90 +441,89 @@ namespace DearModdingUI
 			}
 		}
 
-		// What a drag held before snapping, so a step wider than one frame's
-		// movement does not pin the value where it began.
+		// The unsnapped drag value, so a step wider than a frame's drag still moves.
+		template <class T>
 		struct DragAnchor
 		{
 			ImGuiID id{};
-			std::array<DMUI_NumericValue, kMaxComponents> raw{};
-			std::array<DMUI_NumericValue, kMaxComponents> settled{};
+			std::array<T, kMaxComponents> raw{};
+			std::array<T, kMaxComponents> settled{};
 		};
 
+		template <class T>
 		[[nodiscard]] Outcome DrawScalars(const Request& a_request)
 		{
 			Outcome outcome;
 			std::ranges::copy(a_request.values, outcome.values.begin());
-			const auto info = InfoFor(a_request.type);
-			const auto format = BuildNumericFormat(
-				a_request.format, a_request.unit, a_request.type);
-			if (!info || !format)
+			const auto format = BuildFormat<T>(a_request.format, a_request.unit);
+			if (!format)
 				return outcome;
 
 			const auto count = a_request.values.size();
-			const auto constraints = Normalized(*info, a_request.constraints);
+			auto constraints = a_request.constraints;
 			const auto hasMinimum = (constraints.flags & DMUI_NUMERIC_HAS_MINIMUM) != 0;
 			const auto hasMaximum = (constraints.flags & DMUI_NUMERIC_HAS_MAXIMUM) != 0;
+			// The widgets expect ascending bounds.
+			if (hasMinimum && hasMaximum &&
+				Read<T>(constraints.minimum) > Read<T>(constraints.maximum))
+				std::swap(constraints.minimum, constraints.maximum);
 			const auto presentation = count > 1 ?
 				DMUI_NUMERIC_PRESENTATION_DRAG :
 				EffectivePresentation(a_request.presentation, constraints.flags);
-			const auto typed = presentation != DMUI_NUMERIC_PRESENTATION_INPUT;
+			const auto ranged = presentation != DMUI_NUMERIC_PRESENTATION_INPUT;
 
-			Scalars minimum{ *info };
-			Scalars maximum{ *info };
-			minimum.Store(0, constraints.minimum);
-			maximum.Store(0, constraints.maximum);
+			const auto minimum = Narrow<T>(constraints.minimum);
+			const auto maximum = Narrow<T>(constraints.maximum);
 			ImGuiSliderFlags sliderFlags = ImGuiSliderFlags_None;
 			if ((constraints.flags & DMUI_NUMERIC_CLAMP) != 0)
 				sliderFlags |= ImGuiSliderFlags_AlwaysClamp;
-			if ((constraints.flags & DMUI_NUMERIC_LOGARITHMIC) != 0 && typed &&
+			if ((constraints.flags & DMUI_NUMERIC_LOGARITHMIC) != 0 && ranged &&
 				hasMinimum && hasMaximum)
 				sliderFlags |= ImGuiSliderFlags_Logarithmic;
 
-			static DragAnchor anchor;
+			static DragAnchor<T> anchor;
 			ImGui::PushID(a_request.id);
 			const auto id = ImGui::GetID("Anchor");
 			const auto anchored = anchor.id == id;
-			Scalars edit{ *info };
+			std::array<T, kMaxComponents> edit{};
 			for (size_t index = 0; index < count; ++index)
 			{
-				edit.Store(
-					index,
-					anchored && Equal(*info, a_request.values[index], anchor.settled[index]) ?
-						anchor.raw[index] :
-						a_request.values[index]);
+				const auto sent = Narrow<T>(a_request.values[index]);
+				edit[index] = anchored && anchor.settled[index] == sent ? anchor.raw[index] : sent;
 			}
 			const auto begun = edit;
 
 			ImGui::SetNextItemWidth(-FLT_MIN);
 			(void)DrawWidget({
-				.dataType = info->imgui,
+				.dataType = kDataType<T>,
 				.presentation = presentation,
 				.count = count,
-				.values = edit.Data(),
-				.minimum = typed && hasMinimum ? minimum.Data() : nullptr,
-				.maximum = typed && hasMaximum ? maximum.Data() : nullptr,
+				.values = edit.data(),
+				.minimum = ranged && hasMinimum ? &minimum : nullptr,
+				.maximum = ranged && hasMaximum ? &maximum : nullptr,
 				.format = format->c_str(),
 				.speed = a_request.dragSpeed > 0.0f ?
 					a_request.dragSpeed :
-					(info->storage == Storage::kFloating ? 0.01f : 1.0f),
+					(std::floating_point<T> ? 0.01f : 1.0f),
 				.flags = sliderFlags
 			});
 			const auto active = ImGui::IsItemActive();
 			outcome.completed = ImGui::IsItemDeactivatedAfterEdit();
 			ImGui::PopID();
 
-			DragAnchor next{ id };
+			DragAnchor<T> next{ id };
 			for (size_t index = 0; index < count; ++index)
 			{
-				const auto raw = edit.Load(index);
-				if (!edit.SameAt(begun, index))
+				const auto sent = Narrow<T>(a_request.values[index]);
+				auto held = sent;
+				if (edit[index] != begun[index])
 				{
-					outcome.values[index] = Settled(*info, constraints, raw);
-					if (!Equal(*info, outcome.values[index], a_request.values[index]))
-						outcome.changed = true;
+					held = Settle<T>(edit[index], constraints);
+					outcome.values[index] = Write(held);
+					outcome.changed = outcome.changed || held != sent;
 				}
-				next.raw[index] = raw;
-				next.settled[index] = outcome.values[index];
+				next.raw[index] = edit[index];
+				next.settled[index] = held;
 			}
 			if (active)
 				anchor = next;
@@ -660,79 +531,19 @@ namespace DearModdingUI
 				anchor = {};
 			return outcome;
 		}
+
+		[[nodiscard]] Outcome Draw(const Request& a_request)
+		{
+			return WithScalar(a_request.type, [&](auto a_tag) {
+				return DrawScalars<decltype(a_tag)>(a_request);
+			});
+		}
 	}
 
-	std::optional<std::string> BuildNumericFormat(
+	DMUI_Result ValidateNumeric(
+		const DMUI_NumericDescriptor& a_numeric,
 		std::string_view a_format,
-		std::string_view a_unit,
-		DMUI_NumericType a_type)
-	{
-		const auto info = InfoFor(a_type);
-		if (!info)
-			return std::nullopt;
-		const auto format = a_format.empty() ? std::string_view{ info->defaultFormat } : a_format;
-
-		std::string rebuilt;
-		size_t conversions{};
-		for (size_t index = 0; index < format.size();)
-		{
-			const auto character = format[index++];
-			if (character != '%')
-			{
-				rebuilt += character;
-				continue;
-			}
-			if (index >= format.size())
-				return std::nullopt;
-			if (format[index] == '%')
-			{
-				rebuilt += "%%";
-				++index;
-				continue;
-			}
-
-			std::string spec;
-			while (index < format.size() &&
-				std::string_view{ "-+ #0" }.find(format[index]) != std::string_view::npos)
-				spec += format[index++];
-			if (!ConsumeDigits(format, index, spec))
-				return std::nullopt;
-			if (index < format.size() && format[index] == '.')
-			{
-				spec += format[index++];
-				if (!ConsumeDigits(format, index, spec))
-					return std::nullopt;
-			}
-			// The caller's length modifiers give way to the type's own.
-			size_t lengths{};
-			while (index < format.size() &&
-				std::string_view{ "hlLzjt" }.find(format[index]) != std::string_view::npos)
-			{
-				if (++lengths > 2)
-					return std::nullopt;
-				++index;
-			}
-			if (index >= format.size() ||
-				!ConversionFits(info->storage, format[index]) || ++conversions > 1)
-				return std::nullopt;
-			rebuilt += '%';
-			rebuilt += spec;
-			if (a_type == DMUI_NUMERIC_TYPE_S64 || a_type == DMUI_NUMERIC_TYPE_U64)
-				rebuilt += "ll";
-			rebuilt += format[index++];
-		}
-		if (conversions != 1)
-			return std::nullopt;
-		for (const auto character : a_unit)
-		{
-			rebuilt += character;
-			if (character == '%')
-				rebuilt += '%';
-		}
-		return rebuilt;
-	}
-
-	DMUI_Result ValidateNumeric(const DMUI_NumericDescriptor& a_numeric) noexcept
+		std::string_view a_unit)
 	{
 		if (!std::isfinite(a_numeric.dragSpeed) || a_numeric.dragSpeed < 0.0f)
 			return DMUI_RESULT_INVALID_ARGUMENT;
@@ -744,10 +555,15 @@ namespace DearModdingUI
 			a_numeric.type,
 			{ a_numeric.flags, a_numeric.minimum, a_numeric.maximum, a_numeric.step,
 				a_numeric.stepOrigin },
-			std::span{ &a_numeric.value, 1 });
+			std::span{ &a_numeric.value, 1 },
+			a_format,
+			a_unit);
 	}
 
-	DMUI_Result ValidateVector(const DMUI_VectorDescriptor& a_vector) noexcept
+	DMUI_Result ValidateVector(
+		const DMUI_VectorDescriptor& a_vector,
+		std::string_view a_format,
+		std::string_view a_unit)
 	{
 		if (a_vector.componentCount < 2 || a_vector.componentCount > kMaxComponents)
 			return DMUI_RESULT_INVALID_ARGUMENT;
@@ -755,12 +571,14 @@ namespace DearModdingUI
 			a_vector.type,
 			{ a_vector.flags, a_vector.minimum, a_vector.maximum, a_vector.step,
 				a_vector.stepOrigin },
-			std::span{ a_vector.values, a_vector.componentCount });
+			std::span{ a_vector.values, a_vector.componentCount },
+			a_format,
+			a_unit);
 	}
 
 	DMUI_NumericResult DrawNumeric(const DMUI_NumericDescriptor& a_numeric)
 	{
-		const auto outcome = DrawScalars({
+		const auto outcome = Draw({
 			.type = a_numeric.type,
 			.presentation = a_numeric.presentation,
 			.dragSpeed = a_numeric.dragSpeed,
@@ -780,9 +598,8 @@ namespace DearModdingUI
 
 	DMUI_VectorResult DrawVector(const DMUI_VectorDescriptor& a_vector)
 	{
-		const auto outcome = DrawScalars({
+		const auto outcome = Draw({
 			.type = a_vector.type,
-			.presentation = DMUI_NUMERIC_PRESENTATION_DRAG,
 			.id = a_vector.id,
 			.format = a_vector.format ? a_vector.format : "",
 			.unit = a_vector.unit ? a_vector.unit : "",

@@ -11,6 +11,7 @@
 #include <DearModdingUI/controls/FieldRow.h>
 #include <DearModdingUI/controls/KeyCapture.h>
 #include <DearModdingUI/controls/Numeric.h>
+#include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/controls/Toggle.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Platform/settings/GameColors.h>
@@ -98,28 +99,45 @@ namespace DearModdingUI
 			return settings;
 		}
 
-		template <class DrawValue, class ResetEnabled>
-		[[nodiscard]] bool DrawSettingsRow(
+		template <class Draw>
+		void DrawPlainRow(
 			const char* a_id,
 			const char* a_label,
-			const char* a_description,
-			bool a_resetVisible,
-			DrawValue&& a_drawValue,
-			ResetEnabled&& a_resetEnabled) noexcept
+			const char* a_help,
+			Draw&& a_draw) noexcept
+		{
+			if (!FieldRow::Begin({ .id = a_id, .label = a_label, .help = a_help }))
+				return;
+			a_draw();
+			(void)FieldRow::End();
+		}
+
+		// a_draw edits the value; true when it changed, by edit or by Reset.
+		template <class T, class Draw>
+		[[nodiscard]] bool DrawValueRow(
+			const char* a_id,
+			const char* a_label,
+			const char* a_help,
+			T& a_value,
+			const T& a_default,
+			Draw&& a_draw) noexcept
 		{
 			if (!FieldRow::Begin({
 					.id = a_id,
 					.label = a_label,
-					.help = a_description,
-					.changed = a_resetVisible && a_resetEnabled()
+					.help = a_help,
+					.changed = a_value != a_default
 				}))
 				return false;
-
-			a_drawValue();
-			return FieldRow::End();
+			auto changed = a_draw();
+			if (FieldRow::End())
+			{
+				a_value = a_default;
+				changed = true;
+			}
+			return changed;
 		}
 
-		// Each typed row returns true when the value changed, by edit or Reset.
 		[[nodiscard]] bool DrawToggleRow(
 			const char* a_id,
 			const char* a_label,
@@ -127,28 +145,14 @@ namespace DearModdingUI
 			bool& a_value,
 			bool a_default) noexcept
 		{
-			auto changed = false;
-			if (DrawSettingsRow(
-					a_id,
-					a_label,
-					a_help,
-					true,
-					[&]() noexcept {
-						auto toggle = Support::MakeSized<DMUI_ToggleDescriptor>();
-						toggle.id = "Value";
-						toggle.value = a_value ? 1u : 0u;
-						if (const auto result = DrawToggle(toggle); result.changed != 0)
-						{
-							a_value = result.value != 0;
-							changed = true;
-						}
-					},
-					[&]() noexcept { return a_value != a_default; }))
-			{
-				a_value = a_default;
-				changed = true;
-			}
-			return changed;
+			return DrawValueRow(a_id, a_label, a_help, a_value, a_default, [&]() noexcept {
+				auto toggle = Support::MakeSized<DMUI_ToggleDescriptor>();
+				toggle.id = "Value";
+				toggle.value = a_value ? 1u : 0u;
+				const auto result = DrawToggle(toggle);
+				a_value = result.value != 0;
+				return result.changed != 0;
+			});
 		}
 
 		template <class T>
@@ -179,72 +183,56 @@ namespace DearModdingUI
 					value.i = a_number * a_range.scale;
 				return value;
 			};
-			auto changed = false;
-			if (DrawSettingsRow(
-					a_id,
-					a_label,
-					a_help,
-					true,
-					[&]() noexcept {
-						auto numeric = Support::MakeSized<DMUI_NumericDescriptor>();
-						numeric.id = "Value";
-						numeric.type = std::floating_point<T> ?
-							DMUI_NUMERIC_TYPE_FLOAT :
-							DMUI_NUMERIC_TYPE_S32;
-						numeric.presentation = DMUI_NUMERIC_PRESENTATION_SLIDER;
-						numeric.flags = DMUI_NUMERIC_HAS_MINIMUM | DMUI_NUMERIC_HAS_MAXIMUM |
-							DMUI_NUMERIC_CLAMP;
-						numeric.format = a_range.format;
-						numeric.value = shown(a_value);
-						numeric.minimum = shown(a_range.minimum);
-						numeric.maximum = shown(a_range.maximum);
-						ImGui::BeginDisabled(!a_range.enabled);
-						const auto result = DrawNumeric(numeric);
-						ImGui::EndDisabled();
-						if (result.changed == 0)
-							return;
-						if constexpr (std::floating_point<T>)
-							a_value = static_cast<T>(result.value.f) / a_range.scale;
-						else
-							a_value = static_cast<T>(result.value.i) / a_range.scale;
-						changed = true;
-					},
-					[&]() noexcept { return a_value != a_default; }))
-			{
-				a_value = a_default;
-				changed = true;
-			}
-			return changed;
+			return DrawValueRow(a_id, a_label, a_help, a_value, a_default, [&]() noexcept {
+				auto numeric = Support::MakeSized<DMUI_NumericDescriptor>();
+				numeric.id = "Value";
+				numeric.type = std::floating_point<T> ?
+					DMUI_NUMERIC_TYPE_FLOAT :
+					DMUI_NUMERIC_TYPE_S32;
+				numeric.presentation = DMUI_NUMERIC_PRESENTATION_SLIDER;
+				numeric.flags = DMUI_NUMERIC_HAS_MINIMUM | DMUI_NUMERIC_HAS_MAXIMUM |
+					DMUI_NUMERIC_CLAMP;
+				numeric.format = a_range.format;
+				numeric.value = shown(a_value);
+				numeric.minimum = shown(a_range.minimum);
+				numeric.maximum = shown(a_range.maximum);
+				ImGui::BeginDisabled(!a_range.enabled);
+				const auto result = DrawNumeric(numeric);
+				ImGui::EndDisabled();
+				if (result.changed == 0)
+					return false;
+				if constexpr (std::floating_point<T>)
+					a_value = static_cast<T>(result.value.f) / a_range.scale;
+				else
+					a_value = static_cast<T>(result.value.i) / a_range.scale;
+				return true;
+			});
 		}
 
-		struct ChoiceItem
+		[[nodiscard]] DMUI_ChoiceOption ChoiceOption(
+			const char* a_label,
+			const char* a_tooltip = nullptr) noexcept
 		{
-			const char* label;
-			const char* tooltip{};
-		};
+			auto option = Support::MakeSized<DMUI_ChoiceOption>();
+			option.enabled = 1u;
+			option.label = a_label;
+			option.tooltip = a_tooltip;
+			return option;
+		}
 
-		// The index picked this frame. A selection past the end shows a_unmatched.
+		// The index picked this frame; a selection past the end shows a_unmatched.
 		[[nodiscard]] std::optional<size_t> DrawChoiceControl(
-			std::span<const ChoiceItem> a_items,
+			std::span<const DMUI_ChoiceOption> a_options,
 			size_t a_selected,
 			const char* a_unmatched = nullptr,
 			DMUI_ChoicePresentation a_presentation = DMUI_CHOICE_PRESENTATION_DROPDOWN) noexcept
 		{
-			std::vector<DMUI_ChoiceOption> options;
-			options.reserve(a_items.size());
-			for (const auto& item : a_items)
-			{
-				auto& option = options.emplace_back(Support::MakeSized<DMUI_ChoiceOption>());
-				option.enabled = 1u;
-				option.label = item.label;
-				option.tooltip = item.tooltip;
-			}
 			auto choice = Support::MakeSized<DMUI_ChoiceDescriptor>();
 			choice.id = "Value";
 			choice.unmatchedLabel = a_unmatched;
-			choice.selected = a_selected < a_items.size() ? static_cast<int32_t>(a_selected) : -1;
+			choice.selected = a_selected < a_options.size() ? static_cast<int32_t>(a_selected) : -1;
 			choice.presentation = a_presentation;
-			const auto result = DrawChoice(choice, options);
+			const auto result = DrawChoice(choice, a_options);
 			return result.changed != 0 ?
 				std::optional{ static_cast<size_t>(result.selected) } :
 				std::nullopt;
@@ -267,34 +255,33 @@ namespace DearModdingUI
 			const V& a_default,
 			std::span<const Option<V>> a_options) noexcept
 		{
-			auto changed = false;
-			if (DrawSettingsRow(
-					a_id,
-					a_label,
-					a_help,
-					true,
-					[&]() noexcept {
-						std::vector<ChoiceItem> items;
-						items.reserve(a_options.size());
-						auto selected = a_options.size();
-						for (size_t index = 0; index < a_options.size(); ++index)
-						{
-							items.push_back({ a_options[index].label, a_options[index].tooltip });
-							if (a_options[index].value == a_value)
-								selected = index;
-						}
-						if (const auto picked = DrawChoiceControl(items, selected))
-						{
-							a_value = a_options[*picked].value;
-							changed = true;
-						}
-					},
-					[&]() noexcept { return a_value != a_default; }))
-			{
-				a_value = a_default;
-				changed = true;
-			}
-			return changed;
+			return DrawValueRow(a_id, a_label, a_help, a_value, a_default, [&]() noexcept {
+				std::vector<DMUI_ChoiceOption> options;
+				options.reserve(a_options.size());
+				auto selected = a_options.size();
+				for (size_t index = 0; index < a_options.size(); ++index)
+				{
+					options.push_back(ChoiceOption(a_options[index].label, a_options[index].tooltip));
+					if (a_options[index].value == a_value)
+						selected = index;
+				}
+				const auto picked = DrawChoiceControl(options, selected);
+				if (picked)
+					a_value = a_options[*picked].value;
+				return picked.has_value();
+			});
+		}
+
+		// The icon comes from the English text so it is the same in every language.
+		[[nodiscard]] SectionSpec LocalizedSection(
+			std::string_view a_key,
+			const char* a_english) noexcept
+		{
+			return {
+				.id = a_english,
+				.title = Localization::Text(a_key, a_english),
+				.glyph = ResolveIconGlyph(IconKind::kCategory, {}, a_english)
+			};
 		}
 
 		void DrawHelp(const char* a_text) noexcept
@@ -358,35 +345,21 @@ namespace DearModdingUI
 			HostAccentColor a_defaultColor,
 			std::span<const DMUI_ColorPreset> a_presets = {}) noexcept
 		{
-			auto changed = false;
-			if (DrawSettingsRow(
-					a_id,
-					a_label,
-					a_description,
-					true,
-					[&]() noexcept {
-						auto color = Support::MakeSized<DMUI_ColorEditDescriptor>();
-						color.id = "Value";
-						color.rgba = Theme::PackRGBA(HostAccentToImVec4(a_color));
-						color.presetsLabel = a_presets.empty() ?
-							nullptr :
-							Localization::Text(
-								"$DMUI_Settings_ColorVisionPresets",
-								"Color-vision-friendly presets");
-						if (const auto result = DrawColorEdit(color, a_presets); result.changed != 0)
-						{
-							a_color = HostAccentFromImVec4(Theme::UnpackRGBA(result.rgba));
-							changed = true;
-						}
-					},
-					[&]() noexcept {
-						return a_color != a_defaultColor;
-					}))
-			{
-				a_color = a_defaultColor;
-				changed = true;
-			}
-			return changed;
+			return DrawValueRow(
+				a_id, a_label, a_description, a_color, a_defaultColor, [&]() noexcept {
+					auto color = Support::MakeSized<DMUI_ColorEditDescriptor>();
+					color.id = "Value";
+					color.rgba = Theme::PackRGBA(HostAccentToImVec4(a_color));
+					color.presetsLabel = a_presets.empty() ?
+						nullptr :
+						Localization::Text(
+							"$DMUI_Settings_ColorVisionPresets",
+							"Color-vision-friendly presets");
+					const auto result = DrawColorEdit(color, a_presets);
+					if (result.changed != 0)
+						a_color = HostAccentFromImVec4(Theme::UnpackRGBA(result.rgba));
+					return result.changed != 0;
+				});
 		}
 
 		void DrawFeedbackExamples() noexcept
@@ -416,11 +389,11 @@ namespace DearModdingUI
 				}))
 				return;
 
-			std::array<ChoiceItem, severities.size()> items{};
+			std::array<DMUI_ChoiceOption, severities.size()> options{};
 			for (size_t index = 0; index < severities.size(); ++index)
-				items[index].label = FieldFeedback::SeverityLabel(severities[index]);
+				options[index] = ChoiceOption(FieldFeedback::SeverityLabel(severities[index]));
 			if (const auto picked = DrawChoiceControl(
-					items, selected, nullptr, DMUI_CHOICE_PRESENTATION_BUTTONS))
+					options, selected, nullptr, DMUI_CHOICE_PRESENTATION_BUTTONS))
 				selected = *picked;
 			FieldRow::SetFeedback(severities[selected], messages[selected]);
 			(void)FieldRow::End();
@@ -428,7 +401,7 @@ namespace DearModdingUI
 
 		void DrawAppearance() noexcept
 		{
-			DrawSectionHeader("$DMUI_Settings_Appearance", "Appearance");
+			const SectionScope section{ LocalizedSection("$DMUI_Settings_Appearance", "Appearance") };
 			auto& settings = g_settingsDraft.draft;
 			const auto& defaults = DefaultSettings();
 			auto changed = false;
@@ -472,7 +445,7 @@ namespace DearModdingUI
 				defaults.accentColor,
 				accentPresets);
 
-			(void)DrawSettingsRow(
+			DrawPlainRow(
 				"SyncGameColor",
 				Localization::Text(
 					"$DMUI_Settings_SyncAccent",
@@ -480,14 +453,12 @@ namespace DearModdingUI
 				Localization::Text(
 					"$DMUI_Settings_SyncAccentHelp",
 					"Copies the current HUD or Pip-Boy color once. Use Apply to save or Revert to discard."),
-				false,
 				[&]() noexcept {
 					changed |= HostSettingsViewDetail::DrawGameColorSyncControls(
 						settings.accentColor,
 						g_hudColor,
 						g_pipboyColor);
-				},
-				[]() noexcept { return false; });
+				});
 
 			const std::array iconModes{
 				Option<Theme::IconColorMode>{
@@ -654,7 +625,7 @@ namespace DearModdingUI
 
 		void DrawReadability() noexcept
 		{
-			DrawSectionHeader("$DMUI_Settings_Readability", "Readability");
+			const SectionScope section{ LocalizedSection("$DMUI_Settings_Readability", "Readability") };
 			auto& settings = g_settingsDraft.draft;
 			const auto& defaults = DefaultSettings();
 
@@ -670,44 +641,40 @@ namespace DearModdingUI
 				defaults.uiScale,
 				{ Theme::kMinUserScale, Theme::kMaxUserScale, "%.2fx" });
 
-			if (DrawSettingsRow(
-					"BodyFontFamily",
-					Localization::Text(
-						"$DMUI_Settings_BodyFontFamily",
-						"Body font family (requires Apply)"),
-					Localization::Text(
-						"$DMUI_Settings_BodyFontFamilyHelp",
-						"Lists font-family folders in Data/F4SE/Plugins/DearModdingUI/Fonts; Apply rebuilds the selected family once."),
-					true,
-					[&]() noexcept {
-						const auto& families = Theme::AvailableBodyFontFamilies();
-						const auto resolvedFamily =
-							Theme::ResolveBodyFontFamily(settings.bodyFontFamily);
-						std::vector<ChoiceItem> items;
-						items.reserve(families.size());
-						auto selected = families.size();
-						for (size_t index = 0; index < families.size(); ++index)
-						{
-							items.push_back({ families[index].c_str() });
-							if (families[index] == resolvedFamily)
-								selected = index;
-						}
-						if (const auto picked = DrawChoiceControl(items, selected, resolvedFamily.data()))
-							settings.bodyFontFamily = families[*picked];
-						ImGui::TextDisabled(
-							"%s",
-							Localization::Format(
-								"$DMUI_Settings_AppliedThisFrame",
-								"Applied this frame: {}",
-								Theme::EffectiveBodyFontFamily()).c_str());
-					},
-					[&]() noexcept {
-						return settings.bodyFontFamily !=
-							defaults.bodyFontFamily;
-					}))
-			{
-				settings.bodyFontFamily = defaults.bodyFontFamily;
-			}
+			(void)DrawValueRow(
+				"BodyFontFamily",
+				Localization::Text(
+					"$DMUI_Settings_BodyFontFamily",
+					"Body font family (requires Apply)"),
+				Localization::Text(
+					"$DMUI_Settings_BodyFontFamilyHelp",
+					"Lists font-family folders in Data/F4SE/Plugins/DearModdingUI/Fonts; Apply rebuilds the selected family once."),
+				settings.bodyFontFamily,
+				defaults.bodyFontFamily,
+				[&]() noexcept {
+					const auto& families = Theme::AvailableBodyFontFamilies();
+					const auto resolvedFamily =
+						Theme::ResolveBodyFontFamily(settings.bodyFontFamily);
+					std::vector<DMUI_ChoiceOption> options;
+					options.reserve(families.size());
+					auto selected = families.size();
+					for (size_t index = 0; index < families.size(); ++index)
+					{
+						options.push_back(ChoiceOption(families[index].c_str()));
+						if (families[index] == resolvedFamily)
+							selected = index;
+					}
+					const auto picked = DrawChoiceControl(options, selected, resolvedFamily.data());
+					if (picked)
+						settings.bodyFontFamily = families[*picked];
+					ImGui::TextDisabled(
+						"%s",
+						Localization::Format(
+							"$DMUI_Settings_AppliedThisFrame",
+							"Applied this frame: {}",
+							Theme::EffectiveBodyFontFamily()).c_str());
+					return picked.has_value();
+				});
 		}
 
 		[[nodiscard]] const char* HotkeyWarning(
@@ -734,125 +701,126 @@ namespace DearModdingUI
 
 		void DrawInput() noexcept
 		{
-			DrawSectionHeader("$DMUI_Settings_InputAndBehavior", "Input and behavior");
+			const SectionScope section{
+				LocalizedSection("$DMUI_Settings_InputAndBehavior", "Input and behavior")
+			};
 			DrawHelp(Localization::Text("$DMUI_Settings_TypingNeedsKeyboard", "Typing needs a keyboard."));
 			auto& settings = g_settingsDraft.draft;
 			const auto& defaults = DefaultSettings();
+			for (const auto slot : kHotkeySlots)
 			{
-				for (const auto slot : kHotkeySlots)
-				{
-					const auto gamepad = slot == HotkeySlot::kGamepad;
-					auto& binding = gamepad ? settings.menuToggleGamepad : settings.menuToggleKey;
-					const auto& defaultBinding = gamepad ? defaults.menuToggleGamepad : defaults.menuToggleKey;
-					if (DrawSettingsRow(
-							gamepad ? "MenuToggleGamepad" : "MenuToggleKey",
-							gamepad ?
-								Localization::Text("$DMUI_Settings_MenuToggleController", "Menu toggle (controller)") :
-								Localization::Text("$DMUI_Settings_MenuToggleKeyboard", "Menu toggle (keyboard)"),
-							Localization::Text(
-								"$DMUI_Settings_MenuToggleHelp",
-								"Opens and closes the shared menu. Apply saves the binding for this session and future launches."),
-							true,
-							[&]() noexcept {
-								if (const auto captured = DrawKeyCapture({
-										.id = "##Value",
-										.binding = binding.c_str(),
-										.slot = slot,
-										.allowClear = gamepad }))
-									binding = SerializeHotkeyChord(*captured);
-							},
-							[&]() noexcept { return binding != defaultBinding; }))
-						binding = defaultBinding;
-				}
-				(void)DrawToggleRow(
-					"FallSoulsMode",
+				const auto gamepad = slot == HotkeySlot::kGamepad;
+				auto& binding = gamepad ? settings.menuToggleGamepad : settings.menuToggleKey;
+				const auto& defaultBinding = gamepad ? defaults.menuToggleGamepad : defaults.menuToggleKey;
+				(void)DrawValueRow(
+					gamepad ? "MenuToggleGamepad" : "MenuToggleKey",
+					gamepad ?
+						Localization::Text("$DMUI_Settings_MenuToggleController", "Menu toggle (controller)") :
+						Localization::Text("$DMUI_Settings_MenuToggleKeyboard", "Menu toggle (keyboard)"),
 					Localization::Text(
-						"$DMUI_Settings_FallSoulsMode",
-						"FallSouls mode"),
-					Localization::Text(
-						"$DMUI_Settings_FallSoulsModeHelp",
-						"Keep the game running while this menu is open. Applies the next time the menu opens."),
-					settings.fallSoulsMode,
-					defaults.fallSoulsMode);
-				const auto drawPosition = [&](
-					const char* a_id,
-					const char* a_label,
-					int32_t& a_position,
-					int32_t a_default,
-					StartMenu a_menu) noexcept {
-					const auto aboveSettings = HostSettings::RowAboveSettings(a_menu);
-					const auto help = aboveSettings ?
-						Localization::Format(
-							"$DMUI_Settings_MenuEntryPositionAboveSettings",
-							"Row of the entry, counted from the top. Row {} sits directly above Settings.",
-							*aboveSettings) :
-						std::string{ Localization::Text(
-							"$DMUI_Settings_MenuEntryPositionHelp",
-							"Row of the entry, counted from the top. Open this menu once to see which row sits directly above Settings.") };
-					(void)DrawSliderRow<int32_t>(
-						a_id,
-						a_label,
-						help.c_str(),
-						a_position,
-						a_default,
-						{ 1, kMaxMenuEntryPosition, "%d" });
-				};
-
-				const std::array pauseModes{
-					Option<PauseMenuEntryMode>{
-						PauseMenuEntryMode::kAdd,
-						Localization::Text("$DMUI_Settings_PauseMenuEntryAdd", "Add") },
-					Option<PauseMenuEntryMode>{
-						PauseMenuEntryMode::kReplace,
-						Localization::Text("$DMUI_Settings_PauseMenuEntryReplace", "Replace MCM") },
-					Option<PauseMenuEntryMode>{
-						PauseMenuEntryMode::kOff,
-						Localization::Text("$DMUI_Settings_PauseMenuEntryOff", "Off") }
-				};
-				(void)DrawChoiceRow<PauseMenuEntryMode>(
-					"PauseMenuEntry",
-					Localization::Text(
-						"$DMUI_Settings_PauseMenuEntry",
-						"Pause menu entry"),
-					Localization::Text(
-						"$DMUI_Settings_PauseMenuEntryHelp",
-						"Opens this menu from the pause menu. Replace MCM also hides MCM's Mod Config entry."),
-					settings.pauseMenuEntry,
-					defaults.pauseMenuEntry,
-					pauseModes);
-				drawPosition(
-					"PauseMenuEntryPosition",
-					Localization::Text("$DMUI_Settings_PauseMenuEntryPosition", "Pause menu entry position"),
-					settings.pauseMenuEntryPosition,
-					defaults.pauseMenuEntryPosition,
-					StartMenu::kPause);
-				(void)DrawToggleRow(
-					"MainMenuEntry",
-					Localization::Text(
-						"$DMUI_Settings_MainMenuEntry",
-						"Main menu entry"),
-					Localization::Text(
-						"$DMUI_Settings_MainMenuEntryHelp",
-						"Opens this menu from the main menu."),
-					settings.mainMenuEntry,
-					defaults.mainMenuEntry);
-				drawPosition(
-					"MainMenuEntryPosition",
-					Localization::Text("$DMUI_Settings_MainMenuEntryPosition", "Main menu entry position"),
-					settings.mainMenuEntryPosition,
-					defaults.mainMenuEntryPosition,
-					StartMenu::kMain);
-				(void)DrawToggleRow(
-					"SettingsMenuEntry",
-					Localization::Text(
-						"$DMUI_Settings_SettingsMenuEntry",
-						"Settings menu entry"),
-					Localization::Text(
-						"$DMUI_Settings_SettingsMenuEntryHelp",
-						"Adds this menu after Audio in the Settings submenu of the pause and main menus."),
-					settings.settingsMenuEntry,
-					defaults.settingsMenuEntry);
+						"$DMUI_Settings_MenuToggleHelp",
+						"Opens and closes the shared menu. Apply saves the binding for this session and future launches."),
+					binding,
+					defaultBinding,
+					[&]() noexcept {
+						const auto captured = DrawKeyCapture({
+							.id = "##Value",
+							.binding = binding.c_str(),
+							.slot = slot,
+							.allowClear = gamepad });
+						if (captured)
+							binding = SerializeHotkeyChord(*captured);
+						return captured.has_value();
+					});
 			}
+			(void)DrawToggleRow(
+				"FallSoulsMode",
+				Localization::Text(
+					"$DMUI_Settings_FallSoulsMode",
+					"FallSouls mode"),
+				Localization::Text(
+					"$DMUI_Settings_FallSoulsModeHelp",
+					"Keep the game running while this menu is open. Applies the next time the menu opens."),
+				settings.fallSoulsMode,
+				defaults.fallSoulsMode);
+			const auto drawPosition = [&](
+				const char* a_id,
+				const char* a_label,
+				int32_t& a_position,
+				int32_t a_default,
+				StartMenu a_menu) noexcept {
+				const auto aboveSettings = HostSettings::RowAboveSettings(a_menu);
+				const auto help = aboveSettings ?
+					Localization::Format(
+						"$DMUI_Settings_MenuEntryPositionAboveSettings",
+						"Row of the entry, counted from the top. Row {} sits directly above Settings.",
+						*aboveSettings) :
+					std::string{ Localization::Text(
+						"$DMUI_Settings_MenuEntryPositionHelp",
+						"Row of the entry, counted from the top. Open this menu once to see which row sits directly above Settings.") };
+				(void)DrawSliderRow<int32_t>(
+					a_id,
+					a_label,
+					help.c_str(),
+					a_position,
+					a_default,
+					{ 1, kMaxMenuEntryPosition, "%d" });
+			};
+
+			const std::array pauseModes{
+				Option<PauseMenuEntryMode>{
+					PauseMenuEntryMode::kAdd,
+					Localization::Text("$DMUI_Settings_PauseMenuEntryAdd", "Add") },
+				Option<PauseMenuEntryMode>{
+					PauseMenuEntryMode::kReplace,
+					Localization::Text("$DMUI_Settings_PauseMenuEntryReplace", "Replace MCM") },
+				Option<PauseMenuEntryMode>{
+					PauseMenuEntryMode::kOff,
+					Localization::Text("$DMUI_Settings_PauseMenuEntryOff", "Off") }
+			};
+			(void)DrawChoiceRow<PauseMenuEntryMode>(
+				"PauseMenuEntry",
+				Localization::Text(
+					"$DMUI_Settings_PauseMenuEntry",
+					"Pause menu entry"),
+				Localization::Text(
+					"$DMUI_Settings_PauseMenuEntryHelp",
+					"Opens this menu from the pause menu. Replace MCM also hides MCM's Mod Config entry."),
+				settings.pauseMenuEntry,
+				defaults.pauseMenuEntry,
+				pauseModes);
+			drawPosition(
+				"PauseMenuEntryPosition",
+				Localization::Text("$DMUI_Settings_PauseMenuEntryPosition", "Pause menu entry position"),
+				settings.pauseMenuEntryPosition,
+				defaults.pauseMenuEntryPosition,
+				StartMenu::kPause);
+			(void)DrawToggleRow(
+				"MainMenuEntry",
+				Localization::Text(
+					"$DMUI_Settings_MainMenuEntry",
+					"Main menu entry"),
+				Localization::Text(
+					"$DMUI_Settings_MainMenuEntryHelp",
+					"Opens this menu from the main menu."),
+				settings.mainMenuEntry,
+				defaults.mainMenuEntry);
+			drawPosition(
+				"MainMenuEntryPosition",
+				Localization::Text("$DMUI_Settings_MainMenuEntryPosition", "Main menu entry position"),
+				settings.mainMenuEntryPosition,
+				defaults.mainMenuEntryPosition,
+				StartMenu::kMain);
+			(void)DrawToggleRow(
+				"SettingsMenuEntry",
+				Localization::Text(
+					"$DMUI_Settings_SettingsMenuEntry",
+					"Settings menu entry"),
+				Localization::Text(
+					"$DMUI_Settings_SettingsMenuEntryHelp",
+					"Adds this menu after Audio in the Settings submenu of the pause and main menus."),
+				settings.settingsMenuEntry,
+				defaults.settingsMenuEntry);
 
 			ImGui::Spacing();
 			ImGui::TextUnformatted(Localization::Text("$DMUI_Settings_ClientHotkeys", "Client hotkeys"));
@@ -960,22 +928,16 @@ namespace DearModdingUI
 			const char* a_value,
 			const char* a_source) noexcept
 		{
-			(void)DrawSettingsRow(
-				a_id,
-				a_label,
-				a_source,
-				false,
-				[&]() noexcept {
-					ImGui::TextUnformatted(a_value);
-				},
-				[]() noexcept {
-					return false;
-				});
+			DrawPlainRow(a_id, a_label, a_source, [&]() noexcept {
+				ImGui::TextUnformatted(a_value);
+			});
 		}
 
 		void DrawReadOnlyFacts() noexcept
 		{
-			DrawSectionHeader("$DMUI_Settings_HostFacts", "Host facts (read-only)");
+			const SectionScope section{
+				LocalizedSection("$DMUI_Settings_HostFacts", "Host facts (read-only)")
+			};
 			ImGui::TextDisabled(
 				"%s",
 				Localization::Text(
@@ -1052,11 +1014,8 @@ namespace DearModdingUI
 	{
 		EnsureDraft();
 		DrawAppearance();
-		Theme::SectionSpacing();
 		DrawReadability();
-		Theme::SectionSpacing();
 		DrawInput();
-		Theme::SectionSpacing();
 		DrawReadOnlyFacts();
 	}
 }

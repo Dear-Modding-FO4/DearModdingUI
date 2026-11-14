@@ -65,9 +65,15 @@ namespace DearModdingUI::FieldRow
 			s_feedback.clear();
 		}
 
+		// A label over help starts on the text line of the control beside it.
+		[[nodiscard]] float LabelInset() noexcept
+		{
+			return s_help.empty() ? 0.0f : ImGui::GetStyle().FramePadding.y;
+		}
+
 		[[nodiscard]] float LabelBlockHeight(float a_wrapWidth) noexcept
 		{
-			// An empty label is still one line tall in ImGui; label-less rows reserve no header.
+			// An empty label is still a line tall in ImGui; reserve nothing for it.
 			if (s_label.empty() && s_help.empty())
 				return 0.0f;
 			float labelHeight{};
@@ -78,6 +84,7 @@ namespace DearModdingUI::FieldRow
 			}
 			if (s_help.empty())
 				return labelHeight;
+			const auto& style = ImGui::GetStyle();
 
 			float helpHeight{};
 			{
@@ -85,7 +92,7 @@ namespace DearModdingUI::FieldRow
 				helpHeight =
 					ImGui::CalcTextSize(s_help.c_str(), nullptr, false, a_wrapWidth).y;
 			}
-			return labelHeight + ImGui::GetStyle().ItemSpacing.y + helpHeight;
+			return LabelInset() + labelHeight + style.ItemSpacing.y + helpHeight;
 		}
 
 		[[nodiscard]] ImRect TableRowContentRect(
@@ -95,7 +102,7 @@ namespace DearModdingUI::FieldRow
 			const auto origin = ImGui::GetCursorScreenPos();
 			const auto width = (std::max)(ImGui::GetContentRegionAvail().x, 0.0f);
 			const auto cell = ImGui::TableGetCellBgRect(a_table, a_column);
-			// Table rows follow ItemSize, so remove cell padding rather than Selectable spacing.
+			// Table rows follow ItemSize, so the cell padding comes off here.
 			const auto content = ResolveRowContentRect(
 				RowContentRectKind::kTable,
 				{ origin.x, cell.Min.y, origin.x + width, cell.Max.y },
@@ -111,7 +118,8 @@ namespace DearModdingUI::FieldRow
 				FieldFeedback::RequiredExtent(a_feedback, FieldFeedback::Region::kLabel);
 			PlaceRowContent({
 				a_contentRect.Min.x,
-				RowContentY(a_contentRect.Min.y, a_contentRect.GetHeight(), totalHeight)
+				RowContentY(a_contentRect.Min.y, a_contentRect.GetHeight(), totalHeight) +
+					LabelInset()
 			});
 			// Wrap positions are window-local, unlike the content rectangle.
 			ImGui::PushTextWrapPos(
@@ -275,7 +283,7 @@ namespace DearModdingUI::FieldRow
 		(void)ImGui::TableSetColumnIndex(0);
 		if (HostLabelsRow())
 			ImGui::SetNextItemWidth(-FLT_MIN);
-		// The value cell is a frame line, so caller text centers beside frame controls.
+		// The value cell is a frame line, so text centers beside frame controls.
 		if (s_row.layout == Layout::kLabelValue)
 			ImGui::AlignTextToFramePadding();
 		s_row.open = true;

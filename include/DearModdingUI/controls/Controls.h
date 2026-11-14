@@ -182,10 +182,4 @@ namespace DearModdingUI
 	// The icon comes from the English text so it stays the same in every language.
 	void DrawSectionHeader(std::string_view a_key, const char* a_english) noexcept;
 	void DrawBulletText(const char* a_text) noexcept;
-	void DrawCollapsingSectionHeader(
-		const char* a_key,
-		const char* a_text,
-		char32_t a_glyph,
-		bool& a_expanded,
-		size_t a_count) noexcept;
 }
