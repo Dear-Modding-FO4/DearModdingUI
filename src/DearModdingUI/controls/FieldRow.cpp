@@ -255,6 +255,8 @@ namespace DearModdingUI::FieldRow
 		if (s_row.open || !a_row.id || a_row.id[0] == '\0' ||
 			!context || !context->CurrentWindow)
 			return false;
+		if (a_row.reveal)
+			ImGui::SetScrollHereY(0.5f);
 
 		try
 		{

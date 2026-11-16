@@ -3,6 +3,7 @@
 
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/Actions.h>
+#include <DearModdingUI/host/ClientText.h>
 #include <DearModdingUI/host/FieldRegistry.h>
 #include <DearModdingUI/host/PageFilter.h>
 #include <DearModdingUI/host/SwapChainAttachment.h>
@@ -210,14 +211,11 @@ namespace DearModdingUI::HostAPIInternal
 		const DMUI_FieldDeclaration* a_fields,
 		uint32_t a_count) noexcept
 	{
-		auto& service = GetService();
-		auto result = service.registry.ValidateClient(a_client);
-		std::string clientId;
+		auto result = GetService().registry.ValidateClient(a_client);
+		std::string rejected;
 		if (result == DMUI_RESULT_OK)
-			result = service.registry.CopyClientId(a_client, clientId);
-		if (result == DMUI_RESULT_OK)
-			result = FieldRegistry::Declare(a_client, clientId, a_fields, a_count);
-		return Reported(result, a_client, "Field declarations"sv, nullptr);
+			result = FieldRegistry::Declare(a_client, a_fields, a_count, rejected);
+		return Reported(result, a_client, "Field declarations"sv, rejected.c_str());
 	}
 
 	DMUI_Result DMUI_CALL ApiRevealField(
@@ -225,7 +223,7 @@ namespace DearModdingUI::HostAPIInternal
 		DMUI_PageHandle a_page,
 		const char* a_fieldId) noexcept
 	{
-		const auto row = Support::ReadBoundedString(a_fieldId, 256, false);
+		const auto row = ReadString(a_fieldId, kMaxIdBytes, false);
 		if (!row)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
 		// Selecting the page checks the client, the page, and the host's state.

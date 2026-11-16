@@ -1,6 +1,7 @@
 #include "Scopes.h"
 
 #include <DearModdingUI/controls/Layout.h>
+#include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/controls/Table.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include <Support/KeyCatalog.h>
@@ -20,9 +21,15 @@ namespace DearModdingUI::UI
 			kDrawn,
 			kHidden,
 			// A collapsed section a reveal looks into.
-			kProbed,
-			// A row, whose contents draw even while the page is filtered.
-			kRow
+			kProbed
+		};
+
+		enum class Fate : uint8_t
+		{
+			kDraw,
+			// Draw it, scroll to it, and highlight it.
+			kReveal,
+			kHide
 		};
 
 		struct OpenedScope
@@ -38,16 +45,14 @@ namespace DearModdingUI::UI
 		thread_local size_t s_floor{};
 		thread_local size_t s_hidden{};
 		thread_local size_t s_probes{};
-		thread_local size_t s_rows{};
 		thread_local PageScopes::Page* s_page{};
 
-		[[nodiscard]] size_t& Count(Mode a_mode) noexcept
+		// Null for a drawn scope, which nothing counts.
+		[[nodiscard]] size_t* Count(Mode a_mode) noexcept
 		{
-			static thread_local size_t s_drawn{};
-			return a_mode == Mode::kHidden ? s_hidden :
-				a_mode == Mode::kProbed ? s_probes :
-				a_mode == Mode::kRow ? s_rows :
-				s_drawn;
+			return a_mode == Mode::kHidden ? &s_hidden :
+				a_mode == Mode::kProbed ? &s_probes :
+				nullptr;
 		}
 
 		[[nodiscard]] DMUI_Result Open(const OpenedScope& a_scope, DMUI_Result a_result) noexcept
@@ -62,7 +67,8 @@ namespace DearModdingUI::UI
 					a_scope.close(a_scope.data);
 				return DMUI_RESULT_RESOURCE_EXHAUSTED;
 			}
-			++Count(a_scope.mode);
+			if (auto* count = Count(a_scope.mode))
+				++*count;
 			return a_result;
 		}
 
@@ -70,7 +76,8 @@ namespace DearModdingUI::UI
 		{
 			const auto scope = s_scopes.back();
 			s_scopes.pop_back();
-			--Count(scope.mode);
+			if (auto* count = Count(scope.mode))
+				--*count;
 			if (scope.close)
 				scope.close(scope.data);
 		}
@@ -82,14 +89,44 @@ namespace DearModdingUI::UI
 			}).empty();
 		}
 
-		[[nodiscard]] bool Matches(const PageRequest& a_request, const RowInfo& a_row) noexcept
+		[[nodiscard]] bool Matches(
+			const PageFilter::Request& a_filter,
+			const RowText& a_text,
+			bool a_changed) noexcept
 		{
-			if (a_request.changedOnly && !a_row.changed)
+			if (a_filter.changedOnly && !a_changed)
 				return false;
-			return a_request.search.empty() ||
-				Holds(a_row.label, a_request.search) ||
-				Holds(a_row.help, a_request.search) ||
-				Holds(a_row.words, a_request.search);
+			return a_filter.search.empty() ||
+				Holds(a_text.label, a_filter.search) ||
+				Holds(a_text.help, a_filter.search) ||
+				Holds(a_text.words, a_filter.search);
+		}
+
+		// Counts the row and says what this page draw does with it.
+		[[nodiscard]] Fate Judge(
+			const Call& a_call,
+			const RowText& a_text,
+			const FieldRow::Spec& a_row) noexcept
+		{
+			if (!s_page)
+				return a_call.draw ? Fate::kDraw : Fate::kHide;
+			++s_page->rows;
+			const auto target = IsRevealing() && s_page->request.filter.reveal == a_row.id;
+			if (a_call.draw)
+			{
+				s_page->revealed = s_page->revealed || target;
+				return target ? Fate::kReveal : Fate::kDraw;
+			}
+			if (!a_call.probe)
+				return Fate::kHide;
+			if (s_probes == 0)
+				return Matches(s_page->request.filter, a_text, a_row.changed) ?
+					Fate::kDraw :
+					Fate::kHide;
+			// Found in a closed section: open it, and the next draw shows the row.
+			if (target)
+				ExpandOpenSections();
+			return Fate::kHide;
 		}
 	}
 
@@ -133,7 +170,7 @@ namespace DearModdingUI::UI
 		if (s_hidden != 0)
 			return { DMUI_RESULT_OK };
 		// A filtered page draws only inside its matching rows.
-		const auto probe = s_probes != 0 || (IsFiltering() && s_rows == 0);
+		const auto probe = s_probes != 0 || (IsFiltering() && !FieldRow::IsOpen());
 		return { DMUI_RESULT_OK, !probe, probe };
 	}
 
@@ -151,16 +188,9 @@ namespace DearModdingUI::UI
 		return Open({ a_kind, Mode::kHidden, a_close, a_data }, a_result);
 	}
 
-	DMUI_Result OpenRowScope(CloseScope a_close) noexcept
+	DMUI_Result OpenProbeScope(Scope a_kind, CloseScope a_close) noexcept
 	{
-		return Open({ Scope::kField, Mode::kRow, a_close, 0 }, DMUI_RESULT_OK);
-	}
-
-	DMUI_Result OpenProbeScope(Scope a_kind, CloseScope a_close, bool* a_open) noexcept
-	{
-		return Open(
-			{ a_kind, Mode::kProbed, a_close, reinterpret_cast<uint64_t>(a_open) },
-			DMUI_RESULT_OK);
+		return Open({ a_kind, Mode::kProbed, a_close, 0 }, DMUI_RESULT_OK);
 	}
 
 	DMUI_Result CloseInnermostScope(Scope a_kind) noexcept
@@ -207,40 +237,26 @@ namespace DearModdingUI::UI
 
 	bool IsFiltering() noexcept
 	{
-		return s_page && (!s_page->request.search.empty() || s_page->request.changedOnly);
+		return s_page &&
+			(!s_page->request.filter.search.empty() || s_page->request.filter.changedOnly);
 	}
 
 	bool IsRevealing() noexcept
 	{
-		return s_page && !s_page->request.reveal.empty();
+		return s_page && !s_page->request.filter.reveal.empty();
 	}
 
-	RowFate JudgeRow(const Call& a_call, const RowInfo& a_row) noexcept
+	bool BeginRow(const Call& a_call, const RowText& a_text, FieldRow::Spec a_row) noexcept
 	{
-		if (!s_page)
-			return a_call.draw ? RowFate::kDraw : RowFate::kHide;
-		++s_page->rows;
-		const auto target = IsRevealing() && a_row.id == s_page->request.reveal;
-		if (a_call.draw)
-		{
-			s_page->revealed = s_page->revealed || target;
-			return target ? RowFate::kReveal : RowFate::kDraw;
-		}
-		if (!a_call.probe)
-			return RowFate::kHide;
-		if (s_probes == 0)
-			return Matches(s_page->request, a_row) ? RowFate::kDraw : RowFate::kHide;
-		// Found inside closed sections: open them, and the next draw shows the row.
-		if (target)
-		{
-			for (auto index = s_scopes.size(); index > s_floor; --index)
-			{
-				const auto& scope = s_scopes[index - 1];
-				if (scope.mode == Mode::kProbed && scope.data != 0)
-					*reinterpret_cast<bool*>(scope.data) = true;
-			}
-		}
-		return RowFate::kHide;
+		const auto fate = Judge(a_call, a_text, a_row);
+		if (fate == Fate::kHide)
+			return false;
+		// On a filtered page a row brings the headers of its sections.
+		if (a_call.probe)
+			FlushSectionHeaders();
+		a_row.reveal = fate == Fate::kReveal;
+		a_row.highlight = a_row.reveal || PageFilter::IsHighlighted(a_row.id);
+		return FieldRow::Begin(a_row);
 	}
 
 	bool NotePlaced(std::string_view a_id) noexcept
@@ -262,15 +278,13 @@ namespace DearModdingUI::UI
 		m_floor(s_scopes.size()),
 		m_previousFloor(s_floor),
 		m_previousHidden(s_hidden),
-		m_previousProbes(s_probes),
-		m_previousRows(s_rows)
+		m_previousProbes(s_probes)
 	{
 		m_page.request = a_request;
 		s_page = &m_page;
 		s_floor = m_floor;
 		s_hidden = 0;
 		s_probes = 0;
-		s_rows = 0;
 	}
 
 	PageScopes::~PageScopes() noexcept
@@ -280,7 +294,6 @@ namespace DearModdingUI::UI
 		s_floor = m_previousFloor;
 		s_hidden = m_previousHidden;
 		s_probes = m_previousProbes;
-		s_rows = m_previousRows;
 	}
 
 	const char* PageScopes::CloseLeftOpen() noexcept

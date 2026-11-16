@@ -8,6 +8,7 @@
 #include <cfloat>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace DearModdingUI
@@ -21,6 +22,9 @@ namespace DearModdingUI
 			std::string title;
 			char32_t glyph{};
 			std::optional<size_t> count;
+			// Where a collapsible section's open state is kept; else null.
+			ImGuiStorage* openStorage{};
+			ImGuiID openKey{};
 		};
 
 		thread_local std::vector<OpenSection> s_sections;
@@ -31,12 +35,17 @@ namespace DearModdingUI
 			return a_title[0] == '\0' && a_section.glyph == 0 && !a_section.count;
 		}
 
-		[[nodiscard]] bool* OpenFlag(const SectionSpec& a_section, const char* a_id, bool a_plain) noexcept
+		// Opened with where the host keeps its state, under the id scopes around it.
+		[[nodiscard]] OpenSection Opened(const SectionSpec& a_section, const char* a_id) noexcept
 		{
-			// The host keeps the open state, under the id scopes around the section.
-			return a_section.collapsible && !a_plain ?
-				ImGui::GetStateStorage()->GetBoolRef(ImGui::GetID(a_id), !a_section.startCollapsed) :
-				nullptr;
+			OpenSection section;
+			const auto* title = a_section.title ? a_section.title : "";
+			if (a_section.collapsible && !IsPlain(a_section, title))
+			{
+				section.openStorage = ImGui::GetStateStorage();
+				section.openKey = ImGui::GetID(a_id);
+			}
+			return section;
 		}
 
 		void DrawHeader(
@@ -86,26 +95,25 @@ namespace DearModdingUI
 		s_contentStartY = ImGui::GetCursorScreenPos().y;
 	}
 
-	bool BeginSection(const SectionSpec& a_section, bool** a_openFlag) noexcept
+	bool BeginSection(const SectionSpec& a_section) noexcept
 	{
 		const auto* id = a_section.id ? a_section.id : "";
 		const auto* title = a_section.title ? a_section.title : "";
-		auto* expanded = OpenFlag(a_section, id, IsPlain(a_section, title));
-		if (a_openFlag)
-			*a_openFlag = expanded;
+		auto section = Opened(a_section, id);
+		auto* expanded = section.openStorage ?
+			section.openStorage->GetBoolRef(section.openKey, !a_section.startCollapsed) :
+			nullptr;
 		DrawHeader(id, title, a_section.glyph, a_section.count, expanded, s_sections.size());
-		(void)Push(id, {});
+		const auto open = !expanded || *expanded;
+		(void)Push(id, std::move(section));
 		MarkSectionContentStart();
-		return !expanded || *expanded;
+		return open;
 	}
 
-	bool* ProbeSection(const SectionSpec& a_section) noexcept
+	void ProbeSection(const SectionSpec& a_section) noexcept
 	{
 		const auto* id = a_section.id ? a_section.id : "";
-		const auto* title = a_section.title ? a_section.title : "";
-		auto* expanded = OpenFlag(a_section, id, IsPlain(a_section, title));
-		(void)Push(id, {});
-		return expanded;
+		(void)Push(id, Opened(a_section, id));
 	}
 
 	void BeginSectionDeferred(const SectionSpec& a_section) noexcept
@@ -130,6 +138,15 @@ namespace DearModdingUI
 				continue;
 			section.pending = false;
 			DrawHeader("", section.title.c_str(), section.glyph, section.count, nullptr, depth);
+		}
+	}
+
+	void ExpandOpenSections() noexcept
+	{
+		for (const auto& section : s_sections)
+		{
+			if (section.openStorage)
+				section.openStorage->SetBool(section.openKey, true);
 		}
 	}
 

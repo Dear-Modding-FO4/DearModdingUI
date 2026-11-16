@@ -7,6 +7,7 @@
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/host/MenuDismissal.h>
+#include <DearModdingUI/host/FieldRegistry.h>
 #include <DearModdingUI/host/PageFilter.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/navigation/NavigationController.h>
@@ -360,7 +361,8 @@ namespace DearModdingUI
 				DrawFailure(*page);
 			else if (presentation == PagePresentation::kContent)
 			{
-				PageFilter::DrawBar(page->handle);
+				PageFilter::DrawBar(
+					page->handle, FieldRegistry::DeclaresFor(page->client, page->id));
 				ImGui::PushID(static_cast<int>(page->handle));
 				if (!DrawPage(page->handle))
 				{

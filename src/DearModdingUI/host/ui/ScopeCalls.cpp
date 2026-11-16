@@ -19,7 +19,8 @@ namespace DearModdingUI::UI::Bindings
 		const auto call = Enter(a_client);
 		if (call.Refused())
 			return call.result;
-		if (!call.draw)
+		// A filtered page still opens it, for the rows inside.
+		if (!call.draw && !call.probe)
 			return OpenHiddenScope(Scope::kDisabled);
 		ImGui::BeginDisabled(a_disabled != 0);
 		return OpenScope(Scope::kDisabled, [](uint64_t) noexcept { ImGui::EndDisabled(); });
@@ -36,7 +37,7 @@ namespace DearModdingUI::UI::Bindings
 		if ((!a_bytes && a_length != 0) ||
 			a_length > static_cast<size_t>((std::numeric_limits<ptrdiff_t>::max)()))
 			return OpenHiddenScope(Scope::kID, DMUI_RESULT_INVALID_ARGUMENT);
-		if (!call.draw)
+		if (!call.draw && !call.probe)
 			return OpenHiddenScope(Scope::kID);
 		const auto* bytes = static_cast<const char*>(a_bytes);
 		ImGui::PushID(bytes, bytes + a_length);
@@ -52,7 +53,7 @@ namespace DearModdingUI::UI::Bindings
 			return call.result;
 		if (a_role >= DMUI_FONT_ROLE_COUNT)
 			return OpenHiddenScope(Scope::kFont, DMUI_RESULT_INVALID_ARGUMENT);
-		if (!call.draw)
+		if (!call.draw && !call.probe)
 			return OpenHiddenScope(Scope::kFont);
 		// A font that is not ready yet leaves the current one in place.
 		if (!Theme::PushFont(static_cast<Theme::FontRole>(a_role)))

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <DearModdingUI/CUIAPI.h>
+#include <DearModdingUI/controls/FieldRow.h>
+#include <DearModdingUI/host/PageFilter.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -56,13 +58,8 @@ namespace DearModdingUI::UI
 		DMUI_Result a_result = DMUI_RESULT_OK,
 		CloseScope a_close = nullptr,
 		uint64_t a_data = 0) noexcept;
-	// Opens a row, whose contents draw even while the page is filtered.
-	[[nodiscard]] DMUI_Result OpenRowScope(CloseScope a_close) noexcept;
-	// Opens a collapsed section a reveal looks into; a_open is its open flag.
-	[[nodiscard]] DMUI_Result OpenProbeScope(
-		Scope a_kind,
-		CloseScope a_close,
-		bool* a_open) noexcept;
+	// Opens a collapsed section a reveal looks into.
+	[[nodiscard]] DMUI_Result OpenProbeScope(Scope a_kind, CloseScope a_close) noexcept;
 	// UNBALANCED_SCOPE unless the innermost open scope is a_kind.
 	[[nodiscard]] DMUI_Result CloseInnermostScope(Scope a_kind) noexcept;
 
@@ -79,33 +76,22 @@ namespace DearModdingUI::UI
 	struct PageRequest
 	{
 		std::string_view clientId;
-		// Rows are kept only when they hold this text; empty keeps every row.
-		std::string_view search;
-		bool changedOnly{};
-		// The id of the row to open, scroll to, and highlight; empty for none.
-		std::string_view reveal;
+		PageFilter::Request filter;
 	};
 
-	struct RowInfo
+	// What search matches a row by, as shown; the words are never shown.
+	struct RowText
 	{
-		std::string_view id;
 		std::string_view label;
 		std::string_view help;
-		// Matched by search and never shown.
 		std::string_view words;
-		bool changed{};
 	};
 
-	enum class RowFate : uint32_t
-	{
-		kDraw,
-		// Draw it, scroll to it, and highlight it.
-		kReveal,
-		kHide
-	};
-
-	// Counts the row and says what this page draw does with it.
-	[[nodiscard]] RowFate JudgeRow(const Call& a_call, const RowInfo& a_row) noexcept;
+	// Opens the row if this page draw shows it; counts it and reveals it too.
+	[[nodiscard]] bool BeginRow(
+		const Call& a_call,
+		const RowText& a_text,
+		FieldRow::Spec a_row) noexcept;
 	// The page shows only matching rows, under the headers of their sections.
 	[[nodiscard]] bool IsFiltering() noexcept;
 	[[nodiscard]] bool IsRevealing() noexcept;
@@ -145,6 +131,5 @@ namespace DearModdingUI::UI
 		size_t m_previousFloor;
 		size_t m_previousHidden;
 		size_t m_previousProbes;
-		size_t m_previousRows;
 	};
 }

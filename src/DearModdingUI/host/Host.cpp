@@ -423,12 +423,9 @@ namespace DearModdingUI
 		const auto drawn = InvokeClientCallback(
 			identity,
 			[&]() noexcept {
-				const auto filter = PageFilter::BeginDraw(a_page);
 				UI::PageScopes scopes{ {
 					page != pages.end() ? std::string_view{ page->clientId } : std::string_view{},
-					filter.search,
-					filter.changedOnly,
-					filter.reveal
+					PageFilter::BeginDraw(a_page)
 				} };
 				MarkSectionContentStart();
 				const auto result = service.registry.InvokePage(a_page);
@@ -610,11 +607,8 @@ namespace DearModdingUI
 				};
 				Localization::Translate(entry.label, client->id);
 				Localization::Translate(entry.help, client->id);
-				for (const auto& section : field.sections)
-				{
-					auto& title = entry.path.emplace_back(section.title);
-					Localization::Translate(title, client->id);
-				}
+				for (const auto& section : field.sectionTitles)
+					Localization::Translate(entry.path.emplace_back(section), client->id);
 				fields.push_back(std::move(entry));
 			}
 		}

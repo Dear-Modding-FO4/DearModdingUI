@@ -3,7 +3,7 @@
 #include "Scopes.h"
 
 #include <DearModdingUI/API.h>
-#include <Support/BoundedString.h>
+#include <DearModdingUI/host/ClientText.h>
 #include <Support/SizedStruct.h>
 #include <Support/Utf8.h>
 
@@ -18,8 +18,6 @@
 // What every UI call does with the client's arguments.
 namespace DearModdingUI::UI
 {
-	inline constexpr size_t kMaxIdBytes{ 256 };
-	inline constexpr size_t kMaxLabelBytes{ 1024 };
 	inline constexpr size_t kMaxIconBytes{ 128 };
 	inline constexpr size_t kMaxTextBytes{ 1u << 20 };
 	inline constexpr size_t kMaxClipboardBytes{ 1u << 24 };
@@ -58,18 +56,6 @@ namespace DearModdingUI::UI
 		{
 			return OpenHiddenScope(a_kind, DMUI_RESULT_CALLBACK_FAILED);
 		}
-	}
-
-	// UTF-8 within a_limit, null only when optional; else INVALID_DESCRIPTOR.
-	[[nodiscard]] inline std::optional<std::string_view> ReadString(
-		const char* a_text,
-		size_t a_limit,
-		bool a_optional) noexcept
-	{
-		const auto text = Support::ReadBoundedString(a_text, a_limit, a_optional);
-		return text && (text->empty() || Support::IsValidUtf8(text->data(), text->size())) ?
-			text :
-			std::nullopt;
 	}
 
 	// Text of a stated length, which may be null when empty.

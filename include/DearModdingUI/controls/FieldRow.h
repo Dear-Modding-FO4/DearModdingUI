@@ -28,6 +28,8 @@ namespace DearModdingUI::FieldRow
 		bool restartRequired{};
 		// Outlines the row, for one a reveal points at.
 		bool highlight{};
+		// Scrolls the row into view.
+		bool reveal{};
 	};
 
 	// False when no row opened: the window is not drawing, or one is open.

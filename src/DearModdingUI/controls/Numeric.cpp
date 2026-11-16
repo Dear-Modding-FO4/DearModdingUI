@@ -576,6 +576,20 @@ namespace DearModdingUI
 		});
 	}
 
+	bool ValidNumericBounds(
+		DMUI_NumericType a_type,
+		const DMUI_NumericValue* a_minimum,
+		const DMUI_NumericValue* a_maximum) noexcept
+	{
+		if (a_type < DMUI_NUMERIC_TYPE_S8 || a_type > DMUI_NUMERIC_TYPE_DOUBLE)
+			return false;
+		return WithScalar(a_type, [&](auto a_tag) {
+			using T = decltype(a_tag);
+			return (!a_minimum || Fits<T>(*a_minimum)) && (!a_maximum || Fits<T>(*a_maximum)) &&
+				(!a_minimum || !a_maximum || Read<T>(*a_minimum) <= Read<T>(*a_maximum));
+		});
+	}
+
 	DMUI_Result ValidateNumeric(
 		const DMUI_NumericDescriptor& a_numeric,
 		std::string_view a_format,

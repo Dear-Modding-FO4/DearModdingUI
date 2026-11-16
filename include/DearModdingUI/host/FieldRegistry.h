@@ -13,12 +13,6 @@
 
 namespace DearModdingUI
 {
-	struct DeclaredSection
-	{
-		std::string id;
-		std::string title;
-	};
-
 	// One declared field, with everything it points to copied.
 	struct DeclaredField
 	{
@@ -37,7 +31,7 @@ namespace DearModdingUI
 		// TEXT only.
 		std::string defaultText;
 		// Outermost first.
-		std::vector<DeclaredSection> sections;
+		std::vector<std::string> sectionTitles;
 		DMUI_NumericValue acceptedMinimum{};
 		DMUI_NumericValue acceptedMaximum{};
 		// The kind's descriptor in this build's layout; its value is the default.
@@ -59,7 +53,6 @@ namespace DearModdingUI
 	struct ClientFields
 	{
 		DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
-		std::string clientId;
 		std::deque<DeclaredField> fields;
 
 		[[nodiscard]] const DeclaredField* Find(std::string_view a_id) const noexcept;
@@ -68,15 +61,19 @@ namespace DearModdingUI
 	// Any thread. A list a reader holds stays valid after it is replaced.
 	namespace FieldRegistry
 	{
-		// Replaces the client's list; a failure leaves the list it had.
+		// A failure leaves the client's list and names the field it refused.
 		[[nodiscard]] DMUI_Result Declare(
 			DMUI_ClientHandle a_client,
-			std::string_view a_clientId,
 			const DMUI_FieldDeclaration* a_fields,
-			uint32_t a_count) noexcept;
+			uint32_t a_count,
+			std::string& a_rejected) noexcept;
 		// Null for a client that declared nothing.
 		[[nodiscard]] std::shared_ptr<const ClientFields> Fields(DMUI_ClientHandle a_client) noexcept;
 		[[nodiscard]] std::vector<std::shared_ptr<const ClientFields>> All() noexcept;
+		// True when the client declared a field for the page.
+		[[nodiscard]] bool DeclaresFor(
+			DMUI_ClientHandle a_client,
+			std::string_view a_pageId) noexcept;
 		// Advances whenever any client's list is replaced.
 		[[nodiscard]] uint64_t Revision() noexcept;
 	}

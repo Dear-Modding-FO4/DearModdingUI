@@ -4,9 +4,8 @@
 #include <DearModdingUI/UIBindings.generated.h>
 #include <DearModdingUI/controls/FieldRow.h>
 #include <DearModdingUI/controls/Numeric.h>
-#include <DearModdingUI/controls/Section.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/FieldRegistry.h>
-#include <DearModdingUI/host/PageFilter.h>
 #include <Support/KeyCatalog.h>
 #include <Support/SizedStruct.h>
 
@@ -80,12 +79,21 @@ namespace DearModdingUI::UI::Bindings
 			char text[DMUI_KEY_CHORD_CAPACITY]{};
 		};
 
-		[[nodiscard]] std::string_view View(const char* a_text) noexcept
+		// The same keys in any order; a chord the host cannot read, as text.
+		[[nodiscard]] bool SameChord(std::string_view a_left, std::string_view a_right) noexcept
 		{
-			return a_text ? std::string_view{ a_text } : std::string_view{};
+			const auto left = ParseHotkeyChord(a_left);
+			const auto right = ParseHotkeyChord(a_right);
+			return left.recognized && right.recognized ?
+				left.chord == right.chord :
+				EqualsIgnoringCase(a_left, a_right);
 		}
 
-		// Per kind: the value's size, its default, its control call, its reset.
+		// Without ALPHA the alpha byte is not the field's to change.
+		[[nodiscard]] uint32_t ColorMask(const DMUI_ColorEditDescriptor& a_color) noexcept
+		{
+			return (a_color.flags & DMUI_COLOR_EDIT_ALPHA) != 0 ? 0xFFFFFFFFu : 0xFFFFFF00u;
+		}
 
 		[[nodiscard]] bool Fits(const DMUI_ToggleDescriptor&, const void*, uint32_t a_size) noexcept
 		{
@@ -122,9 +130,15 @@ namespace DearModdingUI::UI::Bindings
 			a_numeric.value = LoadNumeric(a_numeric.type, a_value);
 			auto result = Support::MakeSized<DMUI_NumericResult>();
 			const auto drawn = Numeric(a_client, &a_numeric, &result);
+			auto changed = false;
 			if (result.changed != 0)
-				StoreNumeric(a_numeric.type, a_value, Accepted(a_field, a_numeric.type, result.value));
-			return { drawn, result.changed != 0, result.completed != 0 };
+			{
+				const auto accepted = Accepted(a_field, a_numeric.type, result.value);
+				StoreNumeric(a_numeric.type, a_value, accepted);
+				// An edit held back to where the value was changed nothing.
+				changed = CompareNumeric(a_numeric.type, accepted, a_numeric.value) != 0;
+			}
+			return { drawn, changed, result.completed != 0 };
 		}
 		void Reset(const DMUI_NumericDescriptor& a_numeric, const DeclaredField&, void* a_value) noexcept
 		{
@@ -157,15 +171,18 @@ namespace DearModdingUI::UI::Bindings
 				a_vector.values[index] = LoadNumeric(a_vector.type, Component(a_vector, a_value, index));
 			auto result = Support::MakeSized<DMUI_VectorResult>();
 			const auto drawn = Vector(a_client, &a_vector, &result);
+			auto changed = false;
 			if (result.changed != 0)
 			{
 				for (uint32_t index = 0; index < a_vector.componentCount; ++index)
-					StoreNumeric(
-						a_vector.type,
-						Component(a_vector, a_value, index),
-						Accepted(a_field, a_vector.type, result.values[index]));
+				{
+					const auto accepted = Accepted(a_field, a_vector.type, result.values[index]);
+					StoreNumeric(a_vector.type, Component(a_vector, a_value, index), accepted);
+					changed = changed ||
+						CompareNumeric(a_vector.type, accepted, a_vector.values[index]) != 0;
+				}
 			}
-			return { drawn, result.changed != 0, result.completed != 0 };
+			return { drawn, changed, result.completed != 0 };
 		}
 		void Reset(const DMUI_VectorDescriptor& a_vector, const DeclaredField&, void* a_value) noexcept
 		{
@@ -201,9 +218,7 @@ namespace DearModdingUI::UI::Bindings
 		}
 		[[nodiscard]] bool Differs(const DMUI_ColorEditDescriptor& a_color, const DeclaredField&, const void* a_value) noexcept
 		{
-			// Without ALPHA the alpha byte is not the field's to change.
-			const auto mask = (a_color.flags & DMUI_COLOR_EDIT_ALPHA) != 0 ? 0xFFFFFFFFu : 0xFFFFFF00u;
-			return ((Load<uint32_t>(a_value) ^ a_color.rgba) & mask) != 0;
+			return ((Load<uint32_t>(a_value) ^ a_color.rgba) & ColorMask(a_color)) != 0;
 		}
 		[[nodiscard]] Edit Draw(DMUI_ClientHandle a_client, DMUI_ColorEditDescriptor a_color, const DeclaredField&, void* a_value) noexcept
 		{
@@ -216,7 +231,7 @@ namespace DearModdingUI::UI::Bindings
 		}
 		void Reset(const DMUI_ColorEditDescriptor& a_color, const DeclaredField&, void* a_value) noexcept
 		{
-			const auto mask = (a_color.flags & DMUI_COLOR_EDIT_ALPHA) != 0 ? 0xFFFFFFFFu : 0xFFFFFF00u;
+			const auto mask = ColorMask(a_color);
 			Store(a_value, (a_color.rgba & mask) | (Load<uint32_t>(a_value) & ~mask));
 		}
 
@@ -227,9 +242,10 @@ namespace DearModdingUI::UI::Bindings
 		[[nodiscard]] bool Differs(const DMUI_KeyCaptureDescriptor& a_capture, const DeclaredField&, const void* a_value) noexcept
 		{
 			const Chord current{ a_value };
+			const auto declared = TextOrEmpty(a_capture.binding);
 			const auto unbound = Chord::IsUnbound(current.text);
-			return unbound != Chord::IsUnbound(View(a_capture.binding)) ||
-				(!unbound && !EqualsIgnoringCase(current.text, View(a_capture.binding)));
+			return unbound != Chord::IsUnbound(declared) ||
+				(!unbound && !SameChord(current.text, declared));
 		}
 		[[nodiscard]] Edit Draw(DMUI_ClientHandle a_client, DMUI_KeyCaptureDescriptor a_capture, const DeclaredField&, void* a_value) noexcept
 		{
@@ -244,7 +260,7 @@ namespace DearModdingUI::UI::Bindings
 		void Reset(const DMUI_KeyCaptureDescriptor& a_capture, const DeclaredField&, void* a_value) noexcept
 		{
 			char chord[DMUI_KEY_CHORD_CAPACITY]{};
-			const auto binding = View(a_capture.binding);
+			const auto binding = TextOrEmpty(a_capture.binding);
 			std::memcpy(chord, binding.data(), (std::min)(binding.size(), sizeof(chord) - 1));
 			std::memcpy(a_value, chord, sizeof(chord));
 		}
@@ -325,27 +341,19 @@ namespace DearModdingUI::UI::Bindings
 			const auto changed = !unavailable && Differs(descriptor, field, a_place.value);
 			const Translated label{ a_place.label.empty() ? std::string_view{ field.label } : a_place.label };
 			const Translated help{ field.help };
-			const auto fate = JudgeRow(
-				a_place.call, { field.id, label.View(), help.View(), field.searchWords, changed });
-			if (fate == RowFate::kHide)
-				return DMUI_RESULT_OK;
 			// A row holds controls, never another row.
 			if (FieldRow::IsOpen())
 				return DMUI_RESULT_UNBALANCED_SCOPE;
 			// A placed id is a row's id, which an id scope can hold only once.
 			if (a_place.call.draw && !NotePlaced(field.id))
 				return DMUI_RESULT_DUPLICATE_FIELD;
-			if (a_place.call.probe)
-				FlushSectionHeaders();
-			if (fate == RowFate::kReveal)
-				ImGui::SetScrollHereY(0.5f);
 
 			// In a cell the field draws compact; a filtered page lists full rows.
 			const auto container = InnermostContainer();
 			const auto compact = a_place.call.draw &&
 				(container == Scope::kLayout || container == Scope::kTable);
 			const auto noLabel = (a_place.options.flags & DMUI_FIELD_OPTION_NO_LABEL) != 0;
-			if (!FieldRow::Begin({
+			if (!BeginRow(a_place.call, { label.View(), help.View(), field.searchWords }, {
 					.id = field.id.c_str(),
 					.label = noLabel ? "" : label.CStr(),
 					.help = help.CStr(),
@@ -353,22 +361,17 @@ namespace DearModdingUI::UI::Bindings
 					.changed = changed,
 					.restartRequired =
 						(field.flags & DMUI_FIELD_DECLARATION_RESTART_REQUIRED) != 0 ||
-						(a_place.options.flags & DMUI_FIELD_OPTION_RESTART_REQUIRED) != 0,
-					.highlight = fate == RowFate::kReveal || PageFilter::IsHighlighted(field.id)
+						(a_place.options.flags & DMUI_FIELD_OPTION_RESTART_REQUIRED) != 0
 				}))
 				return DMUI_RESULT_OK;
 
-			Edit edit{ OpenRowScope(nullptr) };
+			Edit edit;
+			if (a_place.options.feedback)
+				edit.result = SetFieldFeedback(a_place.client, a_place.options.feedback);
+			ImGui::BeginDisabled(unavailable);
 			if (edit.result == DMUI_RESULT_OK)
-			{
-				if (a_place.options.feedback)
-					edit.result = SetFieldFeedback(a_place.client, a_place.options.feedback);
-				ImGui::BeginDisabled(unavailable);
-				if (edit.result == DMUI_RESULT_OK)
-					edit = Draw(a_place.client, descriptor, field, a_place.value);
-				ImGui::EndDisabled();
-				(void)CloseInnermostScope(Scope::kField);
-			}
+				edit = Draw(a_place.client, descriptor, field, a_place.value);
+			ImGui::EndDisabled();
 
 			auto outcome = Support::MakeSized<DMUI_FieldResult>();
 			if (FieldRow::End() && !unavailable)

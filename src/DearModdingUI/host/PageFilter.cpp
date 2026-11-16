@@ -24,6 +24,7 @@ namespace DearModdingUI::PageFilter
 		{
 			std::string search;
 			bool changedOnly{};
+			// Stays set: with its sections collapsed a page reaches no row.
 			bool hasRows{};
 		};
 
@@ -119,7 +120,7 @@ namespace DearModdingUI::PageFilter
 	{
 		s_drawing = DMUI_INVALID_PAGE_HANDLE;
 		if (const auto page = s_pages.find(a_page); page != s_pages.end())
-			page->second.hasRows = a_rows != 0;
+			page->second.hasRows = page->second.hasRows || a_rows != 0;
 		if (s_reveal.page != a_page)
 			return;
 		if (a_revealed)
@@ -138,7 +139,7 @@ namespace DearModdingUI::PageFilter
 			ImGui::GetTime() < s_highlight.highlightUntil && s_highlight.row == a_rowId;
 	}
 
-	void DrawBar(DMUI_PageHandle a_page) noexcept
+	void DrawBar(DMUI_PageHandle a_page, bool a_declaresRows) noexcept
 	{
 #if defined(DMUI_PREVIEW)
 		SeedPreview(a_page);
@@ -146,10 +147,17 @@ namespace DearModdingUI::PageFilter
 		// The player went to another page before the row was reached.
 		if (s_reveal.page != a_page && s_reveal.draws != 0)
 			s_reveal = {};
-		const auto found = s_pages.find(a_page);
-		if (found == s_pages.end())
+		PageState* state{};
+		try
+		{
+			state = &s_pages[a_page];
+		}
+		catch (...)
+		{
 			return;
-		auto& page = found->second;
+		}
+		auto& page = *state;
+		page.hasRows = page.hasRows || a_declaresRows;
 		// The bar stays while a filter is set, even when nothing matches.
 		if (!page.hasRows && page.search.empty() && !page.changedOnly)
 			return;

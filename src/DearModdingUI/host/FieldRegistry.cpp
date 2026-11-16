@@ -2,13 +2,11 @@
 #include <DearModdingUI/controls/ColorEdit.h>
 #include <DearModdingUI/controls/KeyCapture.h>
 #include <DearModdingUI/controls/Numeric.h>
-#include <Support/BoundedString.h>
+#include <DearModdingUI/host/ClientText.h>
 #include <Support/Revision.h>
 #include <Support/SizedStruct.h>
-#include <Support/Utf8.h>
 
 #include <algorithm>
-#include <cmath>
 #include <mutex>
 #include <optional>
 #include <unordered_map>
@@ -18,8 +16,6 @@ namespace DearModdingUI
 {
 	namespace
 	{
-		inline constexpr size_t kMaxIdBytes{ 256 };
-		inline constexpr size_t kMaxLabelBytes{ 1024 };
 		inline constexpr size_t kMaxHelpBytes{ 16384 };
 		inline constexpr size_t kMaxDefaultTextBytes{ 1u << 20 };
 		inline constexpr DMUI_FieldDeclarationFlags kAcceptedFlags{
@@ -43,18 +39,6 @@ namespace DearModdingUI
 			return registry;
 		}
 
-		// UTF-8 within a_limit, null only when optional.
-		[[nodiscard]] std::optional<std::string_view> ReadString(
-			const char* a_text,
-			size_t a_limit,
-			bool a_optional) noexcept
-		{
-			const auto text = Support::ReadBoundedString(a_text, a_limit, a_optional);
-			return text && (text->empty() || Support::IsValidUtf8(text->data(), text->size())) ?
-				text :
-				std::nullopt;
-		}
-
 		// Points a_pointer at a copy the field owns; null stays null.
 		[[nodiscard]] bool Rebind(DeclaredField& a_field, const char*& a_pointer, size_t a_limit)
 		{
@@ -66,65 +50,31 @@ namespace DearModdingUI
 			return true;
 		}
 
-		[[nodiscard]] std::string_view View(const char* a_text) noexcept
-		{
-			return a_text ? std::string_view{ a_text } : std::string_view{};
-		}
-
 		template <Support::SizedStruct Descriptor>
 		[[nodiscard]] std::optional<Descriptor> ReadDescriptor(const void* a_source) noexcept
 		{
 			return Support::ReadSized(static_cast<const Descriptor*>(a_source));
 		}
 
-		// Whether the pair is out of order in the descriptor's numeric type.
-		[[nodiscard]] bool Reversed(
-			DMUI_NumericType a_type,
-			const DMUI_NumericValue& a_minimum,
-			const DMUI_NumericValue& a_maximum) noexcept
-		{
-			switch (a_type)
-			{
-			case DMUI_NUMERIC_TYPE_S8:
-			case DMUI_NUMERIC_TYPE_S16:
-			case DMUI_NUMERIC_TYPE_S32:
-			case DMUI_NUMERIC_TYPE_S64:
-				return a_minimum.i > a_maximum.i;
-			case DMUI_NUMERIC_TYPE_U8:
-			case DMUI_NUMERIC_TYPE_U16:
-			case DMUI_NUMERIC_TYPE_U32:
-			case DMUI_NUMERIC_TYPE_U64:
-				return a_minimum.u > a_maximum.u;
-			default:
-				return a_minimum.f > a_maximum.f;
-			}
-		}
-
-		[[nodiscard]] bool Finite(DMUI_NumericType a_type, const DMUI_NumericValue& a_value) noexcept
-		{
-			return (a_type != DMUI_NUMERIC_TYPE_FLOAT && a_type != DMUI_NUMERIC_TYPE_DOUBLE) ||
-				std::isfinite(a_value.f);
-		}
-
-		// Run after the descriptor passed its own validation, so a_type is known.
 		[[nodiscard]] DMUI_Result ReadAccepted(
 			DeclaredField& a_field,
 			const DMUI_FieldDeclaration& a_declaration,
 			DMUI_NumericType a_type) noexcept
 		{
-			const auto hasMinimum =
-				(a_declaration.flags & DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MINIMUM) != 0;
-			const auto hasMaximum =
-				(a_declaration.flags & DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MAXIMUM) != 0;
-			if ((hasMinimum && !Finite(a_type, a_declaration.acceptedMinimum)) ||
-				(hasMaximum && !Finite(a_type, a_declaration.acceptedMaximum)) ||
-				(hasMinimum && hasMaximum &&
-					Reversed(a_type, a_declaration.acceptedMinimum, a_declaration.acceptedMaximum)))
+			const auto* minimum =
+				(a_declaration.flags & DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MINIMUM) != 0 ?
+				&a_declaration.acceptedMinimum :
+				nullptr;
+			const auto* maximum =
+				(a_declaration.flags & DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MAXIMUM) != 0 ?
+				&a_declaration.acceptedMaximum :
+				nullptr;
+			if (!ValidNumericBounds(a_type, minimum, maximum))
 				return DMUI_RESULT_INVALID_ARGUMENT;
-			if (hasMinimum)
-				a_field.acceptedMinimum = a_declaration.acceptedMinimum;
-			if (hasMaximum)
-				a_field.acceptedMaximum = a_declaration.acceptedMaximum;
+			if (minimum)
+				a_field.acceptedMinimum = *minimum;
+			if (maximum)
+				a_field.acceptedMaximum = *maximum;
 			return DMUI_RESULT_OK;
 		}
 
@@ -150,7 +100,8 @@ namespace DearModdingUI
 			if (!Rebind(a_field, numeric->format, kMaxNumericFormatBytes) ||
 				!Rebind(a_field, numeric->unit, kMaxNumericUnitBytes))
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
-			if (const auto valid = ValidateNumeric(*numeric, View(numeric->format), View(numeric->unit));
+			if (const auto valid = ValidateNumeric(
+					*numeric, TextOrEmpty(numeric->format), TextOrEmpty(numeric->unit));
 				valid != DMUI_RESULT_OK)
 				return valid;
 			if (const auto accepted = ReadAccepted(a_field, a_declaration, numeric->type);
@@ -171,7 +122,8 @@ namespace DearModdingUI
 			if (!Rebind(a_field, vector->format, kMaxNumericFormatBytes) ||
 				!Rebind(a_field, vector->unit, kMaxNumericUnitBytes))
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
-			if (const auto valid = ValidateVector(*vector, View(vector->format), View(vector->unit));
+			if (const auto valid = ValidateVector(
+					*vector, TextOrEmpty(vector->format), TextOrEmpty(vector->unit));
 				valid != DMUI_RESULT_OK)
 				return valid;
 			if (const auto accepted = ReadAccepted(a_field, a_declaration, vector->type);
@@ -310,7 +262,7 @@ namespace DearModdingUI
 				const auto title = ReadString(section.title, kMaxLabelBytes, true);
 				if (!id || !title)
 					return DMUI_RESULT_INVALID_DESCRIPTOR;
-				a_field.sections.push_back({ std::string{ *id }, std::string{ *title } });
+				a_field.sectionTitles.emplace_back(*title);
 			}
 			return DMUI_RESULT_OK;
 		}
@@ -320,23 +272,28 @@ namespace DearModdingUI
 			DeclaredField& a_field,
 			const DMUI_FieldDeclaration& a_declaration)
 		{
+			// Read first, so a refused field can be named.
+			const auto id = ReadString(a_declaration.id, kMaxIdBytes, false);
+			if (!id)
+				return DMUI_RESULT_INVALID_DESCRIPTOR;
+			a_field.id.assign(*id);
+
 			const auto numeric = a_declaration.kind == DMUI_FIELD_KIND_NUMERIC ||
 				a_declaration.kind == DMUI_FIELD_KIND_VECTOR;
 			if ((a_declaration.flags & ~kKnownFlags) != 0 ||
 				(!numeric && (a_declaration.flags & kAcceptedFlags) != 0))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 
-			const auto id = ReadString(a_declaration.id, kMaxIdBytes, false);
+			// The label titles the row and its search result, so it is required.
 			const auto label = ReadString(a_declaration.label, kMaxLabelBytes, false);
 			const auto help = ReadString(a_declaration.help, kMaxHelpBytes, true);
 			const auto pageId = ReadString(a_declaration.pageId, kMaxIdBytes, false);
 			const auto searchWords = ReadString(a_declaration.searchWords, kMaxHelpBytes, true);
-			if (!id || !label || !help || !pageId || !searchWords)
+			if (!label || !help || !pageId || !searchWords)
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
 
 			a_field.kind = a_declaration.kind;
 			a_field.flags = a_declaration.flags;
-			a_field.id.assign(*id);
 			a_field.label.assign(*label);
 			a_field.help.assign(*help);
 			a_field.pageId.assign(*pageId);
@@ -349,10 +306,10 @@ namespace DearModdingUI
 
 		[[nodiscard]] DMUI_Result Build(
 			DMUI_ClientHandle a_client,
-			std::string_view a_clientId,
 			const DMUI_FieldDeclaration* a_fields,
 			uint32_t a_count,
-			std::shared_ptr<const ClientFields>& a_built)
+			std::shared_ptr<const ClientFields>& a_built,
+			std::string& a_rejected)
 		{
 			const auto declarations =
 				Support::SizedList<DMUI_FieldDeclaration>::Read(a_fields, a_count);
@@ -361,15 +318,18 @@ namespace DearModdingUI
 
 			auto list = std::make_shared<ClientFields>();
 			list->client = a_client;
-			list->clientId.assign(a_clientId);
 			std::unordered_set<std::string_view> ids;
 			for (const auto& declaration : declarations->View())
 			{
 				auto& field = list->fields.emplace_back();
-				if (const auto result = ReadField(field, declaration); result != DMUI_RESULT_OK)
+				auto result = ReadField(field, declaration);
+				if (result == DMUI_RESULT_OK && !ids.insert(field.id).second)
+					result = DMUI_RESULT_DUPLICATE_FIELD;
+				if (result != DMUI_RESULT_OK)
+				{
+					a_rejected = field.id;
 					return result;
-				if (!ids.insert(field.id).second)
-					return DMUI_RESULT_DUPLICATE_FIELD;
+				}
 			}
 			a_built = std::move(list);
 			return DMUI_RESULT_OK;
@@ -386,14 +346,14 @@ namespace DearModdingUI
 	{
 		DMUI_Result Declare(
 			DMUI_ClientHandle a_client,
-			std::string_view a_clientId,
 			const DMUI_FieldDeclaration* a_fields,
-			uint32_t a_count) noexcept
+			uint32_t a_count,
+			std::string& a_rejected) noexcept
 		{
 			try
 			{
 				std::shared_ptr<const ClientFields> built;
-				if (const auto result = Build(a_client, a_clientId, a_fields, a_count, built);
+				if (const auto result = Build(a_client, a_fields, a_count, built, a_rejected);
 					result != DMUI_RESULT_OK)
 					return result;
 
@@ -441,6 +401,12 @@ namespace DearModdingUI
 			{
 				return {};
 			}
+		}
+
+		bool DeclaresFor(DMUI_ClientHandle a_client, std::string_view a_pageId) noexcept
+		{
+			const auto fields = Fields(a_client);
+			return fields && std::ranges::contains(fields->fields, a_pageId, &DeclaredField::pageId);
 		}
 
 		uint64_t Revision() noexcept

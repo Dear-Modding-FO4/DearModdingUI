@@ -27,7 +27,7 @@ namespace DearModdingUI::PageFilter
 	[[nodiscard]] bool IsHighlighted(std::string_view a_rowId) noexcept;
 
 	// Search and "Changed only", above a menu page that has rows.
-	void DrawBar(DMUI_PageHandle a_page) noexcept;
+	void DrawBar(DMUI_PageHandle a_page, bool a_declaresRows) noexcept;
 
 #if defined(DMUI_PREVIEW)
 	// What a page starts with when the preview first shows it.

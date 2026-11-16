@@ -85,6 +85,13 @@ namespace
 			ui::Text("The client's content takes the whole width under the label.");
 		if (ui::Field field{ "bare", { .fullSpan = true } })
 			ui::Text("A full-span row with no label is all the client's.");
+
+		{
+			const ui::Disabled disabled;
+			const ui::Id id{ "scoped" };
+			if (ui::Field field{ "greyed", { .label = "Disabled, in an id scope" } })
+				ui::Toggle("value", g_state.enabled);
+		}
 	}
 
 	void DrawSections()
