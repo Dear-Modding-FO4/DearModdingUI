@@ -1,6 +1,7 @@
 #include <DearModdingUI/MCM/Availability.h>
 #include <DearModdingUI/MCM/BridgeTextCatalog.h>
 #include <DearModdingUI/MCM/DiagnosticLogging.h>
+#include <DearModdingUI/MCM/ConfigDiscovery.h>
 #include <DearModdingUI/MCM/ExternalEventDispatcher.h>
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
 #include <DearModdingUI/MCM/FileChoices.h>
@@ -14,8 +15,8 @@
 #include <DearModdingUI/MCM/RexDiagnosticReporter.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
 
+#include <DearModdingUI/MCM/BridgedMod.h>
 #include <DearModdingUI/MCM/Compatibility.h>
-#include <DearModdingUI/MCM/PageAdapter.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
 
 #include <DearModdingUI/Client.h>
@@ -52,23 +53,15 @@ namespace DearModdingUI::MCM
 
 	namespace
 	{
-		struct RegisteredPage
-		{
-			std::unique_ptr<MappedPage> page;
-			std::unique_ptr<PageAdapter> adapter;
-			FileChoiceController fileChoices;
-			dmui::Page handle;
-		};
-
 		struct RegisteredMod
 		{
-			std::unique_ptr<dmui::Client> client;
 			std::unique_ptr<RexDiagnosticReporter> diagnostics;
 			std::unique_ptr<ModSettingValueSource> modSettings;
 			std::unique_ptr<PropertyValueSource> properties;
 			std::unique_ptr<CompositeValueSource> values;
 			std::unique_ptr<PapyrusActionExecutor> actions;
-			std::vector<RegisteredPage> pages;
+			// Last, so it goes first: its pages use the services above.
+			std::unique_ptr<BridgedMod> bridge;
 		};
 
 		std::atomic_bool s_mcmInstalled{ false };
@@ -90,62 +83,6 @@ namespace DearModdingUI::MCM
 			const std::filesystem::path& a_path)
 		{
 			return Support::PathToUtf8(a_path).value_or(std::string{});
-		}
-
-		// MCM names translation files after the config folder.
-		// Lookup failures throw so the mapper reports them apart from misses.
-		[[nodiscard]] TextResolver HostTextResolver(std::string a_owner)
-		{
-			return [owner = std::move(a_owner)](
-					   std::string_view a_key) -> std::optional<std::string> {
-				const std::string key{ a_key };
-				auto text = dmui::ResolveText(owner, key);
-				if (text)
-					return std::move(*text);
-				if (text.error() == DMUI_RESULT_TEXT_NOT_FOUND)
-					return std::nullopt;
-				throw std::runtime_error(
-					std::string{ "host text lookup failed: " } +
-					DMUI_ResultToString(text.error()));
-			};
-		}
-
-		[[nodiscard]] uint64_t HashText(std::string_view a_value) noexcept
-		{
-			uint64_t hash{ 14695981039346656037ull };
-			for (const auto character : a_value)
-			{
-				hash ^= static_cast<unsigned char>(character);
-				hash *= 1099511628211ull;
-			}
-			return hash;
-		}
-
-		[[nodiscard]] std::string ClientId(
-			std::string_view a_modName,
-			std::string_view a_folder)
-		{
-			std::string sanitized;
-			sanitized.reserve((std::min)(a_modName.size(), size_t{ 48 }));
-			for (const auto character : a_modName)
-			{
-				const auto ascii = static_cast<unsigned char>(character);
-				if ((ascii >= 'A' && ascii <= 'Z') ||
-					(ascii >= 'a' && ascii <= 'z') ||
-					(ascii >= '0' && ascii <= '9') ||
-					ascii == '.' || ascii == '_' || ascii == '-')
-					sanitized.push_back(static_cast<char>(ascii));
-				else
-					sanitized.push_back('-');
-				if (sanitized.size() == 48)
-					break;
-			}
-			if (sanitized.empty())
-				sanitized = "mod";
-			return std::format(
-				"dear-modding.mcm.{}.{:016x}",
-				sanitized,
-				HashText(a_folder));
 		}
 
 		struct CompatibilityLogRecord
@@ -180,15 +117,6 @@ namespace DearModdingUI::MCM
 				a_record.undeclaredSettings,
 				a_record.actions,
 				a_record.images);
-		}
-
-		[[nodiscard]] size_t EmittedRowCount(const MappedPage& a_page) noexcept
-		{
-			return static_cast<size_t>(std::ranges::count_if(
-				a_page.rows,
-				[](const MappedRow& a_row) {
-					return a_row.IsControl() && a_row.emitted;
-				}));
 		}
 
 		// Unknown until the host is ready.
@@ -235,11 +163,9 @@ namespace DearModdingUI::MCM
 				}
 
 				const auto& configuration = *result.configuration;
-				const auto displayName = result.displayName.empty() ?
-					(configuration.modName.empty() ? folder : configuration.modName) :
-					result.displayName;
-				const auto clientId =
-					ClientId(configuration.modName, folder);
+				auto identity = MakeModIdentity(result, folder);
+				const auto displayName = identity.displayName;
+				const auto clientId = identity.clientId;
 				auto mod = std::make_unique<RegisteredMod>();
 				mod->diagnostics = std::make_unique<RexDiagnosticReporter>(
 					displayName,
@@ -265,18 +191,23 @@ namespace DearModdingUI::MCM
 				mod->values->Add(*mod->modSettings);
 				mod->values->Add(*mod->properties);
 				const auto version = F4SE::GetPluginVersion();
-				mod->client = std::make_unique<dmui::Client>(dmui::ClientInfo{
-					.id = clientId,
-					.name = displayName,
-					.version = {
+				mod->bridge = std::make_unique<BridgedMod>(
+					std::move(identity),
+					dmui::Version{
 						static_cast<uint16_t>(version.major()),
 						static_cast<uint16_t>(version.minor())
 					},
-					// MCM configs carry no icon field, so bridged mods cannot declare one.
-					.icon = "plugs-connected",
-					.bridgeSource = "MCM"
-				});
-				if (const auto connected = mod->client->Connect(); !connected)
+					BridgeServices{
+						s_text,
+						*mod->values,
+						*mod->actions,
+						s_scheduler,
+						s_files,
+						*mod->diagnostics,
+						CurrentMcmState
+					});
+				auto& client = mod->bridge->Client();
+				if (const auto connected = client.Connect(); !connected)
 				{
 					if (connected != DMUI_RESULT_HOST_NOT_INITIALIZED)
 					{
@@ -288,12 +219,12 @@ namespace DearModdingUI::MCM
 					s_mods.push_back(std::move(mod));
 					return;
 				}
-				mod->diagnostics->AttachClient(*mod->client);
+				mod->diagnostics->AttachClient(client);
 				if (!s_visibilityObserverRegistered)
 				{
-					auto* observedClient = mod->client.get();
+					auto* observedClient = &client;
 					s_visibilityObserverRegistered = static_cast<bool>(
-						mod->client->AddFrameObserver([observedClient] {
+						client.AddFrameObserver([observedClient] {
 							if (const auto visible = MenuVisible(*observedClient))
 								s_events.DispatchEvents(
 									s_eventLifecycle.OverlayVisibilityChanged(
@@ -301,99 +232,40 @@ namespace DearModdingUI::MCM
 						}));
 				}
 
-				size_t emittedRows{};
-				const auto declarations =
-					LoadSettingsIni(a_config.parent_path() / "settings.ini");
-				const auto definitions =
-					LoadKeybindDefinitions(a_config.parent_path() / "keybinds.json");
-				for (size_t index = 0; index < result.pages.size(); ++index)
-				{
-					auto page =
-						std::make_unique<MappedPage>(std::move(result.pages[index]));
-					ApplyDeclarations(*page, declarations);
-					ApplyKeybinds(
-						*page,
-						definitions,
-						a_keybinds,
-						*mod->diagnostics,
-						s_text);
-					ResolveActionAvailability(*page, *mod->actions);
-					auto fileChoices = AttachFileChoices(
-						*page,
-						s_files,
-						s_scheduler,
-						*mod->diagnostics,
-						PathText(a_config),
-						s_text);
-					BindPage(*page, *mod->values, CurrentMcmState, s_text);
-					const auto summary = SummarizeCompatibility(*page);
-					const auto compatibility =
-						SummarizeActionableCompatibility(*page);
-					if (!compatibility.empty())
-					{
-						page->notes.push_back({
-							"dearmodding.mcm.compatibility",
-							compatibility.Render(s_text),
-							false
+				const auto emittedRows = mod->bridge->AddPages(
+					std::move(result.pages),
+					a_config,
+					a_keybinds,
+					[&](const MappedPage& a_page,
+						const PageCompatibilitySummary& a_summary,
+						const Support::Message& a_compatibility) {
+						if (!a_compatibility.empty())
+							mod->diagnostics->ReportSummary(
+								dmui::Severity::kWarning,
+								a_page.displayName,
+								a_compatibility.English());
+						LogCompatibility({
+							displayName,
+							clientId,
+							a_page.displayName,
+							a_summary.bindings,
+							a_summary.resolvedKeybinds,
+							a_summary.localUiStateRows,
+							a_summary.unsupported,
+							a_summary.unknownBindings,
+							a_summary.undeclaredModSettings,
+							a_summary.actions,
+							a_summary.images
 						});
-						mod->diagnostics->ReportSummary(
-							dmui::Severity::kWarning,
-							page->displayName,
-							compatibility.English());
-					}
-					LogCompatibility({
-						displayName,
-						clientId,
-						page->displayName,
-						summary.bindings,
-						summary.resolvedKeybinds,
-						summary.localUiStateRows,
-						summary.unsupported,
-						summary.unknownBindings,
-						summary.undeclaredModSettings,
-						summary.actions,
-						summary.images
-					});
-					emittedRows += EmittedRowCount(*page);
-					BindActions(
-						*page,
-						*mod->actions,
-						*mod->values,
-						*mod->diagnostics,
-						s_text);
-					auto adapter = std::make_unique<PageAdapter>(*page, s_text);
-					auto* drawn = adapter.get();
-					auto* values = mod->values.get();
-					const auto* mapped = page.get();
-					const auto registered = mod->client->AddPage(
-						{
-							.id = page->id,
-							.name = page->displayName,
-							.sortKey = static_cast<int32_t>(index)
-						},
-						[values, mapped, drawn] {
-							values->Pump();
-							PumpActions(*mapped);
-							drawn->Draw();
-						},
-						adapter->Fields());
-					if (!registered)
-					{
+					},
+					[&](const MappedPage& a_page) {
 						REX::ERROR(
 							"DearModdingUI-MCM: page {} for {} was rejected"sv,
-							page->displayName,
+							a_page.displayName,
 							displayName);
-						continue;
-					}
-					mod->pages.push_back({
-						std::move(page),
-						std::move(adapter),
-						std::move(fileChoices),
-						registered
 					});
-				}
 				auto* observed = mod.get();
-				if (const auto observerResult = mod->client->AddPageActivityObserver(
+				if (const auto observerResult = client.AddPageActivityObserver(
 						[observed,
 						 modName = configuration.modName](
 							const dmui::PageActivity& a_activity) {
@@ -407,24 +279,14 @@ namespace DearModdingUI::MCM
 								dmui::PageActivityKind::kDeactivated)
 							{
 								const auto visible =
-									MenuVisible(*observed->client);
+									MenuVisible(observed->bridge->Client());
 								s_events.DispatchEvents(
 									s_eventLifecycle.PageDeactivated(
 										modName,
 										visible.value_or(true)));
 								return;
 							}
-							for (auto& registered : observed->pages)
-							{
-								if (registered.handle == a_activity.active)
-								{
-									registered.fileChoices.Refresh();
-									observed->values->RefreshPage(
-										*registered.page,
-										CurrentMcmState());
-									break;
-								}
-							}
+							observed->bridge->PageActivated(a_activity.active);
 						});
 					!observerResult)
 				{
@@ -438,7 +300,7 @@ namespace DearModdingUI::MCM
 				REX::INFO(
 					"DearModdingUI-MCM: {} registered ({} pages, {} rows, {} diagnostics)"sv,
 					displayName,
-					mod->pages.size(),
+					mod->bridge->PageCount(),
 					emittedRows,
 					result.diagnostics.size());
 				s_mods.push_back(std::move(mod));
@@ -480,34 +342,19 @@ namespace DearModdingUI::MCM
 		{
 			try
 			{
-				const auto root =
-					std::filesystem::current_path() / "Data" / "MCM" / "Config";
-				std::error_code error;
-				std::filesystem::directory_iterator entries{ root, error };
-				if (error)
-				{
+				const auto found = DiscoverConfigs(
+					std::filesystem::current_path() / "Data",
+					[](const std::filesystem::path& a_config,
+						const UserKeybinds& a_keybinds) {
+						RegisterConfig(
+							a_config,
+							HostTextResolver(
+								PathText(a_config.parent_path().filename())),
+							a_keybinds);
+					});
+				if (!found)
 					REX::INFO(
 						"DearModdingUI-MCM: no MCM configuration directory was found"sv);
-					return;
-				}
-				const auto keybinds = LoadUserKeybinds(
-					std::filesystem::current_path() /
-					"Data" / "MCM" / "Settings" / "Keybinds.json");
-				for (const auto& entry : entries)
-				{
-					if (!entry.is_directory(error))
-					{
-						error.clear();
-						continue;
-					}
-					const auto config = entry.path() / "config.json";
-					if (std::filesystem::is_regular_file(config, error))
-						RegisterConfig(
-							config,
-							HostTextResolver(PathText(entry.path().filename())),
-							keybinds);
-					error.clear();
-				}
 			}
 			catch (const std::exception& error)
 			{
@@ -531,12 +378,7 @@ namespace DearModdingUI::MCM
 		void RefreshValues() noexcept
 		{
 			for (const auto& mod : s_mods)
-			{
-				for (const auto& page : mod->pages)
-					mod->values->RefreshPage(
-						*page.page,
-						CurrentMcmState());
-			}
+				mod->bridge->RefreshAll();
 		}
 
 		// Load messages arrive on save-load job threads; s_mods is main-thread only.
