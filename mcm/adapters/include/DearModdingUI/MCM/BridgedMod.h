@@ -2,8 +2,8 @@
 
 #include <DearModdingUI/MCM/ActionExecutor.h>
 #include <DearModdingUI/MCM/Availability.h>
+#include <DearModdingUI/MCM/ClientDiagnosticReporter.h>
 #include <DearModdingUI/MCM/Compatibility.h>
-#include <DearModdingUI/MCM/DiagnosticReporter.h>
 #include <DearModdingUI/MCM/FileChoices.h>
 #include <DearModdingUI/MCM/Keybinds.h>
 #include <DearModdingUI/MCM/PageAdapter.h>
@@ -40,19 +40,32 @@ namespace DearModdingUI::MCM
 		ActionExecutor& actions;
 		TaskScheduler& scheduler;
 		FileListingAdapter& files;
-		DiagnosticReporter& diagnostics;
+		ClientDiagnosticReporter& diagnostics;
 		McmStateResolver state;
 	};
 
-	// One MCM config as a client: its pages, from the config to the host.
+	// One MCM config as a client: connected, with its pages and their activity.
 	class BridgedMod
 	{
 	public:
-		using PageBound = std::function<void(
-			const MappedPage&,
-			const PageCompatibilitySummary&,
-			const Support::Message& a_compatibility)>;
-		using PageRejected = std::function<void(const MappedPage&)>;
+		struct PageRecord
+		{
+			std::string name;
+			PageCompatibilitySummary compatibility;
+			size_t emittedRows{};
+			bool registered{};
+		};
+
+		struct Opened
+		{
+			dmui::Result connected;
+			// Rejected pages included; empty when the connection failed.
+			std::vector<PageRecord> pages;
+			dmui::Result observer;
+		};
+
+		// Runs first on every page activity, for what only the runtime does.
+		using ActivityHook = std::function<void(const dmui::PageActivity&)>;
 
 		BridgedMod(
 			ModIdentity a_identity,
@@ -62,21 +75,14 @@ namespace DearModdingUI::MCM
 		BridgedMod(const BridgedMod&) = delete;
 		BridgedMod& operator=(const BridgedMod&) = delete;
 
-		// Connect it before adding pages.
-		[[nodiscard]] dmui::Client& Client() noexcept { return *client_; }
-		[[nodiscard]] const dmui::Client& Client() const noexcept { return *client_; }
-		[[nodiscard]] size_t PageCount() const noexcept { return pages_.size(); }
-
-		// Returns how many control rows the pages emit, rejected ones included.
-		size_t AddPages(
+		[[nodiscard]] Opened Open(
 			std::vector<MappedPage> a_pages,
 			const std::filesystem::path& a_config,
 			const UserKeybinds& a_keybinds,
-			const PageBound& a_onBound,
-			const PageRejected& a_onRejected);
+			ActivityHook a_onActivity = {});
 
-		// For the page activity observer; unknown pages are ignored.
-		void PageActivated(dmui::Page a_page);
+		// Valid to use once Open has connected.
+		[[nodiscard]] dmui::Client& Client() noexcept { return client_; }
 		void RefreshAll();
 
 	private:
@@ -88,10 +94,15 @@ namespace DearModdingUI::MCM
 			dmui::Page handle;
 		};
 
-		ModIdentity identity_;
+		std::vector<PageRecord> AddPages(
+			std::vector<MappedPage> a_pages,
+			const std::filesystem::path& a_config,
+			const UserKeybinds& a_keybinds);
+		void PageActivated(dmui::Page a_page);
+
 		BridgeServices services_;
 		// Before the client: the host keeps pointers into the adapters' fields.
 		std::vector<Entry> pages_;
-		std::unique_ptr<dmui::Client> client_;
+		dmui::Client client_;
 	};
 }

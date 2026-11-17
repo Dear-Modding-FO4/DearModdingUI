@@ -70,26 +70,46 @@ namespace DearModdingUI::MCM
 		ModIdentity a_identity,
 		dmui::Version a_version,
 		BridgeServices a_services) :
-		identity_(std::move(a_identity)),
 		services_(std::move(a_services)),
-		client_(std::make_unique<dmui::Client>(dmui::ClientInfo{
-			.id = identity_.clientId,
-			.name = identity_.displayName,
+		client_(dmui::ClientInfo{
+			.id = a_identity.clientId,
+			.name = a_identity.displayName,
 			.version = a_version,
 			// MCM configs carry no icon field, so bridged mods cannot declare one.
 			.icon = "plugs-connected",
 			.bridgeSource = "MCM"
-		}))
+		})
 	{}
 
-	size_t BridgedMod::AddPages(
+	BridgedMod::Opened BridgedMod::Open(
 		std::vector<MappedPage> a_pages,
 		const std::filesystem::path& a_config,
 		const UserKeybinds& a_keybinds,
-		const PageBound& a_onBound,
-		const PageRejected& a_onRejected)
+		ActivityHook a_onActivity)
 	{
-		size_t emittedRows{};
+		Opened opened;
+		opened.connected = client_.Connect();
+		if (!opened.connected)
+			return opened;
+		services_.diagnostics.Attach(client_);
+		opened.pages = AddPages(std::move(a_pages), a_config, a_keybinds);
+		opened.observer = client_.AddPageActivityObserver(
+			[this, onActivity = std::move(a_onActivity)](
+				const dmui::PageActivity& a_activity) {
+				if (onActivity)
+					onActivity(a_activity);
+				if (a_activity.kind != dmui::PageActivityKind::kDeactivated)
+					PageActivated(a_activity.active);
+			});
+		return opened;
+	}
+
+	std::vector<BridgedMod::PageRecord> BridgedMod::AddPages(
+		std::vector<MappedPage> a_pages,
+		const std::filesystem::path& a_config,
+		const UserKeybinds& a_keybinds)
+	{
+		std::vector<PageRecord> records;
 		const auto declarations =
 			LoadSettingsIni(a_config.parent_path() / "settings.ini");
 		const auto definitions =
@@ -125,13 +145,21 @@ namespace DearModdingUI::MCM
 					false
 				});
 			}
-			if (a_onBound)
-				a_onBound(*page, summary, compatibility);
-			emittedRows += static_cast<size_t>(std::ranges::count_if(
-				page->rows,
-				[](const MappedRow& a_row) {
-					return a_row.IsControl() && a_row.emitted;
-				}));
+			if (!compatibility.empty())
+				services_.diagnostics.ReportSummary(
+					dmui::Severity::kWarning,
+					page->displayName,
+					compatibility.English());
+			records.push_back({
+				page->displayName,
+				summary,
+				static_cast<size_t>(std::ranges::count_if(
+					page->rows,
+					[](const MappedRow& a_row) {
+						return a_row.IsControl() && a_row.emitted;
+					})),
+				false
+			});
 			BindActions(
 				*page,
 				services_.actions,
@@ -142,7 +170,7 @@ namespace DearModdingUI::MCM
 			auto* drawn = adapter.get();
 			auto* values = &services_.values;
 			const auto* mapped = page.get();
-			const auto registered = client_->AddPage(
+			const auto registered = client_.AddPage(
 				{
 					.id = page->id,
 					.name = page->displayName,
@@ -155,11 +183,8 @@ namespace DearModdingUI::MCM
 				},
 				adapter->Fields());
 			if (!registered)
-			{
-				if (a_onRejected)
-					a_onRejected(*page);
 				continue;
-			}
+			records.back().registered = true;
 			pages_.push_back({
 				std::move(page),
 				std::move(adapter),
@@ -167,7 +192,7 @@ namespace DearModdingUI::MCM
 				registered
 			});
 		}
-		return emittedRows;
+		return records;
 	}
 
 	void BridgedMod::PageActivated(dmui::Page a_page)

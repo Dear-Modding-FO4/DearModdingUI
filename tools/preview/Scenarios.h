@@ -1,13 +1,36 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
+#include <string>
+
 namespace DearModdingUIPreview
 {
 	struct PreviewOptions;
 
-	// Bridged clients with long source labels, and 48 mods of 40 pages.
-	void RegisterNavigationStress();
-	// Each MCM config under the preview's Data folder, as a bridged mod.
-	void RegisterMCMPreview(const PreviewOptions& a_options);
-	// Labeled Health entries in each state.
-	void RegisterSyntheticHealth();
+	// The clients a capture shows, and the input that reaches them.
+	class Scenarios final
+	{
+	public:
+		// Enough to reach the page's last control from its top.
+		static constexpr uint32_t kDownPresses{ 48 };
+		// RB, the Downs, and A, each a press frame and a release frame.
+		static constexpr uint32_t kHotkeyInputFrames{ (kDownPresses + 2) * 2 };
+
+		[[nodiscard]] bool Register(
+			const PreviewOptions& a_options,
+			std::wstring& a_error) noexcept;
+		void PrepareInput(std::optional<uint32_t> a_frame) const;
+		[[nodiscard]] bool ValidateCapture(std::wstring& a_error) const;
+
+	private:
+		// Bridged clients with long source labels, and 48 mods of 40 pages.
+		static void RegisterNavigationStress();
+		// Each MCM config under the preview's Data folder, as a bridged mod.
+		static void RegisterMCM(const PreviewOptions& a_options);
+		// Labeled Health entries in each state.
+		static void RegisterSyntheticHealth();
+
+		bool m_captureHotkey{};
+	};
 }

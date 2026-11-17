@@ -12,10 +12,10 @@
 #include <DearModdingUI/MCM/ModSettingValueSource.h>
 #include <DearModdingUI/MCM/PapyrusActionExecutor.h>
 #include <DearModdingUI/MCM/PropertyValueSource.h>
-#include <DearModdingUI/MCM/RexDiagnosticReporter.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
 
 #include <DearModdingUI/MCM/BridgedMod.h>
+#include <DearModdingUI/MCM/ClientDiagnosticReporter.h>
 #include <DearModdingUI/MCM/Compatibility.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
 
@@ -55,7 +55,7 @@ namespace DearModdingUI::MCM
 	{
 		struct RegisteredMod
 		{
-			std::unique_ptr<RexDiagnosticReporter> diagnostics;
+			std::unique_ptr<ClientDiagnosticReporter> diagnostics;
 			std::unique_ptr<ModSettingValueSource> modSettings;
 			std::unique_ptr<PropertyValueSource> properties;
 			std::unique_ptr<CompositeValueSource> values;
@@ -144,32 +144,44 @@ namespace DearModdingUI::MCM
 		}
 
 		void RegisterConfig(
-			const std::filesystem::path& a_config,
-			const TextResolver& a_textResolver,
+			const ConfigFolder& a_folder,
 			const UserKeybinds& a_keybinds) noexcept
 		{
 			try
 			{
-				auto result = LoadConfig(a_config, a_textResolver, s_text);
+				const auto& config = a_folder.config;
+				auto result = LoadConfig(
+					config,
+					HostTextResolver(a_folder.name),
+					s_text);
 				LogErrors(result);
-				const auto folder = PathText(a_config.parent_path().filename());
 				if (!result.configuration)
 				{
 					REX::ERROR(
 						"DearModdingUI-MCM: {} could not be loaded ({} diagnostics)"sv,
-						PathText(a_config),
+						PathText(config),
 						result.diagnostics.size());
 					return;
 				}
 
 				const auto& configuration = *result.configuration;
-				auto identity = MakeModIdentity(result, folder);
+				auto identity = MakeModIdentity(result, a_folder.name);
 				const auto displayName = identity.displayName;
 				const auto clientId = identity.clientId;
 				auto mod = std::make_unique<RegisteredMod>();
-				mod->diagnostics = std::make_unique<RexDiagnosticReporter>(
-					displayName,
-					clientId,
+				mod->diagnostics = std::make_unique<ClientDiagnosticReporter>(
+					ClientDiagnosticReporter::Hooks{
+						[displayName, clientId](const Diagnostic& a_diagnostic) {
+							LogDiagnostic(a_diagnostic, { displayName, clientId });
+						},
+						[displayName, clientId](std::string_view a_message) {
+							REX::ERROR(
+								"{} mod=\"{}\" client_id=\"{}\" {}"sv,
+								kDiagnosticLogTag,
+								displayName,
+								clientId,
+								a_message);
+						} },
 					result.diagnostics);
 				mod->modSettings = std::make_unique<ModSettingValueSource>(
 					configuration.modName,
@@ -206,25 +218,47 @@ namespace DearModdingUI::MCM
 						*mod->diagnostics,
 						CurrentMcmState
 					});
-				auto& client = mod->bridge->Client();
-				if (const auto connected = client.Connect(); !connected)
+				auto* observed = mod.get();
+				const auto opened = mod->bridge->Open(
+					std::move(result.pages),
+					config,
+					a_keybinds,
+					[observed, modName = configuration.modName](
+						const dmui::PageActivity& a_activity) {
+						if (a_activity.kind ==
+							dmui::PageActivityKind::kActivated)
+						{
+							s_events.DispatchEvents(
+								s_eventLifecycle.PageActivated(modName));
+						}
+						if (a_activity.kind ==
+							dmui::PageActivityKind::kDeactivated)
+						{
+							const auto visible =
+								MenuVisible(observed->bridge->Client());
+							s_events.DispatchEvents(
+								s_eventLifecycle.PageDeactivated(
+									modName,
+									visible.value_or(true)));
+						}
+					});
+				if (!opened.connected)
 				{
-					if (connected != DMUI_RESULT_HOST_NOT_INITIALIZED)
+					if (opened.connected != DMUI_RESULT_HOST_NOT_INITIALIZED)
 					{
 						REX::ERROR(
 							"DearModdingUI-MCM: client {} was rejected ({})"sv,
 							displayName,
-							connected.Name());
+							opened.connected.Name());
 					}
 					s_mods.push_back(std::move(mod));
 					return;
 				}
-				mod->diagnostics->AttachClient(client);
 				if (!s_visibilityObserverRegistered)
 				{
-					auto* observedClient = &client;
+					auto* observedClient = &mod->bridge->Client();
 					s_visibilityObserverRegistered = static_cast<bool>(
-						client.AddFrameObserver([observedClient] {
+						observedClient->AddFrameObserver([observedClient] {
 							if (const auto visible = MenuVisible(*observedClient))
 								s_events.DispatchEvents(
 									s_eventLifecycle.OverlayVisibilityChanged(
@@ -232,75 +266,46 @@ namespace DearModdingUI::MCM
 						}));
 				}
 
-				const auto emittedRows = mod->bridge->AddPages(
-					std::move(result.pages),
-					a_config,
-					a_keybinds,
-					[&](const MappedPage& a_page,
-						const PageCompatibilitySummary& a_summary,
-						const Support::Message& a_compatibility) {
-						if (!a_compatibility.empty())
-							mod->diagnostics->ReportSummary(
-								dmui::Severity::kWarning,
-								a_page.displayName,
-								a_compatibility.English());
-						LogCompatibility({
-							displayName,
-							clientId,
-							a_page.displayName,
-							a_summary.bindings,
-							a_summary.resolvedKeybinds,
-							a_summary.localUiStateRows,
-							a_summary.unsupported,
-							a_summary.unknownBindings,
-							a_summary.undeclaredModSettings,
-							a_summary.actions,
-							a_summary.images
-						});
-					},
-					[&](const MappedPage& a_page) {
+				size_t registered{};
+				size_t emittedRows{};
+				for (const auto& page : opened.pages)
+				{
+					const auto& summary = page.compatibility;
+					LogCompatibility({
+						displayName,
+						clientId,
+						page.name,
+						summary.bindings,
+						summary.resolvedKeybinds,
+						summary.localUiStateRows,
+						summary.unsupported,
+						summary.unknownBindings,
+						summary.undeclaredModSettings,
+						summary.actions,
+						summary.images
+					});
+					emittedRows += page.emittedRows;
+					if (page.registered)
+						++registered;
+					else
 						REX::ERROR(
 							"DearModdingUI-MCM: page {} for {} was rejected"sv,
-							a_page.displayName,
+							page.name,
 							displayName);
-					});
-				auto* observed = mod.get();
-				if (const auto observerResult = client.AddPageActivityObserver(
-						[observed,
-						 modName = configuration.modName](
-							const dmui::PageActivity& a_activity) {
-							if (a_activity.kind ==
-								dmui::PageActivityKind::kActivated)
-							{
-								s_events.DispatchEvents(
-									s_eventLifecycle.PageActivated(modName));
-							}
-							if (a_activity.kind ==
-								dmui::PageActivityKind::kDeactivated)
-							{
-								const auto visible =
-									MenuVisible(observed->bridge->Client());
-								s_events.DispatchEvents(
-									s_eventLifecycle.PageDeactivated(
-										modName,
-										visible.value_or(true)));
-								return;
-							}
-							observed->bridge->PageActivated(a_activity.active);
-						});
-					!observerResult)
+				}
+				if (!opened.observer)
 				{
 					REX::ERROR(
 						"DearModdingUI-MCM: page activity observer for {} "
 						"was rejected ({})"sv,
 						displayName,
-						observerResult.Name());
+						opened.observer.Name());
 				}
 
 				REX::INFO(
 					"DearModdingUI-MCM: {} registered ({} pages, {} rows, {} diagnostics)"sv,
 					displayName,
-					mod->bridge->PageCount(),
+					registered,
 					emittedRows,
 					result.diagnostics.size());
 				s_mods.push_back(std::move(mod));
@@ -309,14 +314,14 @@ namespace DearModdingUI::MCM
 			{
 				REX::ERROR(
 					"DearModdingUI-MCM: {} failed: {}"sv,
-					PathText(a_config),
+					PathText(a_folder.config),
 					error.what());
 			}
 			catch (...)
 			{
 				REX::ERROR(
 					"DearModdingUI-MCM: {} failed"sv,
-					PathText(a_config));
+					PathText(a_folder.config));
 			}
 		}
 
@@ -344,13 +349,9 @@ namespace DearModdingUI::MCM
 			{
 				const auto found = DiscoverConfigs(
 					std::filesystem::current_path() / "Data",
-					[](const std::filesystem::path& a_config,
+					[](const ConfigFolder& a_folder,
 						const UserKeybinds& a_keybinds) {
-						RegisterConfig(
-							a_config,
-							HostTextResolver(
-								PathText(a_config.parent_path().filename())),
-							a_keybinds);
+						RegisterConfig(a_folder, a_keybinds);
 					});
 				if (!found)
 					REX::INFO(

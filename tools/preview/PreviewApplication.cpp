@@ -1,6 +1,6 @@
 #include "PreviewApplication.h"
 
-#include "FixtureRunner.h"
+#include "Scenarios.h"
 #include "PreviewRenderer.h"
 #include "PreviewWindow.h"
 
@@ -121,7 +121,7 @@ namespace DearModdingUIPreview
 			DearModdingUI::Initialize();
 			if (!options.language.empty())
 				Localization::SetLanguage(options.language);
-			if (!fixtures.Register(options, a_error))
+			if (!scenarios.Register(options, a_error))
 				return false;
 			Theme::Initialize(window.Handle());
 			// No engine here; the window thread stands in for the UI thread.
@@ -342,7 +342,7 @@ namespace DearModdingUIPreview
 					ImGui_ImplWin32_NewFrame();
 				else
 					ImGuiWin32Integration::NewFrameWithoutGamepad();
-				fixtures.PrepareInput(a_captureFrame);
+				scenarios.PrepareInput(a_captureFrame);
 				if (hadGamepad && !(ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad))
 				{
 					ControllerNavigation::Reset();
@@ -409,7 +409,7 @@ namespace DearModdingUIPreview
 					break;
 			}
 			if (a_error.empty())
-				(void)fixtures.ValidateCapture(a_error);
+				(void)scenarios.ValidateCapture(a_error);
 			if (a_error.empty())
 				(void)renderer.Capture(*options.screenshot, a_error);
 			if (!a_error.empty())
@@ -446,7 +446,7 @@ namespace DearModdingUIPreview
 		PreviewRenderer renderer;
 		PreviewWindow window;
 		ImGuiContext* context{};
-		FixtureRunner fixtures;
+		Scenarios scenarios;
 		std::string iniPath;
 		bool win32Initialized{};
 		bool dx11Initialized{};

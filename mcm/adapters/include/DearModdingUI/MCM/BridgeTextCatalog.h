@@ -1,5 +1,7 @@
 #pragma once
 
+#include <DearModdingUI/MCM/Compatibility.h>
+
 #include <Support/Message.h>
 #include <Support/TextMap.h>
 
@@ -25,4 +27,7 @@ namespace DearModdingUI::MCM
 		// A cached miss keeps English without asking the host again.
 		mutable Support::TextMap<std::optional<std::string>> entries_;
 	};
+
+	// Owner is the config folder; failures throw so they differ from misses.
+	[[nodiscard]] TextResolver HostTextResolver(std::string a_owner);
 }

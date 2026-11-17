@@ -1,5 +1,6 @@
 #pragma once
 
+#include <DearModdingUI/MCM/Availability.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/navigation/SidebarComparison.h>
 
@@ -33,8 +34,7 @@ namespace DearModdingUIPreview
 		bool controllerNavigation{};
 		std::optional<std::string> hotkeyState;
 		std::string language;
-		// ready, no-save, or not-installed.
-		std::string mcmState{ "ready" };
+		DearModdingUI::MCM::McmState mcmState{ true, true };
 		bool help{};
 	};
 

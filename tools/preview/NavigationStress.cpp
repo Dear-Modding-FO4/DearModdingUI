@@ -93,7 +93,7 @@ namespace DearModdingUIPreview
 		}
 	}
 
-	void RegisterNavigationStress()
+	void Scenarios::RegisterNavigationStress()
 	{
 		for (const auto& bridged : kBridged)
 			AddPages(Connect({ .id = bridged.id, .name = bridged.name, .version = { 0, 1 },

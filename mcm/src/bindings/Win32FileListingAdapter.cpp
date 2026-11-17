@@ -134,7 +134,10 @@ namespace DearModdingUI::MCM
 		if (!mask)
 			return std::unexpected(mask.error());
 
-		auto wildcard = *path;
+		std::filesystem::path resolved{ *path };
+		if (!base_.empty() && resolved.is_relative())
+			resolved = base_ / resolved;
+		auto wildcard = resolved.wstring();
 		wildcard.push_back(L'\\');
 		wildcard.append(*mask);
 		WIN32_FIND_DATAW data{};

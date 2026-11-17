@@ -2,6 +2,8 @@
 
 #include <DearModdingUI/Client.h>
 
+#include <stdexcept>
+
 namespace DearModdingUI::MCM
 {
 	namespace
@@ -51,5 +53,21 @@ namespace DearModdingUI::MCM
 		uint64_t a_count) const noexcept
 	{
 		return Support::EnglishCatalog().Plural(a_count);
+	}
+
+	TextResolver HostTextResolver(std::string a_owner)
+	{
+		return [owner = std::move(a_owner)](
+				   std::string_view a_key) -> std::optional<std::string> {
+			const std::string key{ a_key };
+			auto text = dmui::ResolveText(owner, key);
+			if (text)
+				return std::move(*text);
+			if (text.error() == DMUI_RESULT_TEXT_NOT_FOUND)
+				return std::nullopt;
+			throw std::runtime_error(
+				std::string{ "host text lookup failed: " } +
+				DMUI_ResultToString(text.error()));
+		};
 	}
 }

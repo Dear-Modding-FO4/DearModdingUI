@@ -5,19 +5,17 @@
 #include <DearModdingUI/MCM/BridgeTextCatalog.h>
 #include <DearModdingUI/MCM/BridgedMod.h>
 #include <DearModdingUI/MCM/ConfigDiscovery.h>
+#include <DearModdingUI/MCM/ImmediateTaskScheduler.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
 
 #include <Support/Runtime.h>
-#include <Support/Utf8.h>
 
 #include <cstdio>
-#include <cwchar>
-#include <iterator>
+#include <filesystem>
 #include <memory>
-#include <mutex>
+#include <span>
 #include <string>
 #include <unordered_map>
-#include <variant>
 #include <vector>
 
 // Bridges the MCM configs under the preview's Data folder, with fake services.
@@ -62,6 +60,7 @@ namespace DearModdingUIPreview
 			uint64_t m_generation{};
 		};
 
+		// Every action is unsupported, so none is bound and Execute never runs.
 		class RefusingActions final : public Mcm::ActionExecutor
 		{
 		public:
@@ -71,199 +70,85 @@ namespace DearModdingUIPreview
 				return "The desktop preview does not run game actions.";
 			}
 
-			void Execute(Mcm::ActionInvocation, Mcm::ActionCompletion a_completion) override
-			{
-				a_completion({
-					Mcm::ActionExecutionStatus::kUnsupported,
-					"The desktop preview does not run game actions."
-				});
-			}
-		};
-
-		// Captures must be deterministic, so work runs inline.
-		class ImmediateScheduler final : public Mcm::TaskScheduler
-		{
-		public:
-			void Schedule(std::function<void()> a_work) override { a_work(); }
-			void ScheduleUi(std::function<void()> a_work) override { a_work(); }
-			void ScheduleBackground(std::function<void()> a_work) override { a_work(); }
-		};
-
-		// Config paths name the game's Data folder, which is the preview's.
-		class DataFiles final : public Mcm::FileListingAdapter
-		{
-		public:
-			explicit DataFiles(std::filesystem::path a_dataRoot) :
-				m_dataRoot(std::move(a_dataRoot))
-			{}
-
-			[[nodiscard]] Mcm::FileListingResult List(
-				std::string_view a_path,
-				std::string_view a_mask) override
-			{
-				auto path = DearModdingUI::Support::PathFromUtf8(a_path);
-				const auto first = path.begin();
-				if (path.is_relative() && first != path.end() &&
-					_wcsicmp(first->c_str(), L"Data") == 0)
-				{
-					auto resolved = m_dataRoot;
-					for (auto part = std::next(first); part != path.end(); ++part)
-						resolved /= *part;
-					path = std::move(resolved);
-				}
-				return m_files.List(
-					DearModdingUI::Support::PathToUtf8(path).value_or(std::string{}),
-					a_mask);
-			}
-
-		private:
-			std::filesystem::path m_dataRoot;
-			Mcm::Win32FileListingAdapter m_files;
-		};
-
-		// Problems reach the host's Health page through the mod's client.
-		class ClientDiagnostics final : public Mcm::DiagnosticReporter
-		{
-		public:
-			void Report(Mcm::Diagnostic a_diagnostic) noexcept override
-			{
-				try
-				{
-					if (m_client)
-						Send(a_diagnostic);
-					else
-						m_pending.push_back(std::move(a_diagnostic));
-				}
-				catch (...)
-				{}
-			}
-
-			void Attach(dmui::Client& a_client) noexcept
-			{
-				m_client = &a_client;
-				for (const auto& diagnostic : m_pending)
-					Send(diagnostic);
-				m_pending.clear();
-			}
-
-		private:
-			void Send(const Mcm::Diagnostic& a_diagnostic) const noexcept
-			{
-				m_client->ReportDiagnostic({
-					.summary = a_diagnostic.message,
-					.detail = a_diagnostic.location,
-					.scope = a_diagnostic.source,
-					.severity = a_diagnostic.severity ==
-							Mcm::DiagnosticSeverity::kWarning ?
-						dmui::Severity::kWarning :
-						dmui::Severity::kError
-				});
-			}
-
-			dmui::Client* m_client{};
-			std::vector<Mcm::Diagnostic> m_pending;
+			void Execute(Mcm::ActionInvocation, Mcm::ActionCompletion) override {}
 		};
 
 		struct PreviewMod
 		{
+			explicit PreviewMod(std::span<const Mcm::Diagnostic> a_pending) :
+				diagnostics({}, a_pending)
+			{}
+
 			MemoryValues values;
 			RefusingActions actions;
-			ImmediateScheduler scheduler;
-			std::unique_ptr<DataFiles> files;
-			ClientDiagnostics diagnostics;
+			Mcm::ImmediateTaskScheduler scheduler;
+			// Config paths name the game's Data folder, which is the preview's.
+			Mcm::Win32FileListingAdapter files{
+				DearModdingUI::Support::GetRuntimeDirectory()
+			};
+			Mcm::ClientDiagnosticReporter diagnostics;
 			// Last, so it goes first: its pages use the services above.
 			std::unique_ptr<Mcm::BridgedMod> bridge;
 		};
-
-		[[nodiscard]] Mcm::McmState StateOf(std::string_view a_name) noexcept
-		{
-			if (a_name == "no-save")
-				return { true, false };
-			if (a_name == "not-installed")
-				return { false, true };
-			return { true, true };
-		}
 
 		// Declared before the mods because their pages use it.
 		Mcm::BridgeTextCatalog s_text;
 		std::vector<std::unique_ptr<PreviewMod>> s_mods;
 
 		void RegisterConfig(
-			const std::filesystem::path& a_config,
-			const std::filesystem::path& a_dataRoot,
+			const Mcm::ConfigFolder& a_folder,
 			const Mcm::UserKeybinds& a_keybinds,
 			Mcm::McmState a_state)
 		{
-			namespace Support = DearModdingUI::Support;
-			const auto folder =
-				Support::PathToUtf8(a_config.parent_path().filename()).value_or(std::string{});
-			auto result = Mcm::LoadConfig(a_config, Mcm::HostTextResolver(folder), s_text);
-			auto mod = std::make_unique<PreviewMod>();
-			for (auto& diagnostic : result.diagnostics)
-				mod->diagnostics.Report(diagnostic);
+			auto result = Mcm::LoadConfig(
+				a_folder.config,
+				Mcm::HostTextResolver(a_folder.name),
+				s_text);
 			if (!result.configuration)
 			{
 				std::fprintf(stderr, "dmui-preview: MCM config %s could not be loaded\n",
-					folder.c_str());
+					a_folder.name.c_str());
 				return;
 			}
-			mod->files = std::make_unique<DataFiles>(a_dataRoot);
+			auto mod = std::make_unique<PreviewMod>(result.diagnostics);
 			mod->bridge = std::make_unique<Mcm::BridgedMod>(
-				Mcm::MakeModIdentity(result, folder),
+				Mcm::MakeModIdentity(result, a_folder.name),
 				dmui::Version{ 1, 0 },
 				Mcm::BridgeServices{
 					s_text,
 					mod->values,
 					mod->actions,
 					mod->scheduler,
-					*mod->files,
+					mod->files,
 					mod->diagnostics,
 					[a_state] { return a_state; }
 				});
-			auto& client = mod->bridge->Client();
-			if (const auto connected = client.Connect(); !connected)
+			const auto opened = mod->bridge->Open(
+				std::move(result.pages),
+				a_folder.config,
+				a_keybinds);
+			if (!opened.connected)
 			{
 				std::fprintf(stderr, "dmui-preview: MCM client %s was rejected (%s)\n",
-					folder.c_str(), connected.Name());
+					a_folder.name.c_str(), opened.connected.Name());
 				return;
 			}
-			mod->diagnostics.Attach(client);
-			auto* bridge = mod->bridge.get();
-			mod->bridge->AddPages(
-				std::move(result.pages),
-				a_config,
-				a_keybinds,
-				[&client](const Mcm::MappedPage& a_page,
-					const Mcm::PageCompatibilitySummary&,
-					const DearModdingUI::Support::Message& a_compatibility) {
-					if (!a_compatibility.empty())
-						client.ReportDiagnostic({
-							.summary = a_compatibility.English(),
-							.scope = a_page.displayName,
-							.severity = dmui::Severity::kWarning
-						});
-				},
-				[&folder](const Mcm::MappedPage& a_page) {
+			for (const auto& page : opened.pages)
+			{
+				if (!page.registered)
 					std::fprintf(stderr, "dmui-preview: MCM page %s of %s was rejected\n",
-						a_page.id.c_str(), folder.c_str());
-				});
-			client.AddPageActivityObserver([bridge](const dmui::PageActivity& a_activity) {
-				if (a_activity.kind != dmui::PageActivityKind::kDeactivated)
-					bridge->PageActivated(a_activity.active);
-			});
+						page.name.c_str(), a_folder.name.c_str());
+			}
 			s_mods.push_back(std::move(mod));
 		}
 	}
 
-	void RegisterMCMPreview(const PreviewOptions& a_options)
+	void Scenarios::RegisterMCM(const PreviewOptions& a_options)
 	{
-		const auto dataRoot =
-			std::filesystem::path{ DearModdingUI::Support::GetRuntimeDirectory() } / "Data";
-		const auto state = StateOf(a_options.mcmState);
 		(void)Mcm::DiscoverConfigs(
-			dataRoot,
-			[&](const std::filesystem::path& a_config, const Mcm::UserKeybinds& a_keybinds) {
-				RegisterConfig(a_config, dataRoot, a_keybinds, state);
+			std::filesystem::path{ DearModdingUI::Support::GetRuntimeDirectory() } / "Data",
+			[&](const Mcm::ConfigFolder& a_folder, const Mcm::UserKeybinds& a_keybinds) {
+				RegisterConfig(a_folder, a_keybinds, a_options.mcmState);
 			});
 	}
 }

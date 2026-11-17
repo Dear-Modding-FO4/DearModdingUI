@@ -19,7 +19,7 @@ namespace DearModdingUIPreview
 		};
 	}
 
-	void RegisterSyntheticHealth()
+	void Scenarios::RegisterSyntheticHealth()
 	{
 		static SilentReporter reporter;
 		static std::vector<std::unique_ptr<SubsystemHealth>> entries;

@@ -1,3 +1,5 @@
+#include "Catalog.h"
+
 #include <DearModdingUI/Client.h>
 #include <DearModdingUI/Draw.h>
 #include <DearModdingUI/ImGui.h>

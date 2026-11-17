@@ -416,13 +416,11 @@ target("dmui-tests", function()
     add_shaders()
     add_files(
         "tests/**.cpp",
-        "mcm/runtime/src/Win32FileListingAdapter.cpp",
         "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileHostAPILayout.cpp"
     )
     add_includedirs(
         "tools/preview/include",
         "tools/build-support/include",
-        "mcm/runtime/include",
         "tests",
         "src",
         "include",
@@ -455,7 +453,6 @@ target("dmui-preview", function()
     add_shaders()
     add_files(
         "tools/preview/*.cpp",
-        "mcm/runtime/src/Win32FileListingAdapter.cpp",
         "Depends/commonlibf4/lib/dearmoddingui-api/examples/plugin/PluginExample.cpp"
     )
     add_includedirs(
@@ -463,7 +460,6 @@ target("dmui-preview", function()
         "tools/preview",
         "tools/preview/navigation",
         "tools/build-support/include",
-        "mcm/runtime/include",
         "src",
         "include",
         "Depends",
@@ -613,7 +609,7 @@ target("dmui-test-client", function()
     )
     add_headerfiles("fixtures/test-client/*.h")
     add_extrafiles("fixtures/test-client/README.md", "fixtures/mcm/data/**")
-    add_includedirs("Depends/commonlibf4/lib/dearmoddingui-api/include")
+    add_includedirs("tools/preview", "Depends/commonlibf4/lib/dearmoddingui-api/include")
     add_syslinks("d3d11", "dxgi")
     set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 

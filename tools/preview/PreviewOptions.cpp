@@ -1,6 +1,6 @@
 #include "PreviewOptions.h"
 
-#include "FixtureRunner.h"
+#include "Scenarios.h"
 
 #include <DearModdingUI/navigation/SidebarComparison.h>
 
@@ -336,7 +336,11 @@ namespace DearModdingUIPreview
 					a_error = L"MCM state must be ready, no-save, or not-installed.";
 					return false;
 				}
-				a_options.mcmState = *WideToUtf8(value);
+				a_options.mcmState = value == L"ready" ?
+					MCM::McmState{ true, true } :
+					value == L"no-save" ?
+					MCM::McmState{ true, false } :
+					MCM::McmState{ false, true };
 			}
 			else if (argument == L"--health-scenario")
 			{
@@ -381,7 +385,7 @@ namespace DearModdingUIPreview
 		if (a_options.hotkeyState == "capture")
 		{
 			a_options.controllerNavigation = true;
-			a_options.frames = (std::max)(a_options.frames, kHotkeyInputFrames + 2);
+			a_options.frames = (std::max)(a_options.frames, Scenarios::kHotkeyInputFrames + 2);
 		}
 		if (a_options.navigationOverride ==
 				NavigationPresentationKind::Destinations &&

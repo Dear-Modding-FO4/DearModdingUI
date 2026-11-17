@@ -1,5 +1,6 @@
 #include <DearModdingUI/MCM/ActionExecutor.h>
 #include <DearModdingUI/MCM/CachedAsyncValueSource.h>
+#include <DearModdingUI/MCM/ImmediateTaskScheduler.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
 #include "../FakeDiagnosticReporter.h"
@@ -193,26 +194,6 @@ namespace vmm_tests
 			bool throws{};
 			std::vector<ActionInvocation> invocations;
 			std::vector<std::vector<BoundActionArgument>> bound;
-		};
-
-		class ImmediateTaskScheduler final : public TaskScheduler
-		{
-		public:
-			void Schedule(std::function<void()> a_work) override
-			{
-				a_work();
-			}
-
-			void ScheduleUi(std::function<void()> a_work) override
-			{
-				a_work();
-			}
-
-			void ScheduleBackground(std::function<void()> a_work) override
-			{
-				a_work();
-			}
-
 		};
 
 		class FakeScaleformInvoker final : public ScaleformInvoker

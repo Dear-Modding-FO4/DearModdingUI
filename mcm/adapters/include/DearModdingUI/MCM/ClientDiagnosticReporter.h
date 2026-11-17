@@ -4,6 +4,7 @@
 
 #include <DearModdingUI/Client.h>
 
+#include <functional>
 #include <mutex>
 #include <span>
 #include <string>
@@ -12,17 +13,25 @@
 
 namespace DearModdingUI::MCM
 {
-	class RexDiagnosticReporter final : public DiagnosticReporter
+	// Reports to the mod's client once it is attached, and queues until then.
+	class ClientDiagnosticReporter final : public DiagnosticReporter
 	{
 	public:
-		RexDiagnosticReporter(
-			std::string a_mod,
-			std::string a_clientId,
+		struct Hooks
+		{
+			// Sees every report, transient ones included.
+			std::function<void(const Diagnostic&)> log;
+			// Sees what went wrong handing a report to the host.
+			std::function<void(std::string_view)> fail;
+		};
+
+		explicit ClientDiagnosticReporter(
+			Hooks a_hooks = {},
 			std::span<const Diagnostic> a_pending = {});
 
 		void Report(Diagnostic a_diagnostic) noexcept override;
 		void ReportTransient(Diagnostic a_diagnostic) noexcept override;
-		void AttachClient(dmui::Client& a_client) noexcept;
+		void Attach(dmui::Client& a_client) noexcept;
 		void ReportSummary(
 			dmui::Severity a_severity,
 			std::string_view a_scope,
@@ -30,7 +39,7 @@ namespace DearModdingUI::MCM
 			std::string_view a_detail = {}) noexcept;
 
 	private:
-		struct PendingDiagnostic
+		struct Pending
 		{
 			dmui::Severity severity{ dmui::Severity::kInfo };
 			std::string scope;
@@ -38,20 +47,13 @@ namespace DearModdingUI::MCM
 			std::string detail;
 		};
 
-		void Submit(const Diagnostic& a_diagnostic) noexcept;
-		void Submit(
-			dmui::Severity a_severity,
-			std::string_view a_scope,
-			std::string_view a_summary,
-			std::string_view a_detail) noexcept;
-		void Send(
-			dmui::Client& a_client,
-			const PendingDiagnostic& a_diagnostic) noexcept;
+		void Submit(Pending a_diagnostic);
+		void Send(dmui::Client& a_client, const Pending& a_diagnostic) noexcept;
+		void Fail(std::string_view a_message) const noexcept;
 
-		std::string mod_;
-		std::string clientId_;
+		Hooks hooks_;
 		std::mutex mutex_;
 		dmui::Client* client_{};
-		std::vector<PendingDiagnostic> pending_;
+		std::vector<Pending> pending_;
 	};
 }
