@@ -3,12 +3,15 @@
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/host/HostAPIEntries.h>
 
+#include <Support/SizedStruct.h>
+
 #include <array>
 #include <string>
 
 namespace vmm_tests
 {
 	using DearModdingUI::HostAPIInternal::ApiResolveIconGlyph;
+	namespace Support = DearModdingUI::Support;
 
 	namespace
 	{
@@ -17,11 +20,10 @@ namespace vmm_tests
 			const char* a_primary,
 			const char* a_secondary = nullptr)
 		{
-			const DMUI_IconResolutionRequest request{
-				a_explicit,
-				a_primary,
-				a_secondary
-			};
+			auto request = Support::MakeSized<DMUI_IconResolutionRequest>();
+			request.explicitName = a_explicit;
+			request.primaryMetadata = a_primary;
+			request.secondaryMetadata = a_secondary;
 			uint32_t glyph{ 0xFFFFFFFFu };
 			require(
 				ApiResolveIconGlyph(&request, &glyph) == DMUI_RESULT_OK,
@@ -62,11 +64,8 @@ namespace vmm_tests
 		});
 
 		runner.test("host icon query validates bounded request strings", [] {
-			DMUI_IconResolutionRequest request{
-				nullptr,
-				"wrench\tsettings",
-				nullptr
-			};
+			auto request = Support::MakeSized<DMUI_IconResolutionRequest>();
+			request.primaryMetadata = "wrench\tsettings";
 			uint32_t glyph{ 0xFFFFFFFFu };
 			require(
 				ApiResolveIconGlyph(&request, &glyph) == DMUI_RESULT_OK &&

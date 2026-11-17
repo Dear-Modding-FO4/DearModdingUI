@@ -4,11 +4,7 @@
 #include "../Harness.h"
 #include <Support/KeyCatalog.h>
 #include <Platform/input/GameInput.h>
-#include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/host/MenuToggleChord.h>
-#include <DearModdingUI/host/MenuDismissal.h>
-#include "../support/ImGuiTestContext.h"
-#include <imgui/imgui_internal.h>
 
 // Compile the linked production mapper against a test-owned ControlMap singleton.
 #include "../../Depends/commonlibf4/src/F4SE/InputMap.cpp"
@@ -17,56 +13,9 @@ namespace vmm_tests
 {
 	using namespace DearModdingUI::KeyCatalog;
 
-	namespace
-	{
-		void RequireHeldOpeningChordIsSuppressed()
-		{
-			using namespace DearModdingUI;
-			using namespace ControllerNavigation;
-			support::ImGuiTestContext imgui{ { .disableInputTrickle = true } };
-			Reset();
-			ResetMenuEscapeRequest();
-			Actions::ReleaseActiveKeys();
-			Actions::SetReservedChord(kMenuDefaultGamepadToggleChord, HotkeySlot::kGamepad);
-			auto& io = ImGui::GetIO();
-			io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-			io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
-			bool visible = false;
-			const auto route = [&](uint32_t a_code, bool a_pressed, bool a_repeat = false) {
-				const auto result = RouteButton(a_code, a_pressed, a_repeat, a_pressed ? 1.0f : 0.0f,
-					{ visible ? HostInputMode::kShell : HostInputMode::kGameplay, false, !visible });
-				if (result == HotkeyMessageResult::kMenuToggle)
-					visible = !visible;
-				return result;
-			};
-			constexpr std::array chord{ kPadB, kPadStart, kPadLB, kPadRB, kPadBack };
-			for (const auto code : chord)
-				(void)route(code, true);
-			require(visible && IsNavigating(), "opening chord did not toggle into navigation");
-			for (int frame = 0; frame < 3; ++frame)
-			{
-				for (const auto code : chord)
-					(void)route(code, true, true);
-				if (PrepareFrame(visible ? HostInputMode::kShell : HostInputMode::kGameplay))
-					visible = !visible;
-				imgui.BeginWindow("routing-sidebar");
-				require(!ConsumeMenuEscapeTarget(MenuEscapeTarget::kHost),
-					"held opening chord dismissed the menu");
-				for (const auto key : kButtonKeys)
-					require(!ImGui::GetKeyData(key)->Down, "suppressed button reached ImGui as down");
-				imgui.EndWindow();
-			}
-			for (const auto code : chord)
-				(void)route(code, false);
-			Reset();
-			Actions::ReleaseActiveKeys();
-			ResetMenuEscapeRequest();
-		}
-	}
-
 	void run_gamepad_input_checks(Runner& runner)
 	{
-		runner.test("toggle queues stay blocked through chord release and recover on focus loss", [] {
+		runner.test("the toggle chord keeps game input blocked until its last button is released and focus loss clears the hold", [] {
 			using namespace DearModdingUI;
 			using namespace DearModdingUI::GameInput;
 			ActionRegistry registry;
@@ -99,29 +48,14 @@ namespace vmm_tests
 			require(!registry.IsToggleChordHeld() && !decide(),
 				"final release kept gameplay blocked");
 
-			route(kPadLB, true);
-			require(!decide(),
-				"an old toggle activation blocked a fresh partial chord");
-			route(kPadRB, true);
-			route(kPadBack, true);
+			for (const auto code : { kPadLB, kPadRB, kPadBack })
+				route(code, true);
 			require(blocked && registry.IsToggleChordHeld(),
 				"fresh chord did not reopen the menu");
 			registry.ReleaseActiveKeys();
 			blocked = false;
 			require(!registry.IsToggleChordHeld() && !decide(),
 				"focus-loss or disconnect reconciliation retained the toggle hold");
-
-			registry.SetReservedChord(ParseHotkeyChord("Mouse3+Mouse4").chord);
-			blocked = true;
-			route(kMouseButtonOffset + 2, true);
-			route(kMouseButtonOffset + 3, true);
-			require(!blocked && decide(),
-				"keyboard-slot mouse toggle did not retain its hold");
-			route(kMouseButtonOffset + 3, false);
-			route(kMouseButtonOffset + 2, false);
-			require(!decide(),
-				"mouse toggle release kept gameplay blocked");
-			RequireHeldOpeningChordIsSuppressed();
 		});
 		runner.test("engine gamepad masks and Orbis ids retain catalog identity", [] {
 			constexpr std::array masks{

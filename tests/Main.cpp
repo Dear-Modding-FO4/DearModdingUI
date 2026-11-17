@@ -14,15 +14,18 @@ int main()
 	run_thread_message_tap_checks(runner);
 	run_imgui_win32_integration_checks(runner);
 	run_coalesced_task_checks(runner);
-	run_papyrus_callable_checks(runner);
 	run_dear_modding_ui_checks(runner);
 	run_icon_resolution_checks(runner);
-	run_settings_table_checks(runner);
 	run_hotkey_checks(runner);
 	run_pointer_routing_checks(runner);
 	run_presentation_service_checks(runner);
-	run_mcm_checks(runner);
-	run_mcm_availability_checks(runner);
+	run_mcm_text_checks(runner);
+	run_mcm_mapping_structure_checks(runner);
+	run_mcm_parsing_checks(runner);
+	run_mcm_condition_checks(runner);
+#ifdef DMUI_LOCAL_FIXTURES
+	run_mcm_integration_fixture_checks(runner);
+#endif
 	run_mcm_binding_checks(runner);
 	run_mcm_file_choice_checks(runner);
 	run_mcm_global_value_checks(runner);

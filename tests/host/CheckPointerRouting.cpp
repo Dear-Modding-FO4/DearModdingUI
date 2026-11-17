@@ -5,12 +5,14 @@
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/host/UIAdapter.h>
 #include <DearModdingUI/UI.h>
+#include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
 
 namespace vmm_tests
 {
 	using namespace DearModdingUI;
+	namespace Support = DearModdingUI::Support;
 
 	void run_pointer_routing_checks(Runner& runner)
 	{
@@ -32,15 +34,16 @@ namespace vmm_tests
 			imgui.BeginWindow("Console", { 100, 100 }, { 200, 200 }, ImGuiWindowFlags_NoSavedSettings);
 			const RenderExecution::Guard execution{ RenderExecution::Phase::kFrameDraw };
 			const dmui::ui::detail::ScopedContext ui{ &UI::API(), 77 };
-			DMUI_PointerState owner{};
-			DMUI_PointerState other{ 1 };
+			auto owner = Support::MakeSized<DMUI_PointerState>();
+			auto other = Support::MakeSized<DMUI_PointerState>();
+			other.active = 1u;
 			{
 				const RenderExecution::ClientGuard page{ 77, true, kOwner };
-				owner = dmui::ui::GetPointerState();
+				owner = dmui::ui::Pointer();
 			}
 			{
 				const RenderExecution::ClientGuard page{ 77, true, kOwner + 1 };
-				other = dmui::ui::GetPointerState();
+				other = dmui::ui::Pointer();
 			}
 			imgui.EndWindow();
 			PointerRouting::Reset();

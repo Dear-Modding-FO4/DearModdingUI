@@ -1,5 +1,6 @@
 #include "../support/DearModdingUITestSupport.h"
 #include <DearModdingUI/host/Diagnostics.h>
+#include <Support/SizedStruct.h>
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -13,18 +14,35 @@ namespace vmm_tests
 {
 	using namespace DearModdingUI;
 	using namespace support::host;
+	namespace Support = DearModdingUI::Support;
+
+	namespace
+	{
+		DMUI_DiagnosticDescriptor Diagnostic(
+			DMUI_Severity a_severity,
+			const char* a_scope,
+			const char* a_summary,
+			const char* a_detail = nullptr)
+		{
+			auto descriptor = Support::MakeSized<DMUI_DiagnosticDescriptor>();
+			descriptor.severity = a_severity;
+			descriptor.scope = a_scope;
+			descriptor.summary = a_summary;
+			descriptor.detail = a_detail;
+			return descriptor;
+		}
+	}
 
 	void run_health_diagnostics_checks(Runner& runner)
 	{
 		runner.test("client diagnostic retention stays bounded", [] {
 			DiagnosticStore store;
 			{
-				DMUI_DiagnosticDescriptor diagnostic{
-					DMUI_STATUS_SEVERITY_WARNING,
+				auto diagnostic = Diagnostic(
+					DMUI_SEVERITY_WARNING,
 					"General",
 					"Expected a boolean value.",
-					"First location"
-				};
+					"First location");
 				require(
 					store.Report(7, diagnostic) == DMUI_RESULT_OK &&
 						store.Report(7, diagnostic) == DMUI_RESULT_OK,
@@ -35,7 +53,7 @@ namespace vmm_tests
 					store.Report(7, diagnostic) == DMUI_RESULT_OK,
 					"a distinct diagnostic scope was rejected");
 				diagnostic.scope = "General";
-				diagnostic.severity = DMUI_STATUS_SEVERITY_ERROR;
+				diagnostic.severity = DMUI_SEVERITY_ERROR;
 				require(
 					store.Report(7, diagnostic) == DMUI_RESULT_OK,
 					"a distinct diagnostic severity was rejected");
@@ -57,31 +75,21 @@ namespace vmm_tests
 			{
 				summaries.push_back(
 					"Diagnostic " + std::to_string(index));
-				const DMUI_DiagnosticDescriptor diagnostic{
-					DMUI_STATUS_SEVERITY_WARNING,
-					"General",
-					summaries.back().c_str(),
-					nullptr
-				};
+				const auto diagnostic = Diagnostic(
+					DMUI_SEVERITY_WARNING, "General", summaries.back().c_str());
 				require(
 					store.Report(9, diagnostic) == DMUI_RESULT_OK,
 					"a bounded diagnostic report was rejected");
 			}
-			const DMUI_DiagnosticDescriptor repeated{
-				DMUI_STATUS_SEVERITY_WARNING,
-				"General",
-				summaries.front().c_str(),
-				nullptr
-			};
+			const auto repeated = Diagnostic(
+				DMUI_SEVERITY_WARNING, "General", summaries.front().c_str());
 			require(
 				store.Report(9, repeated) == DMUI_RESULT_OK,
 				"an existing diagnostic stopped incrementing at the cap");
-			const DMUI_DiagnosticDescriptor repeatedDropped{
-				DMUI_STATUS_SEVERITY_WARNING,
+			const auto repeatedDropped = Diagnostic(
+				DMUI_SEVERITY_WARNING,
 				"General",
-				summaries[kDiagnosticRecordLimitPerClient].c_str(),
-				nullptr
-			};
+				summaries[kDiagnosticRecordLimitPerClient].c_str());
 			require(
 				store.Report(9, repeatedDropped) == DMUI_RESULT_OK &&
 					store.Report(9, repeatedDropped) == DMUI_RESULT_OK,

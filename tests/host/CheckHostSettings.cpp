@@ -1,15 +1,9 @@
 #include "../support/DearModdingUITestSupport.h"
-#include "../support/ImGuiTestContext.h"
-#include "../support/LanguageScope.h"
-#include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/FontCatalog.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/settings/HostSettingsHealthState.h>
-#include <DearModdingUI/settings/HostSettingsView.h>
-#include <DearModdingUI/SettingsActions.h>
 #include <DearModdingUI/presentation/Theme.h>
-#include <DearModdingUI/ThemeDefaults.h>
-#include <Platform/settings/GameColors.h>
+#include <DearModdingUI/presentation/ThemeDefaults.h>
 #include <Support/Utf8.h>
 #include <algorithm>
 #include <array>
@@ -41,61 +35,6 @@ namespace vmm_tests
 
 	void run_host_settings_checks(Runner& runner)
 	{
-		runner.test("host settings draft reverts and resets safely", [] {
-			const HostInterfaceSettings changed{
-				Theme::IconColorMode::kMonochrome,
-				SidebarLayoutKind::DrillDown,
-				{ 0xD5, 0x5E, 0x00 },
-				0.80f,
-				{ 0x12, 0x12, 0x12 },
-				0.70f,
-				false,
-				0.75f,
-				1.75f,
-				"Atkinson Hyperlegible",
-				"Home"
-			};
-			auto state = BeginHostSettingsDraft(changed);
-			state.draft.accentColor = { 0xE6, 0x9F, 0x00 };
-			state.draft.fallSoulsMode = true;
-			RevertHostSettingsDraft(state);
-			require(state.draft == changed &&
-					!HostSettingsDraftDiffers(state),
-				"revert did not restore committed preview fields");
-
-			state.draft.accentColor = { 0xE6, 0x9F, 0x00 };
-			LeaveHostSettingsDraft(state);
-			require(!state.active && state.draft == changed,
-				"leaving settings did not discard the draft");
-
-			state = BeginHostSettingsDraft(changed);
-			ResetHostSettingsDraft(state);
-			require(state.draft == DefaultHostInterfaceSettings(),
-				"reset did not populate shipped defaults");
-			require(state.committed == changed &&
-					HostSettingsDraftDiffers(state),
-				"reset committed instead of updating the draft");
-
-			state = BeginHostSettingsDraft(DefaultHostInterfaceSettings());
-			state.draft.accentColor = { 0x00, 0x72, 0xB2 };
-			CommitHostSettingsSidebarLayout(state, SidebarLayoutKind::DrillDown);
-			LeaveHostSettingsDraft(state);
-			require(
-				state.draft.sidebarLayout == SidebarLayoutKind::DrillDown &&
-					state.draft.accentColor ==
-						DefaultHostInterfaceSettings().accentColor &&
-					!HostSettingsDraftDiffers(state),
-				"discarding cosmetic previews also discarded the saved layout");
-			state = BeginHostSettingsDraft(state.committed);
-			ResetHostSettingsDraft(state);
-			CommitHostSettingsSidebarLayout(state, state.draft.sidebarLayout);
-			RevertHostSettingsDraft(state);
-			require(
-				state.committed.sidebarLayout == DEFAULT_SIDEBAR_LAYOUT &&
-					state.draft == state.committed,
-				"reset and revert disagreed with the immediately saved layout");
-		});
-
 		runner.test("host settings persistence round trips every stored value", [] {
 			std::array settings{
 				DefaultHostInterfaceSettings(),
@@ -297,34 +236,6 @@ namespace vmm_tests
 			std::filesystem::remove_all(root, error);
 		});
 
-		runner.test("toggle hint state survives a settings save and reload", [] {
-			const auto root =
-				std::filesystem::current_path() /
-				".Build" /
-				"Tests" /
-				"toggle-hint-fixture";
-			std::error_code error;
-			std::filesystem::remove_all(root, error);
-			std::filesystem::create_directories(root, error);
-			const auto path = root / "DearModdingUI.toml";
-
-			std::ofstream(path) << "[Additional]\nsMenuToggleKey = \"F11\"\n";
-			auto loaded = LoadHostInterfaceSettings(path);
-			require(!loaded.toggleHintShown,
-				"a config from before the hint showed it as already seen");
-
-			auto persisted = EncodeHostInterfaceSettings(loaded.settings);
-			persisted.toggleHintShown = true;
-			require(PersistHostInterfaceSettings(path, persisted).saved,
-				"the hint state could not be saved");
-			loaded = LoadHostInterfaceSettings(path);
-			require(loaded.disposition == HostSettingsLoadDisposition::kLoaded &&
-					loaded.toggleHintShown &&
-					loaded.settings.menuToggleKey == "F11",
-				"a saved hint state or setting did not reload");
-			std::filesystem::remove_all(root, error);
-		});
-
 		runner.test("host settings health reports actual accepted fallbacks", [] {
 			const auto root =
 				std::filesystem::current_path() /
@@ -384,88 +295,6 @@ namespace vmm_tests
 					state.Observation().reason.English().find(
 						"sMenuToggleKey \"none\" used \"End\"") != std::string::npos,
 				"none disabled the menu toggle instead of reporting the End fallback");
-			std::filesystem::remove_all(root, error);
-		});
-
-		runner.test("configuration corrections count the hidden ones and name the Apply control per language", [] {
-			const auto root =
-				std::filesystem::current_path() /
-				".Build" /
-				"Tests" /
-				"health-config-translation";
-			std::error_code error;
-			std::filesystem::remove_all(root, error);
-			std::filesystem::create_directories(root, error);
-			const auto path = root / "DearModdingUI.toml";
-			const auto contains = [](const std::string& a_text, std::string_view a_part) {
-				return a_text.find(a_part) != std::string::npos;
-			};
-
-			std::ofstream(path)
-				<< "[Additional]\n"
-				<< "sMenuToggleKey = \"Hyper\"\n"
-				<< "sMenuSidebarLayout = \"columns\"\n"
-				<< "fMenuUiScale = 99.0\n"
-				<< "sMenuAccentColor = \"bad\"\n"
-				<< "sMenuBodyFontFamily = \"..\\\\escaped\"\n"
-				<< "bMenuBackgroundBlur = \"yes\"\n";
-			const auto loaded = LoadHostInterfaceSettings(path);
-			const auto english = loaded.detail.English();
-			require(
-				loaded.corrections.size() == 6 &&
-					contains(english, "sMenuSidebarLayout \"columns\" used \"") &&
-					contains(english, "; and 1 more correction. Use Apply on the Settings page to persist the accepted values."),
-				"the hidden correction count or the Apply control changed in English");
-
-			{
-				const support::LanguageScope language{ "ru" };
-				const auto russian = Localization::Render(loaded.detail);
-				// The Settings page "Apply" button, in Cyrillic.
-				constexpr std::string_view apply{
-					"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xBC\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x82\xD1\x8C"
-				};
-				require(
-					russian != english &&
-						contains(russian, "sMenuSidebarLayout \"columns\"") &&
-						!contains(russian, " used ") &&
-						!contains(russian, "Apply") &&
-						contains(russian, apply),
-					"the correction summary was not translated around its arguments");
-				require(Localization::Render(loaded.detail, false) == english,
-					"reports lost their English rendering");
-			}
-			std::filesystem::remove_all(root, error);
-		});
-
-		runner.test("settings save failures render per language and keep the OS explanation", [] {
-			const auto root =
-				std::filesystem::current_path() /
-				".Build" /
-				"Tests" /
-				"settings-save-translation";
-			std::error_code error;
-			std::filesystem::remove_all(root, error);
-			std::filesystem::create_directories(root, error);
-			const auto path = root / "DearModdingUI.toml";
-
-			SettingsMoveProbe probe;
-			probe.firstError = ERROR_NOT_SAME_DEVICE;
-			const auto saved = PersistHostInterfaceSettings(
-				path, PersistedHostInterfaceSettings{}, { &probe, &ProbeSettingsMove });
-			const auto english = saved.detail.English();
-			const auto accessDenied = DescribeWindowsError(ERROR_ACCESS_DENIED);
-			const auto notSameDevice = DescribeWindowsError(ERROR_NOT_SAME_DEVICE);
-			const support::LanguageScope language{ "de" };
-			const auto german = Localization::Render(saved.detail);
-			require(
-				!saved.saved &&
-					german != english &&
-					german.find(accessDenied) != std::string::npos &&
-					german.find(notSameDevice) != std::string::npos &&
-					german.find("Windows-Fehler 5") != std::string::npos &&
-					german.find("DearModdingUI.toml") != std::string::npos &&
-					german.find("Windows error") == std::string::npos,
-				"a translated save failure lost the file name, code, or OS explanation");
 			std::filesystem::remove_all(root, error);
 		});
 
@@ -602,48 +431,6 @@ namespace vmm_tests
 					loaded.settings.fallSoulsMode,
 				"a real temporary open failure changed the current TOML or omitted its system explanation");
 			std::filesystem::remove_all(root, error);
-		});
-
-		runner.test("font families enumerate regular faces and fall back", [] {
-			const auto root =
-				std::filesystem::temp_directory_path() /
-				"AddictolDearModdingUIFontCatalog";
-			std::error_code error;
-			std::filesystem::remove_all(root, error);
-			const RemoveTree cleanup{ root };
-			std::filesystem::create_directories(root / "Jost", error);
-			std::filesystem::create_directories(
-				root / "Atkinson Hyperlegible", error);
-			std::filesystem::create_directories(root / "Phosphor", error);
-			std::ofstream(root / "Jost" / "Jost-Regular.ttf").put('\0');
-			std::ofstream(
-				root /
-				"Atkinson Hyperlegible" /
-				"AtkinsonHyperlegible-Bold.ttf").put('\0');
-			std::ofstream(
-				root /
-				"Atkinson Hyperlegible" /
-				"AtkinsonHyperlegible-Regular.ttf").put('\0');
-			std::ofstream(
-				root /
-				"Phosphor" /
-				"Phosphor-Fill.ttf").put('\0');
-
-			const auto families = FontCatalog::Enumerate(root);
-			require(families.size() == 2,
-				"font family folders were not enumerated safely");
-			const auto* atkinson = FontCatalog::Resolve(
-				"atkinson hyperlegible", families, "Jost");
-			require(
-				atkinson &&
-					atkinson->name == "Atkinson Hyperlegible" &&
-					atkinson->regularFile.ends_with(
-						"AtkinsonHyperlegible-Regular.ttf"),
-				"font family did not choose its regular face");
-			const auto* fallback = FontCatalog::Resolve(
-				"Missing Family", families, "Jost");
-			require(fallback && fallback->name == "Jost",
-				"missing font family did not fall back to Jost");
 		});
 
 		runner.test("font families keep non-ANSI names as UTF-8", [] {

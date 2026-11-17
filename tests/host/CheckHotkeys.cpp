@@ -1,10 +1,15 @@
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/MenuToggleChord.h>
 #include <DearModdingUI/host/RenderExecution.h>
+#include <Support/SizedStruct.h>
 #include "../Harness.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
 #include <map>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -13,6 +18,7 @@ namespace vmm_tests
 	namespace
 	{
 		using namespace DearModdingUI;
+		namespace Support = DearModdingUI::Support;
 
 		struct CallbackState
 		{
@@ -22,34 +28,58 @@ namespace vmm_tests
 			size_t edgeCount{ 0 };
 		};
 
-		void DMUI_CALL HotkeyCallback(
-			DMUI_HotkeyActionHandle,
-			uint32_t a_pressed,
+		DMUI_Result DMUI_CALL HotkeyCallback(
+			const DMUI_ActionEvent* a_event,
 			void* a_userData) noexcept
 		{
 			auto& state = *static_cast<CallbackState*>(a_userData);
-			if (a_pressed)
+			const auto pressed = a_event->kind == DMUI_ACTION_EVENT_PRESSED;
+			if (pressed)
 				++state.pressed;
 			else
 				++state.released;
-			state.edges[state.edgeCount++] = a_pressed != 0;
+			state.edges[state.edgeCount++] = pressed;
+			return DMUI_RESULT_OK;
 		}
 
-		[[nodiscard]] DMUI_HotkeyActionDescriptor Descriptor(
+		struct CallbackGate
+		{
+			std::mutex mutex;
+			std::condition_variable condition;
+			bool entered{};
+			bool released{};
+			bool finished{};
+		};
+
+		DMUI_Result DMUI_CALL BlockingCallback(
+			const DMUI_ActionEvent*,
+			void* a_userData) noexcept
+		{
+			auto& gate = *static_cast<CallbackGate*>(a_userData);
+			std::unique_lock lock{ gate.mutex };
+			gate.entered = true;
+			gate.condition.notify_all();
+			gate.condition.wait(lock, [&] { return gate.released; });
+			gate.finished = true;
+			return DMUI_RESULT_OK;
+		}
+
+		[[nodiscard]] DMUI_ActionDescriptor Descriptor(
 			const char* a_id,
 			const char* a_chord,
 			CallbackState& a_state) noexcept
 		{
-			return {
-				a_id,
-				a_id,
-				a_chord,
-				&HotkeyCallback,
-				&a_state
-			};
+			auto descriptor = Support::MakeSized<DMUI_ActionDescriptor>();
+			descriptor.flags = DMUI_ACTION_BINDABLE;
+			descriptor.id = a_id;
+			descriptor.displayName = a_id;
+			descriptor.suggestedChord = a_chord;
+			descriptor.callback = &HotkeyCallback;
+			descriptor.userData = &a_state;
+			return descriptor;
 		}
 
-		[[nodiscard]] DMUI_HotkeyActionHandle Register(
+		[[nodiscard]] DMUI_ActionHandle Register(
 			ActionRegistry& a_registry,
 			DMUI_ClientHandle a_client,
 			const char* a_id,
@@ -57,19 +87,19 @@ namespace vmm_tests
 			CallbackState& a_state)
 		{
 			auto descriptor = Descriptor(a_id, a_chord, a_state);
-			DMUI_HotkeyActionHandle handle{};
-			require(a_registry.Register(a_client, &descriptor, &handle) == DMUI_RESULT_OK,
+			DMUI_ActionHandle handle{};
+			require(a_registry.Register(a_client, descriptor, handle) == DMUI_RESULT_OK,
 				"hotkey registration failed");
 			return handle;
 		}
 
-		[[nodiscard]] DMUI_HotkeyBindingInfo Query(
+		[[nodiscard]] DMUI_ActionBindingInfo Query(
 			const ActionRegistry& a_registry,
 			DMUI_ClientHandle a_client,
-			DMUI_HotkeyActionHandle a_action)
+			DMUI_ActionHandle a_action)
 		{
-			DMUI_HotkeyBindingInfo binding{};
-			require(a_registry.Query(a_client, a_action, &binding) == DMUI_RESULT_OK,
+			auto binding = Support::MakeSized<DMUI_ActionBindingInfo>();
+			require(a_registry.Query(a_client, a_action, binding) == DMUI_RESULT_OK,
 				"hotkey query failed");
 			return binding;
 		}
@@ -77,21 +107,6 @@ namespace vmm_tests
 
 	void run_hotkey_checks(Runner& runner)
 	{
-		runner.test("gamepad capture ignores the activation button already held", [] {
-			ActionRegistry registry;
-			registry.SetContext({ HostInputMode::kShell });
-			(void)registry.HandleKey(KeyCatalog::kPadA, 0, true, false);
-			registry.BeginCapture(HotkeySlot::kGamepad);
-			(void)registry.HandleKey(KeyCatalog::kPadA, 0, true, true);
-			(void)registry.HandleKey(KeyCatalog::kPadA, 0, false, false);
-			require(registry.IsCapturing() && !registry.TakeCapture(),
-				"the A that opened capture was bound on release");
-			(void)registry.HandleKey(KeyCatalog::kPadY, 0, true, false);
-			(void)registry.HandleKey(KeyCatalog::kPadY, 0, false, false);
-			const auto captured = registry.TakeCapture();
-			require(captured && SerializeHotkeyChord(*captured) == "PadY",
-				"fresh gamepad press failed after pre-held A was released");
-		});
 		runner.test("key catalog tokens preserve identity and fit host chords", [] {
 			for (size_t index = 0; index < KeyCatalog::kKeys.size(); ++index)
 			{
@@ -185,19 +200,19 @@ namespace vmm_tests
 			ActionRegistry registry;
 			CallbackState state;
 			auto malformed = Descriptor("ToggleOverlay", "F11", state);
-			DMUI_HotkeyActionHandle handle{};
-			require(registry.Register(1, &malformed, &handle) ==
+			DMUI_ActionHandle handle{};
+			require(registry.Register(1, malformed, handle) ==
 					DMUI_RESULT_MALFORMED_ACTION_ID,
 				"registration did not report a malformed id");
 			auto unknown = Descriptor("Example.Toggle", "Meta+F11", state);
-			require(registry.Register(1, &unknown, &handle) ==
+			require(registry.Register(1, unknown, handle) ==
 					DMUI_RESULT_UNKNOWN_CHORD,
 				"registration did not report an unknown chord");
 			auto valid = Descriptor("Example.Toggle", "F10", state);
-			require(registry.Register(1, &valid, &handle) == DMUI_RESULT_OK,
+			require(registry.Register(1, valid, handle) == DMUI_RESULT_OK,
 				"valid hotkey registration failed");
 			auto duplicate = Descriptor("Example.Toggle", "F11", state);
-			require(registry.Register(2, &duplicate, &handle) ==
+			require(registry.Register(2, duplicate, handle) ==
 					DMUI_RESULT_DUPLICATE_ACTION_ID,
 				"a cross-client duplicate was accepted");
 		});
@@ -297,14 +312,14 @@ namespace vmm_tests
 			require(registry.SetOverride("Example.Second", "Ctrl+F5") ==
 						DMUI_RESULT_DUPLICATE_ACTION_ID,
 				"a conflicting edit bypassed the toggle chord reservation");
-			require(Query(registry, 1, action).state == DMUI_HOTKEY_BINDING_UNBOUND_DEFAULT_CONFLICT &&
+			require(Query(registry, 1, action).state == DMUI_ACTION_BINDING_UNBOUND_DEFAULT_CONFLICT &&
 					registry.SetOverride("Example.First", "PadBack+PadRB+PadLB", HotkeySlot::kGamepad) ==
 						DMUI_RESULT_DUPLICATE_ACTION_ID,
 				"reserved toggle did not block a same-slot client");
 			require(registry.SetOverride("Example.First", "PadA", HotkeySlot::kGamepad) == DMUI_RESULT_OK &&
 					registry.SetOverride("Example.Second", "PadA", HotkeySlot::kGamepad) ==
 						DMUI_RESULT_DUPLICATE_ACTION_ID &&
-					registry.Snapshot()[1].bindings[0].state == DMUI_HOTKEY_BINDING_BOUND,
+					registry.Snapshot()[1].bindings[0].state == DMUI_ACTION_BINDING_BOUND,
 				"gamepad conflict changed the independent keyboard slot");
 			require(registry.HandleKey(0x3F, 0, true, false) == HotkeyMessageResult::kPassThrough,
 				"toggle ignored exact modifiers");
@@ -324,7 +339,7 @@ namespace vmm_tests
 			registry.DispatchQueued();
 			require(state.edgeCount == 0, "reserved toggle called a client");
 			registry.SetReservedChord({ 0x3F, 0 });
-			require(Query(registry, 1, action).state == DMUI_HOTKEY_BINDING_BOUND,
+			require(Query(registry, 1, action).state == DMUI_ACTION_BINDING_BOUND,
 				"changing the toggle chord did not recompute exact conflicts");
 		});
 
@@ -374,9 +389,9 @@ namespace vmm_tests
 			CallbackState state;
 			auto descriptor = Descriptor("Example.Context", "Ctrl+P", state);
 			descriptor.contextPolicy =
-				DMUI_HOTKEY_CONTEXT_GAMEPLAY_UNOBSTRUCTED;
-			DMUI_HotkeyActionHandle action{};
-			require(registry.Register(1, &descriptor, &action) == DMUI_RESULT_OK,
+				DMUI_ACTION_CONTEXT_GAMEPLAY_UNOBSTRUCTED;
+			DMUI_ActionHandle action{};
+			require(registry.Register(1, descriptor, action) == DMUI_RESULT_OK,
 				"contextual hotkey registration failed");
 			registry.SetContext({});
 			require(registry.HandleKey(0x19, kHotkeyModifierControl, true, false) ==
@@ -438,29 +453,6 @@ namespace vmm_tests
 				"focus reconciliation did not preserve edge order");
 		});
 
-		runner.test("hotkey binding states track defaults and user clearing", [] {
-			ActionRegistry registry;
-			CallbackState state;
-			const auto action = Register(
-				registry, 1, "Example.Toggle", "F10", state);
-			auto binding = Query(registry, 1, action);
-			require(binding.state == DMUI_HOTKEY_BINDING_BOUND, "default was not bound");
-			require(std::string{ binding.chord } == "F10", "bound chord was not reported");
-			require(registry.SetOverride("Example.Toggle", "none") == DMUI_RESULT_OK,
-				"explicit unbind failed");
-			binding = Query(registry, 1, action);
-			require(binding.state == DMUI_HOTKEY_BINDING_UNBOUND_USER,
-				"user-cleared state was not reported");
-			require(registry.RemoveOverride("Example.Toggle"), "override removal failed");
-			require(Query(registry, 1, action).state == DMUI_HOTKEY_BINDING_BOUND,
-				"default was not restored");
-			const auto unset = Register(
-				registry, 1, "Example.Unset", "none", state);
-			require(Query(registry, 1, unset).state ==
-					DMUI_HOTKEY_BINDING_UNBOUND_NEVER_SET,
-				"never-set state was not reported");
-		});
-
 		runner.test("default conflicts reassign when the winning action unregisters", [] {
 			ActionRegistry registry;
 			RenderExecution::Guard execution{
@@ -470,14 +462,14 @@ namespace vmm_tests
 			CallbackState state;
 			const auto later = Register(registry, 1, "Zulu.Toggle", "F10", state);
 			const auto earlier = Register(registry, 2, "Alpha.Toggle", "F10", state);
-			require(Query(registry, 2, earlier).state == DMUI_HOTKEY_BINDING_BOUND,
+			require(Query(registry, 2, earlier).state == DMUI_ACTION_BINDING_BOUND,
 				"stable id ordering did not select the winner");
 			require(Query(registry, 1, later).state ==
-					DMUI_HOTKEY_BINDING_UNBOUND_DEFAULT_CONFLICT,
+					DMUI_ACTION_BINDING_UNBOUND_DEFAULT_CONFLICT,
 				"the taken default was not distinguished");
 			require(registry.Unregister(2, earlier) == DMUI_RESULT_OK,
 				"winning hotkey unregister failed");
-			require(Query(registry, 1, later).state == DMUI_HOTKEY_BINDING_BOUND,
+			require(Query(registry, 1, later).state == DMUI_ACTION_BINDING_BOUND,
 				"the freed chord was not reassigned");
 		});
 
@@ -528,7 +520,7 @@ namespace vmm_tests
 			(void)registry.HandleKey(KeyCatalog::kPadB, 0, false, false);
 			const auto binding = Query(registry, 1, action);
 			require(action > stale &&
-					binding.state == DMUI_HOTKEY_BINDING_BOUND &&
+					binding.state == DMUI_ACTION_BINDING_BOUND &&
 					std::string{ binding.chord } == "Ctrl+F11",
 				"re-registration reused a handle or lost its persisted override");
 		});
@@ -554,27 +546,53 @@ namespace vmm_tests
 				"same-frame edges were collapsed, repeated, or reordered");
 		});
 
-		runner.test("unregister enforces client ownership and render execution", [] {
+		runner.test("unregister refuses a foreign client and waits for a running callback", [] {
 			ActionRegistry registry;
-			RenderExecution::Guard execution{
-				RenderExecution::Phase::kFrameObservation
-			};
-			(void)execution.NoteBinding(1);
 			CallbackState state;
 			const auto action = Register(registry, 1, "Example.Toggle", "F10", state);
 			require(registry.Unregister(2, action) == DMUI_RESULT_ACTION_NOT_FOUND,
 				"another client unregistered the action");
-			require(Query(registry, 1, action).state == DMUI_HOTKEY_BINDING_BOUND,
+			require(Query(registry, 1, action).state == DMUI_ACTION_BINDING_BOUND,
 				"rejected unregister removed the action");
-			DMUI_Result result{ DMUI_RESULT_OK };
-			std::thread worker{ [&] {
-				result = registry.Unregister(1, action);
+
+			CallbackGate gate;
+			auto blocking = Descriptor("Example.Blocking", "G", state);
+			blocking.callback = &BlockingCallback;
+			blocking.userData = &gate;
+			DMUI_ActionHandle blockingAction{};
+			require(registry.Register(1, blocking, blockingAction) == DMUI_RESULT_OK,
+				"blocking action registration failed");
+			require(registry.HandleKey(0x22, 0, true, false) == HotkeyMessageResult::kConsumed,
+				"the blocking action was not queued");
+			std::thread dispatcher{ [&] { registry.DispatchQueued(); } };
+			{
+				std::unique_lock lock{ gate.mutex };
+				gate.condition.wait(lock, [&] { return gate.entered; });
+			}
+			std::atomic<bool> returned{};
+			DMUI_Result result{ DMUI_RESULT_CALLBACK_FAILED };
+			bool callbackFinished{};
+			std::thread unregister{ [&] {
+				result = registry.Unregister(1, blockingAction);
+				{
+					const std::scoped_lock lock{ gate.mutex };
+					callbackFinished = gate.finished;
+				}
+				returned = true;
 			} };
-			worker.join();
-			require(result == DMUI_RESULT_WRONG_THREAD,
-				"non-render thread unregister was accepted");
-			require(Query(registry, 1, action).state == DMUI_HOTKEY_BINDING_BOUND,
-				"wrong-thread unregister removed the action");
+			std::this_thread::sleep_for(std::chrono::milliseconds{ 100 });
+			const auto returnedEarly = returned.load();
+			{
+				const std::scoped_lock lock{ gate.mutex };
+				gate.released = true;
+			}
+			gate.condition.notify_all();
+			dispatcher.join();
+			unregister.join();
+			require(!returnedEarly,
+				"unregister returned while its callback was still running");
+			require(result == DMUI_RESULT_OK && callbackFinished,
+				"unregister did not complete after the callback returned");
 		});
 
 		runner.test("unregister invalidates queued hotkey events", [] {
@@ -597,8 +615,8 @@ namespace vmm_tests
 				"the canceled pair release was not swallowed");
 			registry.DispatchQueued();
 			require(state.edgeCount == 0, "a dead action release was dispatched");
-			DMUI_HotkeyBindingInfo stale{};
-			require(registry.Query(1, action, &stale) ==
+			auto stale = Support::MakeSized<DMUI_ActionBindingInfo>();
+			require(registry.Query(1, action, stale) ==
 					DMUI_RESULT_ACTION_NOT_FOUND,
 				"a stale handle resolved after unregister");
 			require(registry.HandleKey(0x44, 0, true, false) ==

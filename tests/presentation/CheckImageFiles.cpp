@@ -5,6 +5,7 @@
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/presentation/images/ImageFileQueue.h>
 #include <Support/Runtime.h>
+#include <Support/SizedStruct.h>
 
 #include <array>
 #include <chrono>
@@ -144,15 +145,18 @@ namespace vmm_tests
 	void run_presentation_image_file_checks(Runner& runner)
 	{
 		const ImageFiles files;
-		runner.test("draw-list images skip loading and device loss but reject foreign and released handles", [&] {
+		runner.test("images skip loading and device loss but reject foreign and released handles", [&] {
 			ImageEnvironment env;
 			support::presentation::ImGuiFrame frame;
 			const auto image = env.Load(files.Path("Alpha.png"));
 			const auto& api = UI::API();
 			const auto draw = [&](DMUI_ClientHandle owner) {
 				const RenderExecution::ClientGuard callback{ owner, true };
-				return api.drawListAddImage(owner, DMUI_DRAW_TARGET_WINDOW, image,
-					{ 30, 30 }, { 90, 90 }, { 0, 0 }, { 1, 1 }, ~0u);
+				auto options = Support::MakeSized<DMUI_ImageDrawOptions>();
+				options.tint = ~0u;
+				options.heightUnits = 4.0f;
+				uint32_t drawn{};
+				return api.image(owner, image, &options, &drawn);
 			};
 			auto* list = ImGui::GetWindowDrawList();
 			const auto before = list->VtxBuffer.Size;

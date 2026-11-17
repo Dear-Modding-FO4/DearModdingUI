@@ -79,6 +79,10 @@ namespace vmm_tests::support::host
 		[[nodiscard]] std::string Utf8() const;
 	};
 
+	[[nodiscard]] DMUI_ExternalOpenDescriptor ExternalTarget(
+		DMUI_ExternalTargetKind a_kind,
+		const char* a_target) noexcept;
+
 	DMUI_Result FakeExternalOpen(
 		const ExternalOpenRequest& a_request,
 		uint32_t* a_nativeError) noexcept;
@@ -116,14 +120,10 @@ namespace vmm_tests::support::host
 		DMUI_PageKind a_kind,
 		CallbackState& a_state,
 		const char* a_iconName = nullptr) noexcept;
-	[[nodiscard]] DMUI_ActionDescriptor Action(
-		const char* a_id,
-		const char* a_label,
-		const char* a_icon,
-		int32_t a_sort,
-		CallbackState& a_state) noexcept;
 	[[nodiscard]] DMUI_FrameObserverDescriptor FrameObserver(
 		CallbackState& a_state) noexcept;
+	[[nodiscard]] DMUI_PageActivityObserverDescriptor PageActivityObserver(
+		PageActivityState& a_state) noexcept;
 
 	[[nodiscard]] DMUI_ClientHandle AddClient(
 		Registry& a_registry,
@@ -149,12 +149,4 @@ namespace vmm_tests::support::host
 		const char* a_displayName,
 		int32_t a_sortKey = 0,
 		const char* a_iconName = nullptr);
-	[[nodiscard]] DMUI_ActionHandle AddAction(
-		Registry& a_registry,
-		DMUI_ClientHandle a_client,
-		const char* a_id,
-		const char* a_label,
-		const char* a_icon,
-		int32_t a_sort,
-		CallbackState& a_state);
 }

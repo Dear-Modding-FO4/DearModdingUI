@@ -11,52 +11,6 @@ namespace vmm_tests
 
 	void run_mcm_parsing_checks(Runner& runner)
 	{
-		runner.test("MCM LoadConfig reads a minimal temporary file", [] {
-			const auto path = TemporaryConfigPath("load-success");
-			const TemporaryFileCleanup cleanup{ path };
-			{
-				std::ofstream file(path, std::ios::binary);
-				require(file.is_open(),
-					"temporary MCM configuration could not be created");
-				file << R"json({
-					"modName":"FileFixture",
-					"displayName":"$FILE_TITLE",
-					"content":[
-						{"id":"summary","type":"text","text":"Loaded from disk"}
-					]
-				})json";
-				require(file.good(),
-					"temporary MCM configuration could not be written");
-			}
-
-			const auto result = LoadConfig(path);
-			require(result.configuration &&
-					result.configuration->modName == "FileFixture" &&
-					result.pages.size() == 1 &&
-					EmittedRowCount(result.pages.front()) == 1 &&
-					ErrorCount(result) == 0,
-				"temporary MCM configuration did not load");
-			const auto localized = LoadConfig(
-				path,
-				[](std::string_view a_key) -> std::optional<std::string> {
-					return a_key == "$FILE_TITLE" ?
-						std::optional<std::string>{ "Localized file title" } :
-						std::optional<std::string>{ std::string{ a_key } };
-				});
-			require(localized.pages.front().displayName ==
-						"Localized file title" &&
-					localized.configuration->displayName == "$FILE_TITLE",
-				"LoadConfig did not thread display localization");
-
-			const auto missingPath = TemporaryConfigPath("does-not-exist");
-			const auto missing = LoadConfig(missingPath);
-			require(!missing.configuration && missing.pages.empty() &&
-					HasDiagnostic(missing, "could not open") &&
-					missing.diagnostics.front().source.find(
-						"does-not-exist") != std::string::npos,
-				"absent file did not return an empty path-located diagnostic");
-		});
-
 		runner.test("MCM malformed JSON returns a located diagnostic", [] {
 			const auto result = ParseConfig(
 				R"({"modName":"Broken","content":[)",

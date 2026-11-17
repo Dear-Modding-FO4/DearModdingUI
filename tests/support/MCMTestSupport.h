@@ -7,29 +7,14 @@
 #include <DearModdingUI/MCM/ValueSource.h>
 
 #include <cstddef>
-#include <filesystem>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace vmm_tests::support::mcm
 {
 	using namespace DearModdingUI::MCM;
 
-	[[nodiscard]] std::filesystem::path TemporaryConfigPath(
-		std::string_view a_name);
-
-	struct TemporaryFileCleanup
-	{
-		std::filesystem::path path;
-
-		~TemporaryFileCleanup();
-	};
-
 	[[nodiscard]] RowView ViewOf(const MappedRow& a_row);
-	[[nodiscard]] const PageNote* FindNote(
-		const std::vector<PageNote>& a_notes,
-		std::string_view a_id);
 	[[nodiscard]] MappedRow& FirstControl(MappedPage& a_page);
 	[[nodiscard]] const MappedRow& FirstControl(const MappedPage& a_page);
 	[[nodiscard]] size_t ControlRowCount(const MappedPage& a_page);

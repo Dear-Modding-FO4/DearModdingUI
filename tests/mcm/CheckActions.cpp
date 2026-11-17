@@ -263,7 +263,7 @@ namespace vmm_tests
 				"a dropped async completion remained silent");
 		});
 
-		runner.test("MCM action executor receives member and global actions", [] {
+		runner.test("MCM literal action parameters keep their types and a value action fires with the clamped value", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"Actions",
 				"content":[

@@ -2,11 +2,6 @@
 
 namespace vmm_tests::support::presentation
 {
-	DMUI_Result AcceptUIClient(DMUI_ClientHandle) noexcept
-	{
-		return DMUI_RESULT_OK;
-	}
-
 	ImGuiFrame::ImGuiFrame()
 	{
 		m_imgui.BeginWindow("##PresentationServicesTest");

@@ -1,6 +1,9 @@
 #include "DearModdingUITestSupport.h"
 
+#include <Support/SizedStruct.h>
 #include <Support/Utf8.h>
+
+#include <DearModdingUI/host/Host.h>
 
 #include <fstream>
 #include <stdexcept>
@@ -96,6 +99,16 @@ DMUI_Result FakeExternalFileResolver(
 		return DearModdingUI::Support::PathToUtf8(path).value_or(std::string{});
 	}
 
+DMUI_ExternalOpenDescriptor ExternalTarget(
+	DMUI_ExternalTargetKind a_kind,
+	const char* a_target) noexcept
+{
+	auto descriptor = Support::MakeSized<DMUI_ExternalOpenDescriptor>();
+	descriptor.targetKind = a_kind;
+	descriptor.target = a_target;
+	return descriptor;
+}
+
 DMUI_Result FakeExternalOpen(
 	const ExternalOpenRequest& a_request,
 	uint32_t* a_nativeError) noexcept
@@ -171,16 +184,14 @@ DMUI_Result DMUI_CALL UnsupportedDrawPage(void*) noexcept
 	const char* a_name,
 	CallbackState& a_state) noexcept
 {
-	return {
-		a_id,
-		a_name,
-		DMUI_MAKE_VERSION(1, 0),
-		&Ready,
-		&Unavailable,
-		&a_state,
-		DMUI_CLIENT_CAPABILITY_NONE,
-		nullptr
-	};
+	auto descriptor = Support::MakeSized<DMUI_ClientDescriptor>();
+	descriptor.version = DMUI_MAKE_VERSION(1, 0);
+	descriptor.id = a_id;
+	descriptor.displayName = a_name;
+	descriptor.onHostReady = &Ready;
+	descriptor.onHostUnavailable = &Unavailable;
+	descriptor.userData = &a_state;
+	return descriptor;
 }
 
 [[nodiscard]] DMUI_PageDescriptor Page(
@@ -192,44 +203,34 @@ DMUI_Result DMUI_CALL UnsupportedDrawPage(void*) noexcept
 	CallbackState& a_state,
 	const char* a_iconName) noexcept
 {
-	return {
-		a_id,
-		a_name,
-		a_category,
-		nullptr,
-		a_sort,
-		a_kind,
-		&DrawPage,
-		&a_state,
-		a_iconName
-	};
-}
-
-[[nodiscard]] DMUI_ActionDescriptor Action(
-	const char* a_id,
-	const char* a_label,
-	const char* a_icon,
-	int32_t a_sort,
-	CallbackState& a_state) noexcept
-{
-	return {
-		a_id,
-		a_label,
-		a_icon,
-		nullptr,
-		a_sort,
-		&DrawPage,
-		&a_state
-	};
+	auto descriptor = Support::MakeSized<DMUI_PageDescriptor>();
+	descriptor.kind = a_kind;
+	descriptor.sortKey = a_sort;
+	descriptor.id = a_id;
+	descriptor.displayName = a_name;
+	descriptor.categoryId = a_category;
+	descriptor.icon = a_iconName;
+	descriptor.draw = &DrawPage;
+	descriptor.userData = &a_state;
+	return descriptor;
 }
 
 [[nodiscard]] DMUI_FrameObserverDescriptor FrameObserver(
 	CallbackState& a_state) noexcept
 {
-	return {
-		&Draw,
-		&a_state
-	};
+	auto descriptor = Support::MakeSized<DMUI_FrameObserverDescriptor>();
+	descriptor.callback = &Draw;
+	descriptor.userData = &a_state;
+	return descriptor;
+}
+
+[[nodiscard]] DMUI_PageActivityObserverDescriptor PageActivityObserver(
+	PageActivityState& a_state) noexcept
+{
+	auto descriptor = Support::MakeSized<DMUI_PageActivityObserverDescriptor>();
+	descriptor.callback = &ObservePageActivity;
+	descriptor.userData = &a_state;
+	return descriptor;
 }
 
 [[nodiscard]] DMUI_ClientHandle AddClient(
@@ -282,34 +283,15 @@ void AddCategory(
 	int32_t a_sortKey,
 	const char* a_iconName)
 {
-	const DMUI_CategoryDescriptor descriptor{
-		a_id,
-		a_displayName,
-		a_sortKey,
-		0,
-		a_iconName
-	};
+	auto descriptor = Support::MakeSized<DMUI_CategoryDescriptor>();
+	descriptor.sortKey = a_sortKey;
+	descriptor.id = a_id;
+	descriptor.displayName = a_displayName;
+	descriptor.icon = a_iconName;
 	require(
 		a_registry.RegisterCategory(a_client, &descriptor) ==
 			DMUI_RESULT_OK,
 		"category registration failed");
-}
-
-[[nodiscard]] DMUI_ActionHandle AddAction(
-	Registry& a_registry,
-	DMUI_ClientHandle a_client,
-	const char* a_id,
-	const char* a_label,
-	const char* a_icon,
-	int32_t a_sort,
-	CallbackState& a_state)
-{
-	auto descriptor = Action(a_id, a_label, a_icon, a_sort, a_state);
-	DMUI_ActionHandle handle{};
-	require(a_registry.RegisterAction(a_client, &descriptor, &handle) ==
-			DMUI_RESULT_OK,
-		"action registration failed");
-	return handle;
 }
 }
 
@@ -319,5 +301,15 @@ namespace DearModdingUI
 	{
 		// SidebarView links without Host.cpp, so it needs a host-free stand-in.
 		return false;
+	}
+
+	void ReportClientProblemArgs(
+		DMUI_ClientHandle,
+		DMUI_Severity,
+		std::string_view,
+		std::string_view,
+		std::format_args) noexcept
+	{
+		// Host.cpp owns reporting; the tests do not link it.
 	}
 }

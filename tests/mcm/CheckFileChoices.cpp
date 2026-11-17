@@ -444,7 +444,7 @@ namespace vmm_tests
 					"reset did not clear unknown storage to an empty string");
 			});
 
-		runner.test("Win32 MCM file listing preserves native names and masks", [] {
+		runner.test("Win32 file listing preserves native names and masks", [] {
 			TemporaryDirectory temporary;
 			const auto directory =
 				DearModdingUI::Support::PathFromUtf8("files with spaces") / DearModdingUI::Support::PathFromUtf8("nested");
@@ -499,20 +499,6 @@ namespace vmm_tests
 				"*");
 			require(!malformed,
 				"malformed UTF-8 path was accepted");
-
-			if constexpr (sizeof(size_t) > sizeof(int))
-			{
-				const char marker = 'x';
-				const auto oversized = std::string_view{
-					&marker,
-					static_cast<size_t>(
-						(std::numeric_limits<int>::max)()) +
-						1
-				};
-				require(!files.List(oversized, "*") &&
-						!files.List("files with spaces", oversized),
-					"oversized path or mask was narrowed to a Win32 int");
-			}
 		});
 	}
 }

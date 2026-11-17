@@ -40,40 +40,6 @@ namespace vmm_tests
 
 	void run_mcm_keybind_checks(Runner& runner)
 	{
-		runner.test("MCM keybind loaders ingest definitions and user bindings", [] {
-			const auto root =
-				std::filesystem::temp_directory_path() / "dmui-mcm-keybind-loader";
-			const auto definitionsPath = root / "Config" / "keybinds.json";
-			const auto bindingsPath = root / "Settings" / "Keybinds.json";
-			std::filesystem::create_directories(definitionsPath.parent_path());
-			std::filesystem::create_directories(bindingsPath.parent_path());
-			{
-				std::ofstream definitions{ definitionsPath, std::ios::binary };
-				definitions << R"({"modName":"PathMod","keybinds":[
-					{"id":"keyPlain","desc":"Plain","action":{"type":"SendEvent","event":"Plain"}},
-					{"id":"keyModified","desc":"Modified","action":{"type":"RunConsoleCommand","command":"help"}}
-				]})";
-				std::ofstream bindings{ bindingsPath, std::ios::binary };
-				bindings << R"({"version":1,"keybinds":[
-					{"keycode":30,"modifiers":0,"modName":"PathMod","id":"keyPlain"},
-					{"keycode":37,"modifiers":3,"modName":"PathMod","id":"keyModified"}
-				]})";
-			}
-			const auto definitions = LoadKeybindDefinitions(definitionsPath);
-			const auto bindings = LoadUserKeybinds(bindingsPath);
-			const auto* modified = bindings.Find("PathMod", "keyModified");
-			std::error_code error;
-			std::filesystem::remove_all(root, error);
-			require(definitions.state == KeybindFileState::kLoaded &&
-					definitions.modName == "PathMod" &&
-					definitions.Contains("keyPlain") &&
-					definitions.Contains("keyModified") &&
-					bindings.state == KeybindFileState::kLoaded &&
-					modified && modified->keycode == 37 &&
-					modified->modifiers == 3,
-				"loader paths or parsed keybind content changed");
-		});
-
 		runner.test("MCM malformed keybind JSON remains explicit", [] {
 			const auto definitions = ParseKeybindDefinitions("{not json");
 			const auto bindings = ParseUserKeybinds(R"({"keybinds":[

@@ -61,14 +61,8 @@ namespace vmm_tests
 				secondState);
 			PageActivityState firstActivity;
 			PageActivityState secondActivity;
-			const DMUI_PageActivityObserverDescriptor firstObserver{
-				&ObservePageActivity,
-				&firstActivity
-			};
-			const DMUI_PageActivityObserverDescriptor secondObserver{
-				&ObservePageActivity,
-				&secondActivity
-			};
+			const auto firstObserver = PageActivityObserver(firstActivity);
+			const auto secondObserver = PageActivityObserver(secondActivity);
 			DMUI_PageActivityObserverHandle observer{};
 			require(
 				registry.RegisterPageActivityObserver(

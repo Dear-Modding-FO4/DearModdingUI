@@ -1,6 +1,7 @@
 #include "../support/DearModdingUITestSupport.h"
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/UIAdapter.h>
+#include <Support/SizedStruct.h>
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -14,6 +15,7 @@ namespace vmm_tests
 {
 	using namespace DearModdingUI;
 	using namespace support::host;
+	namespace Support = DearModdingUI::Support;
 
 	void run_client_preflight_checks(Runner& runner)
 	{
@@ -64,20 +66,16 @@ namespace vmm_tests
 			CallbackState state;
 			auto clientDescriptor =
 				Client("icons.mod", "Icon Metadata", state);
-			clientDescriptor.iconName = "cloud-sun";
+			clientDescriptor.icon = "cloud-sun";
 			DMUI_ClientHandle client{};
 			require(
 				registry.RegisterClient(&clientDescriptor, &client) ==
 					DMUI_RESULT_OK,
 				"navigation icon client registration failed");
 
-			DMUI_CategoryDescriptor noIconCategory{
-				"old",
-				"Lighting",
-				0,
-				0,
-				nullptr
-			};
+			auto noIconCategory = Support::MakeSized<DMUI_CategoryDescriptor>();
+			noIconCategory.id = "old";
+			noIconCategory.displayName = "Lighting";
 			require(
 				registry.RegisterCategory(client, &noIconCategory) ==
 					DMUI_RESULT_OK,
@@ -85,7 +83,7 @@ namespace vmm_tests
 			char categoryIcon[]{ "sun-horizon" };
 			auto currentCategory = noIconCategory;
 			currentCategory.id = "current";
-			currentCategory.iconName = categoryIcon;
+			currentCategory.icon = categoryIcon;
 			require(
 				registry.RegisterCategory(client, &currentCategory) ==
 					DMUI_RESULT_OK,
@@ -126,7 +124,7 @@ namespace vmm_tests
 			std::string oversized(129, 'x');
 			auto invalidCategory = currentCategory;
 			invalidCategory.id = "oversized";
-			invalidCategory.iconName = oversized.c_str();
+			invalidCategory.icon = oversized.c_str();
 			require(
 				registry.RegisterCategory(client, &invalidCategory) ==
 					DMUI_RESULT_INVALID_DESCRIPTOR,

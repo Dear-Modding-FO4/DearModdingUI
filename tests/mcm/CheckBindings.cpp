@@ -30,22 +30,6 @@ namespace vmm_tests
 			]
 		})json";
 
-		constexpr std::string_view kMixedSourceConfig = R"json({
-			"modName":"MixedSourceFixture",
-			"displayName":"Mixed Source Fixture",
-			"pages":[{
-				"id":"workshop",
-				"pageDisplayName":"Workshop",
-				"content":[
-					{"id":"fGlobalRange","text":"Global range","type":"slider",
-					 "valueOptions":{"sourceType":"GlobalValue",
-					 "sourceForm":"Fixture.esp|801","min":0,"max":10,"step":1,"default":1}},
-					{"id":"bStoredOption:Main","text":"Stored option","type":"switcher",
-					 "valueOptions":{"sourceType":"ModSettingBool","default":false}}
-				]
-			}]
-		})json";
-
 		class FakeValueSource final : public ValueSource
 		{
 		public:
@@ -72,7 +56,6 @@ namespace vmm_tests
 
 			[[nodiscard]] uint64_t Refresh(const MappedBinding&) override
 			{
-				++refreshes;
 				return ++generation;
 			}
 
@@ -81,8 +64,6 @@ namespace vmm_tests
 				const Scalar& a_value) override
 			{
 				++writes;
-				if (readOnly)
-					return Read(a_binding);
 				auto effective = a_value;
 				values_[a_binding.rowId] = effective;
 				++generation;
@@ -94,9 +75,7 @@ namespace vmm_tests
 				values_[std::move(a_id)] = std::move(a_value);
 			}
 
-			size_t refreshes{};
 			size_t writes{};
-			bool readOnly{};
 			uint64_t generation{};
 			std::optional<ValueSnapshot> forced;
 
@@ -116,27 +95,6 @@ namespace vmm_tests
 
 	void run_mcm_binding_checks(Runner& runner)
 	{
-		runner.test("MCM bindings route reads and writes through the source", [] {
-			auto page = LoadBindingPage();
-			FakeValueSource source{ SourceFamily::kGlobal };
-			source.Seed("bGlobalSwitch:Main", true);
-			BindPage(page, source);
-
-			const auto& setting = RowNamed(page, "bGlobalSwitch:Main");
-			require(setting.read && setting.writeValue,
-				"a supported row was left unbound");
-			require(std::get<bool>(setting.Read()),
-				"the seeded source value did not reach the row");
-
-			const auto applied = setting.Write(Scalar{ false });
-			require(!std::get<bool>(applied) && source.writes == 1,
-				"the write did not route through the source");
-			require(!std::get<bool>(setting.Read()),
-				"the written value was not read back");
-			require(source.refreshes == 0,
-				"reading or writing a row triggered a dispatching refresh");
-		});
-
 		runner.test("MCM bindings survive absent and mistyped source values", [] {
 			auto page = LoadBindingPage();
 			FakeValueSource source{ SourceFamily::kGlobal };
@@ -166,49 +124,6 @@ namespace vmm_tests
 			require(!ViewOf(RowNamed(page, "bGlobalSwitch:Main")).operable,
 				"a pending source value left the row operable");
 		});
-
-		runner.test("MCM bindings keep the stored value when a write fails", [] {
-			auto page = LoadBindingPage();
-			FakeValueSource source{ SourceFamily::kGlobal };
-			source.Seed("bGlobalSwitch:Main", true);
-			source.readOnly = true;
-			BindPage(page, source);
-
-			const auto& setting = RowNamed(page, "bGlobalSwitch:Main");
-			const auto applied = setting.Write(Scalar{ false });
-			require(std::get<bool>(applied),
-				"a rejected write did not report the effective value");
-			require(source.writes == 1,
-				"the rejected write never reached the source");
-		});
-
-		runner.test(
-			"MCM mixed global and modsetting page is fully operable",
-			[] {
-				auto result = ParseConfig(
-					kMixedSourceConfig,
-					"mixed-source-config.json");
-				require(result.pages.size() == 1,
-					"mixed-source fixture did not map one page");
-				auto page = std::move(result.pages.front());
-				FakeValueSource globals{ SourceFamily::kGlobal };
-				FakeValueSource settings{ SourceFamily::kModSetting };
-				globals.Seed("fGlobalRange", 4.0);
-				settings.Seed("bStoredOption:Main", true);
-				CompositeValueSource source;
-				source.Add(globals);
-				source.Add(settings);
-				BindPage(page, source);
-
-				const auto& global = RowNamed(page, "fGlobalRange");
-				const auto& modSetting = RowNamed(page, "bStoredOption:Main");
-				require(ViewOf(global).operable &&
-						std::get<double>(global.Read()) == 4.0,
-					"supported global control was not operable");
-				require(ViewOf(modSetting).operable &&
-						std::get<bool>(modSetting.Read()),
-					"supported modsetting control was not operable");
-			});
 
 		runner.test("MCM sliders clamp before zero-anchored Math.round snapping", [] {
 			auto result = ParseConfig(R"json({

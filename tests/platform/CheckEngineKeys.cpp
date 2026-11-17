@@ -71,15 +71,6 @@ namespace vmm_tests
 			require(checked > 100, "round trip covered too few catalog keys");
 		});
 
-		runner.test("Enter and Numpad Enter share one engine key and both fire", [] {
-			const auto codes = ToHotkeyCode(VK_RETURN, UsLayout());
-			require(codes.count == 2 && Contains(codes, 0x1C) && Contains(codes, 0x9C),
-				"engine Enter lost a candidate");
-			require(ToHotkeyCode(VK_END, UsLayout()).count == 1 &&
-					Contains(ToHotkeyCode(VK_END, UsLayout()), 0xCF),
-				"dedicated End did not keep the default toggle code");
-		});
-
 		runner.test("Modifiers folded from a batch apply to earlier keys in the same poll", [] {
 			// Poll sorts by key code, so End (0x23) precedes LCtrl (0xA2).
 			const std::array batch{

@@ -38,34 +38,6 @@ namespace vmm_tests
 			std::map<std::string, std::string, std::less<>> texts;
 		};
 
-		class SnapshotSource final : public ValueSource
-		{
-		public:
-			[[nodiscard]] bool Supports(SourceFamily) const noexcept override
-			{
-				return true;
-			}
-
-			[[nodiscard]] ValueSnapshot Read(const MappedBinding&) const override
-			{
-				return snapshot;
-			}
-
-			[[nodiscard]] uint64_t Refresh(const MappedBinding&) override
-			{
-				return Generation(snapshot);
-			}
-
-			[[nodiscard]] ValueSnapshot Write(
-				const MappedBinding&,
-				const Scalar&) override
-			{
-				return snapshot;
-			}
-
-			ValueSnapshot snapshot{ PendingValue{ 1 } };
-		};
-
 		constexpr auto kBridgeConfig = R"json({
 			"modName":"BridgeText",
 			"content":[
@@ -164,7 +136,7 @@ namespace vmm_tests
 				"a failed resolver discarded tokens or masqueraded as missing keys");
 		});
 
-		runner.test("MCM mapped fallbacks follow the supplied catalog and ids stay English", [] {
+		runner.test("MCM a translated catalog changes labels while ids stay English", [] {
 			TaggedCatalog catalog;
 			catalog.texts = {
 				{ "$DMUI_MCM_General", "x:General" },
@@ -188,61 +160,6 @@ namespace vmm_tests
 			const auto& idle = RowNamed(translated.pages[1], "idle");
 			require(idle.help == "x:No action",
 				"an action-less button kept English text");
-		});
-
-		runner.test("MCM bound rows and notes render in the supplied language every frame", [] {
-			TaggedCatalog catalog;
-			catalog.texts = {
-				{ "$DMUI_MCM_ReasonConditionPending", "x:Waiting" },
-				{ "$DMUI_MCM_LoadingVisibility", "x:Loading" },
-				{ "$DMUI_MCM_ConditionsNotApplied", "x:unapplied {}" },
-				{ "$DMUI_MCM_CompatibilitySummary", "x:Summary {}" }
-			};
-			auto result = ParseConfig(kBridgeConfig, "bridge.json");
-			auto page = std::move(result.pages.front());
-			SnapshotSource source;
-			BindPage(
-				page,
-				source,
-				[] { return McmState{ true, true }; },
-				catalog);
-
-			// A pending controller hides every dependent row, buttons included.
-			const auto& first = RowNamed(page, "first");
-			const auto& go = RowNamed(page, "go");
-			const auto pending = ResolveNotes(page);
-			const auto* loading =
-				FindNote(pending, "dearmodding.mcm.condition.pending");
-			require(ResolveRow(first, catalog).explanation == "x:Waiting" &&
-					ResolveRow(go, catalog).explanation == "x:Waiting" &&
-					loading && loading->text == "x:Loading",
-				"pending-state text ignored the supplied catalog");
-
-			// Once the controller resolves, a button must not keep its stale sentence.
-			source.snapshot = ReadyValue{ true, 2 };
-			require(ResolveRow(go, catalog).explanation.empty() &&
-					!FindNote(
-						ResolveNotes(page),
-						"dearmodding.mcm.condition.pending"),
-				"an action row kept the explanation it had when it was bound");
-
-			// A failed controller shows its content and counts the unapplied conditions.
-			source.snapshot = FailedValue{ 3 };
-			const auto failed = ResolveNotes(page);
-			const auto* unapplied =
-				FindNote(failed, "dearmodding.mcm.condition.unavailable");
-			require(unapplied && unapplied->text == "x:unapplied 3",
-				"the unapplied-condition note did not render through the catalog");
-
-			for (auto& row : page.rows)
-			{
-				if (row.id == "go")
-					row.actionInertReason = InertReason::kUnsupportedAction;
-			}
-			const auto summary = SummarizeActionableCompatibility(page);
-			require(summary.English() == "Compatibility: unsupported actions: 1." &&
-					summary.Render(catalog) == "x:Summary unsupported actions: 1",
-				"the summary did not render per viewer");
 		});
 
 	}

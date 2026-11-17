@@ -2,6 +2,9 @@
 
 #include "../Harness.h"
 
+#include <DearModdingUI/API.h>
+#include <Support/SizedStruct.h>
+
 #include <d3d11.h>
 #include <wrl/client.h>
 
@@ -19,6 +22,43 @@ namespace vmm_tests::support
 		Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
 		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
 	};
+
+	[[nodiscard]] inline DMUI_D3D11ImageDescriptor D3D11ImageOf(
+		ID3D11ShaderResourceView* a_view)
+	{
+		auto descriptor =
+			DearModdingUI::Support::MakeSized<DMUI_D3D11ImageDescriptor>();
+		descriptor.shaderResourceView = a_view;
+		return descriptor;
+	}
+
+	[[nodiscard]] inline DMUI_ImageDescriptor PixelImageOf(
+		uint32_t a_width,
+		uint32_t a_height,
+		uint64_t a_rowPitch,
+		uint64_t a_accessibleByteCount,
+		const void* a_pixels)
+	{
+		auto descriptor =
+			DearModdingUI::Support::MakeSized<DMUI_ImageDescriptor>();
+		descriptor.width = a_width;
+		descriptor.height = a_height;
+		descriptor.pixelFormat = DMUI_PIXEL_FORMAT_RGBA8_UNORM;
+		descriptor.rowPitch = a_rowPitch;
+		descriptor.accessibleByteCount = a_accessibleByteCount;
+		descriptor.pixels = a_pixels;
+		return descriptor;
+	}
+
+	[[nodiscard]] inline DMUI_ImageDrawOptions WholeImageOptions()
+	{
+		auto options =
+			DearModdingUI::Support::MakeSized<DMUI_ImageDrawOptions>();
+		options.tint = 0xFFFFFFFFu;
+		options.uv1 = { 1.0f, 1.0f };
+		options.heightUnits = 2.0f;
+		return options;
+	}
 
 	[[nodiscard]] inline D3DTestResources CreateImageResources()
 	{

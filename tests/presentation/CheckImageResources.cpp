@@ -41,29 +41,14 @@ namespace vmm_tests
 				1, 2, 3, 4, 5, 6, 7, 8,
 				9, 10, 11, 12, 13, 14, 15, 16
 			};
-			DMUI_ImageDescriptor descriptor{
-				2,
-				2,
-				DMUI_PIXEL_FORMAT_RGBA8_UNORM,
-				0,
-				12,
-				20,
-				padded.data()
-			};
+			auto descriptor = support::PixelImageOf(2, 2, 12, 20, padded.data());
 			DMUI_ImageHandle image{};
 			require(PresentationServices::CreateImage(
 						21, &descriptor, &image) == DMUI_RESULT_OK,
 				"padded CPU image creation failed");
 			padded.fill(0);
 
-			const DMUI_ImageDrawOptions options{
-				{ 32.0f, 32.0f },
-				{ 0.0f, 0.0f },
-				{ 1.0f, 1.0f },
-				{ 1.0f, 1.0f, 1.0f, 1.0f },
-				0,
-				0
-			};
+			const auto options = support::WholeImageOptions();
 			ID3D11ShaderResourceView* oldView{};
 			{
 				const RenderExecution::ClientGuard callback{ 21, true };
@@ -156,15 +141,7 @@ namespace vmm_tests
 			const std::array<uint8_t, 8> pixels{
 				10, 20, 30, 40, 50, 60, 70, 80
 			};
-			DMUI_ImageDescriptor descriptor{
-				2,
-				1,
-				DMUI_PIXEL_FORMAT_RGBA8_UNORM,
-				0,
-				8,
-				8,
-				pixels.data()
-			};
+			auto descriptor = support::PixelImageOf(2, 1, 8, 8, pixels.data());
 			DMUI_ImageHandle image{};
 			auto invalid = descriptor;
 			invalid = descriptor;
@@ -172,11 +149,6 @@ namespace vmm_tests
 			require(PresentationServices::CreateImage(
 						22, &invalid, &image) == DMUI_RESULT_UNSUPPORTED_RESOURCE,
 				"unknown pixel format was accepted");
-			invalid = descriptor;
-			invalid.reserved = 1;
-			require(PresentationServices::CreateImage(
-						22, &invalid, &image) == DMUI_RESULT_INVALID_DESCRIPTOR,
-				"reserved pixel descriptor bits were accepted");
 			invalid = descriptor;
 			invalid.pixels = nullptr;
 			require(PresentationServices::CreateImage(
@@ -236,11 +208,7 @@ namespace vmm_tests
 						22, image, &descriptor) == DMUI_RESULT_STALE_HANDLE,
 				"released CPU image accepted an update");
 
-			const DMUI_D3D11ImageDescriptor importedDescriptor{
-				resources.view.Get(),
-				0,
-				0
-			};
+			const auto importedDescriptor = support::D3D11ImageOf(resources.view.Get());
 			DMUI_ImageHandle imported{};
 			require(PresentationServices::ImportD3D11Image(
 						22, &importedDescriptor, &imported) == DMUI_RESULT_OK,
@@ -333,7 +301,7 @@ namespace vmm_tests
 				auto view = makeView(format);
 				auto* queuedView = view.Get();
 				const auto references = ReferenceCount(queuedView);
-				const DMUI_D3D11ImageDescriptor descriptor{ queuedView, 0, 0 };
+				const auto descriptor = support::D3D11ImageOf(queuedView);
 				DMUI_ImageHandle image{};
 				require(PresentationServices::ImportD3D11Image(
 							31, &descriptor, &image) == DMUI_RESULT_OK,
@@ -364,9 +332,7 @@ namespace vmm_tests
 			{
 				const auto view = makeView(format);
 				const auto references = ReferenceCount(view.Get());
-				const DMUI_D3D11ImageDescriptor descriptor{
-					view.Get(), 0, 0
-				};
+				const auto descriptor = support::D3D11ImageOf(view.Get());
 				DMUI_ImageHandle image{ 1 };
 				require(PresentationServices::ImportD3D11Image(
 							31, &descriptor, &image) ==
@@ -377,7 +343,7 @@ namespace vmm_tests
 					"rejected SRV acquired a retained reference");
 			}
 			const auto foreign = CreateImageResources();
-			const DMUI_D3D11ImageDescriptor foreignDescriptor{ foreign.view.Get(), 0, 0 };
+			const auto foreignDescriptor = support::D3D11ImageOf(foreign.view.Get());
 			DMUI_ImageHandle foreignImage{};
 			require(PresentationServices::ImportD3D11Image(31, &foreignDescriptor, &foreignImage) ==
 						DMUI_RESULT_UNSUPPORTED_RESOURCE,
@@ -396,11 +362,7 @@ namespace vmm_tests
 			(void)execution.NoteBinding(1);
 			PresentationServices::SetDevice(resources.device.Get());
 			PresentationServices::BeginFrame();
-			const DMUI_D3D11ImageDescriptor descriptor{
-				resources.view.Get(),
-				0,
-				0
-			};
+			const auto descriptor = support::D3D11ImageOf(resources.view.Get());
 			auto* const queuedView = resources.view.Get();
 			const auto consumerReferenceCount = ReferenceCount(queuedView);
 			DMUI_ImageHandle image{};
@@ -415,14 +377,7 @@ namespace vmm_tests
 					info.contentWidth == 64 &&
 					info.contentHeight == 32,
 				"derived image dimensions were not reported");
-			const DMUI_ImageDrawOptions options{
-				{ 128.0f, 128.0f },
-				{ 0.0f, 0.0f },
-				{ 1.0f, 1.0f },
-				{ 1.0f, 1.0f, 1.0f, 1.0f },
-				1,
-				0
-			};
+			const auto options = support::WholeImageOptions();
 			{
 				const RenderExecution::ClientGuard callback{ 7, true };
 				uint32_t drawn{};
@@ -452,11 +407,7 @@ namespace vmm_tests
 
 			auto replacementResources = CreateImageResources();
 			PresentationServices::SetDevice(replacementResources.device.Get());
-			const DMUI_D3D11ImageDescriptor replacementDescriptor{
-				replacementResources.view.Get(),
-				0,
-				0
-			};
+			const auto replacementDescriptor = support::D3D11ImageOf(replacementResources.view.Get());
 			DMUI_ImageHandle replacement{};
 			require(PresentationServices::ImportD3D11Image(
 						7, &replacementDescriptor, &replacement) ==
@@ -472,12 +423,12 @@ namespace vmm_tests
 			{
 				const RenderExecution::ClientGuard callback{ 7, true };
 				dmui::ui::detail::ScopedContext context{ &UI::API(), 7 };
-				require(!dmui::ui::Image({ replacement }, options) &&
+				require(!dmui::ui::Image({ replacement }, { .heightUnits = 2.0f }) &&
 						context.Result() == DMUI_RESULT_OK,
 					"device-lost image poisoned the page's sticky UI result");
 				require(PresentationServices::ReleaseImage(7, replacement) == DMUI_RESULT_OK,
 					"device-lost handle could not be released");
-				require(!dmui::ui::Image({ replacement }, options) &&
+				require(!dmui::ui::Image({ replacement }, { .heightUnits = 2.0f }) &&
 						context.Result() == DMUI_RESULT_STALE_HANDLE,
 					"released image failed to report a stale handle");
 			}

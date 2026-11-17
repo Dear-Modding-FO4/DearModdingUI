@@ -1,7 +1,7 @@
 #include "../support/DearModdingUITestSupport.h"
-#include "../support/PresentationTestSupport.h"
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/Registry.h>
-#include <DearModdingUI/host/RenderExecution.h>
+#include <Support/SizedStruct.h>
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -15,60 +15,68 @@ namespace vmm_tests
 {
 	using namespace DearModdingUI;
 	using namespace support::host;
+	namespace Support = DearModdingUI::Support;
+
+	namespace
+	{
+		struct ActionCalls
+		{
+			uint32_t calls{};
+		};
+
+		DMUI_Result DMUI_CALL FailingAction(const DMUI_ActionEvent*, void* a_userData) noexcept
+		{
+			++static_cast<ActionCalls*>(a_userData)->calls;
+			return DMUI_RESULT_INVALID_ARGUMENT;
+		}
+
+		DMUI_Result DMUI_CALL ThrowingAction(const DMUI_ActionEvent*, void* a_userData)
+		{
+			++static_cast<ActionCalls*>(a_userData)->calls;
+			throw 1;
+		}
+
+		DMUI_Result DMUI_CALL CountingAction(const DMUI_ActionEvent*, void* a_userData) noexcept
+		{
+			++static_cast<ActionCalls*>(a_userData)->calls;
+			return DMUI_RESULT_OK;
+		}
+	}
 
 	void run_registry_lifecycle_checks(Runner& runner)
 	{
-		runner.test("client actions have scoped UI authorization and propagate sticky failures", [] {
-			Registry registry;
-			CallbackState state;
-			const auto handle = AddClient(registry, "actions.mod", "Actions", state);
-			static Registry* activeRegistry;
-			activeRegistry = &registry;
-			DMUI_HostAPI api{};
-			api.ui = &UI::API();
-			api.registerAction = [](DMUI_ClientHandle a_client, const DMUI_ActionDescriptor* a_descriptor,
-				DMUI_ActionHandle* a_action) noexcept {
-				return activeRegistry->RegisterAction(a_client, a_descriptor, a_action);
+		runner.test("an action whose callback fails is quarantined", [] {
+			ActionRegistry registry;
+			ActionCalls failing;
+			ActionCalls throwing;
+			ActionCalls healthy;
+			const auto add = [&](const char* a_id, DMUI_ActionCallback a_callback, ActionCalls& a_calls) {
+				auto descriptor = Support::MakeSized<DMUI_ActionDescriptor>();
+				descriptor.id = a_id;
+				descriptor.displayName = a_id;
+				descriptor.callback = a_callback;
+				descriptor.userData = &a_calls;
+				DMUI_ActionHandle handle{};
+				require(registry.Register(1, descriptor, handle) == DMUI_RESULT_OK,
+					"action registration failed");
+				return handle;
 			};
-			api.reportDiagnostic = [](DMUI_ClientHandle, const DMUI_DiagnosticDescriptor*) noexcept {
-				return DMUI_RESULT_OK;
+			const auto failingAction = add("Example.Fails", &FailingAction, failing);
+			const auto throwingAction = add("Example.Throws", &ThrowingAction, throwing);
+			const auto healthyAction = add("Example.Counts", &CountingAction, healthy);
+			const auto fire = [&] {
+				registry.Press(failingAction);
+				registry.Press(throwingAction);
+				registry.Press(healthyAction);
+				registry.DispatchQueued();
 			};
-			dmui::Client client{ "actions.mod", "Actions", { 1, 0 } };
-			dmui::detail::ClientTestAccess::Bind(client, api, handle);
-			require(client.AddAction("copy", "Copy diagnostics", nullptr, nullptr,
-				[] { dmui::ui::SetClipboardText("Diagnostics"); }), "copy action registration failed");
-			require(client.AddAction("invalid", "Invalid clipboard", nullptr, nullptr,
-				[] { dmui::ui::SetClipboardText(std::string_view{ nullptr, 1 }); }),
-				"invalid action registration failed");
-			require(client.AddAction("throws", "Throwing action", nullptr, nullptr,
-				[] { throw 1; }), "throwing action registration failed");
-			support::ImGuiTestContext imgui;
-			std::string copied;
-			auto& platform = ImGui::GetPlatformIO();
-			platform.Platform_ClipboardUserData = &copied;
-			platform.Platform_SetClipboardTextFn = [](ImGuiContext*, const char* a_text) {
-				*static_cast<std::string*>(ImGui::GetPlatformIO().Platform_ClipboardUserData) = a_text;
-			};
-			imgui.BeginWindow("##ActionUIContext");
-			RenderExecution::Guard execution{ RenderExecution::Phase::kFrameDraw };
-			(void)execution.NoteBinding(1);
-			const RenderExecution::ClientGuard callback{ handle, true };
-			const auto& actions = registry.OrderedActions();
-			require(registry.InvokeAction(actions[0].handle) == DMUI_RESULT_OK &&
-				client.LastResult() == DMUI_RESULT_OK && copied == "Diagnostics",
-				"action could not copy through the real host UI adapter");
-			require(registry.InvokeAction(actions[1].handle) == DMUI_RESULT_INVALID_ARGUMENT &&
-				client.LastResult() == DMUI_RESULT_INVALID_ARGUMENT &&
-				registry.ActionFailed(actions[1].handle) &&
-				registry.InvokeAction(actions[1].handle) == DMUI_RESULT_CALLBACK_FAILED,
-				"action sticky UI failure did not cross the callback boundary");
-			require(registry.InvokeAction(actions[2].handle) == DMUI_RESULT_CALLBACK_FAILED &&
-				client.LastResult() == DMUI_RESULT_CALLBACK_FAILED &&
-				registry.ActionFailed(actions[2].handle),
-				"action exception was swallowed instead of isolated");
-			require(dmui::ui::detail::currentContext == nullptr && copied == "Diagnostics",
-				"action leaked its UI context or invalid text overwrote the clipboard");
-			imgui.EndWindow();
+			fire();
+			fire();
+			require(failing.calls == 1 && throwing.calls == 1 && healthy.calls == 2,
+				"a failed action was invoked again or isolated a healthy one");
+			for (const auto& action : registry.Registered())
+				require(action.callbackFailed == (action.handle != healthyAction),
+					"callback failure was not recorded on exactly the failing actions");
 		});
 
 		runner.test("registry freeze rejects late clients and pages", [] {
@@ -94,11 +102,8 @@ namespace vmm_tests
 			Registry readyRegistry;
 			(void)AddClient(readyRegistry, "ready.mod", "Ready", readyState);
 			require(readyRegistry.Freeze(), "ready registry did not freeze");
-			const DMUI_HostReadyInfo info{
-				DMUI_ABI_MAJOR
-			};
-			readyRegistry.NotifyReady(info);
-			readyRegistry.NotifyReady(info);
+			readyRegistry.NotifyReady();
+			readyRegistry.NotifyReady();
 			readyRegistry.NotifyUnavailable(DMUI_UNAVAILABLE_BACKEND_FAILED);
 			require(readyState.ready == 1 && readyState.unavailable == 0,
 				"ready client received duplicate or mixed notifications");
@@ -110,7 +115,7 @@ namespace vmm_tests
 			require(unavailableRegistry.Freeze(), "unavailable registry did not freeze");
 			unavailableRegistry.NotifyUnavailable(DMUI_UNAVAILABLE_BACKEND_FAILED);
 			unavailableRegistry.NotifyUnavailable(DMUI_UNAVAILABLE_HOST_DISABLED);
-			unavailableRegistry.NotifyReady(info);
+			unavailableRegistry.NotifyReady();
 			require(unavailableState.ready == 0 && unavailableState.unavailable == 1,
 				"unavailable client received duplicate or mixed notifications");
 			require(unavailableState.reason == DMUI_UNAVAILABLE_BACKEND_FAILED,
@@ -118,10 +123,6 @@ namespace vmm_tests
 		});
 
 		runner.test("throwing client callbacks are isolated by host guards", [] {
-			const DMUI_HostReadyInfo info{
-				DMUI_ABI_MAJOR
-			};
-
 			CallbackState readyState;
 			Registry readyRegistry;
 			auto readyClient = Client("throw-ready.mod", "Throw Ready", readyState);
@@ -141,7 +142,7 @@ namespace vmm_tests
 				DMUI_PAGE_KIND_SETTINGS,
 				readyState);
 			require(readyRegistry.Freeze(), "throwing ready registry did not freeze");
-			readyRegistry.NotifyReady(info);
+			readyRegistry.NotifyReady();
 			require(readyRegistry.PageFailed(readyPage),
 				"a client with a throwing ready callback remained drawable");
 
@@ -164,9 +165,7 @@ namespace vmm_tests
 			require(drawRegistry.PageFailed(drawPage) && drawRegistry.HasSettingsPages(),
 				"faulting a page removed the host's settings shell");
 			require(drawRegistry.InvokePage(drawPage + 1000) ==
-						DMUI_RESULT_PAGE_NOT_FOUND &&
-					drawRegistry.InvokeAction(DMUI_ActionHandle{ 1000 }) ==
-						DMUI_RESULT_ACTION_NOT_FOUND,
+					DMUI_RESULT_PAGE_NOT_FOUND,
 				"an unknown handle was invoked");
 			auto uiErrorDescriptor = Page(
 				"ui-error", "UI error", "general", 1, DMUI_PAGE_KIND_SETTINGS, drawState);
@@ -179,23 +178,6 @@ namespace vmm_tests
 					drawRegistry.PageFailed(uiErrorPage) &&
 					drawRegistry.InvokePage(uiErrorPage) == DMUI_RESULT_CALLBACK_FAILED,
 				"UI error was not surfaced and isolated at the callback boundary");
-
-			auto drawActionDescriptor = Action(
-				"throw", "Throw", nullptr, 0, drawState);
-			drawActionDescriptor.callback = &ThrowDrawPage;
-			DMUI_ActionHandle drawAction{};
-			require(drawRegistry.RegisterAction(
-						drawClient, &drawActionDescriptor, &drawAction) ==
-					DMUI_RESULT_OK,
-				"throwing action was not registered");
-			require(drawRegistry.InvokeAction(drawAction) ==
-					DMUI_RESULT_CALLBACK_FAILED,
-				"a throwing action escaped its host guard");
-			require(drawRegistry.ActionFailed(drawAction),
-				"faulted action was not permanently disabled");
-			require(drawRegistry.InvokeAction(drawAction) ==
-					DMUI_RESULT_CALLBACK_FAILED,
-				"a faulted action was invoked again");
 
 			CallbackState unavailableState;
 			CallbackState healthyState;
@@ -216,31 +198,31 @@ namespace vmm_tests
 				"a throwing unavailable callback blocked the next client");
 		});
 
-		runner.test("overlay frame demand is reference counted and never makes settings demand frames", [] {
+		runner.test("frame demand is a switch for overlay pages of the owning client", [] {
 			Registry registry;
 			CallbackState state;
 			const auto client = AddClient(registry, "frames.mod", "Frames", state);
+			const auto other = AddClient(registry, "other.mod", "Other", state);
 			AddCategory(registry, client, "general", "General");
 			AddCategory(registry, client, "hud", "HUD");
 			const auto settings = AddPage(registry, client, "settings", "Settings", "general", 0,
 				DMUI_PAGE_KIND_SETTINGS, state);
 			const auto overlay = AddPage(registry, client, "overlay", "Overlay", "hud", 0,
 				DMUI_PAGE_KIND_OVERLAY, state);
-			require(registry.RequestFrame(client, settings) == DMUI_RESULT_INVALID_PAGE_KIND,
+			require(registry.SetFrameDemand(client, settings, true) == DMUI_RESULT_INVALID_PAGE_KIND,
 				"settings page requested overlay frames");
-			require(registry.RequestFrame(client, overlay) == DMUI_RESULT_OK,
-				"first overlay request failed");
-			require(registry.RequestFrame(client, overlay) == DMUI_RESULT_OK,
-				"second overlay request failed");
+			require(registry.SetFrameDemand(other, overlay, true) == DMUI_RESULT_PAGE_NOT_FOUND &&
+					registry.SetFrameDemand(9999, overlay, true) == DMUI_RESULT_CLIENT_NOT_FOUND,
+				"a foreign or unknown client changed the demand");
+			require(registry.SetFrameDemand(client, overlay, true) == DMUI_RESULT_OK &&
+					registry.SetFrameDemand(client, overlay, true) == DMUI_RESULT_OK,
+				"repeated overlay request failed");
 			require(registry.DemandedOverlayCount() == 1, "one overlay counted twice");
-			require(registry.ReleaseFrame(client, overlay) == DMUI_RESULT_OK,
-				"first overlay release failed");
-			require(registry.IsFrameDemanded(overlay), "one release cleared two requests");
-			require(registry.ReleaseFrame(client, overlay) == DMUI_RESULT_OK,
-				"second overlay release failed");
-			require(!registry.IsFrameDemanded(overlay), "balanced releases left demand");
-			require(registry.ReleaseFrame(client, overlay) == DMUI_RESULT_NO_FRAME_DEMAND,
-				"unbalanced release was accepted");
+			require(registry.SetFrameDemand(client, overlay, false) == DMUI_RESULT_OK &&
+					!registry.IsFrameDemanded(overlay) && registry.DemandedOverlayCount() == 0,
+				"one release did not end the demand");
+			require(registry.SetFrameDemand(client, overlay, false) == DMUI_RESULT_OK,
+				"releasing an idle overlay failed");
 			require(registry.HasSettingsPages(), "overlay behavior hid modal settings");
 		});
 	}

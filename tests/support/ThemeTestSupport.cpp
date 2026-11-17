@@ -1,5 +1,5 @@
-#include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/Theme.h>
+#include <DearModdingUI/settings/HostSettings.h>
 
 namespace DearModdingUI::Theme
 {
@@ -21,8 +21,35 @@ namespace DearModdingUI::Theme
 		return kFullPalette[ImGuiCol_Text];
 	}
 
-	DMUI_ThemeColors ColorSnapshot() noexcept
+	bool FontsReady() noexcept
 	{
-		return MakeColorSnapshot(HostAccentToImVec4(kDefaultHostAccentColor));
+		return false;
+	}
+
+	float FontSize(FontRole) noexcept
+	{
+		return kBaselineFontSize;
+	}
+
+	bool PushFont(FontRole, float) noexcept
+	{
+		return false;
+	}
+
+	void PopFont() noexcept {}
+
+	namespace colors
+	{
+		ImVec4 Accent() noexcept
+		{
+			return HostAccentToImVec4(kDefaultHostAccentColor);
+		}
+
+		ImVec4 AccentMuted() noexcept
+		{
+			auto accent = Accent();
+			accent.w = kMutedAccentOpacity;
+			return accent;
+		}
 	}
 }

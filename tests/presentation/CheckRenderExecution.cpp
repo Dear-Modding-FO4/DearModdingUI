@@ -42,11 +42,7 @@ namespace vmm_tests
 					condition.notify_all();
 					condition.wait(lock, [&] { return attemptPastThread; });
 				}
-				const DMUI_D3D11ImageDescriptor descriptor{
-					resources.view.Get(),
-					0,
-					0
-				};
+				const auto descriptor = support::D3D11ImageOf(resources.view.Get());
 				DMUI_ImageHandle image{};
 				pastThreadResult = PresentationServices::ImportD3D11Image(
 					42, &descriptor, &image);
@@ -119,11 +115,7 @@ namespace vmm_tests
 					require(SUCCEEDED(resources.device->CreateShaderResourceView(
 								texture.Get(), &viewDescription, &view)),
 						"cross-thread depth SRV creation failed");
-					const DMUI_D3D11ImageDescriptor descriptor{
-						view.Get(),
-						0,
-						0
-					};
+					const auto descriptor = support::D3D11ImageOf(view.Get());
 					DMUI_ImageHandle image{};
 					require(PresentationServices::ImportD3D11Image(
 								42, &descriptor, &image) == DMUI_RESULT_OK,
@@ -140,11 +132,7 @@ namespace vmm_tests
 			}
 			startup.join();
 
-			const DMUI_D3D11ImageDescriptor descriptor{
-				resources.view.Get(),
-				0,
-				0
-			};
+			const auto descriptor = support::D3D11ImageOf(resources.view.Get());
 			DMUI_ImageHandle image{};
 			require(PresentationServices::ImportD3D11Image(
 						42, &descriptor, &image) == DMUI_RESULT_WRONG_THREAD,

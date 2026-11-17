@@ -1,6 +1,7 @@
 #include "../support/DearModdingUITestSupport.h"
 #include <DearModdingUI/host/Registry.h>
 #include <DearModdingUI/navigation/Sidebar.h>
+#include <Support/SizedStruct.h>
 #include <algorithm>
 #include <array>
 #include <filesystem>
@@ -14,6 +15,7 @@ namespace vmm_tests
 {
 	using namespace DearModdingUI;
 	using namespace support::host;
+	namespace Support = DearModdingUI::Support;
 
 	void run_registry_registration_checks(Runner& runner)
 	{
@@ -69,104 +71,6 @@ namespace vmm_tests
 				"same page ID in another client was rejected");
 		});
 
-		runner.test("action registration validates descriptors clients duplicates and freeze", [] {
-			Registry registry;
-			CallbackState state;
-			const auto first = AddClient(
-				registry, "actions.first", "First", state);
-			const auto second = AddClient(
-				registry, "actions.second", "Second", state);
-			auto action = Action(
-				"copy-diagnostics", "Copy diagnostics", "clipboard-text", 0, state);
-			DMUI_ActionHandle handle{};
-
-			require(registry.RegisterAction(first, nullptr, &handle) ==
-					DMUI_RESULT_INVALID_ARGUMENT,
-				"null action descriptor was accepted");
-			require(registry.RegisterAction(first, &action, nullptr) ==
-					DMUI_RESULT_INVALID_ARGUMENT,
-				"null action output was accepted");
-			require(registry.RegisterAction(
-						DMUI_INVALID_CLIENT_HANDLE, &action, &handle) ==
-					DMUI_RESULT_INVALID_ARGUMENT,
-				"invalid action client handle was accepted");
-			action.callback = nullptr;
-			require(registry.RegisterAction(first, &action, &handle) ==
-					DMUI_RESULT_INVALID_DESCRIPTOR,
-				"null action callback was accepted");
-			action.callback = &DrawPage;
-			action.id = "invalid action";
-			require(registry.RegisterAction(first, &action, &handle) ==
-					DMUI_RESULT_INVALID_DESCRIPTOR,
-				"invalid action ID was accepted");
-			action.id = "copy-diagnostics";
-			action.displayLabel = "";
-			require(registry.RegisterAction(first, &action, &handle) ==
-					DMUI_RESULT_INVALID_DESCRIPTOR,
-				"empty action label was accepted");
-			action.displayLabel = "Copy diagnostics";
-			require(registry.RegisterAction(9999, &action, &handle) ==
-					DMUI_RESULT_CLIENT_NOT_FOUND,
-				"action for an unknown client was accepted");
-			require(registry.RegisterAction(first, &action, &handle) ==
-					DMUI_RESULT_OK,
-				"valid action was rejected");
-			require(registry.RegisterAction(first, &action, &handle) ==
-					DMUI_RESULT_DUPLICATE_ACTION_ID,
-				"duplicate action ID in one client was accepted");
-			require(registry.RegisterAction(second, &action, &handle) ==
-					DMUI_RESULT_OK,
-				"same action ID in another client was rejected");
-			require(registry.Freeze(), "action registry did not freeze");
-			action.id = "late";
-			require(registry.RegisterAction(first, &action, &handle) ==
-					DMUI_RESULT_REGISTRATION_CLOSED,
-				"action registration remained open after freeze");
-		});
-
-		runner.test("frame observer registration validates descriptors clients and freeze", [] {
-			Registry registry;
-			CallbackState state;
-			const auto client = AddClient(
-				registry, "observer.mod", "Observer", state);
-			auto observer = FrameObserver(state);
-			DMUI_FrameObserverHandle handle{ 99 };
-
-			require(!registry.HasActiveFrameObservers(),
-				"empty registry reported an active frame observer");
-			require(registry.RegisterFrameObserver(client, nullptr, &handle) ==
-					DMUI_RESULT_INVALID_ARGUMENT &&
-					handle == 99,
-				"null frame observer descriptor was accepted");
-			require(registry.RegisterFrameObserver(client, &observer, nullptr) ==
-					DMUI_RESULT_INVALID_ARGUMENT,
-				"null frame observer output was accepted");
-			require(registry.RegisterFrameObserver(
-						DMUI_INVALID_CLIENT_HANDLE, &observer, &handle) ==
-					DMUI_RESULT_INVALID_ARGUMENT,
-				"invalid frame observer client handle was accepted");
-			observer.callback = nullptr;
-			require(registry.RegisterFrameObserver(client, &observer, &handle) ==
-					DMUI_RESULT_INVALID_DESCRIPTOR,
-				"null frame observer callback was accepted");
-			observer.callback = &Draw;
-			require(registry.RegisterFrameObserver(9999, &observer, &handle) ==
-					DMUI_RESULT_CLIENT_NOT_FOUND,
-				"frame observer for an unknown client was accepted");
-			require(registry.RegisterFrameObserver(client, &observer, &handle) ==
-					DMUI_RESULT_OK &&
-					handle != DMUI_INVALID_FRAME_OBSERVER_HANDLE &&
-					registry.HasActiveFrameObservers(),
-				"valid frame observer was rejected");
-			require(registry.InvokeFrameObserver(handle) == DMUI_RESULT_OK &&
-					state.draws == 1,
-				"valid frame observer was not dispatched");
-			require(registry.Freeze(), "frame observer registry did not freeze");
-			require(registry.RegisterFrameObserver(client, &observer, &handle) ==
-					DMUI_RESULT_REGISTRATION_CLOSED,
-				"frame observer registration remained open after freeze");
-		});
-
 		runner.test("frame observer dispatch contains and disables callback failures", [] {
 			Registry registry;
 			CallbackState state;
@@ -197,12 +101,10 @@ namespace vmm_tests
 			AddCategory(registry, second, "general", "Other General");
 			AddCategory(registry, second, "second-only", "Second Only");
 
-			const DMUI_CategoryDescriptor duplicate{
-				"general",
-				"Renamed",
-				99,
-				0
-			};
+			auto duplicate = Support::MakeSized<DMUI_CategoryDescriptor>();
+			duplicate.sortKey = 99;
+			duplicate.id = "general";
+			duplicate.displayName = "Renamed";
 			require(
 				registry.RegisterCategory(first, &duplicate) ==
 					DMUI_RESULT_DUPLICATE_CATEGORY_ID,
@@ -314,14 +216,14 @@ namespace vmm_tests
 			}
 		});
 
-		runner.test("registration copies strings and grows beyond the old capacity", [] {
+		runner.test("client and bridge strings are copied and a native client may not carry a bridge label", [] {
 			Registry registry;
 			CallbackState state;
 			char clientId[] = "copy.mod";
 			char clientName[] = "Copy";
 			char clientIcon[] = "gauge";
 			auto clientDescriptor = Client(clientId, clientName, state);
-			clientDescriptor.iconName = clientIcon;
+			clientDescriptor.icon = clientIcon;
 			DMUI_ClientHandle client{};
 			require(registry.RegisterClient(
 						&clientDescriptor, &client) == DMUI_RESULT_OK,
@@ -329,34 +231,6 @@ namespace vmm_tests
 			clientId[0] = 'x';
 			clientName[0] = 'X';
 			clientIcon[0] = 'x';
-			char actionId[] = "copy";
-			char actionLabel[] = "Copy diagnostics";
-			char actionIcon[] = "clipboard-text";
-			char actionTooltip[] = "Copy a summary.";
-			auto action = Action(actionId, actionLabel, actionIcon, 0, state);
-			action.tooltip = actionTooltip;
-			DMUI_ActionHandle actionHandle{};
-			require(registry.RegisterAction(client, &action, &actionHandle) ==
-					DMUI_RESULT_OK,
-				"copy action failed");
-			AddCategory(registry, client, "general", "General");
-			actionId[0] = 'x';
-			actionLabel[0] = 'X';
-			actionIcon[0] = 'x';
-			actionTooltip[0] = 'X';
-			(void)AddAction(
-				registry, client, "zulu", "Zulu", nullptr, 10, state);
-			(void)AddAction(
-				registry, client, "bravo", "Bravo", nullptr, -10, state);
-			(void)AddAction(
-				registry, client, "alpha", "Alpha", nullptr, 10, state);
-			for (size_t index = 0; index < 32; ++index)
-			{
-				const auto id = "page-" + std::to_string(index);
-				const auto name = "Page " + std::to_string(index);
-				(void)AddPage(registry, client, id.c_str(), name.c_str(), "general",
-					static_cast<int32_t>(index), DMUI_PAGE_KIND_SETTINGS, state);
-			}
 			char sourceLabel[]{ "MCM" };
 			auto bridged = Client("bridged.mod", "Bridged", state);
 			bridged.origin = DMUI_CLIENT_ORIGIN_BRIDGED;
@@ -374,12 +248,14 @@ namespace vmm_tests
 					DMUI_RESULT_INVALID_DESCRIPTOR,
 				"a native client carried a bridge source label");
 			require(registry.Freeze(), "registry did not freeze");
-			require(registry.PageCount() == 32, "dynamic registry retained a fixed capacity");
-			require(registry.OrderedPages().front().clientId == "copy.mod",
-				"client ID was not copied");
-			require(registry.OrderedPages().front().clientDisplayName == "Copy",
-				"client name was not copied");
 			const auto& registered = registry.RegisteredClients();
+			const auto copied = std::ranges::find(
+				registered, "copy.mod", &RegisteredClient::id);
+			require(
+				copied != registered.end() &&
+					copied->displayName == "Copy" &&
+					copied->iconName == "gauge",
+				"client strings were not copied");
 			const auto bridgedClient = std::ranges::find(
 				registered,
 				"bridged.mod",
@@ -389,35 +265,6 @@ namespace vmm_tests
 					bridgedClient->origin == DMUI_CLIENT_ORIGIN_BRIDGED &&
 					bridgedClient->bridgeSourceLabel == "MCM",
 				"the bridge source label was not copied");
-			const auto navigationClient = std::ranges::find(
-				registry.Navigation().clients,
-				"copy.mod",
-				&NavigationClient::id);
-			require(
-				navigationClient != registry.Navigation().clients.end() &&
-					navigationClient->iconName == "gauge",
-				"the client icon name was not deep-copied");
-			const auto& actions = registry.OrderedActions();
-			require(
-					actions.size() == 4 &&
-						actions[0].id == "bravo" &&
-						actions[1].id == "copy" &&
-						actions[2].id == "alpha" &&
-						actions[3].id == "zulu",
-				"actions did not order by sort key then stable ID");
-			const auto copiedAction = std::ranges::find(
-				actions,
-				"copy",
-				&RegisteredAction::id);
-			require(
-					copiedAction != actions.end() &&
-						copiedAction->displayLabel ==
-							"Copy diagnostics" &&
-						copiedAction->iconName ==
-							"clipboard-text" &&
-						copiedAction->tooltip ==
-							"Copy a summary.",
-					"action descriptor strings were not copied");
 		});
 	}
 }

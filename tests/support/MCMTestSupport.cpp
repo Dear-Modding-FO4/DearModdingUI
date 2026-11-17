@@ -1,41 +1,14 @@
 #include "MCMTestSupport.h"
 
 #include <algorithm>
-#include <chrono>
-#include <system_error>
 
 namespace vmm_tests::support::mcm
 {
 	using namespace DearModdingUI::MCM;
 
-[[nodiscard]] std::filesystem::path TemporaryConfigPath(
-	std::string_view a_name)
-{
-	const auto nonce = std::chrono::steady_clock::now()
-		.time_since_epoch()
-		.count();
-	return std::filesystem::temp_directory_path() /
-		("dmui-mcm-" + std::string{ a_name } + "-" +
-			std::to_string(nonce) + ".json");
-}
-
-TemporaryFileCleanup::~TemporaryFileCleanup()
-{
-	std::error_code error;
-	std::filesystem::remove(path, error);
-}
-
 [[nodiscard]] RowView ViewOf(const MappedRow& a_row)
 {
 	return ResolveRow(a_row, DearModdingUI::Support::EnglishCatalog());
-}
-
-[[nodiscard]] const PageNote* FindNote(
-	const std::vector<PageNote>& a_notes,
-	std::string_view a_id)
-{
-	const auto found = std::ranges::find(a_notes, a_id, &PageNote::id);
-	return found == a_notes.end() ? nullptr : &*found;
 }
 
 [[nodiscard]] MappedRow& FirstControl(MappedPage& a_page)

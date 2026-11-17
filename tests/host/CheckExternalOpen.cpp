@@ -21,10 +21,7 @@ namespace vmm_tests
 	{
 		runner.test("external opening rejects ambiguous or unsafe descriptors", [] {
 			ExternalOpenRequest request;
-			DMUI_ExternalOpenDescriptor descriptor{
-				DMUI_EXTERNAL_TARGET_FILE,
-				"relative.txt"
-			};
+			auto descriptor = ExternalTarget(DMUI_EXTERNAL_TARGET_FILE, "relative.txt");
 			require(
 				ValidateExternalOpenDescriptor(&descriptor, request) ==
 					DMUI_RESULT_INVALID_DESCRIPTOR,
@@ -79,15 +76,12 @@ namespace vmm_tests
 			s_externalPhysicalFile = "D:\\mod library\\winner\\settings.ini";
 			const ExternalOpener opener{ &FakeExternalOpen, &FakeExternalFileResolver };
 			const char* arguments[]{ "--reuse-window" };
-			DMUI_ExternalOpenDescriptor descriptor{
-				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE,
-				"C:\\game\\Data\\settings.ini",
-				"C:\\Tools\\viewer.exe",
-				arguments,
-				1,
-				0,
-				"C:\\Tools"
-			};
+			auto descriptor = ExternalTarget(
+				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE, "C:\\game\\Data\\settings.ini");
+			descriptor.application = "C:\\Tools\\viewer.exe";
+			descriptor.arguments = arguments;
+			descriptor.argumentCount = 1;
+			descriptor.workingDirectory = "C:\\Tools";
 			uint32_t nativeError{ 999 };
 			require(opener.Open(&descriptor, &nativeError) == DMUI_RESULT_OK &&
 					nativeError == 0 && s_externalResolveCalls == 1 &&
@@ -134,10 +128,8 @@ namespace vmm_tests
 			s_externalResolveCalls = 0;
 			s_externalResolveError = ERROR_ACCESS_DENIED;
 			const ExternalOpener opener{ &FakeExternalOpen, &FakeExternalFileResolver };
-			DMUI_ExternalOpenDescriptor descriptor{
-				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE,
-				"C:\\game\\Data\\settings.ini"
-			};
+			auto descriptor = ExternalTarget(
+				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE, "C:\\game\\Data\\settings.ini");
 			for (const auto kind :
 				{ DMUI_EXTERNAL_TARGET_VIRTUAL_FILE, DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT })
 			{
@@ -216,10 +208,8 @@ namespace vmm_tests
 			s_externalResult = DMUI_RESULT_OK;
 			s_externalNativeError = 0;
 			const ExternalOpener opener{ &FakeExternalOpen };
-			const DMUI_ExternalOpenDescriptor descriptor{
-				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT,
-				unicodeRequested.c_str()
-			};
+			const auto descriptor = ExternalTarget(
+				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT, unicodeRequested.c_str());
 			require(opener.Open(&descriptor) == DMUI_RESULT_OK &&
 					s_externalRequest.targetKind == DMUI_EXTERNAL_TARGET_DIRECTORY &&
 					std::filesystem::equivalent(unicodeFixture.path.parent_path(),
@@ -270,10 +260,8 @@ namespace vmm_tests
 			const auto unreadablePath = unreadable.Utf8();
 			s_externalOpenCalls = 0;
 			const ExternalOpener opener{ &FakeExternalOpen };
-			DMUI_ExternalOpenDescriptor descriptor{
-				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE,
-				unreadablePath.c_str()
-			};
+			auto descriptor = ExternalTarget(
+				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE, unreadablePath.c_str());
 			for (const auto kind :
 				{ DMUI_EXTERNAL_TARGET_VIRTUAL_FILE, DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT })
 			{
