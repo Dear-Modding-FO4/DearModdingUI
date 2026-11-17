@@ -76,7 +76,8 @@ namespace vmm_tests
 				"head\r\n\r\n100% ## literal\r\ncaf\xC3\xA9 ababa\n"
 			};
 			const auto lines = LineOffsets(text);
-			auto descriptor = Descriptor("CachedValidation", text, lines, {}, 7, 8, 9);
+			std::vector<size_t> matches{ text.find("ababa") };
+			auto descriptor = Descriptor("CachedValidation", text, lines, matches, 1, 8, 9);
 			auto state = State(8, 9);
 			support::ImGuiTestContext imgui{
 				{ .disableErrorRecovery = true }
@@ -88,13 +89,10 @@ namespace vmm_tests
 				return result;
 			};
 			require(draw() == DMUI_RESULT_OK,
-				"valid CRLF and UTF-8 text with no matches failed to draw");
+				"valid CRLF and UTF-8 text with one match failed to draw");
 
-			const auto accented = text.find("\xC3\xA9");
-			const std::vector<size_t> invalidMatch{ accented + 1 };
-			descriptor.matchByteOffsets = invalidMatch.data();
-			descriptor.matchCount = static_cast<uint32_t>(invalidMatch.size());
-			descriptor.matchByteLength = 1;
+			// Count and length stay the same, so only the revision says it moved.
+			matches[0] = text.find("\xC3\xA9") + 1;
 			descriptor.matchRevision = 10;
 			state.matchRevision = 10;
 			require(draw() == DMUI_RESULT_INVALID_ARGUMENT,

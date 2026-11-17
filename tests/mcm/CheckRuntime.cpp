@@ -1,7 +1,6 @@
 #include <DearModdingUI/MCM/SettingsIni.h>
 #include <DearModdingUI/MCM/ExternalEvents.h>
 #include <DearModdingUI/MCM/ModSettingValueSource.h>
-#include <DearModdingUI/MCM/TaskScheduler.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
 #include "../FakeDiagnosticReporter.h"
@@ -34,38 +33,6 @@ namespace vmm_tests
 			std::vector<std::string> changes;
 		};
 
-		class QueuedScheduler final : public TaskScheduler
-		{
-		public:
-			void Schedule(std::function<void()> a_work) override
-			{
-				queue.push_back(std::move(a_work));
-			}
-
-			void ScheduleUi(std::function<void()> a_work) override
-			{
-				queue.push_back(std::move(a_work));
-			}
-
-			void ScheduleBackground(std::function<void()> a_work) override
-			{
-				queue.push_back(std::move(a_work));
-			}
-
-			void Run()
-			{
-				while (!queue.empty())
-				{
-					auto work = std::move(queue.front());
-					queue.erase(queue.begin());
-					work();
-				}
-			}
-
-			std::vector<std::function<void()>> queue;
-		};
-
-		// Holds each Papyrus completion until the test releases it.
 		class HeldDispatcher final : public PapyrusDispatcher
 		{
 		public:
@@ -233,7 +200,7 @@ namespace vmm_tests
 				"a rejected completion inserted a default ready value");
 		});
 
-		runner.test("MCM failed mod setting writes raise no event and discard older refreshes", [] {
+		runner.test("MCM refused mod setting writes raise no event and discard older refreshes", [] {
 			FakeEvents events;
 			QueuedScheduler scheduler;
 			HeldDispatcher dispatcher;
@@ -246,7 +213,6 @@ namespace vmm_tests
 				source.Pump();
 			};
 
-			// Papyrus refuses the dispatch outright.
 			const auto refused = ModSettingFixture("refused");
 			dispatcher.reject = true;
 			std::optional<ValueWriteResult> refusedResult;
@@ -262,7 +228,6 @@ namespace vmm_tests
 					events.changes.empty(),
 				"an undispatchable write did not settle failed without an event");
 
-			// A refresh that predates the write must not overwrite it.
 			dispatcher.reject = false;
 			const auto written = ModSettingFixture("written");
 			(void)source.Refresh(written);

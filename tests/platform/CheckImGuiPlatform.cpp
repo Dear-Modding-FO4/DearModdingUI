@@ -6,8 +6,6 @@ namespace vmm_tests
 {
 	using namespace DearModdingUI::PlatformImGui;
 
-	void run_gamepad_input_checks(Runner& runner);
-
 	void run_imgui_platform_checks(Runner& runner)
 	{
 		runner.test("native cursor and Present share one submission per active frame", [] {

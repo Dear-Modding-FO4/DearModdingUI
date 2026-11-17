@@ -1,5 +1,6 @@
 #include "../Harness.h"
 #include "../support/PresentationTestSupport.h"
+#include <DearModdingUI/Draw.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <imgui/imgui.h>
 
@@ -8,51 +9,33 @@
 #include <cstring>
 #include <limits>
 #include <span>
-#include <vector>
 
 namespace vmm_tests
 {
 	using namespace DearModdingUI;
+	using dmui::ui::Shapes;
 	using support::presentation::ImGuiFrame;
 
 	namespace
 	{
-		// Commands lie end to end on an 8-byte boundary, as draw() takes them.
-		class Commands
+		constexpr uint32_t kWhite{ ~0u };
+
+		[[nodiscard]] DMUI_Result Draw(Shapes& a_shapes)
 		{
-		public:
-			void Line(DMUI_Vec2 a_from, DMUI_Vec2 a_to)
-			{
-				DMUI_DrawLine line{};
-				line.command = { DMUI_DRAW_LINE, sizeof(line) };
-				line.p1 = a_from;
-				line.p2 = a_to;
-				line.color = ~0u;
-				line.thickness = 1.0f;
-				Append(&line, sizeof(line));
-			}
+			const std::span words{ dmui::ui::detail::ShapesAccess::Words(a_shapes) };
+			return PresentationServices::DrawShapes(
+				1, DMUI_DRAW_TARGET_WINDOW, std::as_bytes(words), true);
+		}
 
-			void Unknown()
-			{
-				const DMUI_DrawCommand command{ 99u, sizeof(DMUI_DrawCommand) };
-				Append(&command, sizeof(command));
-			}
-
-			[[nodiscard]] std::span<const std::byte> Bytes() const noexcept
-			{
-				return { reinterpret_cast<const std::byte*>(m_words.data()), m_words.size() * 8u };
-			}
-
-		private:
-			void Append(const void* a_command, size_t a_size)
-			{
-				const auto first = m_words.size();
-				m_words.resize(first + a_size / 8u);
-				std::memcpy(&m_words[first], a_command, a_size);
-			}
-
-			std::vector<uint64_t> m_words;
-		};
+		// A kind no host knows, which no kit call can produce.
+		void AppendUnknown(Shapes& a_shapes)
+		{
+			const DMUI_DrawCommand command{ 99u, sizeof(DMUI_DrawCommand) };
+			static_assert(sizeof(command) == sizeof(uint64_t));
+			uint64_t word{};
+			std::memcpy(&word, &command, sizeof(command));
+			dmui::ui::detail::ShapesAccess::Words(a_shapes).push_back(word);
+		}
 	}
 
 	void run_draw_list_checks(Runner& runner)
@@ -63,33 +46,29 @@ namespace vmm_tests
 			const DMUI_Vec2 from{ 50, 50 };
 			const DMUI_Vec2 to{ 80, 80 };
 			const DMUI_Vec2 invalid{ std::numeric_limits<float>::quiet_NaN(), 1 };
-			const auto draw = [](const Commands& a_commands) {
-				return PresentationServices::DrawShapes(
-					1, DMUI_DRAW_TARGET_WINDOW, a_commands.Bytes(), true);
-			};
 
-			Commands valid;
-			valid.Line(from, to);
-			valid.Line(to, from);
-			require(draw(valid) == DMUI_RESULT_OK &&
+			Shapes valid;
+			valid.Line(from, to, kWhite);
+			valid.Line(to, from, kWhite);
+			require(Draw(valid) == DMUI_RESULT_OK &&
 					ImGui::GetWindowDrawList()->VtxBuffer.Size > before,
 				"valid commands did not draw");
 			const auto drawn = ImGui::GetWindowDrawList()->VtxBuffer.Size;
 
-			Commands lastBad;
-			lastBad.Line(from, to);
-			lastBad.Line(to, from);
-			lastBad.Line(from, invalid);
-			Commands firstBad;
-			firstBad.Line(invalid, to);
-			firstBad.Line(from, to);
-			Commands unknownKind;
-			unknownKind.Line(from, to);
-			unknownKind.Unknown();
-			require(draw(lastBad) == DMUI_RESULT_INVALID_ARGUMENT &&
-					draw(firstBad) == DMUI_RESULT_INVALID_ARGUMENT,
+			Shapes lastBad;
+			lastBad.Line(from, to, kWhite);
+			lastBad.Line(to, from, kWhite);
+			lastBad.Line(from, invalid, kWhite);
+			Shapes firstBad;
+			firstBad.Line(invalid, to, kWhite);
+			firstBad.Line(from, to, kWhite);
+			Shapes unknownKind;
+			unknownKind.Line(from, to, kWhite);
+			AppendUnknown(unknownKind);
+			require(Draw(lastBad) == DMUI_RESULT_INVALID_ARGUMENT &&
+					Draw(firstBad) == DMUI_RESULT_INVALID_ARGUMENT,
 				"a malformed command was accepted");
-			require(draw(unknownKind) == DMUI_RESULT_UNSUPPORTED_ABI,
+			require(Draw(unknownKind) == DMUI_RESULT_UNSUPPORTED_ABI,
 				"a command kind this host does not know was accepted");
 			require(ImGui::GetWindowDrawList()->VtxBuffer.Size == drawn,
 				"rejected commands submitted partial geometry");

@@ -5,7 +5,6 @@
 #include "../Harness.h"
 
 #include <algorithm>
-#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <map>
@@ -569,19 +568,14 @@ namespace vmm_tests
 				std::unique_lock lock{ gate.mutex };
 				gate.condition.wait(lock, [&] { return gate.entered; });
 			}
-			std::atomic<bool> returned{};
 			DMUI_Result result{ DMUI_RESULT_CALLBACK_FAILED };
 			bool callbackFinished{};
 			std::thread unregister{ [&] {
 				result = registry.Unregister(1, blockingAction);
-				{
-					const std::scoped_lock lock{ gate.mutex };
-					callbackFinished = gate.finished;
-				}
-				returned = true;
+				const std::scoped_lock lock{ gate.mutex };
+				callbackFinished = gate.finished;
 			} };
 			std::this_thread::sleep_for(std::chrono::milliseconds{ 100 });
-			const auto returnedEarly = returned.load();
 			{
 				const std::scoped_lock lock{ gate.mutex };
 				gate.released = true;
@@ -589,10 +583,8 @@ namespace vmm_tests
 			gate.condition.notify_all();
 			dispatcher.join();
 			unregister.join();
-			require(!returnedEarly,
-				"unregister returned while its callback was still running");
 			require(result == DMUI_RESULT_OK && callbackFinished,
-				"unregister did not complete after the callback returned");
+				"unregister returned while its callback was still running");
 		});
 
 		runner.test("unregister invalidates queued hotkey events", [] {

@@ -1,6 +1,5 @@
 #include <DearModdingUI/MCM/ActionExecutor.h>
 #include <DearModdingUI/MCM/FileChoices.h>
-#include <DearModdingUI/MCM/TaskScheduler.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
 
@@ -85,37 +84,6 @@ namespace vmm_tests
 			size_t calls{};
 			std::string lastPath;
 			std::string lastMask;
-		};
-
-		class QueuedScheduler final : public TaskScheduler
-		{
-		public:
-			void Schedule(std::function<void()> a_work) override
-			{
-				a_work();
-			}
-
-			void ScheduleUi(std::function<void()> a_work) override
-			{
-				a_work();
-			}
-
-			void ScheduleBackground(std::function<void()> a_work) override
-			{
-				background.push_back(std::move(a_work));
-			}
-
-			void RunBackground()
-			{
-				while (!background.empty())
-				{
-					auto work = std::move(background.front());
-					background.pop_front();
-					work();
-				}
-			}
-
-			std::deque<std::function<void()>> background;
 		};
 
 		class FakeDiagnostics final : public DiagnosticReporter
@@ -293,9 +261,9 @@ namespace vmm_tests
 					"drawing a page performed filesystem IO");
 
 				controller.Refresh();
-				require(files.calls == 0 && scheduler.background.size() == 1,
+				require(files.calls == 0 && scheduler.queue.size() == 1,
 					"lifecycle refresh listed files on the calling thread");
-				scheduler.RunBackground();
+				scheduler.Run();
 				const auto options = Options(FileRow(page));
 				require(files.calls == 1 &&
 						files.lastPath == "Data/Interface/Presets" &&
@@ -316,7 +284,7 @@ namespace vmm_tests
 					"unknown storage was not retained as an ordinary dirty value");
 
 				controller.Refresh();
-				scheduler.RunBackground();
+				scheduler.Run();
 				require(!ViewOf(setting).operable &&
 						ViewOf(setting).explanation.find(
 							"Data/Interface/Presets") != std::string::npos &&
@@ -325,11 +293,11 @@ namespace vmm_tests
 						diagnostics.transient.size() == 1,
 					"listing failure did not disable and explain the row");
 				controller.Refresh();
-				scheduler.RunBackground();
+				scheduler.Run();
 				require(diagnostics.transient.size() == 1,
 					"identical listing failures spammed diagnostics");
 				controller.Refresh();
-				scheduler.RunBackground();
+				scheduler.Run();
 				require(ViewOf(setting).operable &&
 						Options(setting).size() == 2 &&
 						Options(setting)[1].value == "Gamma.xml",
@@ -337,7 +305,7 @@ namespace vmm_tests
 
 				files.onList = [] { throw std::runtime_error("adapter failure"); };
 				controller.Refresh();
-				scheduler.RunBackground();
+				scheduler.Run();
 				require(!ViewOf(setting).operable &&
 						diagnostics.transient.back().message.find(
 							"adapter failure") != std::string::npos &&
@@ -368,18 +336,18 @@ namespace vmm_tests
 
 				controller.Refresh();
 				controller.Refresh();
-				require(scheduler.background.size() == 1,
+				require(scheduler.queue.size() == 1,
 					"queued refreshes were not coalesced");
 				files.onList = [&controller] { controller.Refresh(); };
-				scheduler.RunBackground();
+				scheduler.Run();
 				require(files.calls == 2 &&
-						scheduler.background.empty() &&
+						scheduler.queue.empty() &&
 						Options(FileRow(page)).size() == 2 &&
 						Options(FileRow(page))[1].value == "New.xml",
 					"a refresh requested during a scan was lost or duplicated");
 
 				controller.Refresh();
-				require(scheduler.background.size() == 1,
+				require(scheduler.queue.size() == 1,
 					"a completed scan did not accept a new refresh");
 			});
 
@@ -409,7 +377,7 @@ namespace vmm_tests
 				BindPage(page, source);
 				BindActions(page, actions, source, diagnostics);
 				controller.Refresh();
-				scheduler.RunBackground();
+				scheduler.Run();
 				const auto& setting = FileRow(page);
 
 				auto effective = setting.Write(

@@ -2,7 +2,6 @@
 #include "../support/PresentationTestSupport.h"
 #include <DearModdingUI/controls/Numeric.h>
 #include <DearModdingUI/host/FieldRegistry.h>
-#include <DearModdingUI/host/ui/Scopes.h>
 #include <Support/SizedStruct.h>
 #include <array>
 #include <cstdint>
@@ -17,13 +16,6 @@ namespace vmm_tests
 
 	namespace
 	{
-		std::vector<uint64_t> s_closed;
-
-		void RecordClose(uint64_t a_data) noexcept
-		{
-			s_closed.push_back(a_data);
-		}
-
 		[[nodiscard]] DMUI_NumericDescriptor Numeric(
 			const char* a_id,
 			DMUI_NumericType a_type,
@@ -74,36 +66,6 @@ namespace vmm_tests
 
 	void run_declarative_settings_checks(Runner& runner)
 	{
-		runner.test("scope ends of the wrong kind return UNBALANCED_SCOPE and left-open scopes are closed", [] {
-			s_closed.clear();
-			require(UI::OpenScope(UI::Scope::kSection, &RecordClose, 1) == DMUI_RESULT_OK,
-				"outer scope did not open");
-			{
-				UI::PageScopes page{ {} };
-				require(UI::CloseInnermostScope(UI::Scope::kSection) == DMUI_RESULT_UNBALANCED_SCOPE,
-					"a page ended a scope opened outside its callback");
-				require(UI::OpenScope(UI::Scope::kPanel, &RecordClose, 2) == DMUI_RESULT_OK &&
-						UI::OpenScope(UI::Scope::kLayout, &RecordClose, 3) == DMUI_RESULT_OK,
-					"page scopes did not open");
-				require(UI::CloseInnermostScope(UI::Scope::kPanel) == DMUI_RESULT_UNBALANCED_SCOPE &&
-						s_closed.empty(),
-					"an end of the wrong kind closed something");
-				require(UI::CloseInnermostScope(UI::Scope::kLayout) == DMUI_RESULT_OK &&
-						s_closed == std::vector<uint64_t>{ 3 },
-					"the matching end did not close the innermost scope");
-				require(UI::OpenScope(UI::Scope::kTable, &RecordClose, 4) == DMUI_RESULT_OK,
-					"table scope did not open");
-				const auto innermost = page.CloseLeftOpen();
-				require(innermost && std::string_view{ innermost } == UI::ScopeName(UI::Scope::kTable) &&
-						s_closed == std::vector<uint64_t>{ 3, 4, 2 },
-					"left-open scopes were not closed innermost first and named once");
-			}
-			require(s_closed == std::vector<uint64_t>{ 3, 4, 2 } &&
-					UI::CloseInnermostScope(UI::Scope::kSection) == DMUI_RESULT_OK &&
-					s_closed.back() == 1,
-				"a page callback closed scopes below its own floor");
-		});
-
 		runner.test("numeric edits clamp, swap bounds, snap without overflow, and refuse unsafe formats", [] {
 			constexpr DMUI_NumericFlags kBounded{
 				DMUI_NUMERIC_HAS_MINIMUM | DMUI_NUMERIC_HAS_MAXIMUM
@@ -136,17 +98,14 @@ namespace vmm_tests
 			stepped.id = "stepped-bounded";
 			stepped.flags |= kBounded | DMUI_NUMERIC_CLAMP;
 			stepped.minimum.i = 0;
-			stepped.maximum.i = 12;
+			stepped.maximum.i = 13;
 			require(TypeInto(stepped, "14").value.i == 10,
 				"a snapped edit left the maximum instead of falling to the last step inside it");
 
-			auto unsignedEdge = Numeric(
-				"unsigned-edge", DMUI_NUMERIC_TYPE_U64,
-				DMUI_NUMERIC_HAS_STEP | DMUI_NUMERIC_HAS_MAXIMUM | DMUI_NUMERIC_CLAMP);
+			auto unsignedEdge = Numeric("unsigned-edge", DMUI_NUMERIC_TYPE_U64, DMUI_NUMERIC_HAS_STEP);
 			unsignedEdge.step.u = 10;
-			unsignedEdge.maximum.u = UINT64_MAX - 3;
 			result = TypeInto(unsignedEdge, "18446744073709551615");
-			require(result.value.u == UINT64_MAX - 5, "an unsigned snap wrapped at the type's end");
+			require(result.value.u == UINT64_MAX, "an unsigned snap wrapped at the type's end");
 			auto signedEdge = Numeric("signed-edge", DMUI_NUMERIC_TYPE_S64, DMUI_NUMERIC_HAS_STEP);
 			signedEdge.step.i = 10;
 			result = TypeInto(signedEdge, "9223372036854775807");

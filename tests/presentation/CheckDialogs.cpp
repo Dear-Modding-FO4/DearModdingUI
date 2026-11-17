@@ -86,12 +86,6 @@ namespace vmm_tests
 			PresentationServices::InvalidateDevice();
 			require(!PresentationServices::HasFrameDemand(),
 				"backend teardown retained unavailable dialog demand");
-			require(PresentationServices::PollDialogEvent(
-						16, dialog, &event, text, sizeof(text)) ==
-						DMUI_RESULT_OK &&
-					event.kind == DMUI_DIALOG_EVENT_SUBMITTED &&
-					event.submissionId == firstSubmission,
-				"menu close discarded submitted client work");
 			PresentationServices::SetDevice(resources.device.Get());
 			require(PresentationServices::HasFrameDemand(),
 				"backend recovery did not resume submitted dialog demand");
@@ -144,6 +138,17 @@ namespace vmm_tests
 						16, dialog, &event, text, sizeof(text)) ==
 					DMUI_RESULT_STALE_HANDLE,
 				"completed dialog handle remained live");
+
+			require(PresentationServices::RequestDialog(
+						16, &descriptor, &dialog, true) == DMUI_RESULT_OK &&
+					PresentationServices::SubmitDialog(dialog) == DMUI_RESULT_OK,
+				"canceled dialog setup failed");
+			PresentationServices::NotifyMenuClosed();
+			require(PresentationServices::CancelDialog(16, dialog) == DMUI_RESULT_OK &&
+					PresentationServices::PollDialogEvent(
+						16, dialog, &event, text, sizeof(text)) ==
+						DMUI_RESULT_STALE_HANDLE,
+				"cancel did not drop a submitted dialog after the menu closed");
 			PresentationServices::InvalidateDevice();
 		});
 

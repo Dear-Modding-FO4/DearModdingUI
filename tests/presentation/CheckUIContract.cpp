@@ -87,39 +87,51 @@ namespace vmm_tests
 		runner.test("scopes a page leaves open are closed and a wrong-kind end returns UNBALANCED_SCOPE", [] {
 			support::presentation::ImGuiFrame frame;
 			const auto& api = UI::API();
+			auto* root = ImGui::GetCurrentWindow();
+			auto below = Support::MakeSized<DMUI_PanelDescriptor>();
+			below.id = "Below";
+			uint32_t visible{};
+			require(api.beginPanel(1u, &below, &visible) == DMUI_RESULT_OK && visible,
+				"the panel below the page did not open");
 			auto* parent = ImGui::GetCurrentWindow();
 			const auto ids = parent->IDStack.Size;
 			const auto disabled = GImGui->DisabledStackSize;
-			UI::PageScopes page{ {} };
+			{
+				UI::PageScopes page{ {} };
 
-			require(api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_UNBALANCED_SCOPE,
-				"an end with nothing open was accepted");
-			auto panel = Support::MakeSized<DMUI_PanelDescriptor>();
-			panel.id = "Outer";
-			uint32_t visible{};
-			require(api.beginPanel(1u, &panel, &visible) == DMUI_RESULT_OK && visible &&
-					ImGui::GetCurrentWindow() != parent,
-				"panel did not open");
-			require(api.end(1u, DMUI_UI_SCOPE_KIND_SECTION) == DMUI_RESULT_UNBALANCED_SCOPE &&
-					ImGui::GetCurrentWindow() != parent,
-				"an end of the wrong kind closed the panel");
-			require(api.beginDisabled(1u, 1u) == DMUI_RESULT_OK &&
-					api.pushID(1u, "left-open", 9) == DMUI_RESULT_OK,
-				"nested scopes did not open");
-			require(api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_UNBALANCED_SCOPE,
-				"an end skipped the scopes opened inside it");
+				require(api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_UNBALANCED_SCOPE &&
+						ImGui::GetCurrentWindow() == parent,
+					"a page ended a scope opened outside its callback");
+				auto panel = Support::MakeSized<DMUI_PanelDescriptor>();
+				panel.id = "Outer";
+				require(api.beginPanel(1u, &panel, &visible) == DMUI_RESULT_OK && visible &&
+						ImGui::GetCurrentWindow() != parent,
+					"panel did not open");
+				require(api.end(1u, DMUI_UI_SCOPE_KIND_SECTION) == DMUI_RESULT_UNBALANCED_SCOPE &&
+						ImGui::GetCurrentWindow() != parent,
+					"an end of the wrong kind closed the panel");
+				require(api.beginDisabled(1u, 1u) == DMUI_RESULT_OK &&
+						api.pushID(1u, "left-open", 9) == DMUI_RESULT_OK,
+					"nested scopes did not open");
+				require(api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_UNBALANCED_SCOPE,
+					"an end skipped the scopes opened inside it");
 
-			const auto* innermost = page.CloseLeftOpen();
-			require(innermost && std::string_view{ innermost } == UI::ScopeName(UI::Scope::kID),
-				"the innermost left-open scope was not the one named");
+				const auto* innermost = page.CloseLeftOpen();
+				require(innermost && std::string_view{ innermost } == UI::ScopeName(UI::Scope::kID),
+					"the innermost left-open scope was not the one named");
+				require(ImGui::GetCurrentWindow() == parent &&
+						parent->IDStack.Size == ids &&
+						GImGui->DisabledStackSize == disabled &&
+						page.CloseLeftOpen() == nullptr,
+					"left-open scopes were not closed back to the page's baseline");
+				require(api.beginPanel(1u, &panel, &visible) == DMUI_RESULT_OK &&
+						api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_OK,
+					"the page could not draw after its scopes were closed");
+			}
 			require(ImGui::GetCurrentWindow() == parent &&
-					parent->IDStack.Size == ids &&
-					GImGui->DisabledStackSize == disabled &&
-					page.CloseLeftOpen() == nullptr,
-				"left-open scopes were not closed back to the page's baseline");
-			require(api.beginPanel(1u, &panel, &visible) == DMUI_RESULT_OK &&
-					api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_OK,
-				"the page could not draw after its scopes were closed");
+					api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_OK &&
+					ImGui::GetCurrentWindow() == root,
+				"a page callback closed a scope below its own floor");
 		});
 
 		runner.test("field rejects a value whose size does not match its declared type", [] {
