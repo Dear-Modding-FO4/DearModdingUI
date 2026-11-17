@@ -15,7 +15,7 @@ namespace DearModdingUI::MCM
 		std::string_view a_script,
 		std::string_view a_function,
 		std::span<const PapyrusArgument> a_arguments,
-		const std::optional<dmui::SettingValue>& a_resultTarget,
+		const std::optional<Scalar>& a_resultTarget,
 		PapyrusDispatchCompletion a_completion)
 	{
 		auto* gameVm = RE::GameVM::GetSingleton();
@@ -47,7 +47,7 @@ namespace DearModdingUI::MCM
 						(*completion)(
 							true,
 							target ? FromPapyrus(a_result, *target) :
-									 std::optional<dmui::SettingValue>{});
+									 std::optional<Scalar>{});
 					},
 					[completion] {
 						(*completion)(false, {});

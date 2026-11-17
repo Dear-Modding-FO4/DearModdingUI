@@ -41,24 +41,27 @@ namespace vmm_tests
 					!result.configuration->pages[1].root &&
 					result.pages[1].id == "advanced",
 				"root and named page ordering changed");
-			const auto& rootGroups = result.pages[0].settings.groups;
+			const auto& root = result.pages[0].rows;
 			require(
-				rootGroups.size() == 2 &&
-					rootGroups[0].id == "shared" &&
-					rootGroups[0].label == "Primary" &&
-					rootGroups[0].settings.size() == 1 &&
-					rootGroups[0].settings.front().id == "first" &&
-					rootGroups[1].id == "shared-2" &&
-					rootGroups[1].label == "Secondary" &&
-					rootGroups[1].settings.size() == 1 &&
-					rootGroups[1].settings.front().id == "second",
+				root.size() == 4 &&
+					root[0].kind == RowKind::kSection &&
+					root[0].id == "shared" &&
+					root[0].label == "Primary" &&
+					root[1].kind == RowKind::kSetting &&
+					root[1].id == "first" &&
+					root[2].kind == RowKind::kSection &&
+					root[2].id == "shared-2" &&
+					root[2].label == "Secondary" &&
+					root[3].kind == RowKind::kSetting &&
+					root[3].id == "second",
 				"duplicate group ids or section boundaries changed");
+			const auto& named = result.pages[1].rows;
 			require(
-				result.pages[1].settings.groups.size() == 1 &&
-					result.pages[1].settings.groups.front().id == "shared" &&
-					result.pages[1].settings.groups.front().settings.size() == 1 &&
-					result.pages[1].settings.groups.front().settings.front().id ==
-						"third",
+				named.size() == 2 &&
+					named[0].kind == RowKind::kSection &&
+					named[0].id == "shared" &&
+					named[1].kind == RowKind::kSetting &&
+					named[1].id == "third",
 				"group identity leaked across page boundaries");
 
 			const auto divided = ParseConfig(R"json({
@@ -70,12 +73,12 @@ namespace vmm_tests
 					{"id":"second","type":"switcher"}
 				]
 			})json", "divided-section.json");
-			const auto& dividedGroups = divided.pages.front().settings.groups;
-			require(dividedGroups.size() == 1 &&
-					dividedGroups[0].settings.size() == 2 &&
-					dividedGroups[0].rows.size() == 3 &&
-					std::holds_alternative<dmui::SettingGroup::DividerRow>(
-						dividedGroups[0].rows[1]),
+			const auto& dividedRows = divided.pages.front().rows;
+			require(dividedRows.size() == 4 &&
+					dividedRows[0].kind == RowKind::kSection &&
+					dividedRows[1].kind == RowKind::kSetting &&
+					dividedRows[2].kind == RowKind::kDivider &&
+					dividedRows[3].kind == RowKind::kSetting,
 				"empty section did not divide the existing named group");
 		});
 
@@ -106,20 +109,20 @@ namespace vmm_tests
 						"min":0,"max":1e308,"step":1e-300}}
 				]
 			})json", "slider-edges.json");
-			const auto* nullMax = std::get_if<dmui::DoubleSettingControl>(
-				&SettingNamed(result.pages.front(), "fNullMax:S").control);
-			const auto* nullMin = std::get_if<dmui::DoubleSettingControl>(
-				&SettingNamed(result.pages.front(), "fNullMin:S").control);
-			require(nullMax && nullMax->range &&
-					nullMax->range->minimum == std::optional<double>{ 0.0 } &&
-					nullMax->range->maximum == std::optional<double>{ 1.0 } &&
+			const auto* nullMax = std::get_if<DoubleControl>(
+				&RowNamed(result.pages.front(), "fNullMax:S").control);
+			const auto* nullMin = std::get_if<DoubleControl>(
+				&RowNamed(result.pages.front(), "fNullMin:S").control);
+			require(nullMax &&
+					nullMax->minimum == std::optional<double>{ 0.0 } &&
+					nullMax->maximum == std::optional<double>{ 1.0 } &&
 					!nullMax->quantization &&
 					RowNamed(
 						result.pages.front(),
 						"fNullMax:S").sliderNormalization &&
-					nullMin && nullMin->range &&
-					nullMin->range->minimum == std::optional<double>{ 0.0 } &&
-					nullMin->range->maximum == std::optional<double>{ 10.0 } &&
+					nullMin &&
+					nullMin->minimum == std::optional<double>{ 0.0 } &&
+					nullMin->maximum == std::optional<double>{ 10.0 } &&
 					!nullMin->quantization &&
 					RowNamed(
 						result.pages.front(),

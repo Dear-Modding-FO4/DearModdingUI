@@ -1,13 +1,11 @@
 #include <DearModdingUI/MCM/FileChoices.h>
 
 #include <DearModdingUI/MCM/DiagnosticReporter.h>
-#include <DearModdingUI/MCM/PageLookup.h>
 #include <DearModdingUI/MCM/TaskScheduler.h>
 
 #include <algorithm>
 #include <atomic>
 #include <exception>
-#include <limits>
 #include <mutex>
 #include <utility>
 
@@ -36,25 +34,6 @@ namespace DearModdingUI::MCM
 				a_error
 			};
 		}
-
-		[[nodiscard]] bool SameOptions(
-			const std::vector<dmui::ChoiceSettingOption>& a_left,
-			const std::vector<dmui::ChoiceSettingOption>& a_right)
-		{
-			return a_left.size() == a_right.size() &&
-				std::ranges::equal(
-					a_left,
-					a_right,
-					{},
-					&dmui::ChoiceSettingOption::value,
-					&dmui::ChoiceSettingOption::value) &&
-				std::ranges::equal(
-					a_left,
-					a_right,
-					{},
-					&dmui::ChoiceSettingOption::label,
-					&dmui::ChoiceSettingOption::label);
-		}
 	}
 
 	class FileChoiceState::Impl
@@ -69,7 +48,7 @@ namespace DearModdingUI::MCM
 		// Rendered once at attach time, so scans never touch the catalog.
 		const std::string noneLabel;
 		Availability availability{ Availability::kPending };
-		std::vector<dmui::ChoiceSettingOption> options;
+		std::vector<ChoiceOption> options;
 		Support::Message description;
 		uint64_t generation{};
 	};
@@ -102,7 +81,7 @@ namespace DearModdingUI::MCM
 		std::string_view a_path,
 		std::string_view a_mask)
 	{
-		std::vector<dmui::ChoiceSettingOption> options{
+		std::vector<ChoiceOption> options{
 			{ "", impl_->noneLabel }
 		};
 		auto availability = Availability::kFailed;
@@ -124,7 +103,7 @@ namespace DearModdingUI::MCM
 
 		const std::scoped_lock lock{ impl_->mutex };
 		if (impl_->availability == availability &&
-			SameOptions(impl_->options, options) &&
+			impl_->options == options &&
 			impl_->description == description)
 			return false;
 		impl_->availability = availability;
@@ -135,15 +114,13 @@ namespace DearModdingUI::MCM
 	}
 
 	void FileChoiceState::Apply(
-		dmui::SettingDescriptor& a_descriptor,
+		std::vector<ChoiceOption>& a_options,
 		uint64_t& a_appliedGeneration) const
 	{
 		const std::scoped_lock lock{ impl_->mutex };
 		if (a_appliedGeneration == impl_->generation)
 			return;
-		if (auto* control =
-				std::get_if<dmui::ChoiceSettingControl>(&a_descriptor.control))
-			control->options = impl_->options;
+		a_options = impl_->options;
 		a_appliedGeneration = impl_->generation;
 	}
 
@@ -152,12 +129,8 @@ namespace DearModdingUI::MCM
 	public:
 		struct Entry
 		{
-			std::string descriptorId;
 			FileChoiceMetadata metadata;
 			std::shared_ptr<FileChoiceState> state;
-			uint64_t appliedGeneration{
-				(std::numeric_limits<uint64_t>::max)()
-			};
 		};
 
 		void Scan() noexcept;
@@ -283,30 +256,10 @@ namespace DearModdingUI::MCM
 				continue;
 			row.fileChoiceState = std::make_shared<FileChoiceState>(a_catalog);
 			impl->entries.push_back({
-				row.id,
 				*row.fileChoices,
 				row.fileChoiceState
 			});
 		}
-
-		auto priorPrepare = std::move(a_page.settings.prepareView);
-		a_page.settings.prepareView =
-			[priorPrepare = std::move(priorPrepare), impl](
-				dmui::SettingsPage& a_settings) mutable {
-				if (priorPrepare)
-					priorPrepare(a_settings);
-				for (auto& entry : impl->entries)
-				{
-					if (auto* descriptor = FindSettingDescriptor(
-							a_settings,
-							entry.descriptorId))
-					{
-						entry.state->Apply(
-							*descriptor,
-							entry.appliedGeneration);
-					}
-				}
-			};
 		return FileChoiceController{ std::move(impl) };
 	}
 }

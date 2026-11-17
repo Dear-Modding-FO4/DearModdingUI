@@ -6,7 +6,7 @@ namespace DearModdingUI::MCM
 {
 	namespace
 	{
-		[[nodiscard]] bool Truthy(const dmui::SettingValue& a_value) noexcept
+		[[nodiscard]] bool Truthy(const Scalar& a_value) noexcept
 		{
 			return std::visit(
 				[](const auto& a_item) {

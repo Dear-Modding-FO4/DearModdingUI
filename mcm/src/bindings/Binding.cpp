@@ -4,7 +4,6 @@
 #include "../support/SliderNormalization.h"
 
 #include <DearModdingUI/MCM/FileChoices.h>
-#include <DearModdingUI/MCM/PageLookup.h>
 
 #include <algorithm>
 #include <cmath>
@@ -20,13 +19,16 @@ namespace DearModdingUI::MCM
 {
 	namespace
 	{
-		void BindUnsupported(dmui::SettingDescriptor& a_descriptor)
+		void BindUnsupported(MappedRow& a_row)
 		{
-			auto fallback = a_descriptor.defaultValue;
-			a_descriptor.showReset = false;
-			a_descriptor.binding.get = [fallback] { return fallback; };
-			a_descriptor.binding.set =
-				[fallback](dmui::SettingValue) { return fallback; };
+			auto fallback = a_row.defaultValue;
+			a_row.read = [fallback] { return fallback; };
+			a_row.writeValue =
+				[fallback](Scalar, ValueWriteCompletion a_completion) {
+					if (a_completion)
+						a_completion(fallback);
+					return fallback;
+				};
 		}
 
 		struct LocalToggleState
@@ -36,39 +38,39 @@ namespace DearModdingUI::MCM
 		};
 
 		void BindLocalToggle(
-			dmui::SettingDescriptor& a_descriptor,
+			MappedRow& a_row,
 			int64_t a_control,
 			std::shared_ptr<LocalToggleState> a_state)
 		{
-			a_descriptor.showReset = false;
-			a_descriptor.binding.get =
-				[a_control, a_state]() -> dmui::SettingValue {
-					return a_state->values.at(a_control);
-				};
-			a_descriptor.binding.set =
-				[a_control, a_state](dmui::SettingValue a_value)
-					-> dmui::SettingValue {
+			a_row.resettable = false;
+			a_row.read = [a_control, a_state]() -> Scalar {
+				return a_state->values.at(a_control);
+			};
+			a_row.writeValue =
+				[a_control, a_state](
+					Scalar a_value,
+					ValueWriteCompletion a_completion) -> Scalar {
 					auto& current = a_state->values.at(a_control);
 					if (const auto* value = std::get_if<bool>(&a_value))
 						current = *value;
-					return current;
+					Scalar effective{ current };
+					if (a_completion)
+						a_completion(effective);
+					return effective;
 				};
 		}
 
 		void BindSupported(
-			dmui::SettingDescriptor& a_descriptor,
-			const MappedBinding& a_binding,
-			ValueSource& a_source,
 			MappedRow& a_row,
-			const std::optional<SliderNormalization>& a_sliderNormalization)
+			const MappedBinding& a_binding,
+			ValueSource& a_source)
 		{
-			auto fallback = a_descriptor.defaultValue;
+			auto fallback = a_row.defaultValue;
 
-			// A mismatched alternative throws out of the host's draw.
+			// A mismatched alternative would throw out of the page draw.
 			const auto matched =
 				[](const ValueSnapshot& a_snapshot,
-					const dmui::SettingValue& a_fallback)
-					-> const dmui::SettingValue* {
+					const Scalar& a_fallback) -> const Scalar* {
 					const auto* ready = std::get_if<ReadyValue>(&a_snapshot);
 					return ready &&
 							ready->value.index() == a_fallback.index() ?
@@ -76,11 +78,11 @@ namespace DearModdingUI::MCM
 						nullptr;
 				};
 
-			a_descriptor.binding.get =
+			a_row.read =
 				[&a_source,
 				 a_binding,
 				 fallback,
-				 matched]() -> dmui::SettingValue {
+				 matched]() -> Scalar {
 					const auto current = a_source.Read(a_binding);
 					const auto* value = matched(current, fallback);
 					return value ? *value : fallback;
@@ -90,12 +92,12 @@ namespace DearModdingUI::MCM
 				 a_binding,
 				 fallback,
 				 matched,
-				 a_sliderNormalization](
-					dmui::SettingValue a_value,
-					ValueWriteCompletion a_completion) -> dmui::SettingValue {
-					if (a_sliderNormalization)
+				 normalization = a_row.sliderNormalization](
+					Scalar a_value,
+					ValueWriteCompletion a_completion) -> Scalar {
+					if (normalization)
 						a_value = detail::NormalizeSliderValue(
-							*a_sliderNormalization,
+							*normalization,
 							std::move(a_value));
 					auto complete =
 						[fallback,
@@ -123,11 +125,6 @@ namespace DearModdingUI::MCM
 						std::move(complete));
 					const auto* value = matched(effective, fallback);
 					return value ? *value : fallback;
-				};
-			a_descriptor.binding.set =
-				[writeValue = a_row.writeValue](
-					dmui::SettingValue a_value) mutable -> dmui::SettingValue {
-					return writeValue(std::move(a_value), {});
 				};
 		}
 
@@ -159,7 +156,7 @@ namespace DearModdingUI::MCM
 
 		[[nodiscard]] InertReason SnapshotReason(
 			const ValueSnapshot& a_snapshot,
-			const dmui::SettingValue& a_target) noexcept
+			const Scalar& a_target) noexcept
 		{
 			if (const auto* ready = std::get_if<ReadyValue>(&a_snapshot))
 				return ready->value.index() == a_target.index() ?
@@ -175,23 +172,17 @@ namespace DearModdingUI::MCM
 		[[nodiscard]] std::optional<bool> LocalToggleDefault(
 			const MappedRow& a_row,
 			const std::unordered_set<int64_t>& a_referencedControls,
-			const dmui::SettingsPage& a_page,
 			const ValueSource& a_source)
 		{
-			if (!a_row.groupControl)
-				return std::nullopt;
-			const auto* descriptor =
-				FindSettingDescriptor(a_page, a_row.id);
-			if (!descriptor ||
-				!std::holds_alternative<dmui::CheckboxSettingControl>(
-					descriptor->control))
+			if (!a_row.groupControl ||
+				!a_row.emitted ||
+				!std::holds_alternative<ToggleControl>(a_row.control))
 				return std::nullopt;
 			if (a_row.valueRoute == ValueRoute::kLocalUiState &&
 				!a_row.binding)
 			{
 				// The mapper sees references that presentation-only controls do not retain.
-				if (const auto* value =
-						std::get_if<bool>(&descriptor->defaultValue))
+				if (const auto* value = std::get_if<bool>(&a_row.defaultValue))
 					return *value;
 				return std::nullopt;
 			}
@@ -207,7 +198,6 @@ namespace DearModdingUI::MCM
 
 		[[nodiscard]] LocalToggleState BuildLocalToggleState(
 			const std::vector<MappedRow>& a_rows,
-			const dmui::SettingsPage& a_page,
 			const ValueSource& a_source)
 		{
 			LocalToggleState result;
@@ -215,10 +205,11 @@ namespace DearModdingUI::MCM
 				detail::BuildReferencedControls(a_rows);
 			for (const auto& row : a_rows)
 			{
+				if (!row.IsControl())
+					continue;
 				const auto initial = LocalToggleDefault(
 					row,
 					referencedControls,
-					a_page,
 					a_source);
 				if (!initial)
 					continue;
@@ -266,7 +257,7 @@ namespace DearModdingUI::MCM
 			ConditionStateSummary result;
 			for (const auto& row : a_rows)
 			{
-				if (!row.emitted)
+				if (!row.IsControl() || !row.emitted)
 					continue;
 				if (!row.groupCondition)
 				{
@@ -291,63 +282,28 @@ namespace DearModdingUI::MCM
 			return result;
 		}
 
-		struct ConditionNotes
-		{
-			bool pending{};
-			bool unavailable{};
-		};
-
-		void RemoveNote(
-			dmui::SettingsPage& a_page,
-			std::string_view a_id)
-		{
-			std::erase_if(
-				a_page.notes,
-				[a_id](const dmui::SettingsPageNote& a_note) {
-					return a_note.noteId == a_id;
-				});
-		}
-
-		void UpdateConditionNotes(
-			dmui::SettingsPage& a_page,
+		void AppendConditionNotes(
 			const ConditionStateSummary& a_summary,
-			ConditionNotes& a_notes,
+			std::vector<PageNote>& a_notes,
 			const Support::TextCatalog& a_catalog)
 		{
-			constexpr auto kPendingNote = "dearmodding.mcm.condition.pending";
-			constexpr auto kUnavailableNote =
-				"dearmodding.mcm.condition.unavailable";
-			const auto loading =
-				a_summary.visibleRows == 0 && a_summary.pendingConditions != 0;
-			if (!loading)
+			if (a_summary.visibleRows == 0 && a_summary.pendingConditions != 0)
 			{
-				RemoveNote(a_page, kPendingNote);
-				a_notes.pending = false;
-			}
-			if (!a_summary.unevaluableConditions)
-			{
-				RemoveNote(a_page, kUnavailableNote);
-				a_notes.unavailable = false;
-			}
-			if (loading && !a_notes.pending)
-			{
-				a_page.notes.push_back({
+				a_notes.push_back({
+					"dearmodding.mcm.condition.pending",
 					BridgeText::Render(BridgeText::kLoadingVisibility, a_catalog),
-					true,
-					kPendingNote
+					true
 				});
-				a_notes.pending = true;
 			}
-			if (a_summary.unevaluableConditions && !a_notes.unavailable)
+			if (a_summary.unevaluableConditions)
 			{
-				a_page.notes.push_back({
+				a_notes.push_back({
+					"dearmodding.mcm.condition.unavailable",
 					Support::Message{
 						BridgeText::kConditionsNotApplied,
 						a_summary.unevaluableConditions }.Render(a_catalog),
-					false,
-					kUnavailableNote
+					false
 				});
-				a_notes.unavailable = true;
 			}
 		}
 
@@ -361,17 +317,17 @@ namespace DearModdingUI::MCM
 				std::string{};
 		}
 
-		void UpdateInertNote(
-			dmui::SettingsPage& a_page,
-			const std::vector<std::function<ResolvedInertState()>>& a_resolvers,
+		void AppendEnvironmentNote(
+			const MappedPage& a_page,
+			std::vector<PageNote>& a_notes,
 			const Support::TextCatalog& a_catalog)
 		{
-			constexpr auto kNoteId = "dearmodding.mcm.availability";
-			RemoveNote(a_page, kNoteId);
 			std::vector<InertReason> reasons;
-			for (const auto& resolve : a_resolvers)
+			for (const auto& row : a_page.rows)
 			{
-				const auto reason = resolve().governingReason;
+				if (!row.IsControl())
+					continue;
+				const auto reason = row.InertState().governingReason;
 				if (Describe(reason).scope == InertReasonScope::kEnvironment &&
 					!std::ranges::contains(reasons, reason))
 					reasons.push_back(reason);
@@ -384,41 +340,42 @@ namespace DearModdingUI::MCM
 				text.append(Explain(Describe(reason).pageText, a_catalog));
 			}
 			if (!text.empty())
-				a_page.notes.push_back({ std::move(text), false, kNoteId });
+				a_notes.push_back({
+					"dearmodding.mcm.availability",
+					std::move(text),
+					false
+				});
 		}
+	}
 
-		struct ActionExplanation
-		{
-			std::string id;
-			std::string help;
-			std::function<ResolvedInertState()> resolve;
-		};
+	RowView ResolveRow(
+		const MappedRow& a_row,
+		const Support::TextCatalog& a_catalog)
+	{
+		const auto state = a_row.InertState();
+		RowView view;
+		view.visible =
+			state.governingReason != InertReason::kConditionFalse &&
+			state.governingReason != InertReason::kConditionPending;
+		view.operable = state.governingReason == InertReason::kNone;
+		view.reason = state.rowReason;
+		const auto detailed =
+			a_row.fileChoiceState &&
+				state.rowReason == InertReason::kFileChoicesFailed ?
+			a_row.fileChoiceState->Description() :
+			Support::Message{};
+		view.explanation = detailed.empty() ?
+			Explain(Describe(state.rowReason).text, a_catalog) :
+			detailed.Render(a_catalog);
+		return view;
+	}
 
-		// Row state changes after binding, so the sentence is rebuilt per frame.
-		void RefreshActionExplanations(
-			dmui::SettingsPage& a_page,
-			const std::vector<ActionExplanation>& a_actions,
-			const Support::TextCatalog& a_catalog)
-		{
-			for (const auto& entry : a_actions)
-			{
-				auto* action = FindActionRow(a_page, entry.id);
-				if (!action)
-					continue;
-				const auto explanation = Explain(
-					Describe(entry.resolve().rowReason).text,
-					a_catalog);
-				auto description = entry.help;
-				if (!explanation.empty())
-				{
-					if (!description.empty())
-						description.push_back('\n');
-					description.append(explanation);
-				}
-				if (action->description != description)
-					action->description = std::move(description);
-			}
-		}
+	std::vector<PageNote> ResolveNotes(const MappedPage& a_page)
+	{
+		auto notes = a_page.notes;
+		for (const auto& source : a_page.noteSources)
+			source(a_page, notes);
+		return notes;
 	}
 
 	void BindPage(
@@ -437,47 +394,41 @@ namespace DearModdingUI::MCM
 		McmStateResolver a_resolveState,
 		const Support::TextCatalog& a_catalog)
 	{
-		auto inertResolvers =
-			std::make_shared<
-				std::vector<std::function<ResolvedInertState()>>>();
-		auto actionExplanations =
-			std::make_shared<std::vector<ActionExplanation>>();
 		const auto dependencies = std::make_shared<const Dependencies>(
 			BuildDependencies(a_page.rows));
 		const auto localToggles = std::make_shared<LocalToggleState>(
-			BuildLocalToggleState(a_page.rows, a_page.settings, a_source));
+			BuildLocalToggleState(a_page.rows, a_source));
 		a_page.localUiStateRows = localToggles->ownedRows.size();
 		for (auto& row : a_page.rows)
 		{
-			if (localToggles->ownedRows.contains(row.id))
+			if (row.IsControl() && localToggles->ownedRows.contains(row.id))
 				row.valueRoute = ValueRoute::kLocalUiState;
 		}
-		auto priorPrepare = std::move(a_page.settings.prepareView);
-		a_page.settings.prepareView =
-			[&a_source,
-			 &a_catalog,
-			 rows = a_page.rows,
-			 dependencies,
-			 localToggles,
-			 priorPrepare = std::move(priorPrepare),
-			 notes = ConditionNotes{}](dmui::SettingsPage& a_settings) mutable {
-				if (priorPrepare)
-					priorPrepare(a_settings);
-				UpdateConditionNotes(
-					a_settings,
+
+		a_page.noteSources.push_back(
+			[&a_source, &a_catalog, dependencies, localToggles](
+				const MappedPage& a_current,
+				std::vector<PageNote>& a_notes) {
+				AppendConditionNotes(
 					SummarizeConditionState(
-						rows,
+						a_current.rows,
 						*dependencies,
 						a_source,
 						*localToggles),
-					notes,
+					a_notes,
 					a_catalog);
-			};
+			});
+		a_page.noteSources.push_back(
+			[&a_catalog](
+				const MappedPage& a_current,
+				std::vector<PageNote>& a_notes) {
+				AppendEnvironmentNote(a_current, a_notes, a_catalog);
+			});
 
 		for (auto& row : a_page.rows)
 		{
-			auto* descriptor =
-				FindSettingDescriptor(a_page.settings, row.id);
+			if (!row.IsControl())
+				continue;
 			std::function<ConditionResult()> resolveCondition;
 			if (row.groupCondition)
 			{
@@ -492,18 +443,6 @@ namespace DearModdingUI::MCM
 							a_source,
 							*localToggles);
 					};
-				const auto bindVisibility = [&resolveCondition](
-					std::function<bool()>& a_visible) {
-					a_visible = [resolve = resolveCondition] {
-						const auto result = resolve();
-						return result != ConditionResult::kHidden &&
-							result != ConditionResult::kPending;
-					};
-				};
-				if (descriptor)
-					bindVisibility(descriptor->isVisible);
-				else if (auto* action = FindActionRow(a_page.settings, row.id))
-					bindVisibility(action->isVisible);
 			}
 			const auto sourceSupported =
 				row.binding && a_source.Supports(row.binding->Family());
@@ -596,102 +535,22 @@ namespace DearModdingUI::MCM
 						rowReason
 					};
 				};
-			inertResolvers->push_back(row.resolveInertState);
-			if (descriptor)
-			{
-				auto resolve = row.resolveInertState;
-				descriptor->isEnabled = [resolve] {
-					return resolve().governingReason == InertReason::kNone;
-				};
-				auto priorDescription =
-					std::move(descriptor->resolveDescription);
-				const auto description = descriptor->description;
-				descriptor->resolveDescription =
-					[resolve,
-					 &a_catalog,
-					 fileChoices = row.fileChoiceState,
-					 priorDescription = std::move(priorDescription),
-					 description] {
-						auto result = priorDescription ?
-							priorDescription() :
-							description;
-						const auto reason = resolve().rowReason;
-						const auto detailed =
-							fileChoices &&
-								reason == InertReason::kFileChoicesFailed ?
-							fileChoices->Description() :
-							Support::Message{};
-						const auto explanation = detailed.empty() ?
-							Explain(Describe(reason).text, a_catalog) :
-							detailed.Render(a_catalog);
-						if (!explanation.empty())
-						{
-							if (!result.empty())
-								result.push_back('\n');
-							result.append(explanation);
-						}
-						return result;
-					};
-			}
-			else if (auto* action = FindActionRow(a_page.settings, row.id))
-			{
-				auto resolve = row.resolveInertState;
-				action->isEnabled = [resolve] {
-					return resolve().governingReason == InertReason::kNone;
-				};
-				actionExplanations->push_back({
-					row.id,
-					action->description,
-					std::move(resolve)
-				});
-			}
+			if (row.kind != RowKind::kSetting)
+				continue;
 			if (row.groupControl &&
 				localToggles->ownedRows.contains(row.id))
 			{
-				if (descriptor)
-					BindLocalToggle(
-						*descriptor,
-						*row.groupControl,
-						localToggles);
+				BindLocalToggle(row, *row.groupControl, localToggles);
 				continue;
 			}
 			if (!row.binding)
 				continue;
-			const auto& binding = *row.binding;
-			if (!descriptor)
-				descriptor =
-					FindSettingDescriptor(
-						a_page.settings,
-						binding.descriptorId);
-			if (!descriptor)
-				continue;
-			if (!IsBindingOperable(binding, a_source))
+			if (!IsBindingOperable(*row.binding, a_source))
 			{
-				BindUnsupported(*descriptor);
+				BindUnsupported(row);
 				continue;
 			}
-			BindSupported(
-				*descriptor,
-				binding,
-				a_source,
-				row,
-				row.sliderNormalization);
+			BindSupported(row, *row.binding, a_source);
 		}
-
-		auto priorPrepareView = std::move(a_page.settings.prepareView);
-		a_page.settings.prepareView =
-			[&a_catalog,
-			 priorPrepareView = std::move(priorPrepareView),
-			 inertResolvers,
-			 actionExplanations](dmui::SettingsPage& a_settings) {
-				if (priorPrepareView)
-					priorPrepareView(a_settings);
-				UpdateInertNote(a_settings, *inertResolvers, a_catalog);
-				RefreshActionExplanations(
-					a_settings,
-					*actionExplanations,
-					a_catalog);
-			};
-
 	}
 }

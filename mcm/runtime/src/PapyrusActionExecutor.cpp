@@ -143,7 +143,7 @@ namespace DearModdingUI::MCM
 							(std::same_as<T, std::string> ?
 								SourceValueKind::kString :
 								SourceValueKind::kInt));
-					return ToPapyrus(dmui::SettingValue{ a_value }, kind);
+					return ToPapyrus(Scalar{ a_value }, kind);
 				},
 				a_argument);
 		}
@@ -189,7 +189,7 @@ namespace DearModdingUI::MCM
 			std::string>
 		MakeArguments(
 			const Action& a_action,
-			const std::optional<dmui::SettingValue>& a_value)
+			const std::optional<Scalar>& a_value)
 		{
 			const auto& declared = std::visit(
 				[](const auto& a_typed)

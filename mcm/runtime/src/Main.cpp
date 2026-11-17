@@ -14,8 +14,8 @@
 #include <DearModdingUI/MCM/RexDiagnosticReporter.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
 
-#include <DearModdingUI/MCM/TextRendering.h>
 #include <DearModdingUI/MCM/Compatibility.h>
+#include <DearModdingUI/MCM/PageAdapter.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
 
 #include <DearModdingUI/Client.h>
@@ -55,8 +55,9 @@ namespace DearModdingUI::MCM
 		struct RegisteredPage
 		{
 			std::unique_ptr<MappedPage> page;
+			std::unique_ptr<PageAdapter> adapter;
 			FileChoiceController fileChoices;
-			DMUI_PageHandle handle{ DMUI_INVALID_PAGE_HANDLE };
+			dmui::Page handle;
 		};
 
 		struct RegisteredMod
@@ -95,13 +96,17 @@ namespace DearModdingUI::MCM
 		// Lookup failures throw so the mapper reports them apart from misses.
 		[[nodiscard]] TextResolver HostTextResolver(std::string a_owner)
 		{
-			return [owner = std::move(a_owner)](std::string_view a_key) {
-				DMUI_Result result{ DMUI_RESULT_OK };
-				auto text = dmui::Client::ResolveText(owner, a_key, &result);
-				if (text || result == DMUI_RESULT_TEXT_NOT_FOUND)
-					return text;
+			return [owner = std::move(a_owner)](
+					   std::string_view a_key) -> std::optional<std::string> {
+				const std::string key{ a_key };
+				auto text = dmui::ResolveText(owner, key);
+				if (text)
+					return std::move(*text);
+				if (text.error() == DMUI_RESULT_TEXT_NOT_FOUND)
+					return std::nullopt;
 				throw std::runtime_error(
-					std::string{ "host text lookup failed: " } + DMUI_ResultToString(result));
+					std::string{ "host text lookup failed: " } +
+					DMUI_ResultToString(text.error()));
 			};
 		}
 
@@ -177,12 +182,23 @@ namespace DearModdingUI::MCM
 				a_record.images);
 		}
 
-		[[nodiscard]] size_t DescriptorCount(const MappedPage& a_page) noexcept
+		[[nodiscard]] size_t EmittedRowCount(const MappedPage& a_page) noexcept
 		{
-			size_t count{};
-			for (const auto& group : a_page.settings.groups)
-				count += group.settings.size();
-			return count;
+			return static_cast<size_t>(std::ranges::count_if(
+				a_page.rows,
+				[](const MappedRow& a_row) {
+					return a_row.IsControl() && a_row.emitted;
+				}));
+		}
+
+		// Unknown until the host is ready.
+		[[nodiscard]] std::optional<bool> MenuVisible(
+			const dmui::Client& a_client) noexcept
+		{
+			const auto state = a_client.State();
+			if (state.state != DMUI_HOST_STATE_READY)
+				return std::nullopt;
+			return state.menuVisible != 0;
 		}
 
 		[[nodiscard]] McmState CurrentMcmState() noexcept
@@ -249,24 +265,25 @@ namespace DearModdingUI::MCM
 				mod->values->Add(*mod->modSettings);
 				mod->values->Add(*mod->properties);
 				const auto version = F4SE::GetPluginVersion();
-				mod->client = std::make_unique<dmui::Client>(
-					clientId,
-					displayName,
-					dmui::Version{ version.major(), version.minor() },
+				mod->client = std::make_unique<dmui::Client>(dmui::ClientInfo{
+					.id = clientId,
+					.name = displayName,
+					.version = {
+						static_cast<uint16_t>(version.major()),
+						static_cast<uint16_t>(version.minor())
+					},
 					// MCM configs carry no icon field, so bridged mods cannot declare one.
-					"plugs-connected",
-					dmui::ClientOrigin{
-						dmui::ClientOriginKind::kBridged,
-						"MCM"
-					});
-				if (!mod->client->Connect())
+					.icon = "plugs-connected",
+					.bridgeSource = "MCM"
+				});
+				if (const auto connected = mod->client->Connect(); !connected)
 				{
-					if (mod->client->HostPresent())
+					if (connected != DMUI_RESULT_HOST_NOT_INITIALIZED)
 					{
 						REX::ERROR(
 							"DearModdingUI-MCM: client {} was rejected ({})"sv,
 							displayName,
-							DMUI_ResultToString(mod->client->LastResult()));
+							connected.Name());
 					}
 					s_mods.push_back(std::move(mod));
 					return;
@@ -275,17 +292,16 @@ namespace DearModdingUI::MCM
 				if (!s_visibilityObserverRegistered)
 				{
 					auto* observedClient = mod->client.get();
-					s_visibilityObserverRegistered =
+					s_visibilityObserverRegistered = static_cast<bool>(
 						mod->client->AddFrameObserver([observedClient] {
-							if (const auto visible =
-									observedClient->IsMenuVisible())
+							if (const auto visible = MenuVisible(*observedClient))
 								s_events.DispatchEvents(
 									s_eventLifecycle.OverlayVisibilityChanged(
 										*visible));
-						}).has_value();
+						}));
 				}
 
-				size_t descriptors{};
+				size_t emittedRows{};
 				const auto declarations =
 					LoadSettingsIni(a_config.parent_path() / "settings.ini");
 				const auto definitions =
@@ -315,12 +331,13 @@ namespace DearModdingUI::MCM
 						SummarizeActionableCompatibility(*page);
 					if (!compatibility.empty())
 					{
-						page->settings.notes.push_back({
+						page->notes.push_back({
+							"dearmodding.mcm.compatibility",
 							compatibility.Render(s_text),
 							false
 						});
 						mod->diagnostics->ReportSummary(
-							DMUI_STATUS_SEVERITY_WARNING,
+							dmui::Severity::kWarning,
 							page->displayName,
 							compatibility.English());
 					}
@@ -337,65 +354,44 @@ namespace DearModdingUI::MCM
 						summary.actions,
 						summary.images
 					});
-					descriptors += DescriptorCount(*page);
+					emittedRows += EmittedRowCount(*page);
 					BindActions(
 						*page,
 						*mod->actions,
 						*mod->values,
 						*mod->diagnostics,
 						s_text);
-					AttachTextRendering(*page);
-					auto priorPrepare = std::move(page->settings.prepare);
+					auto adapter = std::make_unique<PageAdapter>(*page, s_text);
+					auto* drawn = adapter.get();
 					auto* values = mod->values.get();
-					page->settings.prepare =
-						[priorPrepare = std::move(priorPrepare), values] {
-							if (priorPrepare)
-								priorPrepare();
-							values->Pump();
-						};
-
-					auto* settings = &page->settings;
-					auto* client = mod->client.get();
-					const auto registered = client->AddPage(
+					const auto registered = mod->client->AddPage(
 						{
-							.id = page->id.c_str(),
-							.displayName = page->displayName.c_str(),
+							.id = page->id,
+							.name = page->displayName,
 							.sortKey = static_cast<int32_t>(index)
 						},
-						[settings, client] {
-							try
-							{
-								settings->Draw(*client);
-							}
-							catch (const std::exception& a_error)
-							{
-								REX::ERROR(
-									"DearModdingUI-MCM: page draw failed: {}"sv,
-									a_error.what());
-							}
-							catch (...)
-							{
-								REX::ERROR(
-									"DearModdingUI-MCM: page draw failed"sv);
-							}
-						});
+						[values, drawn] {
+							values->Pump();
+							drawn->Draw();
+						},
+						adapter->Fields());
 					if (!registered)
 					{
 						REX::ERROR(
-							"DearModdingUI-MCM: page {} for {} was rejected ({})"sv,
+							"DearModdingUI-MCM: page {} for {} was rejected"sv,
 							page->displayName,
-							displayName,
-							DMUI_ResultToString(client->LastResult()));
+							displayName);
 						continue;
 					}
 					mod->pages.push_back({
 						std::move(page),
+						std::move(adapter),
 						std::move(fileChoices),
-						*registered
+						registered
 					});
 				}
 				auto* observed = mod.get();
-				if (!mod->client->AddPageActivityObserver(
+				if (const auto observerResult = mod->client->AddPageActivityObserver(
 						[observed,
 						 modName = configuration.modName](
 							const dmui::PageActivity& a_activity) {
@@ -409,7 +405,7 @@ namespace DearModdingUI::MCM
 								dmui::PageActivityKind::kDeactivated)
 							{
 								const auto visible =
-									observed->client->IsMenuVisible();
+									MenuVisible(*observed->client);
 								s_events.DispatchEvents(
 									s_eventLifecycle.PageDeactivated(
 										modName,
@@ -418,7 +414,7 @@ namespace DearModdingUI::MCM
 							}
 							for (auto& registered : observed->pages)
 							{
-								if (registered.handle == a_activity.activePage)
+								if (registered.handle == a_activity.active)
 								{
 									registered.fileChoices.Refresh();
 									observed->values->RefreshPage(
@@ -427,20 +423,21 @@ namespace DearModdingUI::MCM
 									break;
 								}
 							}
-						}))
+						});
+					!observerResult)
 				{
 					REX::ERROR(
 						"DearModdingUI-MCM: page activity observer for {} "
 						"was rejected ({})"sv,
 						displayName,
-						DMUI_ResultToString(mod->client->LastResult()));
+						observerResult.Name());
 				}
 
 				REX::INFO(
-					"DearModdingUI-MCM: {} registered ({} pages, {} descriptors, {} diagnostics)"sv,
+					"DearModdingUI-MCM: {} registered ({} pages, {} rows, {} diagnostics)"sv,
 					displayName,
 					mod->pages.size(),
-					descriptors,
+					emittedRows,
 					result.diagnostics.size());
 				s_mods.push_back(std::move(mod));
 			}

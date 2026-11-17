@@ -75,7 +75,7 @@ namespace DearModdingUI::MCM
 
 	ValueSnapshot GlobalValueSource::Write(
 		const MappedBinding& a_binding,
-		const dmui::SettingValue& a_value) noexcept
+		const Scalar& a_value) noexcept
 	{
 		try
 		{

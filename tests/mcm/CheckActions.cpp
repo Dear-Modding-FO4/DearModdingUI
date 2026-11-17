@@ -2,8 +2,8 @@
 #include <DearModdingUI/MCM/CachedAsyncValueSource.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
-#include "../Harness.h"
 #include "../FakeDiagnosticReporter.h"
+#include "../support/MCMTestSupport.h"
 
 #include <stdexcept>
 #include <string>
@@ -14,6 +14,7 @@ namespace vmm_tests
 	namespace
 	{
 		using namespace DearModdingUI::MCM;
+		using namespace support::mcm;
 
 		FakeDiagnosticReporter diagnostics;
 
@@ -38,13 +39,13 @@ namespace vmm_tests
 
 			[[nodiscard]] ValueSnapshot Write(
 				const MappedBinding&,
-				const dmui::SettingValue& a_value) override
+				const Scalar& a_value) override
 			{
 				value = a_value;
 				return ReadyValue{ value, ++generation };
 			}
 
-			dmui::SettingValue value{ int64_t{ 7 } };
+			Scalar value{ int64_t{ 7 } };
 			uint64_t generation{};
 		};
 
@@ -69,14 +70,14 @@ namespace vmm_tests
 
 			[[nodiscard]] ValueSnapshot Write(
 				const MappedBinding& a_binding,
-				const dmui::SettingValue& a_value) override
+				const Scalar& a_value) override
 			{
 				return Write(a_binding, a_value, {});
 			}
 
 			[[nodiscard]] ValueSnapshot Write(
 				const MappedBinding& a_binding,
-				const dmui::SettingValue& a_value,
+				const Scalar& a_value,
 				ValueWriteCompletion a_completion) override
 			{
 				auto stored = Cache().Store(a_binding.cacheKey, a_value);
@@ -129,7 +130,7 @@ namespace vmm_tests
 				std::string key;
 				ValueSnapshot snapshot;
 				uint64_t settlementToken{};
-				dmui::SettingValue value;
+				Scalar value;
 				ValueWriteCompletion completion;
 			};
 
@@ -229,48 +230,19 @@ namespace vmm_tests
 			std::vector<ScaleformArgument> arguments;
 		};
 
-		[[nodiscard]] dmui::SettingsActionRow& ActionNamed(
-			MappedPage& a_page,
-			std::string_view a_id)
+		[[nodiscard]] std::string ActionFailureText(const MappedPage& a_page)
 		{
-			for (auto& group : a_page.settings.groups)
-				for (auto& action : group.actionRows)
-					if (action.id == a_id)
-						return action;
-			throw Failure("missing action row");
-		}
-
-		[[nodiscard]] dmui::SettingDescriptor& SettingNamed(
-			MappedPage& a_page,
-			std::string_view a_id)
-		{
-			for (auto& group : a_page.settings.groups)
-				for (auto& setting : group.settings)
-					if (setting.id == a_id)
-						return setting;
-			throw Failure("missing action setting");
+			for (const auto& note : ResolveNotes(a_page))
+			{
+				if (note.text.find("Action '") != std::string::npos)
+					return note.text;
+			}
+			return {};
 		}
 
 		[[nodiscard]] bool HasActionFailure(const MappedPage& a_page)
 		{
-			return std::ranges::any_of(
-				a_page.settings.notes,
-				[](const dmui::SettingsPageNote& a_note) {
-					return a_note.text.find("Action '") != std::string::npos;
-				});
-		}
-
-		[[nodiscard]] std::string_view ActionFailureText(
-			const MappedPage& a_page)
-		{
-			const auto found = std::ranges::find_if(
-				a_page.settings.notes,
-				[](const dmui::SettingsPageNote& a_note) {
-					return a_note.text.find("Action '") != std::string::npos;
-				});
-			return found == a_page.settings.notes.end() ?
-				std::string_view{} :
-				found->text;
+			return !ActionFailureText(a_page).empty();
 		}
 	}
 
@@ -313,8 +285,8 @@ namespace vmm_tests
 			BindPage(page, values);
 			BindActions(page, executor, values, diagnostics);
 
-			ActionNamed(page, "member").activate();
-			ActionNamed(page, "global").activate();
+			RowNamed(page, "member").activate();
+			RowNamed(page, "global").activate();
 			require(executor.invocations.size() == 2 &&
 					std::holds_alternative<CallFunctionAction>(
 						executor.invocations[0].action) &&
@@ -330,8 +302,8 @@ namespace vmm_tests
 					},
 				"typed action arguments changed while binding");
 
-			const auto effective = SettingNamed(page, "setting").binding.set(
-				dmui::SettingValue{ int64_t{ 12 } });
+			const auto effective = RowNamed(page, "setting").Write(
+				Scalar{ int64_t{ 12 } });
 			require(std::get<int64_t>(effective) == 1 &&
 					executor.bound.size() == 3 &&
 					executor.bound.back() ==
@@ -355,9 +327,9 @@ namespace vmm_tests
 			BindPage(page, values);
 			BindActions(page, executor, values, diagnostics);
 
-			auto& setting = SettingNamed(page, "setting");
-			(void)setting.binding.set(dmui::SettingValue{ true });
-			(void)setting.binding.set(dmui::SettingValue{ false });
+			const auto& setting = RowNamed(page, "setting");
+			(void)setting.Write(Scalar{ true });
+			(void)setting.Write(Scalar{ false });
 			require(executor.invocations.empty(),
 				"a value action fired before its deferred write settled");
 			values.Release(0, true);
@@ -367,18 +339,17 @@ namespace vmm_tests
 						std::vector<BoundActionArgument>{ false },
 				"a superseded write fired or displaced the latest action");
 
-			(void)setting.binding.set(dmui::SettingValue{ true });
+			(void)setting.Write(Scalar{ true });
 			values.RefreshPage(page, { true, true });
 			values.Release(2, true);
 			require(executor.invocations.size() == 2,
 				"a page refresh canceled a pending value action callback");
 
-			(void)setting.binding.set(dmui::SettingValue{ false });
+			(void)setting.Write(Scalar{ false });
 			values.Release(3, false);
-			page.settings.prepareView(page.settings);
 			require(executor.invocations.size() == 2 &&
 					ActionFailureText(page).find("Papyrus write was rejected") !=
-						std::string_view::npos,
+						std::string::npos,
 				"a failed write fired its action or lost its specific reason");
 		});
 
@@ -394,12 +365,12 @@ namespace vmm_tests
 							"{i}{value}","{f}{value}","{b}{value}"]}}]
 			})json");
 			const auto& action = std::get<CallExternalFunctionAction>(
-				*parsed.pages.front().rows.front().action);
+				*RowNamed(parsed.pages.front(), "external").action);
 			FakeScaleformInvoker scaleform;
 			const auto result = InvokeExternalFunction(
 				scaleform,
 				action,
-				dmui::SettingValue{ int64_t{ 12 } });
+				Scalar{ int64_t{ 12 } });
 			require(result.status == ActionExecutionStatus::kSucceeded &&
 					scaleform.arguments == std::vector<ScaleformArgument>{
 						std::string{ "offset-12" },
@@ -425,8 +396,7 @@ namespace vmm_tests
 			BindPage(page, values);
 			BindActions(page, executor, values, diagnostics);
 
-			ActionNamed(page, "throwing").activate();
-			page.settings.prepareView(page.settings);
+			RowNamed(page, "throwing").activate();
 			require(HasActionFailure(page),
 				"an executor exception escaped or was silently discarded");
 

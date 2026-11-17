@@ -101,7 +101,7 @@ namespace DearModdingUI::MCM::detail
 
 	void MapCheckboxDefault(
 		const Control& a_control,
-		dmui::SettingDescriptor& a_descriptor,
+		MappedRow& a_row,
 		Diagnostics& a_diagnostics)
 	{
 		auto value = false;
@@ -127,26 +127,22 @@ namespace DearModdingUI::MCM::detail
 					"checkbox default is not boolean");
 			}
 		}
-		a_descriptor.defaultValue = value;
+		a_row.defaultValue = value;
+		a_row.control = ToggleControl{};
 	}
 
 	void MapDoubleControl(
 		const Control& a_control,
-		dmui::SettingDescriptor& a_descriptor,
+		MappedRow& a_row,
 		Diagnostics& a_diagnostics,
-		MappedRow* a_sliderRow)
+		bool a_normalizeSlider)
 	{
-		dmui::DoubleSettingControl mapped;
+		DoubleControl mapped;
 		if (a_control.valueOptions)
 		{
 			const auto& options = *a_control.valueOptions;
-			if (options.minimum || options.maximum)
-			{
-				mapped.range = dmui::NumericSettingRange<double>{
-					options.minimum,
-					options.maximum
-				};
-			}
+			mapped.minimum = options.minimum;
+			mapped.maximum = options.maximum;
 			if (options.format)
 				mapped.format = *options.format;
 			if (options.step &&
@@ -154,9 +150,9 @@ namespace DearModdingUI::MCM::detail
 				*options.step > 0.0 &&
 				(!options.minimum || std::isfinite(*options.minimum)))
 			{
-				if (a_sliderRow && options.minimum && options.maximum)
+				if (a_normalizeSlider && options.minimum && options.maximum)
 				{
-					a_sliderRow->sliderNormalization =
+					a_row.sliderNormalization =
 						DoubleSliderNormalization{
 							*options.minimum,
 							*options.maximum,
@@ -165,7 +161,7 @@ namespace DearModdingUI::MCM::detail
 				}
 				else
 				{
-					mapped.quantization = dmui::NumericQuantization<double>{
+					mapped.quantization = NumericQuantization<double>{
 						*options.step,
 						a_control.type == ControlType::kSlider ?
 							0.0 :
@@ -183,51 +179,46 @@ namespace DearModdingUI::MCM::detail
 			if (options.defaultValue)
 			{
 				if (const auto value = DoubleValue(*options.defaultValue))
-					a_descriptor.defaultValue = *value;
+					a_row.defaultValue = *value;
 				else
 				{
 					a_diagnostics.Add(
 						DiagnosticSeverity::kWarning,
 						a_control.location + ".valueOptions.default",
 						"numeric default is not a number");
-					a_descriptor.defaultValue = 0.0;
+					a_row.defaultValue = 0.0;
 				}
 			}
 			else
 			{
-				a_descriptor.defaultValue = 0.0;
+				a_row.defaultValue = 0.0;
 			}
 		}
 		else
 		{
-			a_descriptor.defaultValue = 0.0;
+			a_row.defaultValue = 0.0;
 		}
-		if (a_sliderRow && a_sliderRow->sliderNormalization)
-			a_descriptor.defaultValue = NormalizeSliderValue(
-				*a_sliderRow->sliderNormalization,
-				a_descriptor.defaultValue);
-		a_descriptor.control = std::move(mapped);
+		if (a_row.sliderNormalization)
+			a_row.defaultValue = NormalizeSliderValue(
+				*a_row.sliderNormalization,
+				a_row.defaultValue);
+		a_row.control = std::move(mapped);
 	}
 
 	void MapSignedControl(
 		const Control& a_control,
-		dmui::SettingDescriptor& a_descriptor,
+		MappedRow& a_row,
 		Diagnostics& a_diagnostics,
-		MappedRow* a_sliderRow)
+		bool a_normalizeSlider)
 	{
-		dmui::SignedSettingControl mapped;
+		SignedControl mapped;
 		if (a_control.valueOptions)
 		{
 			const auto& options = *a_control.valueOptions;
 			const auto minimum = SignedBound(options.minimum);
 			const auto maximum = SignedBound(options.maximum);
-			if (minimum || maximum)
-			{
-				mapped.range = dmui::NumericSettingRange<int64_t>{
-					minimum,
-					maximum
-				};
-			}
+			mapped.minimum = minimum;
+			mapped.maximum = maximum;
 			if (options.minimum && !minimum)
 			{
 				a_diagnostics.Add(
@@ -250,9 +241,9 @@ namespace DearModdingUI::MCM::detail
 				step = int64_t{ 1 };
 			if (step && *step > 0 && (!options.minimum || minimum))
 			{
-				if (a_sliderRow && minimum && maximum)
+				if (a_normalizeSlider && minimum && maximum)
 				{
-					a_sliderRow->sliderNormalization =
+					a_row.sliderNormalization =
 						SignedSliderNormalization{
 							*minimum,
 							*maximum,
@@ -261,7 +252,7 @@ namespace DearModdingUI::MCM::detail
 				}
 				else
 				{
-					mapped.quantization = dmui::NumericQuantization<int64_t>{
+					mapped.quantization = NumericQuantization<int64_t>{
 						*step,
 						a_control.type == ControlType::kSlider ?
 							0 :
@@ -279,29 +270,29 @@ namespace DearModdingUI::MCM::detail
 			if (options.defaultValue)
 			{
 				if (const auto value = SignedValue(*options.defaultValue))
-					a_descriptor.defaultValue = *value;
+					a_row.defaultValue = *value;
 				else
 				{
 					a_diagnostics.Add(
 						DiagnosticSeverity::kWarning,
 						a_control.location + ".valueOptions.default",
 						"integer default is not an integral 64-bit value");
-					a_descriptor.defaultValue = int64_t{};
+					a_row.defaultValue = int64_t{};
 				}
 			}
 			else
 			{
-				a_descriptor.defaultValue = int64_t{};
+				a_row.defaultValue = int64_t{};
 			}
 		}
 		else
 		{
-			a_descriptor.defaultValue = int64_t{};
+			a_row.defaultValue = int64_t{};
 		}
-		if (a_sliderRow && a_sliderRow->sliderNormalization)
-			a_descriptor.defaultValue = NormalizeSliderValue(
-				*a_sliderRow->sliderNormalization,
-				a_descriptor.defaultValue);
-		a_descriptor.control = std::move(mapped);
+		if (a_row.sliderNormalization)
+			a_row.defaultValue = NormalizeSliderValue(
+				*a_row.sliderNormalization,
+				a_row.defaultValue);
+		a_row.control = std::move(mapped);
 	}
 }

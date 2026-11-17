@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace vmm_tests::support::mcm
 {
@@ -25,16 +26,22 @@ namespace vmm_tests::support::mcm
 		~TemporaryFileCleanup();
 	};
 
-	[[nodiscard]] const dmui::SettingDescriptor& SettingNamed(
-		const MappedPage& a_page,
+	[[nodiscard]] const PageNote* FindNote(
+		const std::vector<PageNote>& a_notes,
 		std::string_view a_id);
+	// Sections and dividers come first on a page, so tests skip them.
+	[[nodiscard]] MappedRow& FirstControl(MappedPage& a_page);
+	[[nodiscard]] const MappedRow& FirstControl(const MappedPage& a_page);
+	[[nodiscard]] size_t ControlRowCount(const MappedPage& a_page);
+	// The text a read-only row draws.
+	[[nodiscard]] const std::string& DisplayedText(const MappedRow& a_row);
 	[[nodiscard]] const MappedRow& RowNamed(
 		const MappedPage& a_page,
 		std::string_view a_id);
 	[[nodiscard]] const Control& ControlNamed(
 		const Page& a_page,
 		std::string_view a_id);
-	[[nodiscard]] size_t DescriptorCount(const MappedPage& a_page);
+	[[nodiscard]] size_t EmittedRowCount(const MappedPage& a_page);
 	[[nodiscard]] bool HasDiagnostic(
 		const LoadResult& a_result,
 		std::string_view a_message,

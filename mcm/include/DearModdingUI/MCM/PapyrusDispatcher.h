@@ -2,9 +2,8 @@
 
 #include <DearModdingUI/MCM/Compatibility.h>
 
-#include <DearModdingUI/Client.h>
-
 #include <functional>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -12,11 +11,11 @@
 namespace DearModdingUI::MCM
 {
 	using PapyrusDispatchCompletion =
-		std::function<void(bool, std::optional<dmui::SettingValue>)>;
+		std::function<void(bool, std::optional<Scalar>)>;
 
 	struct PapyrusArgument
 	{
-		dmui::SettingValue value;
+		Scalar value;
 		SourceValueKind kind{ SourceValueKind::kNone };
 	};
 
@@ -35,7 +34,7 @@ namespace DearModdingUI::MCM
 			std::string_view a_script,
 			std::string_view a_function,
 			std::span<const PapyrusArgument> a_arguments,
-			const std::optional<dmui::SettingValue>& a_resultTarget,
+			const std::optional<Scalar>& a_resultTarget,
 			PapyrusDispatchCompletion a_completion) = 0;
 	};
 }

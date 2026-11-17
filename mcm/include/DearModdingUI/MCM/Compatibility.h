@@ -3,7 +3,6 @@
 #include <DearModdingUI/MCM/BridgeText.h>
 #include <DearModdingUI/MCM/TextMarkup.h>
 
-#include <DearModdingUI/Client.h>
 #include <Support/Message.h>
 
 #include <cstddef>
@@ -17,12 +16,15 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <variant>
 #include <vector>
 
 namespace DearModdingUI::MCM
 {
-	using ValueWriteResult = std::expected<dmui::SettingValue, std::string>;
+	using Scalar = std::variant<bool, int64_t, uint64_t, double, std::string>;
+
+	using ValueWriteResult = std::expected<Scalar, std::string>;
 	using ValueWriteCompletion = std::function<void(ValueWriteResult)>;
 	using TextResolver =
 		std::function<std::optional<std::string>(std::string_view)>;
@@ -45,8 +47,6 @@ namespace DearModdingUI::MCM
 		kImage,
 		kUnknown
 	};
-
-	using Scalar = std::variant<bool, int64_t, uint64_t, double, std::string>;
 
 	enum class SourceFamily : uint8_t
 	{
@@ -237,8 +237,8 @@ namespace DearModdingUI::MCM
 
 	struct MappedBinding
 	{
-		std::string descriptorId;
-		dmui::SettingValue target;
+		std::string rowId;
+		Scalar target;
 		SourceValueKind valueKind{ SourceValueKind::kNone };
 		std::string rawSourceType;
 		std::variant<GlobalBinding, PropertyBinding, ModSettingBinding> source;
@@ -258,12 +258,6 @@ namespace DearModdingUI::MCM
 				},
 				source);
 		}
-	};
-
-	struct MappedText
-	{
-		std::string descriptorId;
-		TextPresentation presentation;
 	};
 
 	struct FileChoiceMetadata
@@ -458,16 +452,92 @@ namespace DearModdingUI::MCM
 		InertReason rowReason{ InertReason::kNone };
 	};
 
+	enum class RowKind : uint8_t
+	{
+		kSection,
+		kDivider,
+		kSetting,
+		kAction
+	};
+
+	struct ChoiceOption
+	{
+		std::string value;
+		std::string label;
+
+		[[nodiscard]] bool operator==(const ChoiceOption&) const noexcept = default;
+	};
+
+	template <class T>
+	struct NumericQuantization
+	{
+		T interval{};
+		T origin{};
+	};
+
+	template <class T>
+	struct NumericControl
+	{
+		std::optional<T> minimum;
+		std::optional<T> maximum;
+		std::optional<NumericQuantization<T>> quantization;
+		std::string format;
+	};
+
+	struct ToggleControl
+	{};
+
+	using DoubleControl = NumericControl<double>;
+	using SignedControl = NumericControl<int64_t>;
+
+	struct TextControl
+	{
+		size_t maxBytes{ 511 };
+	};
+
+	struct ChoiceControl
+	{
+		std::vector<ChoiceOption> options;
+		std::string unmatchedLabel;
+	};
+
+	// Static text, or a keybind's current binding when it has a label.
+	struct ReadOnlyControl
+	{
+		TextPresentation text;
+		bool labeled{};
+	};
+
+	struct UnsupportedControl
+	{
+		uint32_t kind{};
+	};
+
+	using RowControl = std::variant<
+		ToggleControl,
+		DoubleControl,
+		SignedControl,
+		TextControl,
+		ChoiceControl,
+		ReadOnlyControl,
+		UnsupportedControl>;
+
+	// One entry of a page, in the order MCM lists its controls.
 	struct MappedRow
 	{
 		std::string id;
+		RowKind kind{ RowKind::kSetting };
 		bool emitted{};
 		bool unsupported{};
+		std::string label;
+		std::string help;
+		RowControl control{ UnsupportedControl{} };
+		Scalar defaultValue{ false };
+		bool resettable{ true };
 		std::optional<int64_t> groupControl;
 		std::optional<GroupCondition> groupCondition;
 		std::optional<MappedBinding> binding;
 		std::optional<SourceType> unmappedSource;
-		std::optional<MappedText> text;
 		std::optional<Action> action;
 		std::optional<Image> image;
 		std::optional<FileChoiceMetadata> fileChoices;
@@ -477,20 +547,76 @@ namespace DearModdingUI::MCM
 		std::optional<std::string> keybindId;
 		std::optional<ResolvedInertState> keybindInertState;
 		std::optional<InertReason> actionInertReason;
+
+		// Set by binding; a row that was never bound reads its default.
+		std::function<Scalar()> read;
+		// Settles through the completion, which may run before this returns.
+		std::function<Scalar(Scalar, ValueWriteCompletion)> writeValue;
+		std::function<void()> activate;
 		std::function<ResolvedInertState()> resolveInertState;
-		std::function<dmui::SettingValue(
-			dmui::SettingValue,
-			ValueWriteCompletion)> writeValue;
+
+		// Sections and dividers shape the page; the rest carry a control.
+		[[nodiscard]] bool IsControl() const noexcept
+		{
+			return kind == RowKind::kSetting || kind == RowKind::kAction;
+		}
+
+		[[nodiscard]] Scalar Read() const
+		{
+			return read ? read() : defaultValue;
+		}
+
+		[[nodiscard]] Scalar Write(Scalar a_value) const
+		{
+			return writeValue ?
+				writeValue(std::move(a_value), {}) :
+				defaultValue;
+		}
+
+		[[nodiscard]] ResolvedInertState InertState() const
+		{
+			return resolveInertState ? resolveInertState() : ResolvedInertState{};
+		}
 	};
+
+	// What a row looks like right now.
+	struct RowView
+	{
+		bool visible{ true };
+		bool operable{ true };
+		InertReason reason{ InertReason::kNone };
+		// Why the row is limited, in the viewer's language; empty for none.
+		std::string explanation;
+	};
+
+	[[nodiscard]] RowView ResolveRow(
+		const MappedRow& a_row,
+		const Support::TextCatalog& a_catalog);
+
+	struct PageNote
+	{
+		std::string id;
+		std::string text;
+		bool muted{};
+	};
+
+	struct MappedPage;
+
+	// Appends the notes that hold now; binding adds one per concern.
+	using NoteSource =
+		std::function<void(const MappedPage&, std::vector<PageNote>&)>;
 
 	struct MappedPage
 	{
 		std::string id;
 		std::string displayName;
-		dmui::SettingsPage settings;
 		std::vector<MappedRow> rows;
+		std::vector<PageNote> notes;
+		std::vector<NoteSource> noteSources;
 		size_t localUiStateRows{};
 	};
+
+	[[nodiscard]] std::vector<PageNote> ResolveNotes(const MappedPage& a_page);
 
 	struct PageCompatibilitySummary
 	{

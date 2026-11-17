@@ -1,5 +1,4 @@
 #include <DearModdingUI/MCM/Keybinds.h>
-#include <DearModdingUI/MCM/PageLookup.h>
 
 #include <DearModdingUI/MCM/JsonNormalization.h>
 
@@ -47,17 +46,13 @@ namespace DearModdingUI::MCM
 		}
 
 		void SetKeybindState(
-			MappedPage& a_page,
 			MappedRow& a_row,
 			std::string a_text,
 			ResolvedInertState a_state)
 		{
 			a_row.keybindInertState = a_state;
-			if (a_row.text)
-				a_row.text->presentation.text = a_text;
-			if (auto* descriptor =
-					FindSettingDescriptor(a_page.settings, a_row.id))
-				descriptor->defaultValue = std::move(a_text);
+			if (auto* readOnly = std::get_if<ReadOnlyControl>(&a_row.control))
+				readOnly->text.text = std::move(a_text);
 		}
 	}
 
@@ -217,7 +212,6 @@ namespace DearModdingUI::MCM
 				if (a_definitions.state == KeybindFileState::kMissing)
 				{
 					SetKeybindState(
-						a_page,
 						row,
 						cannotBind,
 						{ InertReason::kKeybindDefinitionsMissing });
@@ -226,7 +220,6 @@ namespace DearModdingUI::MCM
 				if (a_definitions.state == KeybindFileState::kMalformed)
 				{
 					SetKeybindState(
-						a_page,
 						row,
 						cannotBind,
 						{ InertReason::kKeybindDefinitionsInvalid });
@@ -235,7 +228,6 @@ namespace DearModdingUI::MCM
 				if (!a_definitions.Contains(*row.keybindId))
 				{
 					SetKeybindState(
-						a_page,
 						row,
 						cannotBind,
 						{
@@ -247,7 +239,6 @@ namespace DearModdingUI::MCM
 				if (a_bindings.state == KeybindFileState::kMalformed)
 				{
 					SetKeybindState(
-						a_page,
 						row,
 						BridgeText::Render(BridgeText::kBindingUnavailable, a_catalog),
 						{ InertReason::kKeybindBindingsInvalid });
@@ -259,7 +250,6 @@ namespace DearModdingUI::MCM
 				if (!binding)
 				{
 					SetKeybindState(
-						a_page,
 						row,
 						BridgeText::Render(BridgeText::kUnbound, a_catalog),
 						{
@@ -269,7 +259,6 @@ namespace DearModdingUI::MCM
 					continue;
 				}
 				SetKeybindState(
-					a_page,
 					row,
 					FormatKeybind(binding->keycode, binding->modifiers, a_catalog),
 					{});

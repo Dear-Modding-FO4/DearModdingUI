@@ -4,7 +4,7 @@
 #include <DearModdingUI/MCM/ValueSource.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
 
-#include "../Harness.h"
+#include "../support/MCMTestSupport.h"
 
 #include <Support/Utf8.h>
 
@@ -27,6 +27,7 @@ namespace vmm_tests
 	namespace
 	{
 		using namespace DearModdingUI::MCM;
+		using namespace support::mcm;
 
 		constexpr std::string_view kFileConfig = R"json({
 			"modName":"FileChoices",
@@ -47,22 +48,23 @@ namespace vmm_tests
 			]
 		})json";
 
-		[[nodiscard]] dmui::SettingDescriptor& Descriptor(MappedPage& a_page)
+		[[nodiscard]] const MappedRow& FileRow(const MappedPage& a_page)
 		{
-			return a_page.settings.groups.front().settings.front();
+			return RowNamed(a_page, "sPreset:Files");
 		}
 
-		[[nodiscard]] const dmui::SettingDescriptor& Descriptor(
-			const MappedPage& a_page)
+		[[nodiscard]] RowView ViewOf(const MappedRow& a_row)
 		{
-			return a_page.settings.groups.front().settings.front();
+			return ResolveRow(a_row, DearModdingUI::Support::EnglishCatalog());
 		}
 
-		[[nodiscard]] const dmui::ChoiceSettingControl& Choices(
-			const MappedPage& a_page)
+		// What the row offers right now.
+		[[nodiscard]] std::vector<ChoiceOption> Options(const MappedRow& a_row)
 		{
-			return std::get<dmui::ChoiceSettingControl>(
-				a_page.settings.groups.front().settings.front().control);
+			std::vector<ChoiceOption> options;
+			auto generation = (std::numeric_limits<uint64_t>::max)();
+			a_row.fileChoiceState->Apply(options, generation);
+			return options;
 		}
 
 		class FakeFiles final : public FileListingAdapter
@@ -153,7 +155,7 @@ namespace vmm_tests
 			{
 				if (forced)
 					return *forced;
-				const auto found = values.find(a_binding.descriptorId);
+				const auto found = values.find(a_binding.rowId);
 				return found == values.end() ?
 					ValueSnapshot{ MissingValue{ generation } } :
 					ValueSnapshot{ ReadyValue{ found->second, generation } };
@@ -166,15 +168,15 @@ namespace vmm_tests
 
 			[[nodiscard]] ValueSnapshot Write(
 				const MappedBinding& a_binding,
-				const dmui::SettingValue& a_value) override
+				const Scalar& a_value) override
 			{
 				++writes;
-				values.insert_or_assign(a_binding.descriptorId, a_value);
+				values.insert_or_assign(a_binding.rowId, a_value);
 				++generation;
 				return ReadyValue{ a_value, generation };
 			}
 
-			std::unordered_map<std::string, dmui::SettingValue> values;
+			std::unordered_map<std::string, Scalar> values;
 			std::optional<ValueSnapshot> forced;
 			size_t writes{};
 			uint64_t generation{};
@@ -197,7 +199,7 @@ namespace vmm_tests
 				a_completion({ ActionExecutionStatus::kSucceeded, {} });
 			}
 
-			std::vector<std::optional<dmui::SettingValue>> values;
+			std::vector<std::optional<Scalar>> values;
 		};
 
 		struct TemporaryDirectory
@@ -253,7 +255,7 @@ namespace vmm_tests
 							return a_diagnostic.message.find("string value source") !=
 								std::string::npos;
 						}) &&
-					!result.pages.front().rows.front().binding,
+					!RowNamed(result.pages.front(), "bad").binding,
 				"invalid dropdownFiles metadata stayed writable");
 		});
 
@@ -288,16 +290,19 @@ namespace vmm_tests
 				BindPage(page, source);
 
 				for (size_t index = 0; index < 8; ++index)
-					page.settings.prepareView(page.settings);
+				{
+					(void)ResolveNotes(page);
+					(void)ViewOf(FileRow(page));
+					(void)Options(FileRow(page));
+				}
 				require(files.calls == 0,
-					"prepareView performed filesystem IO");
+					"drawing a page performed filesystem IO");
 
 				controller.Refresh();
 				require(files.calls == 0 && scheduler.background.size() == 1,
 					"lifecycle refresh listed files on the calling thread");
 				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
-				const auto& options = Choices(page).options;
+				const auto options = Options(FileRow(page));
 				require(files.calls == 1 &&
 						files.lastPath == "Data/Interface/Presets" &&
 						files.lastMask == "*.xml" &&
@@ -307,47 +312,42 @@ namespace vmm_tests
 						options[2].value == "None" &&
 						options[3].value == "Beta.xml",
 					"file listing order, names, or None sentinel changed");
-				auto& setting = Descriptor(page);
-				require(setting.isEnabled && setting.isEnabled() &&
-						std::get<std::string>(setting.binding.get()) ==
+				const auto& setting = FileRow(page);
+				require(setting.resolveInertState &&
+						ViewOf(setting).operable &&
+						std::get<std::string>(setting.Read()) ==
 							"Removed.xml" &&
-						!dmui::IsSettingDefault(
-							setting,
-							setting.binding.get()) &&
+						setting.Read() != setting.defaultValue &&
 						source.writes == 0,
 					"unknown storage was not retained as an ordinary dirty value");
 
 				controller.Refresh();
 				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
-				require(!setting.isEnabled() &&
-						setting.resolveDescription().find(
+				require(!ViewOf(setting).operable &&
+						ViewOf(setting).explanation.find(
 							"Data/Interface/Presets") != std::string::npos &&
-						setting.resolveDescription().find(
+						ViewOf(setting).explanation.find(
 							"access denied") != std::string::npos &&
 						diagnostics.transient.size() == 1,
 					"listing failure did not disable and explain the row");
 				controller.Refresh();
 				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
 				require(diagnostics.transient.size() == 1,
 					"identical listing failures spammed diagnostics");
 				controller.Refresh();
 				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
-				require(setting.isEnabled() &&
-						Choices(page).options.size() == 2 &&
-						Choices(page).options[1].value == "Gamma.xml",
+				require(ViewOf(setting).operable &&
+						Options(setting).size() == 2 &&
+						Options(setting)[1].value == "Gamma.xml",
 					"a later lifecycle refresh did not recover the file row");
 
 				files.onList = [] { throw std::runtime_error("adapter failure"); };
 				controller.Refresh();
 				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
-				require(!setting.isEnabled() &&
+				require(!ViewOf(setting).operable &&
 						diagnostics.transient.back().message.find(
 							"adapter failure") != std::string::npos &&
-						setting.resolveDescription().find(
+						ViewOf(setting).explanation.find(
 							"adapter failure") != std::string::npos,
 					"adapter exception did not use the normal listing failure path");
 			});
@@ -378,11 +378,10 @@ namespace vmm_tests
 					"queued refreshes were not coalesced");
 				files.onList = [&controller] { controller.Refresh(); };
 				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
 				require(files.calls == 2 &&
 						scheduler.background.empty() &&
-						Choices(page).options.size() == 2 &&
-						Choices(page).options[1].value == "New.xml",
+						Options(FileRow(page)).size() == 2 &&
+						Options(FileRow(page))[1].value == "New.xml",
 					"a refresh requested during a scan was lost or duplicated");
 
 				controller.Refresh();
@@ -417,19 +416,10 @@ namespace vmm_tests
 				BindActions(page, actions, source, diagnostics);
 				controller.Refresh();
 				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
-				auto& setting = Descriptor(page);
-				size_t edits{};
-				setting.onEdit =
-					[&edits](const dmui::SettingEditEvent& a_event) {
-						++edits;
-						require(a_event.changed && a_event.completed &&
-								std::get<std::string>(a_event.value).empty(),
-							"file reset emitted an invalid edit event");
-					};
+				const auto& setting = FileRow(page);
 
-				auto effective = setting.binding.set(
-					dmui::SettingValue{ std::string{ "None" } });
+				auto effective = setting.Write(
+					Scalar{ std::string{ "None" } });
 				require(std::get<std::string>(effective) == "None" &&
 						std::get<std::string>(
 							source.values.at("sPreset:Files")) == "None" &&
@@ -437,8 +427,8 @@ namespace vmm_tests
 						std::get<std::string>(*actions.values.back()) == "None",
 					"a real filename named None was confused with the sentinel");
 
-				effective = setting.binding.set(
-					dmui::SettingValue{ std::string{} });
+				effective = setting.Write(
+					Scalar{ std::string{} });
 				require(std::get<std::string>(effective).empty() &&
 						std::get<std::string>(
 							source.values.at("sPreset:Files")).empty() &&
@@ -449,26 +439,15 @@ namespace vmm_tests
 				source.values.insert_or_assign(
 					"sPreset:Files",
 					std::string{ "Removed.xml" });
-				const auto reset = dmui::ResetSettingToDefault(setting);
-				require(reset &&
-						std::get<std::string>(*reset).empty() &&
+				const auto reset = setting.Write(setting.defaultValue);
+				require(std::get<std::string>(reset).empty() &&
 						std::get<std::string>(
 							source.values.at("sPreset:Files")).empty() &&
-						actions.values.size() == 3 &&
-						edits == 1 &&
-						dmui::IsSettingDefault(
-							setting,
-							setting.binding.get()) &&
-						std::get<std::string>(*actions.values.back()).empty(),
-					"reset did not clear unknown storage to an empty string");
-
-				const auto repeated = dmui::ResetSettingToDefault(setting);
-				require(repeated &&
-						std::get<std::string>(*repeated).empty() &&
 						source.writes == 3 &&
 						actions.values.size() == 3 &&
-						edits == 1,
-					"already-empty reset wrote or emitted another edit");
+						setting.Read() == setting.defaultValue &&
+						std::get<std::string>(*actions.values.back()).empty(),
+					"reset did not clear unknown storage to an empty string");
 			});
 
 		runner.test("Win32 MCM file listing preserves native names and masks", [] {

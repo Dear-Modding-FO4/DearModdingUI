@@ -12,13 +12,13 @@ namespace DearModdingUI::MCM
 		const auto* setting = std::get_if<ModSettingBinding>(&a_binding.source);
 		if (setting &&
 			setting->declaration != DeclarationState::kUndeclared &&
-			!a_binding.descriptorId.empty())
-			a_dispatcher.SettingChanged(a_modName, a_binding.descriptorId);
+			!a_binding.rowId.empty())
+			a_dispatcher.SettingChanged(a_modName, a_binding.rowId);
 	}
 
 	ValueSnapshot ValueSource::Write(
 		const MappedBinding& a_binding,
-		const dmui::SettingValue& a_value,
+		const Scalar& a_value,
 		ValueWriteCompletion a_completion)
 	{
 		auto result = Write(a_binding, a_value);
@@ -75,7 +75,7 @@ namespace DearModdingUI::MCM
 
 	ValueSnapshot CompositeValueSource::Write(
 		const MappedBinding& a_binding,
-		const dmui::SettingValue& a_value)
+		const Scalar& a_value)
 	{
 		auto* source = Find(a_binding.Family());
 		return source ?
@@ -85,7 +85,7 @@ namespace DearModdingUI::MCM
 
 	ValueSnapshot CompositeValueSource::Write(
 		const MappedBinding& a_binding,
-		const dmui::SettingValue& a_value,
+		const Scalar& a_value,
 		ValueWriteCompletion a_completion)
 	{
 		auto* source = Find(a_binding.Family());

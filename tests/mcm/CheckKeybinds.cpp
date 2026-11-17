@@ -1,7 +1,7 @@
 #include <DearModdingUI/MCM/Keybinds.h>
 
-#include "../Harness.h"
 #include "../FakeDiagnosticReporter.h"
+#include "../support/MCMTestSupport.h"
 
 #include <filesystem>
 #include <fstream>
@@ -15,6 +15,7 @@ namespace vmm_tests
 		FakeDiagnosticReporter diagnostics;
 
 		using namespace DearModdingUI::MCM;
+		using namespace support::mcm;
 
 		[[nodiscard]] LoadResult MakeHotkeyConfig()
 		{
@@ -29,33 +30,11 @@ namespace vmm_tests
 			})json", "keybind-test-config.json");
 		}
 
-		[[nodiscard]] dmui::SettingDescriptor& SettingNamed(
-			MappedPage& a_page,
+		[[nodiscard]] const std::string& DisplayedValue(
+			const MappedPage& a_page,
 			std::string_view a_id)
 		{
-			for (auto& group : a_page.settings.groups)
-				for (auto& setting : group.settings)
-					if (setting.id == a_id)
-						return setting;
-			throw Failure("setting not found");
-		}
-
-		[[nodiscard]] MappedRow& RowNamed(
-			MappedPage& a_page,
-			std::string_view a_id)
-		{
-			for (auto& row : a_page.rows)
-				if (row.id == a_id)
-					return row;
-			throw Failure("mapped row not found");
-		}
-
-		[[nodiscard]] std::string DisplayedValue(
-			MappedPage& a_page,
-			std::string_view a_id)
-		{
-			return std::get<std::string>(
-				SettingNamed(a_page, a_id).defaultValue);
+			return DisplayedText(RowNamed(a_page, a_id));
 		}
 	}
 

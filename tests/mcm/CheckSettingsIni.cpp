@@ -1,7 +1,7 @@
 #include <DearModdingUI/MCM/Compatibility.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
 
-#include "../Harness.h"
+#include "../support/MCMTestSupport.h"
 
 #include <filesystem>
 #include <string_view>
@@ -11,6 +11,7 @@ namespace vmm_tests
 	namespace
 	{
 		using namespace DearModdingUI::MCM;
+		using namespace support::mcm;
 
 		constexpr std::string_view kSettingsIniFixture = R"ini(
 ; leading comment
@@ -54,17 +55,17 @@ bDiagnostics=0
 			require(mapped.pages.size() == 1,
 				"declaration fixture did not map");
 			auto& page = mapped.pages.front();
-			require(page.rows.size() == 2 &&
-					page.rows[0].binding &&
-					page.rows[1].binding,
+			require(ControlRowCount(page) == 2 &&
+					RowNamed(page, "bEnabled:Main").binding &&
+					RowNamed(page, "bMissing:Main").binding,
 				"declaration fixture did not retain both bindings");
 			ApplyDeclarations(page, settings);
 			require(
 				std::get<ModSettingBinding>(
-					page.rows[0].binding->source).declaration ==
+					RowNamed(page, "bEnabled:Main").binding->source).declaration ==
 						DeclarationState::kDeclared &&
 					std::get<ModSettingBinding>(
-						page.rows[1].binding->source).declaration ==
+						RowNamed(page, "bMissing:Main").binding->source).declaration ==
 						DeclarationState::kUndeclared,
 				"matching and missing declarations were not applied");
 

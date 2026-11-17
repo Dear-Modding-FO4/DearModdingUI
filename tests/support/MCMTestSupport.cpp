@@ -25,20 +25,45 @@ TemporaryFileCleanup::~TemporaryFileCleanup()
 	std::filesystem::remove(path, error);
 }
 
-[[nodiscard]] const dmui::SettingDescriptor& SettingNamed(
-	const MappedPage& a_page,
+[[nodiscard]] const PageNote* FindNote(
+	const std::vector<PageNote>& a_notes,
 	std::string_view a_id)
 {
-	for (const auto& group : a_page.settings.groups)
-	{
-		const auto setting = std::ranges::find(
-			group.settings,
-			a_id,
-			&dmui::SettingDescriptor::id);
-		if (setting != group.settings.end())
-			return *setting;
-	}
-	throw Failure("mapped setting was not found: " + std::string{ a_id });
+	const auto found = std::ranges::find(a_notes, a_id, &PageNote::id);
+	return found == a_notes.end() ? nullptr : &*found;
+}
+
+[[nodiscard]] MappedRow& FirstControl(MappedPage& a_page)
+{
+	const auto found = std::ranges::find_if(
+		a_page.rows,
+		&MappedRow::IsControl);
+	require(found != a_page.rows.end(), "the page had no control row");
+	return *found;
+}
+
+[[nodiscard]] const MappedRow& FirstControl(const MappedPage& a_page)
+{
+	const auto found = std::ranges::find_if(
+		a_page.rows,
+		&MappedRow::IsControl);
+	require(found != a_page.rows.end(), "the page had no control row");
+	return *found;
+}
+
+[[nodiscard]] size_t ControlRowCount(const MappedPage& a_page)
+{
+	return static_cast<size_t>(std::ranges::count_if(
+		a_page.rows,
+		&MappedRow::IsControl));
+}
+
+[[nodiscard]] const std::string& DisplayedText(const MappedRow& a_row)
+{
+	const auto* readOnly = std::get_if<ReadOnlyControl>(&a_row.control);
+	require(readOnly != nullptr,
+		"mapped row is not read-only: " + a_row.id);
+	return readOnly->text.text;
 }
 
 [[nodiscard]] const MappedRow& RowNamed(
@@ -67,12 +92,13 @@ TemporaryFileCleanup::~TemporaryFileCleanup()
 	return *control;
 }
 
-[[nodiscard]] size_t DescriptorCount(const MappedPage& a_page)
+[[nodiscard]] size_t EmittedRowCount(const MappedPage& a_page)
 {
-	auto count = size_t{};
-	for (const auto& group : a_page.settings.groups)
-		count += group.settings.size();
-	return count;
+	return static_cast<size_t>(std::ranges::count_if(
+		a_page.rows,
+		[](const MappedRow& a_row) {
+			return a_row.IsControl() && a_row.emitted;
+		}));
 }
 
 [[nodiscard]] bool HasDiagnostic(

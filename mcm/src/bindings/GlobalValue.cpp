@@ -40,9 +40,9 @@ namespace DearModdingUI::MCM
 		}
 	}
 
-	std::optional<dmui::SettingValue> GlobalToSettingValue(
+	std::optional<Scalar> GlobalToSettingValue(
 		float a_value,
-		const dmui::SettingValue& a_target) noexcept
+		const Scalar& a_target) noexcept
 	{
 		const auto integral = [a_value]<class T>() noexcept
 			-> std::optional<T> {
@@ -57,16 +57,16 @@ namespace DearModdingUI::MCM
 
 		return std::visit(
 			[&]<class T>(const T&) noexcept
-				-> std::optional<dmui::SettingValue> {
+				-> std::optional<Scalar> {
 				if constexpr (std::is_same_v<T, bool>)
-					return dmui::SettingValue{ a_value != 0.0f };
+					return Scalar{ a_value != 0.0f };
 				else if constexpr (std::is_same_v<T, double>)
-					return dmui::SettingValue{ static_cast<double>(a_value) };
+					return Scalar{ static_cast<double>(a_value) };
 				else if constexpr (std::is_same_v<T, std::string>)
 				{
 					const auto index = integral.template operator()<int64_t>();
 					return index ?
-						std::optional{ dmui::SettingValue{
+						std::optional{ Scalar{
 							std::to_string(*index) } } :
 						std::nullopt;
 				}
@@ -74,7 +74,7 @@ namespace DearModdingUI::MCM
 				{
 					const auto number = integral.template operator()<T>();
 					return number ?
-						std::optional{ dmui::SettingValue{ *number } } :
+						std::optional{ Scalar{ *number } } :
 						std::nullopt;
 				}
 			},
@@ -82,7 +82,7 @@ namespace DearModdingUI::MCM
 	}
 
 	std::optional<float> SettingValueToGlobal(
-		const dmui::SettingValue& a_value) noexcept
+		const Scalar& a_value) noexcept
 	{
 		const auto inFloatRange = [](long double a_number) noexcept {
 			return std::isfinite(a_number) &&

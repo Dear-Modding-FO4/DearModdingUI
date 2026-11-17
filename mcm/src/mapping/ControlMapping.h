@@ -13,18 +13,18 @@ namespace DearModdingUI::MCM::detail
 
 	void MapCheckboxDefault(
 		const Control& a_control,
-		dmui::SettingDescriptor& a_descriptor,
+		MappedRow& a_row,
 		Diagnostics& a_diagnostics);
 
 	void MapDoubleControl(
 		const Control& a_control,
-		dmui::SettingDescriptor& a_descriptor,
+		MappedRow& a_row,
 		Diagnostics& a_diagnostics,
-		MappedRow* a_sliderRow);
+		bool a_normalizeSlider);
 
 	void MapSignedControl(
 		const Control& a_control,
-		dmui::SettingDescriptor& a_descriptor,
+		MappedRow& a_row,
 		Diagnostics& a_diagnostics,
-		MappedRow* a_sliderRow);
+		bool a_normalizeSlider);
 }

@@ -33,7 +33,7 @@ namespace DearModdingUI::MCM
 	struct ActionInvocation
 	{
 		Action action;
-		std::optional<dmui::SettingValue> value;
+		std::optional<Scalar> value;
 	};
 
 	using ActionCompletion = std::function<void(ActionExecutionResult)>;
@@ -60,12 +60,12 @@ namespace DearModdingUI::MCM
 		std::vector<BoundActionArgument>,
 		std::string> BindActionArguments(
 		const std::vector<ActionArgument>& a_arguments,
-		const std::optional<dmui::SettingValue>& a_value) noexcept;
+		const std::optional<Scalar>& a_value) noexcept;
 
 	[[nodiscard]] ActionExecutionResult InvokeExternalFunction(
 		ScaleformInvoker& a_invoker,
 		const CallExternalFunctionAction& a_action,
-		const std::optional<dmui::SettingValue>& a_value) noexcept;
+		const std::optional<Scalar>& a_value) noexcept;
 
 	void ScheduleActionExecution(
 		TaskScheduler& a_scheduler,

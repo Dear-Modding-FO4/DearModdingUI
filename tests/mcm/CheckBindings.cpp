@@ -1,6 +1,6 @@
 #include <DearModdingUI/MCM/ValueSource.h>
 
-#include "../Harness.h"
+#include "../support/MCMTestSupport.h"
 
 #include <cmath>
 #include <limits>
@@ -13,6 +13,12 @@ namespace vmm_tests
 	namespace
 	{
 		using namespace DearModdingUI::MCM;
+		using namespace support::mcm;
+
+		[[nodiscard]] RowView ViewOf(const MappedRow& a_row)
+		{
+			return ResolveRow(a_row, DearModdingUI::Support::EnglishCatalog());
+		}
 
 		constexpr std::string_view kBindingConfig = R"json({
 			"modName": "BindingExample",
@@ -63,7 +69,7 @@ namespace vmm_tests
 			{
 				if (forced)
 					return *forced;
-				const auto entry = values_.find(a_binding.descriptorId);
+				const auto entry = values_.find(a_binding.rowId);
 				return entry == values_.end() ?
 					ValueSnapshot{ MissingValue{ generation } } :
 					ValueSnapshot{ ReadyValue{ entry->second, generation } };
@@ -77,18 +83,18 @@ namespace vmm_tests
 
 			[[nodiscard]] ValueSnapshot Write(
 				const MappedBinding& a_binding,
-				const dmui::SettingValue& a_value) override
+				const Scalar& a_value) override
 			{
 				++writes;
 				if (readOnly)
 					return Read(a_binding);
 				auto effective = a_value;
-				values_[a_binding.descriptorId] = effective;
+				values_[a_binding.rowId] = effective;
 				++generation;
 				return ReadyValue{ std::move(effective), generation };
 			}
 
-			void Seed(std::string a_id, dmui::SettingValue a_value)
+			void Seed(std::string a_id, Scalar a_value)
 			{
 				values_[std::move(a_id)] = std::move(a_value);
 			}
@@ -101,23 +107,8 @@ namespace vmm_tests
 
 		private:
 			SourceFamily supported_;
-			std::unordered_map<std::string, dmui::SettingValue> values_;
+			std::unordered_map<std::string, Scalar> values_;
 		};
-
-		[[nodiscard]] dmui::SettingDescriptor& BoundSetting(
-			MappedPage& a_page,
-			std::string_view a_id)
-		{
-			for (auto& group : a_page.settings.groups)
-			{
-				for (auto& setting : group.settings)
-				{
-					if (setting.id == a_id)
-						return setting;
-				}
-			}
-			throw Failure("missing descriptor " + std::string{ a_id });
-		}
 
 		[[nodiscard]] MappedPage LoadBindingPage()
 		{
@@ -136,16 +127,16 @@ namespace vmm_tests
 			source.Seed("bGlobalSwitch:Main", true);
 			BindPage(page, source);
 
-			auto& setting = BoundSetting(page, "bGlobalSwitch:Main");
-			require(setting.binding.get && setting.binding.set,
-				"a supported descriptor was left unbound");
-			require(std::get<bool>(setting.binding.get()),
-				"the seeded source value did not reach the descriptor");
+			const auto& setting = RowNamed(page, "bGlobalSwitch:Main");
+			require(setting.read && setting.writeValue,
+				"a supported row was left unbound");
+			require(std::get<bool>(setting.Read()),
+				"the seeded source value did not reach the row");
 
-			const auto applied = setting.binding.set(dmui::SettingValue{ false });
+			const auto applied = setting.Write(Scalar{ false });
 			require(!std::get<bool>(applied) && source.writes == 1,
 				"the write did not route through the source");
-			require(!std::get<bool>(setting.binding.get()),
+			require(!std::get<bool>(setting.Read()),
 				"the written value was not read back");
 			require(source.refreshes == 0,
 				"reading or writing a row triggered a dispatching refresh");
@@ -158,28 +149,26 @@ namespace vmm_tests
 			BindPage(page, source);
 
 			require(!std::get<bool>(
-						BoundSetting(page, "bGlobalSwitch:Main").binding.get()),
+						RowNamed(page, "bGlobalSwitch:Main").Read()),
 				"a mistyped source value was not replaced by the default");
-			require(!BoundSetting(
-						page,
-						"bGlobalSwitch:Main").isEnabled(),
+			require(!ViewOf(RowNamed(page, "bGlobalSwitch:Main")).operable,
 				"a mistyped source value did not mark the row unavailable");
 			require(std::get<double>(
-						BoundSetting(page, "fGlobalSlider:Main").binding.get()) ==
+						RowNamed(page, "fGlobalSlider:Main").Read()) ==
 					1.0,
 				"an absent source value was not replaced by the default");
-			auto& unsupported = BoundSetting(page, "bStoredSwitch:Main");
-			require(unsupported.isEnabled && !unsupported.isEnabled() &&
-					unsupported.binding.get && unsupported.binding.set &&
-					!unsupported.showReset,
-				"an unsupported descriptor stayed operable or resettable");
+			const auto& unsupported = RowNamed(page, "bStoredSwitch:Main");
+			require(unsupported.resolveInertState &&
+					!ViewOf(unsupported).operable &&
+					unsupported.read && unsupported.writeValue,
+				"an unsupported row stayed operable");
 			const auto applied =
-				unsupported.binding.set(dmui::SettingValue{ true });
+				unsupported.Write(Scalar{ true });
 			require(!std::get<bool>(applied) && source.writes == 0,
-				"an unsupported descriptor reached the source");
+				"an unsupported row reached the source");
 
 			source.forced = PendingValue{ 17 };
-			require(!BoundSetting(page, "bGlobalSwitch:Main").isEnabled(),
+			require(!ViewOf(RowNamed(page, "bGlobalSwitch:Main")).operable,
 				"a pending source value left the row operable");
 		});
 
@@ -190,8 +179,8 @@ namespace vmm_tests
 			source.readOnly = true;
 			BindPage(page, source);
 
-			auto& setting = BoundSetting(page, "bGlobalSwitch:Main");
-			const auto applied = setting.binding.set(dmui::SettingValue{ false });
+			const auto& setting = RowNamed(page, "bGlobalSwitch:Main");
+			const auto applied = setting.Write(Scalar{ false });
 			require(std::get<bool>(applied),
 				"a rejected write did not report the effective value");
 			require(source.writes == 1,
@@ -216,13 +205,13 @@ namespace vmm_tests
 				source.Add(settings);
 				BindPage(page, source);
 
-				auto& global = BoundSetting(page, "fGlobalRange");
-				auto& modSetting = BoundSetting(page, "bStoredOption:Main");
-				require((!global.isEnabled || global.isEnabled()) &&
-						std::get<double>(global.binding.get()) == 4.0,
+				const auto& global = RowNamed(page, "fGlobalRange");
+				const auto& modSetting = RowNamed(page, "bStoredOption:Main");
+				require(ViewOf(global).operable &&
+						std::get<double>(global.Read()) == 4.0,
 					"supported global control was not operable");
-				require(modSetting.isEnabled && modSetting.isEnabled() &&
-						std::get<bool>(modSetting.binding.get()),
+				require(ViewOf(modSetting).operable &&
+						std::get<bool>(modSetting.Read()),
 					"supported modsetting control was not operable");
 			});
 
@@ -267,31 +256,31 @@ namespace vmm_tests
 			source.Seed("halfStep", int64_t{ 0 });
 			BindPage(page, source);
 
-			auto effective = BoundSetting(page, "positive").binding.set(
-				dmui::SettingValue{ -1.0 });
+			auto effective = RowNamed(page, "positive").Write(
+				Scalar{ -1.0 });
 			require(std::abs(std::get<double>(effective) - 0.2) < 1e-9,
 				"slider snapped before clamping to its non-grid minimum");
-			effective = BoundSetting(page, "positive").binding.set(
-				dmui::SettingValue{ 0.5 });
+			effective = RowNamed(page, "positive").Write(
+				Scalar{ 0.5 });
 			require(std::abs(std::get<double>(effective) - 0.6) < 1e-9,
 				"slider quantization was not anchored at zero");
-			effective = BoundSetting(page, "negative").binding.set(
-				dmui::SettingValue{ -0.5 });
+			effective = RowNamed(page, "negative").Write(
+				Scalar{ -0.5 });
 			require(std::get<double>(effective) == 0.0,
 				"negative half-step did not use ActionScript Math.round semantics");
 
 			const auto maximum = (std::numeric_limits<int64_t>::max)();
 			const auto minimum = (std::numeric_limits<int64_t>::min)();
-			effective = BoundSetting(page, "upperBoundary").binding.set(
-				dmui::SettingValue{ maximum });
+			effective = RowNamed(page, "upperBoundary").Write(
+				Scalar{ maximum });
 			require(std::get<int64_t>(effective) == int64_t{ 9223372036854773760 },
 				"positive half-step overflow did not choose the nearest grid point");
-			effective = BoundSetting(page, "lowerBoundary").binding.set(
-				dmui::SettingValue{ minimum });
+			effective = RowNamed(page, "lowerBoundary").Write(
+				Scalar{ minimum });
 			require(std::get<int64_t>(effective) == minimum + 2,
 				"negative snap overflow did not choose the nearest grid point");
-			effective = BoundSetting(page, "halfStep").binding.set(
-				dmui::SettingValue{ int64_t{ -5 } });
+			effective = RowNamed(page, "halfStep").Write(
+				Scalar{ int64_t{ -5 } });
 			require(std::get<int64_t>(effective) == -4,
 				"negative integer half-step stopped rounding toward positive infinity");
 		});
@@ -315,28 +304,19 @@ namespace vmm_tests
 			source.Seed("floating", 0.8);
 			source.Seed("integer", int64_t{ 9 });
 			BindPage(page, source);
-			size_t edits{};
 			for (const auto id : { "floating", "integer" })
 			{
-				auto& setting = BoundSetting(page, id);
-				setting.onEdit = [&](const dmui::SettingEditEvent& event) {
-					require(event.changed && event.completed, "reset edit was not completed");
-					++edits;
-				};
+				const auto& setting = RowNamed(page, id);
 				const auto before = source.writes;
-				const auto reset = dmui::ResetSettingToDefault(setting);
-				require(reset && *reset == setting.defaultValue &&
-						dmui::IsSettingDefault(setting, setting.binding.get()) &&
+				const auto reset = setting.Write(setting.defaultValue);
+				require(reset == setting.defaultValue &&
+						setting.Read() == setting.defaultValue &&
 						source.writes == before + 1,
 					"slider reset did not reach the effective default");
-				(void)dmui::ResetSettingToDefault(setting);
-				require(source.writes == before + 1,
-					"already-default slider reset repeated its write");
 			}
-			require(edits == 2 &&
-					std::abs(std::get<double>(
-						BoundSetting(page, "floating").defaultValue) - 0.6) < 1e-9 &&
-					std::get<int64_t>(BoundSetting(page, "integer").defaultValue) == 6,
+			require(std::abs(std::get<double>(
+						RowNamed(page, "floating").defaultValue) - 0.6) < 1e-9 &&
+					std::get<int64_t>(RowNamed(page, "integer").defaultValue) == 6,
 				"slider defaults did not use the same zero-grid normalization as edits");
 		});
 
@@ -351,16 +331,15 @@ namespace vmm_tests
 			std::get<ModSettingBinding>(binding.source).declaration =
 				DeclarationState::kUndeclared;
 			FakeValueSource source{ SourceFamily::kModSetting };
-			source.Seed(binding.descriptorId, false);
+			source.Seed(binding.rowId, false);
 			BindPage(page, source);
 
-			auto& setting = BoundSetting(page, binding.descriptorId);
-			require(setting.isEnabled && !setting.isEnabled(),
+			const auto& setting = RowNamed(page, binding.rowId);
+			require(setting.resolveInertState && !ViewOf(setting).operable,
 				"an undeclared setting stayed enabled");
-			(void)setting.binding.set(dmui::SettingValue{ true });
+			(void)setting.Write(Scalar{ true });
 			require(source.writes == 0 &&
-					setting.resolveDescription &&
-					setting.resolveDescription().find("not declared") !=
+					ViewOf(setting).explanation.find("not declared") !=
 						std::string::npos,
 				"an inert undeclared toggle became local or lacked a reason");
 		});

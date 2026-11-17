@@ -33,7 +33,7 @@ namespace vmm_tests
 			require(result.configuration &&
 					result.configuration->modName == "FileFixture" &&
 					result.pages.size() == 1 &&
-					DescriptorCount(result.pages.front()) == 1 &&
+					EmittedRowCount(result.pages.front()) == 1 &&
 					ErrorCount(result) == 0,
 				"temporary MCM configuration did not load");
 			const auto localized = LoadConfig(
@@ -83,30 +83,29 @@ namespace vmm_tests
 				]
 			})", "incomplete-config.json");
 			require(result.configuration && result.pages.size() == 1 &&
-					DescriptorCount(result.pages.front()) == 4,
+					EmittedRowCount(result.pages.front()) == 4,
 				"incomplete controls disappeared");
-			require(std::holds_alternative<dmui::CheckboxSettingControl>(
-						SettingNamed(result.pages.front(), "switch").control),
+			require(std::holds_alternative<ToggleControl>(
+						RowNamed(result.pages.front(), "switch").control),
 				"switch without valueOptions did not preserve its shape");
-			require(std::holds_alternative<dmui::DoubleSettingControl>(
-						SettingNamed(result.pages.front(), "slider").control),
+			require(std::holds_alternative<DoubleControl>(
+						RowNamed(result.pages.front(), "slider").control),
 				"range-less slider did not preserve its shape");
 			const auto& slider =
-				std::get<dmui::DoubleSettingControl>(
-					SettingNamed(result.pages.front(), "slider").control);
-			require(slider.range &&
-					slider.range->minimum == std::optional<double>{ 0.0 } &&
-					slider.range->maximum == std::optional<double>{ 1.0 } &&
+				std::get<DoubleControl>(
+					RowNamed(result.pages.front(), "slider").control);
+			require(slider.minimum == std::optional<double>{ 0.0 } &&
+					slider.maximum == std::optional<double>{ 1.0 } &&
 					!slider.quantization &&
 					RowNamed(
 						result.pages.front(),
 						"slider").sliderNormalization,
 				"range-less slider did not inherit MCM widget defaults");
-			require(std::holds_alternative<dmui::UnsupportedSettingControl>(
-						SettingNamed(result.pages.front(), "typeless").control),
+			require(std::holds_alternative<UnsupportedControl>(
+						RowNamed(result.pages.front(), "typeless").control),
 				"typeless control did not degrade to unsupported");
-			require(std::holds_alternative<dmui::UnsupportedSettingControl>(
-						SettingNamed(result.pages.front(), "unknown").control) &&
+			require(std::holds_alternative<UnsupportedControl>(
+						RowNamed(result.pages.front(), "unknown").control) &&
 					HasDiagnostic(
 						result,
 						"unknown MCM control type 'dial' maps to unsupported",

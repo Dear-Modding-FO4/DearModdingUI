@@ -6,7 +6,7 @@ namespace DearModdingUI::MCM
 {
 	namespace
 	{
-		constexpr std::string_view kHostOwner{ "DearModdingUI" };
+		constexpr const char* kHostOwner{ "DearModdingUI" };
 
 		// Other results may succeed on a later frame, so they are not cached.
 		[[nodiscard]] bool IsFinalMiss(DMUI_Result a_result) noexcept
@@ -26,11 +26,15 @@ namespace DearModdingUI::MCM
 			auto found = entries_.find(a_key);
 			if (found == entries_.end())
 			{
-				DMUI_Result result{ DMUI_RESULT_OK };
-				auto text = dmui::Client::ResolveText(kHostOwner, a_key, &result);
-				if (result != DMUI_RESULT_OK && !IsFinalMiss(result))
+				const std::string key{ a_key };
+				auto text = dmui::ResolveText(kHostOwner, key);
+				if (!text && !IsFinalMiss(text.error()))
 					return std::nullopt;
-				found = entries_.emplace(std::string{ a_key }, std::move(text)).first;
+				found = entries_.emplace(
+					key,
+					text ?
+						std::optional<std::string>{ std::move(*text) } :
+						std::nullopt).first;
 			}
 			if (!found->second)
 				return std::nullopt;

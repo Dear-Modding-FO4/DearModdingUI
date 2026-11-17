@@ -126,14 +126,14 @@ namespace DearModdingUI::MCM
 
 	ValueSnapshot PropertyValueSource::Write(
 		const MappedBinding& a_binding,
-		const dmui::SettingValue& a_value)
+		const Scalar& a_value)
 	{
 		return Write(a_binding, a_value, {});
 	}
 
 	ValueSnapshot PropertyValueSource::Write(
 		const MappedBinding& a_binding,
-		const dmui::SettingValue& a_value,
+		const Scalar& a_value,
 		ValueWriteCompletion a_completion)
 	{
 		const auto* property = Property(a_binding);

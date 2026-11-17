@@ -1,6 +1,5 @@
 #include <DearModdingUI/MCM/RexDiagnosticReporter.h>
 
-#include <DearModdingUI/Client.h>
 #include <DearModdingUI/MCM/DiagnosticLogging.h>
 
 #include <REX/REX.h>
@@ -13,12 +12,12 @@ namespace DearModdingUI::MCM
 
 	namespace
 	{
-		[[nodiscard]] DMUI_StatusSeverity ToStatusSeverity(
+		[[nodiscard]] dmui::Severity ToSeverity(
 			DiagnosticSeverity a_severity) noexcept
 		{
 			return a_severity == DiagnosticSeverity::kWarning ?
-				DMUI_STATUS_SEVERITY_WARNING :
-				DMUI_STATUS_SEVERITY_ERROR;
+				dmui::Severity::kWarning :
+				dmui::Severity::kError;
 		}
 	}
 
@@ -33,7 +32,7 @@ namespace DearModdingUI::MCM
 		for (const auto& diagnostic : a_pending)
 		{
 			pending_.push_back({
-				ToStatusSeverity(diagnostic.severity),
+				ToSeverity(diagnostic.severity),
 				diagnostic.source,
 				diagnostic.message,
 				diagnostic.location
@@ -62,7 +61,7 @@ namespace DearModdingUI::MCM
 	}
 
 	void RexDiagnosticReporter::ReportSummary(
-		DMUI_StatusSeverity a_severity,
+		dmui::Severity a_severity,
 		std::string_view a_scope,
 		std::string_view a_summary,
 		std::string_view a_detail) noexcept
@@ -74,14 +73,14 @@ namespace DearModdingUI::MCM
 		const Diagnostic& a_diagnostic) noexcept
 	{
 		Submit(
-			ToStatusSeverity(a_diagnostic.severity),
+			ToSeverity(a_diagnostic.severity),
 			a_diagnostic.source,
 			a_diagnostic.message,
 			a_diagnostic.location);
 	}
 
 	void RexDiagnosticReporter::Submit(
-		DMUI_StatusSeverity a_severity,
+		dmui::Severity a_severity,
 		std::string_view a_scope,
 		std::string_view a_summary,
 		std::string_view a_detail) noexcept
@@ -130,22 +129,19 @@ namespace DearModdingUI::MCM
 		dmui::Client& a_client,
 		const PendingDiagnostic& a_diagnostic) noexcept
 	{
-		if (a_client.ReportDiagnostic({
-				a_diagnostic.severity,
-				a_diagnostic.scope.empty() ?
-					nullptr :
-					a_diagnostic.scope.c_str(),
-				a_diagnostic.summary.c_str(),
-				a_diagnostic.detail.empty() ?
-					nullptr :
-					a_diagnostic.detail.c_str()
-			}))
+		const auto result = a_client.ReportDiagnostic({
+			.summary = a_diagnostic.summary,
+			.detail = a_diagnostic.detail,
+			.scope = a_diagnostic.scope,
+			.severity = a_diagnostic.severity
+		});
+		if (result)
 			return;
 		REX::ERROR(
 			"{} mod=\"{}\" client_id=\"{}\" host rejected diagnostic ({})"sv,
 			kDiagnosticLogTag,
 			mod_,
 			clientId_,
-			DMUI_ResultToString(a_client.LastResult()));
+			result.Name());
 	}
 }

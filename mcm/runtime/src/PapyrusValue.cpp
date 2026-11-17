@@ -33,7 +33,7 @@ namespace DearModdingUI::MCM
 	}
 
 	std::optional<RE::BSScript::Variable> ToPapyrus(
-		const dmui::SettingValue& a_value,
+		const Scalar& a_value,
 		SourceValueKind a_kind)
 	{
 		RE::BSScript::Variable result;
@@ -94,20 +94,20 @@ namespace DearModdingUI::MCM
 		return result;
 	}
 
-	std::optional<dmui::SettingValue> FromPapyrus(
+	std::optional<Scalar> FromPapyrus(
 		const RE::BSScript::Variable& a_value,
-		const dmui::SettingValue& a_target)
+		const Scalar& a_target)
 	{
 		if (std::holds_alternative<bool>(a_target))
 		{
 			if (a_value.is<bool>())
-				return dmui::SettingValue{ RE::BSScript::get<bool>(a_value) };
+				return Scalar{ RE::BSScript::get<bool>(a_value) };
 			if (a_value.is<int32_t>())
-				return dmui::SettingValue{
+				return Scalar{
 					RE::BSScript::get<int32_t>(a_value) != 0
 				};
 			if (a_value.is<float>())
-				return dmui::SettingValue{
+				return Scalar{
 					RE::BSScript::get<float>(a_value) != 0.0f
 				};
 		}
@@ -115,21 +115,21 @@ namespace DearModdingUI::MCM
 		{
 			const auto value = RE::BSScript::get<int32_t>(a_value);
 			if (std::holds_alternative<int64_t>(a_target))
-				return dmui::SettingValue{ static_cast<int64_t>(value) };
+				return Scalar{ static_cast<int64_t>(value) };
 			if (std::holds_alternative<uint64_t>(a_target) && value >= 0)
-				return dmui::SettingValue{ static_cast<uint64_t>(value) };
+				return Scalar{ static_cast<uint64_t>(value) };
 			if (std::holds_alternative<double>(a_target))
-				return dmui::SettingValue{ static_cast<double>(value) };
+				return Scalar{ static_cast<double>(value) };
 			if (std::holds_alternative<std::string>(a_target))
-				return dmui::SettingValue{ std::to_string(value) };
+				return Scalar{ std::to_string(value) };
 		}
 		if (a_value.is<float>() && std::holds_alternative<double>(a_target))
-			return dmui::SettingValue{
+			return Scalar{
 				static_cast<double>(RE::BSScript::get<float>(a_value))
 			};
 		if (a_value.is<RE::BSFixedString>() &&
 			std::holds_alternative<std::string>(a_target))
-			return dmui::SettingValue{
+			return Scalar{
 				std::string{
 					RE::BSScript::get<RE::BSFixedString>(a_value).c_str()
 				}

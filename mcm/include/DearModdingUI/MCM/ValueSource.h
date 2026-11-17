@@ -17,7 +17,7 @@ namespace DearModdingUI::MCM
 {
 	struct ReadyValue
 	{
-		dmui::SettingValue value;
+		Scalar value;
 		uint64_t generation{};
 	};
 
@@ -55,7 +55,7 @@ namespace DearModdingUI::MCM
 		[[nodiscard]] uint64_t BeginRefresh(std::string_view a_key);
 		[[nodiscard]] StoredWrite Store(
 			std::string_view a_key,
-			dmui::SettingValue a_value);
+			Scalar a_value);
 		[[nodiscard]] bool Complete(
 			std::string_view a_key,
 			ValueSnapshot a_snapshot);
@@ -135,10 +135,10 @@ namespace DearModdingUI::MCM
 
 		[[nodiscard]] virtual ValueSnapshot Write(
 			const MappedBinding& a_binding,
-			const dmui::SettingValue& a_value) = 0;
+			const Scalar& a_value) = 0;
 		[[nodiscard]] virtual ValueSnapshot Write(
 			const MappedBinding& a_binding,
-			const dmui::SettingValue& a_value,
+			const Scalar& a_value,
 			ValueWriteCompletion a_completion);
 
 		virtual void RefreshPage(
@@ -163,10 +163,10 @@ namespace DearModdingUI::MCM
 
 		[[nodiscard]] ValueSnapshot Write(
 			const MappedBinding& a_binding,
-			const dmui::SettingValue& a_value) override;
+			const Scalar& a_value) override;
 		[[nodiscard]] ValueSnapshot Write(
 			const MappedBinding& a_binding,
-			const dmui::SettingValue& a_value,
+			const Scalar& a_value,
 			ValueWriteCompletion a_completion) override;
 
 		void RefreshPage(

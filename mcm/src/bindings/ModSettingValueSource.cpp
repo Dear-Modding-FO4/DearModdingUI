@@ -96,7 +96,7 @@ namespace DearModdingUI::MCM
 							target,
 							[this, key, generation](
 								bool a_succeeded,
-								std::optional<dmui::SettingValue> a_value) {
+								std::optional<Scalar> a_value) {
 								QueueCompletion(
 									key,
 									a_succeeded && a_value ?
@@ -118,14 +118,14 @@ namespace DearModdingUI::MCM
 
 	ValueSnapshot ModSettingValueSource::Write(
 		const MappedBinding& a_binding,
-		const dmui::SettingValue& a_value)
+		const Scalar& a_value)
 	{
 		return Write(a_binding, a_value, {});
 	}
 
 	ValueSnapshot ModSettingValueSource::Write(
 		const MappedBinding& a_binding,
-		const dmui::SettingValue& a_value,
+		const Scalar& a_value,
 		ValueWriteCompletion a_completion)
 	{
 		const auto* setting = Setting(a_binding);
@@ -206,7 +206,7 @@ namespace DearModdingUI::MCM
 							std::nullopt,
 							[settle, resultValue, function, key](
 								bool a_succeeded,
-								std::optional<dmui::SettingValue>) mutable {
+								std::optional<Scalar>) mutable {
 								if (a_succeeded)
 									settle(resultValue);
 								else

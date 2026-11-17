@@ -33,9 +33,9 @@ namespace DearModdingUI::MCM
 	};
 
 	[[nodiscard]] std::optional<RE::BSScript::Variable> ToPapyrus(
-		const dmui::SettingValue& a_value,
+		const Scalar& a_value,
 		SourceValueKind a_kind);
-	[[nodiscard]] std::optional<dmui::SettingValue> FromPapyrus(
+	[[nodiscard]] std::optional<Scalar> FromPapyrus(
 		const RE::BSScript::Variable& a_value,
-		const dmui::SettingValue& a_target);
+		const Scalar& a_target);
 }

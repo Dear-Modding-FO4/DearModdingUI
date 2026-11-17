@@ -39,12 +39,12 @@ namespace DearModdingUI::MCM::detail
 			(quotient - 1) * a_step;
 	}
 
-	[[nodiscard]] inline dmui::SettingValue NormalizeSliderValue(
+	[[nodiscard]] inline Scalar NormalizeSliderValue(
 		const SliderNormalization& a_normalization,
-		dmui::SettingValue a_value)
+		Scalar a_value)
 	{
 		return std::visit(
-			[&](const auto& a_parameters) -> dmui::SettingValue {
+			[&](const auto& a_parameters) -> Scalar {
 				if (a_parameters.maximum < a_parameters.minimum ||
 					a_parameters.step <= 0)
 					throw std::invalid_argument("invalid MCM slider normalization");

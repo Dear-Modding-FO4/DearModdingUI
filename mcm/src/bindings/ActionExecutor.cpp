@@ -1,5 +1,4 @@
 #include <DearModdingUI/MCM/ActionExecutor.h>
-#include <DearModdingUI/MCM/PageLookup.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
 #include <charconv>
@@ -15,7 +14,7 @@ namespace DearModdingUI::MCM
 	namespace
 	{
 		[[nodiscard]] std::optional<BoundActionArgument> BindValue(
-			const dmui::SettingValue& a_value,
+			const Scalar& a_value,
 			SourceValueKind a_kind)
 		{
 			return std::visit(
@@ -121,7 +120,7 @@ namespace DearModdingUI::MCM
 		}
 
 		[[nodiscard]] std::string ValueText(
-			const dmui::SettingValue& a_value)
+			const Scalar& a_value)
 		{
 			return std::visit(
 				[](const auto& a_current) {
@@ -139,7 +138,7 @@ namespace DearModdingUI::MCM
 		[[nodiscard]] std::expected<BoundActionArgument, std::string>
 			BindTemplate(
 			const ValueTemplateArgument& a_argument,
-			const dmui::SettingValue& a_value)
+			const Scalar& a_value)
 		{
 			auto value = a_argument.value;
 			const auto position = value.find("{value}");
@@ -252,9 +251,10 @@ namespace DearModdingUI::MCM
 				}
 			}
 
-			void Pump(
-				dmui::SettingsPage& a_settings,
-				ValueSource& a_values) noexcept
+			// Applies queued completions, then lists one note per failed row.
+			void Resolve(
+				ValueSource& a_values,
+				std::vector<PageNote>& a_notes) noexcept
 			{
 				try
 				{
@@ -279,18 +279,18 @@ namespace DearModdingUI::MCM
 								Support::Message::Text(*completion.result.message) :
 								Support::Message{ BridgeText::kExecutionFailed }
 						}.Render(catalog_);
-						const auto noteId =
+						auto noteId =
 							"dearmodding.mcm.action." + completion.row;
 						const auto found = std::ranges::find(
-							a_settings.notes,
+							failures_,
 							noteId,
-							&dmui::SettingsPageNote::noteId);
-						if (found == a_settings.notes.end())
+							&PageNote::id);
+						if (found == failures_.end())
 						{
-							a_settings.notes.push_back({
+							failures_.push_back({
+								std::move(noteId),
 								std::move(message),
-								false,
-								std::move(noteId)
+								false
 							});
 						}
 						else
@@ -304,6 +304,10 @@ namespace DearModdingUI::MCM
 							if (a_values.Supports(binding.Family()))
 								(void)a_values.Refresh(binding);
 					}
+					a_notes.insert(
+						a_notes.end(),
+						failures_.begin(),
+						failures_.end());
 				}
 				catch (...)
 				{
@@ -319,6 +323,7 @@ namespace DearModdingUI::MCM
 		private:
 			std::mutex mutex_;
 			std::vector<PendingResult> pending_;
+			std::vector<PageNote> failures_;
 			DiagnosticReporter& diagnostics_;
 			const Support::TextCatalog& catalog_;
 			std::vector<MappedBinding> bindings_;
@@ -327,7 +332,7 @@ namespace DearModdingUI::MCM
 		void Invoke(
 			ActionExecutor& a_executor,
 			const Action& a_action,
-			std::optional<dmui::SettingValue> a_value,
+			std::optional<Scalar> a_value,
 			std::string a_row,
 			const std::shared_ptr<PageActionState>& a_state) noexcept
 		{
@@ -367,7 +372,7 @@ namespace DearModdingUI::MCM
 	std::expected<std::vector<BoundActionArgument>, std::string>
 		BindActionArguments(
 		const std::vector<ActionArgument>& a_arguments,
-		const std::optional<dmui::SettingValue>& a_value) noexcept
+		const std::optional<Scalar>& a_value) noexcept
 	{
 		try
 		{
@@ -440,7 +445,7 @@ namespace DearModdingUI::MCM
 	ActionExecutionResult InvokeExternalFunction(
 		ScaleformInvoker& a_invoker,
 		const CallExternalFunctionAction& a_action,
-		const std::optional<dmui::SettingValue>& a_value) noexcept
+		const std::optional<Scalar>& a_value) noexcept
 	{
 		auto arguments = BindActionArguments(a_action.arguments, a_value);
 		if (!arguments)
@@ -618,96 +623,61 @@ namespace DearModdingUI::MCM
 				std::move(bindings),
 				a_diagnostics,
 				a_catalog);
-			auto priorPrepare = std::move(a_page.settings.prepareView);
-			a_page.settings.prepareView =
-				[priorPrepare = std::move(priorPrepare),
-				 state,
-				 &a_values](dmui::SettingsPage& a_settings) {
-					if (priorPrepare)
-						priorPrepare(a_settings);
-					state->Pump(a_settings, a_values);
-				};
+			a_page.noteSources.push_back(
+				[state, &a_values](
+					const MappedPage&,
+					std::vector<PageNote>& a_notes) {
+					state->Resolve(a_values, a_notes);
+				});
 			return state;
 		};
 
-		for (const auto& row : a_page.rows)
+		for (auto& row : a_page.rows)
 		{
-			if (!row.action)
+			if (!row.action || row.actionInertReason)
 				continue;
-			if (auto* action = FindActionRow(a_page.settings, row.id))
+			if (row.kind == RowKind::kAction)
 			{
-				if (row.actionInertReason)
-					continue;
-				auto actionState = bindState();
-				action->activate =
+				row.activate =
 					[&a_executor,
-					 actionValue = *row.action,
+					 action = *row.action,
 					 id = row.id,
-					 state = std::move(actionState)] {
-						Invoke(
-							a_executor,
-							actionValue,
-							std::nullopt,
-							id,
-							state);
+					 state = bindState()] {
+						Invoke(a_executor, action, std::nullopt, id, state);
 					};
 				continue;
 			}
-
-			auto* setting =
-				FindSettingDescriptor(a_page.settings, row.id);
-			if (!setting)
+			if (!row.writeValue)
 				continue;
-			if (row.actionInertReason)
-				continue;
-			if (!setting->binding.set)
-				continue;
-			auto actionState = bindState();
-			auto priorSet = std::move(setting->binding.set);
-			auto writeValue = std::move(row.writeValue);
-			setting->binding.set =
+			row.writeValue =
 				[&a_executor,
-				 priorSet = std::move(priorSet),
-				 writeValue = std::move(writeValue),
-				 actionValue = *row.action,
+				 action = *row.action,
 				 id = row.id,
-				 state = std::move(actionState)](
-					dmui::SettingValue a_value) mutable {
-					if (writeValue)
-					{
-						// Wait for persistence before notifying a mod that its value changed.
-						return writeValue(
-							std::move(a_value),
-							[&a_executor,
-							 actionValue,
-							 id,
-							 state](ValueWriteResult a_result) mutable {
-								if (!a_result)
-								{
-									state->Complete(
-										std::move(id),
-										{
-											ActionExecutionStatus::kFailed,
-											std::move(a_result.error())
-										});
-									return;
-								}
-								Invoke(
-									a_executor,
-									actionValue,
-									std::move(*a_result),
-									std::move(id),
-									state);
-							});
-					}
-					auto effective = priorSet(std::move(a_value));
-					Invoke(
-						a_executor,
-						actionValue,
-						effective,
-						id,
-						state);
-					return effective;
+				 state = bindState(),
+				 write = std::move(row.writeValue)](
+					Scalar a_value,
+					ValueWriteCompletion a_completion) -> Scalar {
+					// Wait for persistence before notifying a mod that its value changed.
+					return write(
+						std::move(a_value),
+						[&a_executor,
+						 action,
+						 id,
+						 state,
+						 completion = std::move(a_completion)](
+							ValueWriteResult a_result) {
+							if (a_result)
+								Invoke(a_executor, action, *a_result, id, state);
+							else
+								state->Complete(
+									id,
+									{
+										ActionExecutionStatus::kFailed,
+										a_result.error()
+									});
+							if (completion)
+								completion(std::move(a_result));
+						});
 				};
 		}
 	}

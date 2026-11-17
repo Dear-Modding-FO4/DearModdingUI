@@ -55,8 +55,9 @@ namespace DearModdingUI::MCM
 			FileScanResult a_listing,
 			std::string_view a_path,
 			std::string_view a_mask);
+		// Copies the options when they changed since a_appliedGeneration.
 		void Apply(
-			dmui::SettingDescriptor& a_descriptor,
+			std::vector<ChoiceOption>& a_options,
 			uint64_t& a_appliedGeneration) const;
 
 	private:

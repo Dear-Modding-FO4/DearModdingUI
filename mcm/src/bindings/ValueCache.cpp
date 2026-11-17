@@ -66,7 +66,7 @@ namespace DearModdingUI::MCM
 
 	StoredWrite ValueCache::Store(
 		std::string_view a_key,
-		dmui::SettingValue a_value)
+		Scalar a_value)
 	{
 		const std::scoped_lock lock{ mutex_ };
 		auto& entry = values_[std::string{ a_key }];

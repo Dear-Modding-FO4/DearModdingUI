@@ -25,10 +25,10 @@ namespace DearModdingUI::MCM
 			const MappedBinding& a_binding) override;
 		[[nodiscard]] ValueSnapshot Write(
 			const MappedBinding& a_binding,
-			const dmui::SettingValue& a_value) override;
+			const Scalar& a_value) override;
 		[[nodiscard]] ValueSnapshot Write(
 			const MappedBinding& a_binding,
-			const dmui::SettingValue& a_value,
+			const Scalar& a_value,
 			ValueWriteCompletion a_completion) override;
 	private:
 		TaskScheduler& scheduler_;

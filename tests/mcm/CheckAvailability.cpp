@@ -1,7 +1,7 @@
 #include <DearModdingUI/MCM/Availability.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
-#include "../Harness.h"
+#include "../support/MCMTestSupport.h"
 
 #include <algorithm>
 #include <array>
@@ -11,9 +11,17 @@
 namespace vmm_tests
 {
 	using namespace DearModdingUI::MCM;
+	using namespace support::mcm;
 
 	namespace
 	{
+		[[nodiscard]] bool Operable(const MappedRow& a_row)
+		{
+			return ResolveRow(
+				a_row,
+				DearModdingUI::Support::EnglishCatalog()).operable;
+		}
+
 		class ReadySource final : public ValueSource
 		{
 		public:
@@ -35,7 +43,7 @@ namespace vmm_tests
 
 			[[nodiscard]] ValueSnapshot Write(
 				const MappedBinding&,
-				const dmui::SettingValue& a_value) override
+				const Scalar& a_value) override
 			{
 				return ReadyValue{ a_value, 2 };
 			}
@@ -52,14 +60,9 @@ namespace vmm_tests
 				R"(","sourceForm":"Fixture.esp|800","scriptName":"FixtureScript","propertyName":"Enabled","default":false}}]})");
 			auto page = std::move(result.pages.front());
 			if (auto* setting =
-					std::get_if<ModSettingBinding>(&page.rows.front().binding->source))
+					std::get_if<ModSettingBinding>(&FirstControl(page).binding->source))
 				setting->declaration = DeclarationState::kDeclared;
 			return page;
-		}
-
-		[[nodiscard]] dmui::SettingDescriptor& Descriptor(MappedPage& a_page)
-		{
-			return a_page.settings.groups.front().settings.front();
 		}
 
 		[[nodiscard]] MappedPage LocalStatePage()
@@ -75,7 +78,7 @@ namespace vmm_tests
 			})");
 			auto page = std::move(result.pages.front());
 			std::get<ModSettingBinding>(
-				page.rows.front().binding->source).declaration =
+				FirstControl(page).binding->source).declaration =
 					DeclarationState::kUndeclared;
 			return page;
 		}
@@ -96,12 +99,11 @@ namespace vmm_tests
 				auto page = StatePage();
 				auto state = next;
 				BindPage(page, source, [&state] { return state; });
-				page.settings.prepareView(page.settings);
-				const auto inert = page.rows.front().resolveInertState();
-				auto& descriptor = Descriptor(page);
+				const auto& row = FirstControl(page);
+				const auto inert = row.resolveInertState();
 				require(
-					descriptor.isEnabled &&
-						descriptor.isEnabled() == enabled &&
+					row.resolveInertState &&
+						Operable(row) == enabled &&
 						inert.governingReason == reason,
 					"production composition drifted from its authoritative reason");
 			}
@@ -114,19 +116,17 @@ namespace vmm_tests
 			{
 				auto global = StatePage("GlobalValue");
 				BindPage(global, source, [state] { return state; });
-				global.settings.prepareView(global.settings);
-				require(Descriptor(global).isEnabled &&
-						Descriptor(global).isEnabled() &&
-						global.rows.front().resolveInertState().governingReason ==
+				require(FirstControl(global).resolveInertState &&
+						Operable(FirstControl(global)) &&
+						FirstControl(global).resolveInertState().governingReason ==
 							InertReason::kNone,
 					"global composition depended on MCM or Papyrus readiness");
 
 				auto local = LocalStatePage();
 				BindPage(local, source, [state] { return state; });
-				local.settings.prepareView(local.settings);
-				require(Descriptor(local).isEnabled &&
-						Descriptor(local).isEnabled() &&
-						local.rows.front().resolveInertState().governingReason ==
+				require(FirstControl(local).resolveInertState &&
+						Operable(FirstControl(local)) &&
+						FirstControl(local).resolveInertState().governingReason ==
 							InertReason::kNone,
 					"local UI composition depended on MCM or Papyrus readiness");
 			}
@@ -138,11 +138,10 @@ namespace vmm_tests
 			{
 				auto property = StatePage("PropertyValueBool");
 				BindPage(property, source, [state] { return state; });
-				property.settings.prepareView(property.settings);
 				const auto expected = state.runtimeReady;
-				require(Descriptor(property).isEnabled &&
-						Descriptor(property).isEnabled() == expected &&
-						property.rows.front()
+				require(FirstControl(property).resolveInertState &&
+						Operable(FirstControl(property)) == expected &&
+						FirstControl(property)
 								.resolveInertState()
 								.governingReason ==
 							(expected ?

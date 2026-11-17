@@ -2,9 +2,10 @@
 #include <DearModdingUI/MCM/ExternalEvents.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
-#include "../Harness.h"
+#include "../support/MCMTestSupport.h"
 
 #include <algorithm>
+#include <array>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,7 @@ namespace vmm_tests
 	namespace
 	{
 		using namespace DearModdingUI::MCM;
+		using namespace support::mcm;
 
 		class FakeEvents final : public McmEventDispatcher
 		{
@@ -69,7 +71,7 @@ namespace vmm_tests
 
 			[[nodiscard]] ValueSnapshot Write(
 				const MappedBinding& a_binding,
-				const dmui::SettingValue&) override
+				const Scalar&) override
 			{
 				++writes;
 				NotifyAcceptedModSettingWrite(events, "Fixture", a_binding);
@@ -125,41 +127,26 @@ namespace vmm_tests
 			return std::move(result.pages.front());
 		}
 
-		[[nodiscard]] dmui::SettingDescriptor& Controller(MappedPage& a_page)
+		[[nodiscard]] const MappedRow& Controller(const MappedPage& a_page)
 		{
-			for (auto& group : a_page.settings.groups)
-			{
-				for (auto& setting : group.settings)
-				if (setting.id == "bController:Main")
-					return setting;
-			}
-			throw Failure("missing condition controller row");
+			return RowNamed(a_page, "bController:Main");
 		}
 
-		[[nodiscard]] dmui::SettingDescriptor& Dependent(MappedPage& a_page)
+		[[nodiscard]] const MappedRow& Dependent(const MappedPage& a_page)
 		{
-			for (auto& group : a_page.settings.groups)
-			{
-				for (auto& setting : group.settings)
-				{
-					if (setting.id == "dependent")
-						return setting;
-				}
-			}
-			throw Failure("missing dependent condition row");
+			return RowNamed(a_page, "dependent");
 		}
 
-		[[nodiscard]] dmui::SettingDescriptor& IdlessController(
-			MappedPage& a_page)
+		[[nodiscard]] RowView ViewOf(const MappedRow& a_row)
 		{
-			return a_page.settings.groups.front().settings.front();
+			return ResolveRow(a_row, DearModdingUI::Support::EnglishCatalog());
 		}
 
 		[[nodiscard]] bool HasConditionNote(const MappedPage& a_page)
 		{
 			return std::ranges::any_of(
-				a_page.settings.notes,
-				[](const dmui::SettingsPageNote& a_note) {
+				ResolveNotes(a_page),
+				[](const PageNote& a_note) {
 					return a_note.text.find("condition") != std::string::npos;
 				});
 		}
@@ -182,7 +169,7 @@ namespace vmm_tests
 						std::get<ReadyValue>(cache.Read("setting")).value),
 				"a matching completion did not become ready");
 			const auto refresh = cache.BeginRefresh("setting");
-			const auto written = cache.Store("setting", dmui::SettingValue{ true });
+			const auto written = cache.Store("setting", Scalar{ true });
 			require(Generation(written.snapshot) > refresh,
 				"write did not advance beyond the pending refresh");
 			require(!cache.Complete(
@@ -228,27 +215,25 @@ namespace vmm_tests
 			SnapshotSource source;
 			source.snapshot = ReadyValue{ true, 3 };
 			BindPage(page, source, [] { return McmState{}; });
-			page.settings.prepareView(page.settings);
 
-			auto& toggle = IdlessController(page);
-			const auto& row = page.rows.front();
+			const auto& toggle = FirstControl(page);
 			const auto summary = SummarizeCompatibility(page);
-			require(row.valueRoute == ValueRoute::kLocalUiState &&
-					!row.binding &&
-					!row.unmappedSource &&
-					toggle.binding.get &&
-					!std::get<bool>(toggle.binding.get()) &&
-					!toggle.showReset &&
-					Dependent(page).isVisible &&
-					!Dependent(page).isVisible() &&
+			require(toggle.valueRoute == ValueRoute::kLocalUiState &&
+					!toggle.binding &&
+					!toggle.unmappedSource &&
+					toggle.read &&
+					!std::get<bool>(toggle.Read()) &&
+					!toggle.resettable &&
+					Dependent(page).resolveInertState &&
+					!ViewOf(Dependent(page)).visible &&
 					summary.localUiStateRows == 1 &&
 					summary.bindings == 0 &&
 					summary.unknownBindings == 0,
 				"an idless local controller retained storage or its configured default");
 
-			(void)toggle.binding.set(dmui::SettingValue{ true });
-			require(std::get<bool>(toggle.binding.get()) &&
-					Dependent(page).isVisible(),
+			(void)toggle.Write(Scalar{ true });
+			require(std::get<bool>(toggle.Read()) &&
+					ViewOf(Dependent(page)).visible,
 				"idless local state did not reveal its nested dependent");
 
 			auto otherPage = IdlessInteractiveConditionPage();
@@ -256,24 +241,20 @@ namespace vmm_tests
 				IdlessInteractiveConditionPage("OtherIdlessFixture");
 			BindPage(otherPage, source);
 			BindPage(otherMod, source);
-			otherPage.settings.prepareView(otherPage.settings);
-			otherMod.settings.prepareView(otherMod.settings);
-			page.settings.prepareView(page.settings);
-			require(std::get<bool>(toggle.binding.get()) &&
+			require(std::get<bool>(toggle.Read()) &&
 					!std::get<bool>(
-						IdlessController(otherPage).binding.get()) &&
-					!Dependent(otherPage).isVisible() &&
+						FirstControl(otherPage).Read()) &&
+					!ViewOf(Dependent(otherPage)).visible &&
 					!std::get<bool>(
-						IdlessController(otherMod).binding.get()) &&
-					!Dependent(otherMod).isVisible(),
+						FirstControl(otherMod).Read()) &&
+					!ViewOf(Dependent(otherMod)).visible,
 				"idless local state leaked across pages or mods");
 
-			(void)toggle.binding.set(dmui::SettingValue{ false });
-			require(!Dependent(page).isVisible() &&
+			(void)toggle.Write(Scalar{ false });
+			require(!ViewOf(Dependent(page)).visible &&
 					source.reads == 0 &&
 					source.writes == 0 &&
 					source.refreshes == 0 &&
-					!row.writeValue &&
 					source.events.changes.empty(),
 				"idless local state touched storage, emitted an event, or failed to collapse");
 
@@ -288,14 +269,14 @@ namespace vmm_tests
 			SnapshotSource undeclaredSource;
 			undeclaredSource.snapshot = ReadyValue{ false, 3 };
 			BindPage(undeclared, undeclaredSource);
-			undeclared.settings.prepareView(undeclared.settings);
-			auto& undeclaredToggle = Controller(undeclared);
-			require(undeclaredToggle.isEnabled && undeclaredToggle.isEnabled() &&
-					!Dependent(undeclared).isVisible(),
+			const auto& undeclaredToggle = Controller(undeclared);
+			require(undeclaredToggle.resolveInertState &&
+					ViewOf(undeclaredToggle).operable &&
+					!ViewOf(Dependent(undeclared)).visible,
 				"an undeclared visibility toggle was not an interactive local controller");
-			(void)undeclaredToggle.binding.set(dmui::SettingValue{ true });
+			(void)undeclaredToggle.Write(Scalar{ true });
 			undeclaredSource.RefreshPage(undeclared, { true, true });
-			require(Dependent(undeclared).isVisible() &&
+			require(ViewOf(Dependent(undeclared)).visible &&
 					undeclaredSource.reads == 0 &&
 					undeclaredSource.writes == 0 &&
 					undeclaredSource.refreshes == 0 &&
@@ -318,22 +299,23 @@ namespace vmm_tests
 				require(result.pages.size() == 1 && result.diagnostics.empty(),
 					"a descriptorless reference prevented local ownership");
 				auto& page = result.pages.front();
-				require(page.rows.size() == 1 &&
-						page.rows.front().valueRoute == ValueRoute::kLocalUiState &&
+				require(ControlRowCount(page) == 1 &&
+						FirstControl(page).valueRoute ==
+							ValueRoute::kLocalUiState &&
 						SummarizeCompatibility(page).localUiStateRows == 1,
 					"the mapper did not assign bindingless local ownership");
 
 				SnapshotSource source;
 				BindPage(page, source, [] { return McmState{}; });
-				auto& toggle = page.settings.groups.front().settings.front();
-				require(toggle.binding.get && toggle.binding.set &&
-						toggle.isEnabled && toggle.isEnabled() &&
-						!std::get<bool>(toggle.binding.get()) &&
+				const auto& toggle = FirstControl(page);
+				require(toggle.read && toggle.writeValue &&
+						ViewOf(toggle).operable &&
+						!std::get<bool>(toggle.Read()) &&
 						SummarizeCompatibility(page).localUiStateRows == 1,
 					"binding lost explicit local ownership after presentation mapping");
-				(void)toggle.binding.set(dmui::SettingValue{ true });
+				(void)toggle.Write(Scalar{ true });
 				source.RefreshPage(page, {});
-				require(std::get<bool>(toggle.binding.get()) &&
+				require(std::get<bool>(toggle.Read()) &&
 						source.reads == 0 && source.writes == 0 &&
 						source.refreshes == 0 && source.events.changes.empty(),
 					"an explicitly local toggle was unbound or reached persistent storage");
@@ -349,10 +331,9 @@ namespace vmm_tests
 				SnapshotSource source;
 				source.snapshot = snapshot;
 				BindPage(page, source);
-				page.settings.prepareView(page.settings);
 
-				require(Dependent(page).isVisible &&
-						Dependent(page).isVisible(),
+				require(Dependent(page).resolveInertState &&
+						ViewOf(Dependent(page)).visible,
 					"an unavailable dependency hid its dependent");
 				require(HasConditionNote(page),
 					"an unavailable dependency produced no page diagnostic");
@@ -364,10 +345,9 @@ namespace vmm_tests
 			SnapshotSource pendingSource;
 			pendingSource.snapshot = PendingValue{ 3 };
 			BindPage(pending, pendingSource);
-			pending.settings.prepareView(pending.settings);
-			require(Dependent(pending).isVisible &&
-					!Dependent(pending).isVisible() &&
-					!pending.settings.notes.empty() &&
+			require(Dependent(pending).resolveInertState &&
+					!ViewOf(Dependent(pending)).visible &&
+					!ResolveNotes(pending).empty() &&
 					SummarizeActionableCompatibility(pending).empty(),
 				"a pending condition did not hide with a loading indication");
 
@@ -375,12 +355,11 @@ namespace vmm_tests
 			SnapshotSource operableSource;
 			operableSource.snapshot = ReadyValue{ false, 3 };
 			BindPage(operable, operableSource);
-			operable.settings.prepareView(operable.settings);
-			require(!Dependent(operable).isVisible() &&
+			require(!ViewOf(Dependent(operable)).visible &&
 					!HasConditionNote(operable),
 				"an operable false controller failed open");
 			operableSource.snapshot = ReadyValue{ true, 4 };
-			require(Dependent(operable).isVisible(),
+			require(ViewOf(Dependent(operable)).visible,
 				"an operable controller stopped reading its real value source");
 		});
 

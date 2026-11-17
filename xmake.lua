@@ -381,12 +381,28 @@ target("dmui-mcm", function()
 
     add_files("mcm/src/**.cpp")
     add_headerfiles("mcm/include/**.h")
+    add_includedirs("mcm/include", { public = true })
+    add_includedirs("Depends/nlohmann-json/single_include")
+    add_includedirs("include")
+end)
+
+target("dmui-mcm-adapter", function()
+    set_kind("static")
+    set_default(false)
+    configure_dmui_target()
+    set_exceptions("cxx")
+    set_targetdir(project_dir(".Lib/xmake"))
+    set_objectdir(".LinkConf/xmake/dmui-mcm-adapter")
+    set_dependir(".LinkConf/xmake/dmui-mcm-adapter/deps")
+
+    add_deps("dmui-mcm")
+    add_files("mcm/adapters/src/**.cpp")
+    add_headerfiles("mcm/adapters/include/**.h")
     add_includedirs(
-        "mcm/include",
+        "mcm/adapters/include",
         "Depends/commonlibf4/lib/dearmoddingui-api/include",
         { public = true }
     )
-    add_includedirs("Depends/nlohmann-json/single_include")
     add_includedirs("include")
 end)
 
@@ -559,11 +575,15 @@ target("DearModdingUI-MCM", function()
         disable_commonlib_auto_install(target)
     end)
 
-    add_deps("dmui-mcm")
+    add_deps("dmui-mcm", "dmui-mcm-adapter")
     add_files("mcm/runtime/src/**.cpp")
-    add_headerfiles("mcm/runtime/include/**.h", "mcm/adapters/include/**.h")
+    add_headerfiles("mcm/runtime/include/**.h")
     add_extrafiles("mcm/README.md")
-    add_includedirs("mcm/runtime/include", "mcm/adapters/include", "include")
+    add_includedirs(
+        "mcm/runtime/include",
+        "Depends/commonlibf4/lib/dearmoddingui-api/include",
+        "include"
+    )
     set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 end)
 

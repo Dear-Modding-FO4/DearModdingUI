@@ -221,10 +221,10 @@ namespace DearModdingUI::MCM::detail
 
 		void MapChoiceControl(
 			const Control& a_control,
-			dmui::SettingDescriptor& a_descriptor,
+			MappedRow& a_row,
 			DisplayTextResolver& a_textResolver)
 		{
-			dmui::ChoiceSettingControl mapped;
+			ChoiceControl mapped;
 			const auto stringChoices = UsesStringChoices(a_control);
 			if (a_control.valueOptions)
 			{
@@ -246,69 +246,62 @@ namespace DearModdingUI::MCM::detail
 				}
 				if (options.defaultValue)
 				{
-					a_descriptor.defaultValue =
+					a_row.defaultValue =
 						ScalarText(*options.defaultValue);
 				}
 				else if (!mapped.options.empty())
 				{
-					a_descriptor.defaultValue =
+					a_row.defaultValue =
 						mapped.options.front().value;
 				}
 				else
 				{
-					a_descriptor.defaultValue = std::string{};
+					a_row.defaultValue = std::string{};
 				}
 			}
 			else
 			{
-				a_descriptor.defaultValue = std::string{};
+				a_row.defaultValue = std::string{};
 			}
-			a_descriptor.control = std::move(mapped);
+			a_row.control = std::move(mapped);
 		}
 
 		void MapFileChoiceControl(
-			dmui::SettingDescriptor& a_descriptor,
+			MappedRow& a_row,
 			const Support::TextCatalog& a_catalog)
 		{
-			dmui::ChoiceSettingControl mapped;
+			ChoiceControl mapped;
 			const auto none = BridgeText::Render(BridgeText::kNone, a_catalog);
 			mapped.options.push_back({ "", none });
 			mapped.unmatchedLabel = none;
-			a_descriptor.defaultValue = std::string{};
-			a_descriptor.control = std::move(mapped);
+			a_row.defaultValue = std::string{};
+			a_row.control = std::move(mapped);
 		}
 
-		[[nodiscard]] dmui::SettingDescriptor MapControl(
+		void MapControl(
 			const Control& a_control,
-			std::string a_id,
 			MappedRow& a_row,
 			detail::Diagnostics& a_diag,
 			DisplayTextResolver& a_textResolver,
 			const Support::TextCatalog& a_catalog)
 		{
-			dmui::SettingDescriptor descriptor;
-			descriptor.id = std::move(a_id);
-			descriptor.label = a_control.text.empty() &&
+			a_row.label = a_control.text.empty() &&
 					a_control.type != ControlType::kText ?
 				(a_control.id.empty() ? a_control.rawType : a_control.id) :
 				a_textResolver.Resolve(
 					a_control.text,
 					a_control.location + ".text",
 					a_control.html.value_or(false));
-			if (descriptor.label.empty() && a_control.type != ControlType::kText)
-				descriptor.label = descriptor.id;
-			descriptor.description = a_textResolver.Resolve(
+			if (a_row.label.empty() && a_control.type != ControlType::kText)
+				a_row.label = a_row.id;
+			a_row.help = a_textResolver.Resolve(
 				a_control.help,
 				a_control.location + ".help");
 
 			switch (a_control.type)
 			{
 			case ControlType::kSwitch:
-				descriptor.control = dmui::CheckboxSettingControl{};
-				MapCheckboxDefault(
-					a_control,
-					descriptor,
-					a_diag);
+				MapCheckboxDefault(a_control, a_row, a_diag);
 				break;
 			case ControlType::kHidden:
 			{
@@ -320,22 +313,21 @@ namespace DearModdingUI::MCM::detail
 				switch (kind)
 				{
 				case SourceValueKind::kBool:
-					descriptor.control = dmui::CheckboxSettingControl{};
-					MapCheckboxDefault(a_control, descriptor, a_diag);
+					MapCheckboxDefault(a_control, a_row, a_diag);
 					break;
 				case SourceValueKind::kInt:
-					MapSignedControl(a_control, descriptor, a_diag, nullptr);
+					MapSignedControl(a_control, a_row, a_diag, false);
 					break;
 				case SourceValueKind::kString:
-					descriptor.control = dmui::TextSettingControl{};
-					descriptor.defaultValue = a_control.valueOptions &&
+					a_row.control = TextControl{};
+					a_row.defaultValue = a_control.valueOptions &&
 							a_control.valueOptions->defaultValue ?
 						ScalarText(*a_control.valueOptions->defaultValue) :
 						std::string{};
 					break;
 				case SourceValueKind::kFloat:
 				case SourceValueKind::kNone:
-					MapDoubleControl(a_control, descriptor, a_diag, nullptr);
+					MapDoubleControl(a_control, a_row, a_diag, false);
 					break;
 				}
 				break;
@@ -347,29 +339,17 @@ namespace DearModdingUI::MCM::detail
 					a_control.valueOptions->sliderParametersValid &&
 					HasValidIntegerSliderParameters(a_control);
 				if (UsesSignedNumbers(a_control))
-				{
-					MapSignedControl(
-						a_control,
-						descriptor,
-						a_diag,
-						normalize ? &a_row : nullptr);
-				}
+					MapSignedControl(a_control, a_row, a_diag, normalize);
 				else
-				{
-					MapDoubleControl(
-						a_control,
-						descriptor,
-						a_diag,
-						normalize ? &a_row : nullptr);
-				}
+					MapDoubleControl(a_control, a_row, a_diag, normalize);
 				break;
 			}
 			case ControlType::kStepper:
 			case ControlType::kMenu:
-				MapChoiceControl(a_control, descriptor, a_textResolver);
+				MapChoiceControl(a_control, a_row, a_textResolver);
 				break;
 			case ControlType::kFileMenu:
-				MapFileChoiceControl(descriptor, a_catalog);
+				MapFileChoiceControl(a_row, a_catalog);
 				break;
 			case ControlType::kInput:
 			{
@@ -380,10 +360,10 @@ namespace DearModdingUI::MCM::detail
 					defaultValue =
 						ScalarText(*a_control.valueOptions->defaultValue);
 				}
-				descriptor.control = dmui::TextSettingControl{
-					(std::max)(size_t{ 512 }, defaultValue.size() + 1)
+				a_row.control = TextControl{
+					(std::max)(size_t{ 511 }, defaultValue.size())
 				};
-				descriptor.defaultValue = std::move(defaultValue);
+				a_row.defaultValue = std::move(defaultValue);
 				break;
 			}
 			case ControlType::kText:
@@ -392,51 +372,39 @@ namespace DearModdingUI::MCM::detail
 					std::optional<std::string_view>{ *a_control.alignment } :
 					std::nullopt;
 				auto presentation = ResolveTextPresentation(
-					descriptor.label,
+					a_row.label,
 					a_control.html.value_or(false),
 					alignment);
-				descriptor.label.clear();
-				descriptor.defaultValue = presentation.text;
-				descriptor.control = dmui::ReadOnlySettingControl{};
-				a_row.text = MappedText{
-					descriptor.id,
-					std::move(presentation)
-				};
-				descriptor.showReset = false;
-				descriptor.presentation = {
-					dmui::RowPresentation::LabelMode::kHidden,
-					dmui::RowPresentation::Layout::kFullSpan
-				};
+				a_row.label.clear();
+				a_row.control = ReadOnlyControl{ std::move(presentation), false };
+				a_row.resettable = false;
 				break;
 			}
 			case ControlType::kKeymap:
 			{
 				auto unbound = BridgeText::Render(BridgeText::kUnbound, a_catalog);
-				descriptor.control = dmui::ReadOnlySettingControl{};
-				descriptor.defaultValue = unbound;
-				a_row.text = MappedText{
-					descriptor.id,
-					TextPresentation{ std::move(unbound) }
+				a_row.control = ReadOnlyControl{
+					TextPresentation{ std::move(unbound) },
+					true
 				};
 				a_row.keybindId = a_control.id;
-				descriptor.showReset = false;
+				a_row.resettable = false;
 				break;
 			}
 			default:
-				descriptor.control = dmui::UnsupportedSettingControl{
+				a_row.control = UnsupportedControl{
 					static_cast<uint32_t>(a_control.type) + 1
 				};
-				descriptor.defaultValue = false;
-				descriptor.showReset = false;
+				a_row.defaultValue = false;
+				a_row.resettable = false;
 				break;
 			}
-			return descriptor;
 		}
 
 		[[nodiscard]] std::optional<MappedBinding> MapBinding(
 			const Control& a_control,
 			std::string_view a_id,
-			const dmui::SettingValue& a_target,
+			const Scalar& a_target,
 			detail::Diagnostics& a_diag)
 		{
 			if (!a_control.valueOptions ||
@@ -621,27 +589,28 @@ namespace DearModdingUI::MCM::detail
 				std::string{ a_displayName } :
 				a_textResolver.Resolve(a_page.displayName, a_page.location);
 
-			std::unordered_set<std::string> groupIds;
-			std::unordered_set<std::string> descriptorIds;
-			std::optional<size_t> currentGroup;
-			auto descriptorCount = size_t{};
+			std::unordered_set<std::string> sectionIds;
+			std::unordered_set<std::string> rowIds;
+			auto inSection = false;
+			auto rowCount = size_t{};
 			const auto referencedControls =
 				detail::BuildReferencedControls(a_page.controls);
 
-			const auto addGroup = [&](
+			const auto addSection = [&](
 				std::string a_id,
 				std::string a_label,
 				std::string_view a_location) {
-				a_id = a_diag.UniqueId(
+				MappedRow section;
+				section.kind = RowKind::kSection;
+				section.emitted = true;
+				section.id = a_diag.UniqueId(
 					std::move(a_id),
-					groupIds,
+					sectionIds,
 					"group",
 					a_location);
-				mapped.settings.groups.push_back({
-					std::move(a_id),
-					std::move(a_label)
-				});
-				currentGroup = mapped.settings.groups.size() - 1;
+				section.label = std::move(a_label);
+				mapped.rows.push_back(std::move(section));
+				inSection = true;
 			};
 
 			for (const auto& control : a_page.controls)
@@ -649,10 +618,12 @@ namespace DearModdingUI::MCM::detail
 				if (control.type == ControlType::kGroup)
 				{
 					const auto unnamed = control.text.empty();
-					if (unnamed && currentGroup)
+					if (unnamed && inSection)
 					{
-						mapped.settings.groups[*currentGroup].rows.emplace_back(
-							dmui::SettingGroup::DividerRow{});
+						MappedRow divider;
+						divider.kind = RowKind::kDivider;
+						divider.emitted = true;
+						mapped.rows.push_back(std::move(divider));
 						continue;
 					}
 					auto rawLabel = control.text;
@@ -666,22 +637,17 @@ namespace DearModdingUI::MCM::detail
 						control.html.value_or(false));
 					label = ResolveTextPresentation(
 						label, control.html.value_or(false)).text;
-					addGroup(
+					addSection(
 						std::move(id),
 						std::move(label),
 						control.location);
-					if (unnamed)
-					{
-						mapped.settings.groups[*currentGroup].headingMode =
-							dmui::SettingGroup::HeadingMode::kDivider;
-					}
 					continue;
 				}
 				if (control.type == ControlType::kSpacing)
 					continue;
 
-				if (!currentGroup)
-					addGroup(
+				if (!inSection)
+					addSection(
 						"general",
 						BridgeText::Render(BridgeText::kGeneral, a_catalog),
 						a_page.location);
@@ -691,7 +657,7 @@ namespace DearModdingUI::MCM::detail
 					control.id;
 				id = a_diag.UniqueId(
 					std::move(id),
-					descriptorIds,
+					rowIds,
 					"setting",
 					control.location);
 				MappedRow row;
@@ -711,7 +677,9 @@ namespace DearModdingUI::MCM::detail
 				}
 				if (control.type == ControlType::kButton)
 				{
-					auto label = control.text.empty() ?
+					row.kind = RowKind::kAction;
+					row.resettable = false;
+					row.label = control.text.empty() ?
 						(control.id.empty() ?
 							BridgeText::Render(BridgeText::kAction, a_catalog) :
 							control.id) :
@@ -719,46 +687,23 @@ namespace DearModdingUI::MCM::detail
 							control.text,
 							control.location + ".text",
 							control.html.value_or(false));
-					auto description = a_textResolver.Resolve(
+					row.help = a_textResolver.Resolve(
 						control.help,
 						control.location + ".help");
 					if (!control.action)
 					{
-						if (!description.empty())
-							description.push_back('\n');
-						description +=
+						if (!row.help.empty())
+							row.help.push_back('\n');
+						row.help +=
 							BridgeText::Render(BridgeText::kButtonNoAction, a_catalog);
 					}
-					auto& group = mapped.settings.groups[*currentGroup];
-					dmui::SettingsActionRow action;
-					action.id = id;
-					action.buttonLabel = std::move(label);
-					action.description = std::move(description);
-					if (!control.action)
-						action.isEnabled = [] { return false; };
-					action.presentation = {
-						dmui::RowPresentation::LabelMode::kHidden,
-						dmui::RowPresentation::Layout::kFullSpan
-					};
-					group.actionRows.push_back(std::move(action));
-					group.rows.emplace_back(
-						dmui::SettingGroup::ActionIndex{
-							group.actionRows.size() - 1
-						});
 					mapped.rows.push_back(std::move(row));
-					++descriptorCount;
+					++rowCount;
 					continue;
 				}
-				auto descriptor = MapControl(
-					control,
-					id,
-					row,
-					a_diag,
-					a_textResolver,
-					a_catalog);
+				MapControl(control, row, a_diag, a_textResolver, a_catalog);
 				row.unsupported =
-					std::holds_alternative<dmui::UnsupportedSettingControl>(
-						descriptor.control) ||
+					std::holds_alternative<UnsupportedControl>(row.control) ||
 					(control.type == ControlType::kSlider &&
 						control.valueOptions &&
 						(!control.valueOptions->sliderParametersValid ||
@@ -778,8 +723,9 @@ namespace DearModdingUI::MCM::detail
 				}
 				if (IsIdlessLocalToggle(control, referencedControls))
 				{
-					descriptor.defaultValue = false;
+					row.defaultValue = false;
 					row.valueRoute = ValueRoute::kLocalUiState;
+					row.resettable = false;
 					++mapped.localUiStateRows;
 				}
 				else
@@ -787,23 +733,18 @@ namespace DearModdingUI::MCM::detail
 					row.binding = MapBinding(
 						control,
 						id,
-						descriptor.defaultValue,
+						row.defaultValue,
 						a_diag);
 				}
 				if (!row.binding && control.valueOptions &&
 					control.valueOptions->sourceType &&
 					row.valueRoute != ValueRoute::kLocalUiState)
 					row.unmappedSource = control.valueOptions->sourceType;
+				const auto hidden = control.type == ControlType::kHidden;
 				mapped.rows.push_back(std::move(row));
-				if (control.type == ControlType::kHidden)
+				if (hidden)
 					continue;
-				auto& group = mapped.settings.groups[*currentGroup];
-				group.settings.push_back(std::move(descriptor));
-				group.rows.emplace_back(
-					dmui::SettingGroup::SettingIndex{
-						group.settings.size() - 1
-					});
-				++descriptorCount;
+				++rowCount;
 
 				DiagnoseUnsupported(
 					control,
@@ -826,7 +767,7 @@ namespace DearModdingUI::MCM::detail
 				}
 			}
 
-			if (descriptorCount == 0)
+			if (rowCount == 0)
 			{
 				const auto hasUnsupportedImages = std::ranges::any_of(
 					a_page.controls,
@@ -834,7 +775,8 @@ namespace DearModdingUI::MCM::detail
 						return a_control.type == ControlType::kImage;
 					});
 				if (hasUnsupportedImages)
-					mapped.settings.notes.push_back({
+					mapped.notes.push_back({
+						"dearmodding.mcm.swf-only",
 						BridgeText::Render(BridgeText::kSwfOnlyPage, a_catalog),
 						false
 					});
@@ -842,7 +784,7 @@ namespace DearModdingUI::MCM::detail
 					a_diag.Add(
 						DiagnosticSeverity::kWarning,
 						a_page.location,
-						"page produced no setting descriptors");
+						"page produced no setting rows");
 			}
 			return mapped;
 		}

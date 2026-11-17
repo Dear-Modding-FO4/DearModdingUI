@@ -1,7 +1,5 @@
 #include "../support/MCMTestSupport.h"
 
-#include <DearModdingUI/MCM/PageLookup.h>
-
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -60,7 +58,7 @@ namespace vmm_tests
 
 			[[nodiscard]] ValueSnapshot Write(
 				const MappedBinding&,
-				const dmui::SettingValue&) override
+				const Scalar&) override
 			{
 				return snapshot;
 			}
@@ -83,17 +81,6 @@ namespace vmm_tests
 				{"id":"idle","type":"button","text":"Idle"}
 			]}]
 		})json";
-
-		[[nodiscard]] const dmui::SettingsPageNote* FindNote(
-			const MappedPage& a_page,
-			std::string_view a_id)
-		{
-			const auto found = std::ranges::find(
-				a_page.settings.notes,
-				a_id,
-				&dmui::SettingsPageNote::noteId);
-			return found == a_page.settings.notes.end() ? nullptr : &*found;
-		}
 	}
 
 	void run_mcm_text_checks(Runner& runner)
@@ -135,9 +122,9 @@ namespace vmm_tests
 				"localized presentation changed raw configuration identity");
 
 			const auto& root = result.pages.front();
-			const auto& choice = SettingNamed(root, "sMode:Main");
+			const auto& choice = RowNamed(root, "sMode:Main");
 			const auto* choiceControl =
-				std::get_if<dmui::ChoiceSettingControl>(&choice.control);
+				std::get_if<ChoiceControl>(&choice.control);
 			require(choice.label == "Localized Label" &&
 					choiceControl &&
 					choiceControl->options.size() == 2 &&
@@ -151,11 +138,9 @@ namespace vmm_tests
 			require(action.event == "$EVENT" &&
 					std::get<std::string>(action.arguments.front()) == "$ARG",
 				"localization changed raw action arguments");
-			const auto& rich = SettingNamed(root, "rich");
-			const auto& literal = SettingNamed(root, "literal");
-			require(std::get<std::string>(rich.defaultValue) ==
+			require(DisplayedText(RowNamed(root, "rich")) ==
 						"Prefix Localized Option" &&
-					std::get<std::string>(literal.defaultValue) ==
+					DisplayedText(RowNamed(root, "literal")) ==
 						"<b>Prefix</b> $OPTION",
 				"prose HTML opt-in or literal markup mapping changed");
 		});
@@ -174,8 +159,7 @@ namespace vmm_tests
 						failure,
 						"text resolver failed; localization keys were preserved") &&
 					failure.pages.front().displayName == "$TITLE" &&
-					std::get<std::string>(
-						SettingNamed(failure.pages.front(), "text").defaultValue) ==
+					DisplayedText(RowNamed(failure.pages.front(), "text")) ==
 						"$BODY",
 				"a failed resolver discarded tokens or masqueraded as missing keys");
 		});
@@ -192,17 +176,17 @@ namespace vmm_tests
 				ParseConfig(kBridgeConfig, "bridge.json", {}, catalog);
 			require(english.pages.size() == 2 && translated.pages.size() == 2,
 				"bridge fixture did not map two pages");
-			require(english.pages[0].settings.groups.front().label == "General" &&
+			require(english.pages[0].rows.front().label == "General" &&
 					english.pages[1].displayName == "Page 1",
 				"the default catalog changed the English fallbacks");
-			const auto& group = translated.pages[0].settings.groups.front();
+			const auto& group = translated.pages[0].rows.front();
 			require(group.label == "x:General" &&
 					group.id == "general" &&
 					translated.pages[1].displayName == "x:Page 1" &&
 					translated.pages[1].id == "page-1",
 				"fallback labels were not translated or an id followed the language");
-			const auto* idle = FindActionRow(translated.pages[1].settings, "idle");
-			require(idle && idle->description == "x:No action",
+			const auto& idle = RowNamed(translated.pages[1], "idle");
+			require(idle.help == "x:No action",
 				"an action-less button kept English text");
 		});
 
@@ -224,31 +208,29 @@ namespace vmm_tests
 				catalog);
 
 			// A pending controller hides every dependent row, buttons included.
-			page.settings.prepareView(page.settings);
-			const auto* first = FindSettingDescriptor(page.settings, "first");
-			const auto* goRow = FindActionRow(page.settings, "go");
-			require(goRow, "the bound button row was missing");
-			const auto& go = *goRow;
+			const auto& first = RowNamed(page, "first");
+			const auto& go = RowNamed(page, "go");
+			const auto pending = ResolveNotes(page);
 			const auto* loading =
-				FindNote(page, "dearmodding.mcm.condition.pending");
-			require(first && first->resolveDescription &&
-					first->resolveDescription() == "x:Waiting" &&
-					go.description == "x:Waiting" &&
+				FindNote(pending, "dearmodding.mcm.condition.pending");
+			require(ResolveRow(first, catalog).explanation == "x:Waiting" &&
+					ResolveRow(go, catalog).explanation == "x:Waiting" &&
 					loading && loading->text == "x:Loading",
 				"pending-state text ignored the supplied catalog");
 
 			// Once the controller resolves, a button must not keep its stale sentence.
 			source.snapshot = ReadyValue{ true, 2 };
-			page.settings.prepareView(page.settings);
-			require(go.description.empty() &&
-					!FindNote(page, "dearmodding.mcm.condition.pending"),
+			require(ResolveRow(go, catalog).explanation.empty() &&
+					!FindNote(
+						ResolveNotes(page),
+						"dearmodding.mcm.condition.pending"),
 				"an action row kept the explanation it had when it was bound");
 
 			// A failed controller shows its content and counts the unapplied conditions.
 			source.snapshot = FailedValue{ 3 };
-			page.settings.prepareView(page.settings);
+			const auto failed = ResolveNotes(page);
 			const auto* unapplied =
-				FindNote(page, "dearmodding.mcm.condition.unavailable");
+				FindNote(failed, "dearmodding.mcm.condition.unavailable");
 			require(unapplied && unapplied->text == "x:unapplied 3",
 				"the unapplied-condition note did not render through the catalog");
 

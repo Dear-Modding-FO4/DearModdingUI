@@ -19,7 +19,7 @@ namespace vmm_tests
 						"sourceForm":"Fixture.esp|1",
 						"propertyName":"State"}}]
 			})json", "hidden-value-type.json");
-			const auto& row = result.pages.front().rows.front();
+			const auto& row = FirstControl(result.pages.front());
 			require(!row.emitted && row.binding &&
 					std::holds_alternative<PropertyBinding>(
 						row.binding->source) &&
@@ -49,7 +49,7 @@ namespace vmm_tests
 							DiagnosticCount(result, a_message) == 1,
 						"guardrail did not retain one binding diagnostic: " +
 							std::string{ a_name } + ErrorMessages(result));
-					const auto& row = result.pages.front().rows.front();
+					const auto& row = FirstControl(result.pages.front());
 					require(row.valueRoute == ValueRoute::kSource &&
 							!row.binding &&
 							row.unmappedSource,
@@ -99,7 +99,7 @@ namespace vmm_tests
 			})json", "unsupported-guardrail.json");
 			require(ErrorCount(unsupported) == 1 &&
 					HasDiagnostic(unsupported, "unsupported in this phase") &&
-					unsupported.pages.front().rows.front().valueRoute ==
+					FirstControl(unsupported.pages.front()).valueRoute ==
 						ValueRoute::kSource,
 				"unsupported control was promoted or lost its diagnostic");
 		});

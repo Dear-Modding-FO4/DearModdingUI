@@ -9,10 +9,12 @@ namespace DearModdingUI::MCM
 		const MappedPage& a_page) noexcept
 	{
 		PageCompatibilitySummary result;
-		result.rows = a_page.rows.size();
 		result.localUiStateRows = a_page.localUiStateRows;
 		for (const auto& row : a_page.rows)
 		{
+			if (!row.IsControl())
+				continue;
+			++result.rows;
 			if (row.binding)
 			{
 				++result.bindings;

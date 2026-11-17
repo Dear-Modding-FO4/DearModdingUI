@@ -24,7 +24,7 @@ namespace DearModdingUI::MCM
 
 		[[nodiscard]] ValueSnapshot Write(
 			const MappedBinding& a_binding,
-			const dmui::SettingValue& a_value) noexcept override;
+			const Scalar& a_value) noexcept override;
 
 	private:
 		[[nodiscard]] RE::TESGlobal* Find(

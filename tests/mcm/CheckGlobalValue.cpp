@@ -37,31 +37,31 @@ namespace vmm_tests
 
 		runner.test("MCM globals reject out-of-range integral reads", [] {
 			require(!GlobalToSettingValue(
-						-1.0f, dmui::SettingValue{ uint64_t{} }),
+						-1.0f, Scalar{ uint64_t{} }),
 				"negative global became an unsigned integer");
 			require(!GlobalToSettingValue(
 						(std::numeric_limits<float>::infinity)(),
-						dmui::SettingValue{ int64_t{} }),
+						Scalar{ int64_t{} }),
 				"non-finite global became a signed integer");
 			require(!SettingValueToGlobal(
-						dmui::SettingValue{
+						Scalar{
 							(std::numeric_limits<double>::infinity)() }),
 				"non-finite descriptor value was accepted");
 		});
 
 		runner.test("MCM global choices translate only numeric index strings", [] {
 			const auto read =
-				GlobalToSettingValue(2.0f, dmui::SettingValue{ std::string{} });
+				GlobalToSettingValue(2.0f, Scalar{ std::string{} });
 			require(read && std::get<std::string>(*read) == "2",
 				"global choice did not become an index string");
 			require(SettingValueToGlobal(
-						dmui::SettingValue{ std::string{ "7" } }) == 7.0f,
+						Scalar{ std::string{ "7" } }) == 7.0f,
 				"global choice index did not become a float");
 			require(!SettingValueToGlobal(
-						dmui::SettingValue{ std::string{ "61 (FX) slot" } }),
+						Scalar{ std::string{ "61 (FX) slot" } }),
 				"global choice accepted an option label instead of an index");
 			require(!SettingValueToGlobal(
-						dmui::SettingValue{ std::string{ "2 trailing" } }),
+						Scalar{ std::string{ "2 trailing" } }),
 				"global choice accepted a partially numeric string");
 		});
 	}
