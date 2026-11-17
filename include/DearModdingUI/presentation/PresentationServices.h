@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DearModdingUI/API.h>
+#include <DearModdingUI/CUIAPI.h>
 
 #include <chrono>
 #include <cstddef>
@@ -106,6 +107,13 @@ namespace DearModdingUI::PresentationServices
 		std::string_view a_message,
 		std::chrono::milliseconds a_duration) noexcept;
 	void DrawNotifications(bool a_cursorActive) noexcept;
+
+	// Checks the whole draw() buffer first; a_draw false stops there.
+	[[nodiscard]] DMUI_Result DrawShapes(
+		DMUI_ClientHandle a_client,
+		DMUI_DrawTarget a_target,
+		std::span<const std::byte> a_commands,
+		bool a_draw) noexcept;
 
 	inline constexpr size_t kPlotReferenceLimit{ 64 };
 

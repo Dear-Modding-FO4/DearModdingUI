@@ -153,14 +153,11 @@ namespace DearModdingUI
 		{
 			try
 			{
-				const std::string scope{ a_pageId };
-				const auto summary = std::format(
-					"The page left a {} scope open; the host closed it", a_scope);
-				auto diagnostic = Support::MakeSized<DMUI_DiagnosticDescriptor>();
-				diagnostic.severity = DMUI_SEVERITY_WARNING;
-				diagnostic.scope = scope.c_str();
-				diagnostic.summary = summary.c_str();
-				(void)GetService().diagnostics.Report(a_client, diagnostic);
+				ReportClientProblem(
+					a_client,
+					DMUI_SEVERITY_WARNING,
+					a_pageId,
+					std::format("The page left a {} scope open; the host closed it", a_scope));
 			}
 			catch (...)
 			{}
@@ -637,6 +634,26 @@ namespace DearModdingUI
 			kHostDisplayName,
 			a_severity,
 			a_message);
+	}
+
+	void ReportClientProblem(
+		DMUI_ClientHandle a_client,
+		DMUI_Severity a_severity,
+		std::string_view a_scope,
+		std::string_view a_summary) noexcept
+	{
+		try
+		{
+			const std::string scope{ a_scope };
+			const std::string summary{ a_summary };
+			auto diagnostic = Support::MakeSized<DMUI_DiagnosticDescriptor>();
+			diagnostic.severity = a_severity;
+			diagnostic.scope = scope.c_str();
+			diagnostic.summary = summary.c_str();
+			(void)GetService().diagnostics.Report(a_client, diagnostic);
+		}
+		catch (...)
+		{}
 	}
 
 	std::optional<StatusMessage> CurrentStatus() noexcept

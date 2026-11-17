@@ -1,7 +1,10 @@
 #include <DearModdingUI/Client.h>
+#include <DearModdingUI/Draw.h>
+#include <DearModdingUI/ImGui.h>
 #include <DearModdingUI/TextView.h>
 
 #include <array>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -305,6 +308,69 @@ namespace
 			}
 		}
 	}
+
+	void DrawDrawing()
+	{
+		const auto theme = ui::Theme();
+		if (ui::Section section{ "canvas", { .title = "A canvas 10 units tall" } })
+		{
+			const auto area = ui::Canvas("shapes", { .heightUnits = 10 });
+			ui::Draw([&](ui::Shapes& a_shapes) {
+				a_shapes.RectFilled(area.min, area.max, theme.rowAlt, 6.0f);
+				a_shapes.Rect(area.min, area.max, theme.muted, 6.0f);
+				a_shapes.PushClip(area.min, area.max);
+				for (int line = 1; line < 4; ++line)
+					a_shapes.Line(area.At(0.0f, line * 0.25f), area.At(1.0f, line * 0.25f), theme.disabled);
+				std::array<ui::Vec2, 48> wave;
+				for (size_t point = 0; point < wave.size(); ++point)
+				{
+					const auto across = static_cast<float>(point) / static_cast<float>(wave.size() - 1);
+					wave[point] = area.At(across, 0.5f - 0.3f * std::sin(across * 12.0f));
+				}
+				a_shapes.Polyline(wave, theme.accent, 2.0f);
+				a_shapes.Bezier(area.At(0.05f, 0.9f), area.At(0.3f, 0.0f), area.At(0.6f, 1.0f),
+					area.At(0.95f, 0.15f), theme.info, 2.0f);
+				a_shapes.CircleFilled(area.At(0.15f, 0.3f), 12.0f, theme.success);
+				a_shapes.Circle(area.At(0.25f, 0.3f), 12.0f, theme.warning, 2.0f);
+				a_shapes.TriangleFilled(area.At(0.4f, 0.4f), area.At(0.45f, 0.15f), area.At(0.5f, 0.4f), theme.error);
+				a_shapes.Triangle(area.At(0.52f, 0.4f), area.At(0.57f, 0.15f), area.At(0.62f, 0.4f), theme.text, 2.0f);
+				const std::array arrow{ area.At(0.7f, 0.25f), area.At(0.8f, 0.25f), area.At(0.8f, 0.15f),
+					area.At(0.88f, 0.3f), area.At(0.8f, 0.45f), area.At(0.8f, 0.35f), area.At(0.7f, 0.35f) };
+				a_shapes.PolygonFilled(arrow, theme.accentMuted);
+				a_shapes.Text(area.At(0.02f, 0.04f), theme.text, "Shapes the page draws");
+				a_shapes.Text(area.At(0.02f, 0.78f), theme.muted, "Text at 24 pixels", 24.0f);
+				// Half of this one is outside the canvas, and the clip cuts it.
+				a_shapes.CircleFilled(area.At(1.0f, 0.75f), 40.0f, theme.accent);
+				a_shapes.PopClip();
+				if (area.hovered)
+					a_shapes.Circle(area.pointer, 6.0f, theme.text);
+			});
+		}
+		if (ui::Section section{ "row", { .title = "A canvas in a row" } })
+		{
+			if (ui::Field field{ "curve", { .label = "Response curve", .help = "The canvas takes the control side and can be focused." } })
+			{
+				const auto area = ui::Canvas("curve", { .heightUnits = 3, .focusable = true });
+				ui::Draw([&](ui::Shapes& a_shapes) {
+					a_shapes.RectFilled(area.min, area.max, theme.rowAlt, 4.0f);
+					a_shapes.Bezier(area.At(0.0f, 1.0f), area.At(0.5f, 1.0f), area.At(0.5f, 0.0f),
+						area.At(1.0f, 0.0f), area.focused ? theme.accent : theme.text, 2.0f);
+				});
+			}
+		}
+		if (ui::Section section{ "hatch", { .title = "Raw Dear ImGui" } })
+		{
+			ui::Text("Below this line the page calls ImGui:: itself.", { .tone = ui::Tone::kMuted });
+			if (ui::AcquireImGui())
+			{
+				ImGui::BulletText("The host lends its context and promises nothing.");
+				ImGui::SetNextItemWidth(240.0f);
+				ImGui::SliderFloat("A raw slider", &g_state.strength, 0.0f, 1.0f);
+				ImGui::SameLine();
+				ImGui::SmallButton("A raw button");
+			}
+		}
+	}
 }
 
 void RegisterPreviewCatalog()
@@ -316,6 +382,7 @@ void RegisterPreviewCatalog()
 	g_client.AddPage({ .id = "controls", .name = "Controls", .icon = "sliders" }, DrawControls);
 	g_client.AddPage({ .id = "layouts", .name = "Layouts", .icon = "layout" }, DrawLayouts);
 	g_client.AddPage({ .id = "tables", .name = "Tables", .icon = "table" }, DrawTables);
+	g_client.AddPage({ .id = "drawing", .name = "Drawing", .icon = "pencil" }, DrawDrawing);
 	for (int line = 1; line <= 40; ++line)
 		g_state.log.Add("Log line " + std::to_string(line));
 }

@@ -46,16 +46,14 @@ namespace DearModdingUI::HostAPIInternal
 			try
 			{
 				const auto id = Support::ReadBoundedString(a_id, 128, true);
-				const std::string scope{ id && !id->empty() ? *id : "<no id>"sv };
-				const auto summary = std::format(
-					"{} was refused: {}", a_subject, DMUI_ResultToString(a_result));
+				const auto scope = id && !id->empty() ? std::string_view{ *id } : "<no id>"sv;
 				REX::WARN("DearModdingUI: {} \"{}\" was refused: {}"sv,
 					a_subject, scope, DMUI_ResultToString(a_result));
-				auto diagnostic = Support::MakeSized<DMUI_DiagnosticDescriptor>();
-				diagnostic.severity = DMUI_SEVERITY_ERROR;
-				diagnostic.scope = scope.c_str();
-				diagnostic.summary = summary.c_str();
-				(void)GetService().diagnostics.Report(a_client, diagnostic);
+				ReportClientProblem(
+					a_client,
+					DMUI_SEVERITY_ERROR,
+					scope,
+					std::format("{} was refused: {}", a_subject, DMUI_ResultToString(a_result)));
 			}
 			catch (...)
 			{}

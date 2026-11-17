@@ -144,6 +144,7 @@ local source_sets = {
         "src/DearModdingUI/host/Status.cpp",
         "src/DearModdingUI/host/ui/*.cpp",
         "src/DearModdingUI/controls/Button.cpp",
+        "src/DearModdingUI/controls/Canvas.cpp",
         "src/DearModdingUI/controls/Choice.cpp",
         "src/DearModdingUI/controls/ColorEdit.cpp",
         "src/DearModdingUI/controls/Controls.cpp",
@@ -340,6 +341,19 @@ target("imgui", function()
 
     add_includedirs("Depends/imgui", { public = true })
     add_includedirs("include")
+
+    -- Hatch clients build the commit the API names, so it must be this one.
+    on_config(function(target)
+        local api = io.readfile(path.join(os.projectdir(),
+            "Depends/commonlibf4/lib/dearmoddingui-api/include/DearModdingUI/API.h"))
+        local named = api:match('#define DMUI_IMGUI_COMMIT "(%x+)"')
+        local built = try { function()
+            return os.iorunv("git", { "-C", path.join(os.projectdir(), "Depends/imgui"), "rev-parse", "HEAD" })
+        end }
+        if built and named ~= built:trim() then
+            raise("Depends/imgui is at " .. built:trim() .. " but DMUI_IMGUI_COMMIT names " .. tostring(named))
+        end
+    end)
     add_defines("NDEBUG", "_LIB")
     add_cxxflags(
         "/Ob2",

@@ -63,6 +63,12 @@ namespace DearModdingUI
 	[[nodiscard]] DMUI_Result SetHostStatus(
 		DMUI_Severity a_severity,
 		std::string_view a_message) noexcept;
+	// Puts a line on the client's diagnostics, where its author looks first.
+	void ReportClientProblem(
+		DMUI_ClientHandle a_client,
+		DMUI_Severity a_severity,
+		std::string_view a_scope,
+		std::string_view a_summary) noexcept;
 	[[nodiscard]] std::optional<StatusMessage> CurrentStatus() noexcept;
 	[[nodiscard]] std::vector<ClientStatus> CurrentClientStatuses() noexcept;
 	[[nodiscard]] std::vector<ClientDiagnosticSnapshot>
