@@ -304,6 +304,7 @@ namespace DearModdingUI
 			return ReadControl(a_field, a_declaration);
 		}
 
+		// Leaves a_built null only for a list that cannot be read at all.
 		[[nodiscard]] DMUI_Result Build(
 			DMUI_ClientHandle a_client,
 			const DMUI_FieldDeclaration* a_fields,
@@ -319,20 +320,25 @@ namespace DearModdingUI
 			auto list = std::make_shared<ClientFields>();
 			list->client = a_client;
 			std::unordered_set<std::string_view> ids;
+			auto refused = DMUI_RESULT_OK;
 			for (const auto& declaration : declarations->View())
 			{
 				auto& field = list->fields.emplace_back();
 				auto result = ReadField(field, declaration);
 				if (result == DMUI_RESULT_OK && !ids.insert(field.id).second)
 					result = DMUI_RESULT_DUPLICATE_FIELD;
-				if (result != DMUI_RESULT_OK)
+				if (result == DMUI_RESULT_OK)
+					continue;
+				// One bad field costs the pages that place it, not the whole mod.
+				if (refused == DMUI_RESULT_OK)
 				{
+					refused = result;
 					a_rejected = field.id;
-					return result;
 				}
+				list->fields.pop_back();
 			}
 			a_built = std::move(list);
-			return DMUI_RESULT_OK;
+			return refused;
 		}
 	}
 
@@ -353,8 +359,8 @@ namespace DearModdingUI
 			try
 			{
 				std::shared_ptr<const ClientFields> built;
-				if (const auto result = Build(a_client, a_fields, a_count, built, a_rejected);
-					result != DMUI_RESULT_OK)
+				const auto result = Build(a_client, a_fields, a_count, built, a_rejected);
+				if (!built)
 					return result;
 
 				auto& registry = GetRegistry();
@@ -369,7 +375,7 @@ namespace DearModdingUI
 						slot = std::move(built);
 					registry.revision.Advance();
 				}
-				return DMUI_RESULT_OK;
+				return result;
 			}
 			catch (...)
 			{

@@ -61,7 +61,7 @@ namespace DearModdingUI
 	// Any thread. A list a reader holds stays valid after it is replaced.
 	namespace FieldRegistry
 	{
-		// A failure leaves the client's list and names the field it refused.
+		// Keeps every valid field; a failure names the first field it refused.
 		[[nodiscard]] DMUI_Result Declare(
 			DMUI_ClientHandle a_client,
 			const DMUI_FieldDeclaration* a_fields,
