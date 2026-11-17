@@ -7,8 +7,8 @@ local function project_dir(relative)
     return path.join(os.projectdir(), relative)
 end
 
--- Fixtures, tests, and the MCM bridge still speak ABI 2.
-local local_fixtures = false
+-- The gitignored in-game test client and its MCM data, absent on CI.
+local local_fixtures = os.isdir(project_dir("fixtures"))
 
 -- Project-script OS access is read-only; build callbacks supply filesystem writes.
 local function copy_translations(data_root, build_os)
@@ -213,10 +213,6 @@ local source_sets = {
     },
     navigation_preview = {
         "tools/preview/navigation/NavigationPreview.cpp"
-    },
-    diagnostic_client = {
-        "fixtures/tests/GeneralTestFixtures.cpp",
-        "fixtures/shared/GeneralTestSuite*.cpp"
     }
 }
 
@@ -423,11 +419,6 @@ target("dmui-tests", function()
         "mcm/runtime/src/Win32FileListingAdapter.cpp",
         "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileHostAPILayout.cpp"
     )
-    if local_fixtures then
-        add_files("fixtures/tests/*.cpp")
-        add_includedirs("fixtures/tests")
-        add_defines("DMUI_LOCAL_FIXTURES")
-    end
     add_includedirs(
         "tools/preview/include",
         "tools/build-support/include",
@@ -459,26 +450,20 @@ target("dmui-preview", function()
     set_objectdir(".LinkConf/xmake/dmui-preview")
     set_dependir(".LinkConf/xmake/dmui-preview/deps")
 
-    add_deps("imgui")
+    add_deps("imgui", "dmui-mcm", "dmui-mcm-adapter")
     add_source_sets("core", "ui", "navigation_preview")
     add_shaders()
     add_files(
         "tools/preview/*.cpp",
+        "mcm/runtime/src/Win32FileListingAdapter.cpp",
         "Depends/commonlibf4/lib/dearmoddingui-api/examples/plugin/PluginExample.cpp"
     )
-    if local_fixtures then
-        add_source_sets("diagnostic_client")
-        add_files("fixtures/preview/*.cpp")
-        add_includedirs("fixtures/preview", "fixtures/shared", "fixtures/tests")
-        add_defines("DMUI_PREVIEW_FIXTURES")
-        add_defines('DMUI_IMAGE_FIXTURES="' .. project_dir("fixtures/images"):gsub("\\", "/") .. '"')
-        remove_files("tools/preview/FixtureRunner.cpp")
-    end
     add_includedirs(
         "tools/preview/include",
         "tools/preview",
         "tools/preview/navigation",
         "tools/build-support/include",
+        "mcm/runtime/include",
         "src",
         "include",
         "Depends",
@@ -602,9 +587,11 @@ target("dmui-test-client", function()
     add_rules("commonlibf4.plugin", {
         name = "dmui-test-client",
         author = "Dear Modding FO4",
-        description = "General forwarding-only DearModdingUI test client"
+        description = "DearModdingUI showcase clients and in-game checks"
     })
     add_deps("commonlibf4")
+    -- The catalog draws raw ImGui through the hatch, as a mod would.
+    add_deps("imgui")
 
     on_config(function(target)
         disable_commonlib_auto_install(target)
@@ -619,17 +606,14 @@ target("dmui-test-client", function()
         target:set("configvar", "COMMONLIB_PROJECT_VERSION_PATCH", 0)
     end)
 
-    add_source_sets("diagnostic_client")
-    add_files("fixtures/test-client/*.cpp")
-    add_headerfiles("fixtures/test-client/*.h")
-    add_extrafiles(
-        "fixtures/test-client/README.md",
-        "fixtures/mcm/data/**",
-        "fixtures/tests/GeneralTestFixtures.h",
-        "fixtures/shared/GeneralTestSuite.h",
-        "fixtures/shared/TestHotkeyDescriptors.h"
+    add_files(
+        "fixtures/test-client/*.cpp",
+        "tools/preview/Catalog.cpp",
+        "Depends/commonlibf4/lib/dearmoddingui-api/examples/plugin/PluginExample.cpp"
     )
-    add_includedirs("fixtures/tests", "fixtures/shared")
+    add_headerfiles("fixtures/test-client/*.h")
+    add_extrafiles("fixtures/test-client/README.md", "fixtures/mcm/data/**")
+    add_includedirs("Depends/commonlibf4/lib/dearmoddingui-api/include")
     add_syslinks("d3d11", "dxgi")
     set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 

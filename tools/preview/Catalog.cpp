@@ -5,7 +5,10 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // One client that draws every row, section, and control, for looking at them.
@@ -39,6 +42,9 @@ namespace
 		std::array<int32_t, 2> size{ 1920, 1080 };
 		std::vector<std::string> names{ "Sanctuary", "Diamond City" };
 		bool popup{ true };
+		uint32_t imageSize{ 64 };
+		bool imagesCreated{};
+		std::string dialogResult{ "No dialog answered yet." };
 		dmui::TextLog log{ 200 };
 		ui::TextViewState logView;
 	};
@@ -47,6 +53,12 @@ namespace
 	State g_state;
 	dmui::Client g_client{ { .id = "preview_catalog", .name = "Control Catalog",
 		.version = { 1, 0 }, .icon = "squares-four" } };
+
+	// After g_client: both must go before the client they belong to.
+	dmui::Image g_pixels;
+	dmui::Image g_missing;
+	dmui::DialogSession g_confirm;
+	dmui::DialogSession g_entry;
 
 	const std::array kQualities{
 		ui::ChoiceOption<Quality>{ Quality::kLow, "Low" },
@@ -83,6 +95,14 @@ namespace
 		{
 			ui::Text("Value");
 			field.Feedback(dmui::Severity::kError, "Minimum cannot exceed maximum.");
+		}
+		if (ui::Field field{ "long", { .label = "Long warning" } })
+		{
+			ui::Text("Value");
+			field.Feedback(dmui::Severity::kWarning,
+				"Changing this while a quest stage is running can leave scripts waiting on an event "
+				"that never arrives, so the quest stalls until you reload an earlier save. Set it "
+				"from the main menu, or before you start the quest, and keep a backup save.");
 		}
 		if (ui::Field field{ "span", { .label = "Full span", .fullSpan = true } })
 			ui::Text("The client's content takes the whole width under the label.");
@@ -176,6 +196,12 @@ namespace
 				ui::KeyCapture("value", g_state.key, { .warning = "Also bound to Quick Save.", .readOnly = true });
 			if (ui::Field field{ "names", { .label = "String list", .fullSpan = true } })
 				ui::StringList("value", g_state.names, { .addHint = "Add a place" });
+		}
+		if (ui::Section section{ "tooltip", { .title = "Tooltip" } })
+		{
+			ui::Button({ .label = "Hover or focus this button" });
+			if (ui::Tooltip tooltip{})
+				ui::Text("A tooltip for the last piece drawn.");
 		}
 	}
 
@@ -309,8 +335,131 @@ namespace
 		}
 	}
 
+	// RGBA8 gradient with a checker, so a resize and the image's size both show.
+	std::vector<uint8_t> MakePixels(uint32_t a_size)
+	{
+		std::vector<uint8_t> pixels(size_t{ a_size } * a_size * 4);
+		for (uint32_t y = 0; y < a_size; ++y)
+		{
+			for (uint32_t x = 0; x < a_size; ++x)
+			{
+				auto* texel = &pixels[(size_t{ y } * a_size + x) * 4];
+				texel[0] = static_cast<uint8_t>(x * 255 / a_size);
+				texel[1] = static_cast<uint8_t>(y * 255 / a_size);
+				texel[2] = ((x * 8 / a_size + y * 8 / a_size) & 1) ? 255 : 90;
+				texel[3] = 255;
+			}
+		}
+		return pixels;
+	}
+
+	void MakePixelImage()
+	{
+		const auto pixels = MakePixels(g_state.imageSize);
+		const dmui::Pixels description{ .width = g_state.imageSize, .height = g_state.imageSize,
+			.data = pixels.data(), .byteCount = pixels.size() };
+		if (g_pixels)
+			g_pixels.Update(description);
+		else
+			g_pixels = g_client.CreateImage(description);
+	}
+
+	// Images need the host ready, so the first page that wants one makes them.
+	void EnsureImages()
+	{
+		if (g_state.imagesCreated)
+			return;
+		g_state.imagesCreated = true;
+		MakePixelImage();
+		g_missing = g_client.CreateImageFromFile("preview_catalog/does-not-exist.png");
+	}
+
+	void DrawServices()
+	{
+		EnsureImages();
+		if (ui::Section section{ "toasts", { .title = "Toasts" } })
+		{
+			struct Toast
+			{
+				const char* label;
+				dmui::Severity severity;
+			};
+			static constexpr std::array kToasts{
+				Toast{ "Info", dmui::Severity::kInfo },
+				Toast{ "Success", dmui::Severity::kSuccess },
+				Toast{ "Warning", dmui::Severity::kWarning },
+				Toast{ "Error", dmui::Severity::kError }
+			};
+			if (ui::Layout line{ "toasts", { ui::Fit(), ui::Fit(), ui::Fit(), ui::Fit() } })
+			{
+				for (const auto& toast : kToasts)
+				{
+					const ui::Id id{ toast.label };
+					line.Next();
+					if (ui::Button({ .label = toast.label }))
+						g_client.PostNotification({ .message = "A notification the host shows for a few seconds.",
+							.title = toast.label, .severity = toast.severity });
+				}
+			}
+		}
+		if (ui::Section section{ "dialogs", { .title = "Dialogs" } })
+		{
+			if (ui::Layout line{ "dialogs", { ui::Fit(), ui::Fit() } })
+			{
+				line.Next();
+				if (ui::Button({ .label = "Confirm" }))
+					g_confirm.Open(g_client, { .title = "Delete this preset?", .body = "It cannot be restored.",
+						.acceptLabel = "Delete", .cancelLabel = "Keep" },
+						[](std::string_view) {
+							g_state.dialogResult = "Confirmed.";
+							return std::nullopt;
+						});
+				line.Next();
+				if (ui::Button({ .label = "Name a preset" }))
+					g_entry.Open(g_client, { .title = "Name the preset", .acceptLabel = "Save", .cancelLabel = "Cancel",
+						.textBytes = 32, .hint = "Anything but \"taken\"", .initialText = "My preset" },
+						[](std::string_view a_text) -> std::optional<std::string> {
+							if (a_text == "taken")
+								return "That name is already used.";
+							g_state.dialogResult = "Saved as " + std::string{ a_text } + ".";
+							return std::nullopt;
+						});
+			}
+			g_confirm.Poll();
+			g_entry.Poll();
+			ui::Text(g_state.dialogResult, { .tone = ui::Tone::kMuted });
+		}
+		if (ui::Section section{ "images", { .title = "Images" } })
+		{
+			if (ui::Field field{ "pixels", { .label = "Generated pixels", .help = "Resize replaces the whole image." } })
+			{
+				if (ui::Layout line{ "pixels", { ui::Fit(), ui::Fill() } })
+				{
+					line.Next();
+					if (ui::Button({ .label = g_state.imageSize == 64 ? "Resize to 128" : "Resize to 64" }))
+					{
+						g_state.imageSize = g_state.imageSize == 64 ? 128 : 64;
+						MakePixelImage();
+					}
+					line.Next();
+					ui::Text(std::to_string(g_state.imageSize) + " x " + std::to_string(g_state.imageSize) + " pixels");
+				}
+				ui::Image(g_pixels, { .heightUnits = 6 });
+			}
+			if (ui::Field field{ "missing", { .label = "A file that does not exist" } })
+			{
+				const auto info = g_missing.Info();
+				if (!ui::Image(g_missing, { .heightUnits = 6 }))
+					ui::Text(info.status == DMUI_IMAGE_STATUS_FAILED ?
+						std::string{ "Failed: " } + DMUI_ResultToString(info.failure) : "Not ready yet.",
+						{ .tone = ui::Tone::kError });
+			}
+		}
+	}
+
 	void DrawDrawing()
 	{
+		EnsureImages();
 		const auto theme = ui::Theme();
 		if (ui::Section section{ "canvas", { .title = "A canvas 10 units tall" } })
 		{
@@ -339,12 +488,41 @@ namespace
 				a_shapes.PolygonFilled(arrow, theme.accentMuted);
 				a_shapes.Text(area.At(0.02f, 0.04f), theme.text, "Shapes the page draws");
 				a_shapes.Text(area.At(0.02f, 0.78f), theme.muted, "Text at 24 pixels", 24.0f);
+				const auto corner = area.At(0.82f, 0.08f);
+				a_shapes.Image(g_pixels, corner, { corner.x + 64.0f, corner.y + 64.0f });
 				// Half of this one is outside the canvas, and the clip cuts it.
 				a_shapes.CircleFilled(area.At(1.0f, 0.75f), 40.0f, theme.accent);
 				a_shapes.PopClip();
 				if (area.hovered)
 					a_shapes.Circle(area.pointer, 6.0f, theme.text);
 			});
+		}
+		if (ui::Section section{ "targets", { .title = "Foreground and background targets" } })
+		{
+			ui::Text("Foreground draws over the whole screen, background under it.", { .tone = ui::Tone::kMuted });
+			const auto area = ui::Canvas("targets", { .heightUnits = 3 });
+			ui::Draw([&](ui::Shapes& a_shapes) {
+				const auto center = area.At(0.5f, 0.5f);
+				a_shapes.Circle(center, 24.0f, theme.accent, 3.0f);
+				a_shapes.Text({ center.x + 32.0f, center.y - 8.0f }, theme.accent, "Foreground");
+			}, ui::DrawTarget::kForeground);
+			ui::Draw([&](ui::Shapes& a_shapes) {
+				a_shapes.RectFilled({ 8.0f, 8.0f }, { 200.0f, 40.0f }, theme.accentMuted, 4.0f);
+				a_shapes.Text({ 16.0f, 16.0f }, theme.text, "Background");
+			}, ui::DrawTarget::kBackground);
+		}
+		if (ui::Section section{ "plot", { .title = "A plot with reference lines" } })
+		{
+			static const auto samples = [] {
+				std::array<float, 90> values;
+				for (size_t index = 0; index < values.size(); ++index)
+					values[index] = 18.0f + 9.0f * std::sin(static_cast<float>(index) * 0.35f) +
+						(index % 17 == 0 ? 14.0f : 0.0f);
+				return values;
+			}();
+			const std::array lines{ ui::PlotLine{ 16.7f, theme.success }, ui::PlotLine{ 33.3f, theme.warning } };
+			ui::Plot("frames", samples, { .scaleMin = 0, .scaleMax = 40, .heightUnits = 6,
+				.overlayText = "Frame time in ms, 60 and 30 fps lines", .referenceLines = lines });
 		}
 		if (ui::Section section{ "row", { .title = "A canvas in a row" } })
 		{
@@ -383,6 +561,7 @@ void RegisterPreviewCatalog()
 	g_client.AddPage({ .id = "layouts", .name = "Layouts", .icon = "layout" }, DrawLayouts);
 	g_client.AddPage({ .id = "tables", .name = "Tables", .icon = "table" }, DrawTables);
 	g_client.AddPage({ .id = "drawing", .name = "Drawing", .icon = "pencil" }, DrawDrawing);
+	g_client.AddPage({ .id = "services", .name = "Services", .icon = "bell" }, DrawServices);
 	for (int line = 1; line <= 40; ++line)
 		g_state.log.Add("Log line " + std::to_string(line));
 }

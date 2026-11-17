@@ -24,9 +24,6 @@ int main()
 	run_mcm_mapping_structure_checks(runner);
 	run_mcm_parsing_checks(runner);
 	run_mcm_condition_checks(runner);
-#ifdef DMUI_LOCAL_FIXTURES
-	run_mcm_integration_fixture_checks(runner);
-#endif
 	run_mcm_binding_checks(runner);
 	run_mcm_file_choice_checks(runner);
 	run_mcm_global_value_checks(runner);

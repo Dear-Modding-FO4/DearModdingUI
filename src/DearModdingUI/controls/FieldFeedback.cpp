@@ -22,10 +22,6 @@ namespace DearModdingUI::FieldFeedback
 		std::atomic<uint32_t> s_warningColor{ kDefaultWarningColor };
 		std::atomic<uint32_t> s_errorColor{ kDefaultErrorColor };
 
-#if defined(DMUI_PREVIEW)
-		thread_local std::optional<FieldFeedbackPlacement> s_previewLayout;
-#endif
-
 		[[nodiscard]] ImVec4 DecodeColor(uint32_t a_color) noexcept
 		{
 			constexpr float inverseByte = 1.0f / 255.0f;
@@ -141,10 +137,6 @@ namespace DearModdingUI::FieldFeedback
 
 	FieldFeedbackPlacement EffectivePlacement() noexcept
 	{
-#if defined(DMUI_PREVIEW)
-		if (s_previewLayout)
-			return *s_previewLayout;
-#endif
 		return s_placement.load(std::memory_order_acquire);
 	}
 
@@ -318,20 +310,6 @@ namespace DearModdingUI::FieldFeedback
 	{
 		return BuildLayoutPlan(a_input, Region::kContainer, true);
 	}
-
-#if defined(DMUI_PREVIEW)
-	PreviewLayoutOverride::PreviewLayoutOverride(
-		FieldFeedbackPlacement a_layout) noexcept :
-		m_previous(s_previewLayout)
-	{
-		s_previewLayout = NormalizeFieldFeedbackLayout(a_layout);
-	}
-
-	PreviewLayoutOverride::~PreviewLayoutOverride() noexcept
-	{
-		s_previewLayout = m_previous;
-	}
-#endif
 }
 
 namespace DearModdingUI

@@ -80,7 +80,6 @@ namespace vmm_tests
 	void run_mcm_mapping_structure_checks(Runner& runner);
 	void run_mcm_parsing_checks(Runner& runner);
 	void run_mcm_condition_checks(Runner& runner);
-	void run_mcm_integration_fixture_checks(Runner& runner);
 	void run_mcm_binding_checks(Runner& runner);
 	void run_mcm_file_choice_checks(Runner& runner);
 	void run_mcm_global_value_checks(Runner& runner);

@@ -28,12 +28,13 @@ namespace DearModdingUIPreview
 		std::optional<DearModdingUI::NavigationPresentationKind>
 			navigationOverride;
 		std::optional<DMUI_ClientOrigin> navigationOrigin;
-		std::optional<std::string> presentationScenario;
 		bool syntheticHealth{};
 		bool menuClosed{};
 		bool controllerNavigation{};
 		std::optional<std::string> hotkeyState;
 		std::string language;
+		// ready, no-save, or not-installed.
+		std::string mcmState{ "ready" };
 		bool help{};
 	};
 

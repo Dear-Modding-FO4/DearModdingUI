@@ -185,25 +185,5 @@ namespace DearModdingUI
 		void Draw(
 			const LayoutPlan& a_plan,
 			Region a_region) noexcept;
-
-#if defined(DMUI_PREVIEW)
-		class PreviewLayoutOverride
-		{
-		public:
-			explicit PreviewLayoutOverride(
-				FieldFeedbackPlacement a_layout) noexcept;
-			~PreviewLayoutOverride() noexcept;
-
-			PreviewLayoutOverride(const PreviewLayoutOverride&) = delete;
-			PreviewLayoutOverride(PreviewLayoutOverride&&) = delete;
-			PreviewLayoutOverride& operator=(
-				const PreviewLayoutOverride&) = delete;
-			PreviewLayoutOverride& operator=(
-				PreviewLayoutOverride&&) = delete;
-
-		private:
-			std::optional<FieldFeedbackPlacement> m_previous;
-		};
-#endif
 	}
 }

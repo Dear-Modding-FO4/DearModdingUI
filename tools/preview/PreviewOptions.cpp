@@ -1,5 +1,7 @@
 #include "PreviewOptions.h"
 
+#include "FixtureRunner.h"
+
 #include <DearModdingUI/navigation/SidebarComparison.h>
 
 #include <Windows.h>
@@ -110,14 +112,13 @@ namespace DearModdingUIPreview
 			<< L"  --sidebar <tree|twopane|drilldown|iconrail>  Select the sidebar layout\n"
 			<< L"  --navigation <grouped|destinations>  Enable a preview-only navigation comparison\n"
 			<< L"  --origin <native|bridged>  Select the destinations comparison tab\n"
-			<< L"  --presentation <overlay|notification|image|plot|dialog|modal|popup|draw-list>\n"
-			<< L"                            Activate a shared exercise capture state\n"
 			<< L"  --menu-closed            Show only overlays and notifications\n"
 			<< L"  --health-scenario <synthetic>  Add labeled synthetic Health states\n"
 			<< L"  --expand <client-id>      Expand a tree mod or enter a drill-down mod\n"
 			<< L"  --collapse-all            Collapse the tree or show the drill-down root\n"
 			<< L"  --controller-navigation   Start with controller focus and hints\n"
 			<< L"  --hotkey-state <capture|conflict>  Exercise controller binding UI\n"
+			<< L"  --mcm-state <ready|no-save|not-installed>  Availability of bridged MCM mods\n"
 			<< L"  --language <code>        Load <code> translation files\n"
 			<< L"  --help                   Show this help\n";
 	}
@@ -318,16 +319,6 @@ namespace DearModdingUIPreview
 				}
 				a_options.navigationOrigin = *origin;
 			}
-			else if (argument == L"--presentation")
-			{
-				const auto name = WideToUtf8(value);
-				if (!name || name->empty())
-				{
-					a_error = L"Presentation scenario cannot be empty.";
-					return false;
-				}
-				a_options.presentationScenario = *name;
-			}
 			else if (argument == L"--hotkey-state")
 			{
 				if (value != L"capture" && value != L"conflict")
@@ -336,6 +327,16 @@ namespace DearModdingUIPreview
 					return false;
 				}
 				a_options.hotkeyState = *WideToUtf8(value);
+			}
+			else if (argument == L"--mcm-state")
+			{
+				if (value != L"ready" && value != L"no-save" &&
+					value != L"not-installed")
+				{
+					a_error = L"MCM state must be ready, no-save, or not-installed.";
+					return false;
+				}
+				a_options.mcmState = *WideToUtf8(value);
 			}
 			else if (argument == L"--health-scenario")
 			{
@@ -380,7 +381,7 @@ namespace DearModdingUIPreview
 		if (a_options.hotkeyState == "capture")
 		{
 			a_options.controllerNavigation = true;
-			a_options.frames = (std::max)(a_options.frames, 14u);
+			a_options.frames = (std::max)(a_options.frames, kHotkeyInputFrames + 2);
 		}
 		if (a_options.navigationOverride ==
 				NavigationPresentationKind::Destinations &&

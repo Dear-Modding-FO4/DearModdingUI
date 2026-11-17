@@ -58,8 +58,6 @@ namespace DearModdingUIPreview
 
 		~Impl()
 		{
-			if (fixtures)
-				fixtures->Stop();
 			PresentationServices::InvalidateDevice();
 			window.SetImguiBackendReady(false);
 			if (dx11Initialized)
@@ -70,7 +68,6 @@ namespace DearModdingUIPreview
 			{
 				CursorLoader::Shutdown();
 				BackgroundBlur::ResetDeviceResources();
-				fixtures.reset();
 				ImGui::DestroyContext(context);
 			}
 		}
@@ -122,11 +119,10 @@ namespace DearModdingUIPreview
 
 			HostSettings::Initialize();
 			DearModdingUI::Initialize();
-			fixtures = std::make_unique<FixtureRunner>();
-			if (!fixtures->Register(renderer.Device(), options, a_error))
-				return false;
 			if (!options.language.empty())
 				Localization::SetLanguage(options.language);
+			if (!fixtures.Register(options, a_error))
+				return false;
 			Theme::Initialize(window.Handle());
 			// No engine here; the window thread stands in for the UI thread.
 			EngineFocus::SetSource([]() noexcept {
@@ -164,8 +160,6 @@ namespace DearModdingUIPreview
 					return false;
 				}
 				CompleteBackendInitialization(context);
-				if (!fixtures->ActivatePresentationScenario(a_error))
-					return false;
 			}
 			if (!SelectInitialPage(a_error))
 				return false;
@@ -228,31 +222,6 @@ namespace DearModdingUIPreview
 
 		[[nodiscard]] bool SelectInitialPage(std::wstring& a_error)
 		{
-			if (options.presentationScenario)
-			{
-				if (!fixtures->PresentationUsesMenu())
-				{
-					(void)SetMenuVisible(false);
-					return true;
-				}
-				const auto scenarioPage = fixtures->PresentationPage();
-				const auto& pages = OrderedPages();
-				const auto page = std::ranges::find(
-					pages,
-					scenarioPage,
-					&RegisteredPage::handle);
-				if (SetMenuVisible(true) != DMUI_RESULT_OK ||
-					page == pages.end() ||
-					HostAPI().selectPage(
-						page->client,
-						scenarioPage) != DMUI_RESULT_OK)
-				{
-					a_error =
-						L"Could not open the presentation service page.";
-					return false;
-				}
-				return true;
-			}
 			if (options.page && options.hostPage)
 			{
 				a_error = L"Choose either --page or --host-page.";
@@ -350,8 +319,6 @@ namespace DearModdingUIPreview
 			std::wstring& a_error,
 			std::optional<uint32_t> a_captureFrame = std::nullopt)
 		{
-			if (!fixtures->BeforeFrame(a_error))
-				return false;
 			{
 				RenderExecution::Guard execution{
 					RenderExecution::Phase::kFrameDraw
@@ -375,7 +342,7 @@ namespace DearModdingUIPreview
 					ImGui_ImplWin32_NewFrame();
 				else
 					ImGuiWin32Integration::NewFrameWithoutGamepad();
-				fixtures->PrepareInput(a_captureFrame);
+				fixtures.PrepareInput(a_captureFrame);
 				if (hadGamepad && !(ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad))
 				{
 					ControllerNavigation::Reset();
@@ -394,13 +361,7 @@ namespace DearModdingUIPreview
 					return false;
 				}
 				CursorLoader::PrepareFrame(IsMenuVisible());
-				fixtures->PrepareCaptureFrame(a_captureFrame);
 				ImGui::NewFrame();
-				if (!fixtures->BeforeDraw(a_error))
-				{
-					ImGui::EndFrame();
-					return false;
-				}
 				ModalCoordinator::BeginFrame();
 				DrawDemandedOverlays();
 				if (IsMenuVisible())
@@ -448,7 +409,7 @@ namespace DearModdingUIPreview
 					break;
 			}
 			if (a_error.empty())
-				(void)fixtures->ValidateCapture(a_error);
+				(void)fixtures.ValidateCapture(a_error);
 			if (a_error.empty())
 				(void)renderer.Capture(*options.screenshot, a_error);
 			if (!a_error.empty())
@@ -485,7 +446,7 @@ namespace DearModdingUIPreview
 		PreviewRenderer renderer;
 		PreviewWindow window;
 		ImGuiContext* context{};
-		std::unique_ptr<FixtureRunner> fixtures;
+		FixtureRunner fixtures;
 		std::string iniPath;
 		bool win32Initialized{};
 		bool dx11Initialized{};
