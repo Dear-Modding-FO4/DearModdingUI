@@ -7,9 +7,6 @@
 
 #include <imgui/imgui.h>
 
-#include <format>
-#include <string>
-
 // The hatch: lends the host's Dear ImGui to a client built from the same one.
 namespace DearModdingUI::UI::Bindings
 {
@@ -47,19 +44,16 @@ namespace DearModdingUI::UI::Bindings
 		const auto commit = ReadString(request->commit, kMaxVersionBytes, true).value_or({});
 		if (!SameBuild(*request, version, commit))
 		{
-			return Guarded([&] {
-				ReportClientProblem(
-					a_client,
-					DMUI_SEVERITY_ERROR,
-					"Dear ImGui",
-					std::format(
-						"A page was built with Dear ImGui {} ({:.8}); this host needs {} ({:.8})",
-						version,
-						commit,
-						IMGUI_VERSION,
-						DMUI_IMGUI_COMMIT));
-				return DMUI_RESULT_IMGUI_MISMATCH;
-			});
+			ReportClientProblem(
+				a_client,
+				DMUI_SEVERITY_ERROR,
+				"Dear ImGui",
+				"A page was built with Dear ImGui {} ({:.8}); this host needs {} ({:.8})",
+				version,
+				commit,
+				IMGUI_VERSION,
+				DMUI_IMGUI_COMMIT);
+			return DMUI_RESULT_IMGUI_MISMATCH;
 		}
 
 		auto access = Support::MakeSized<DMUI_ImGuiAccess>();

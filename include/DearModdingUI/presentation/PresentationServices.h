@@ -108,12 +108,12 @@ namespace DearModdingUI::PresentationServices
 		std::chrono::milliseconds a_duration) noexcept;
 	void DrawNotifications(bool a_cursorActive) noexcept;
 
-	// Checks the whole draw() buffer first; a_draw false stops there.
+	// Checks the whole draw() buffer first; a_draw false stops there. May throw.
 	[[nodiscard]] DMUI_Result DrawShapes(
 		DMUI_ClientHandle a_client,
 		DMUI_DrawTarget a_target,
 		std::span<const std::byte> a_commands,
-		bool a_draw) noexcept;
+		bool a_draw);
 
 	inline constexpr size_t kPlotReferenceLimit{ 64 };
 

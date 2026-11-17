@@ -2,6 +2,7 @@
 
 #include "PresentationServiceOwners.h"
 
+#include <DearModdingUI/presentation/Theme.h>
 #include <Support/Utf8.h>
 
 #include <imgui/imgui.h>
@@ -10,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <new>
 #include <optional>
 #include <vector>
 
@@ -24,7 +24,7 @@ namespace DearModdingUI::PresentationServices
 		// A path's points are handed to Dear ImGui as they lie in the buffer.
 		static_assert(sizeof(ImVec2) == sizeof(DMUI_Vec2) && alignof(ImVec2) <= 8);
 
-		// One walk over the buffer. Without a list it only checks.
+		// Walks the buffer twice: without a list it only checks.
 		struct Pass
 		{
 			DMUI_ClientHandle client{};
@@ -32,7 +32,7 @@ namespace DearModdingUI::PresentationServices
 			// What a WINDOW draw may never clip wider than.
 			std::optional<ImRect> window;
 			// The check finds each image; the draw takes them in the same order.
-			std::vector<ID3D11ShaderResourceView*>* images{};
+			std::vector<ID3D11ShaderResourceView*> images;
 			size_t nextImage{};
 			uint32_t clips{};
 		};
@@ -57,11 +57,10 @@ namespace DearModdingUI::PresentationServices
 			return Finite(a_min) && Finite(a_max) && a_max.x >= a_min.x && a_max.y >= a_min.y;
 		}
 
-		// Packed 0xRRGGBBAA.
+		// Fades with the style, like every other color a client passes.
 		[[nodiscard]] ImU32 Color(uint32_t a_color) noexcept
 		{
-			return IM_COL32(
-				a_color >> 24u, (a_color >> 16u) & 0xFFu, (a_color >> 8u) & 0xFFu, a_color & 0xFFu);
+			return ImGui::GetColorU32(Theme::UnpackRGBA(a_color));
 		}
 
 		[[nodiscard]] int Segments(uint32_t a_segments) noexcept
@@ -85,25 +84,26 @@ namespace DearModdingUI::PresentationServices
 			Pass& a_pass) noexcept
 		{
 			const auto path = Read<DMUI_DrawPath>(a_command);
+			// Past the limit one shape outgrows the 16-bit vertex indices.
 			if (!path || !Extent(path->thickness) || path->pointCount < (a_filled ? 3u : 2u) ||
+				path->pointCount > DMUI_DRAW_MAX_POINTS ||
 				(a_command.size() - sizeof(DMUI_DrawPath)) / sizeof(DMUI_Vec2) < path->pointCount)
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			const std::span points{
-				reinterpret_cast<const ImVec2*>(a_command.data() + sizeof(DMUI_DrawPath)),
+				reinterpret_cast<const DMUI_Vec2*>(a_command.data() + sizeof(DMUI_DrawPath)),
 				path->pointCount
 			};
-			if (!std::ranges::all_of(points, [](const ImVec2& a_point) {
-					return std::isfinite(a_point.x) && std::isfinite(a_point.y);
-				}))
+			if (!std::ranges::all_of(points, Finite))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			if (!a_pass.list)
 				return DMUI_RESULT_OK;
+			const auto* native = reinterpret_cast<const ImVec2*>(points.data());
 			const auto count = static_cast<int>(points.size());
 			if (a_filled)
-				a_pass.list->AddConcavePolyFilled(points.data(), count, Color(path->color));
+				a_pass.list->AddConcavePolyFilled(native, count, Color(path->color));
 			else
 				a_pass.list->AddPolyline(
-					points.data(),
+					native,
 					count,
 					Color(path->color),
 					path->closed != 0 ? ImDrawFlags_Closed : ImDrawFlags_None,
@@ -142,11 +142,11 @@ namespace DearModdingUI::PresentationServices
 				ImageResources::AcquiredImage acquired;
 				const auto result = ImageResources::Acquire(a_pass.client, image->image, acquired);
 				if (result == DMUI_RESULT_OK)
-					a_pass.images->push_back(acquired.view);
+					a_pass.images.push_back(acquired.view);
 				return result;
 			}
 			// Null while the image is still loading.
-			auto* const view = (*a_pass.images)[a_pass.nextImage++];
+			auto* const view = a_pass.images[a_pass.nextImage++];
 			if (!view)
 				return DMUI_RESULT_OK;
 			const auto whole = image->uv1.x == 0.0f && image->uv1.y == 0.0f;
@@ -156,7 +156,7 @@ namespace DearModdingUI::PresentationServices
 				Native(image->max),
 				Native(image->uv0),
 				whole ? ImVec2{ 1.0f, 1.0f } : Native(image->uv1),
-				image->tint != 0 ? Color(image->tint) : IM_COL32_WHITE);
+				image->tint != 0 ? Color(image->tint) : Color(0xFFFFFFFFu));
 			return DMUI_RESULT_OK;
 		}
 
@@ -326,35 +326,23 @@ namespace DearModdingUI::PresentationServices
 		DMUI_ClientHandle a_client,
 		DMUI_DrawTarget a_target,
 		std::span<const std::byte> a_commands,
-		bool a_draw) noexcept
+		bool a_draw)
 	{
 		if (a_commands.size() > DMUI_DRAW_MAX_BYTES || a_commands.size() % 8u != 0 ||
 			reinterpret_cast<uintptr_t>(a_commands.data()) % 8u != 0 ||
 			a_target < DMUI_DRAW_TARGET_WINDOW || a_target > DMUI_DRAW_TARGET_BACKGROUND)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		try
-		{
-			std::vector<ID3D11ShaderResourceView*> images;
-			Pass check{ .client = a_client, .images = &images };
-			if (const auto result = Run(a_commands, check); result != DMUI_RESULT_OK || !a_draw)
-				return result;
+		Pass pass{ .client = a_client };
+		if (const auto result = Run(a_commands, pass); result != DMUI_RESULT_OK || !a_draw)
+			return result;
 
-			Pass draw{ .client = a_client, .list = Target(a_target), .images = &images };
-			if (a_target == DMUI_DRAW_TARGET_WINDOW)
-			{
-				if (ImGui::GetCurrentWindowRead()->SkipItems)
-					return DMUI_RESULT_OK;
-				draw.window = ImRect{ draw.list->GetClipRectMin(), draw.list->GetClipRectMax() };
-			}
-			return Run(a_commands, draw);
-		}
-		catch (const std::bad_alloc&)
+		pass.list = Target(a_target);
+		if (a_target == DMUI_DRAW_TARGET_WINDOW)
 		{
-			return DMUI_RESULT_RESOURCE_EXHAUSTED;
+			if (ImGui::GetCurrentWindowRead()->SkipItems)
+				return DMUI_RESULT_OK;
+			pass.window = ImRect{ pass.list->GetClipRectMin(), pass.list->GetClipRectMax() };
 		}
-		catch (...)
-		{
-			return DMUI_RESULT_CALLBACK_FAILED;
-		}
+		return Run(a_commands, pass);
 	}
 }

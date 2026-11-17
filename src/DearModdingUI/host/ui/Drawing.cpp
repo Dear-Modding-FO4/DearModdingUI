@@ -18,6 +18,9 @@ namespace DearModdingUI::UI::Bindings
 		const auto call = Enter(a_client);
 		if (call.Refused())
 			return call.result;
+		auto result = Support::MakeSized<DMUI_CanvasResult>();
+		if (!Support::WriteSized(a_result, result))
+			return DMUI_RESULT_INVALID_ARGUMENT;
 		const auto canvas = Support::ReadSized(a_canvas);
 		if (!canvas || !std::isfinite(canvas->heightUnits) || canvas->heightUnits <= 0.0f ||
 			(canvas->flags & ~DMUI_CANVAS_FOCUSABLE) != 0)
@@ -25,26 +28,23 @@ namespace DearModdingUI::UI::Bindings
 		const auto id = ReadString(canvas->id, kMaxIdBytes, false);
 		if (!id)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
+		if (!call.draw)
+			return DMUI_RESULT_OK;
 
-		auto result = Support::MakeSized<DMUI_CanvasResult>();
-		if (call.draw)
-		{
-			const auto state = DrawCanvas({
-				.id = id->data(),
-				.height = UnitsToPixels(canvas->heightUnits),
-				.focusable = (canvas->flags & DMUI_CANVAS_FOCUSABLE) != 0
-			});
-			result.hovered = state.hovered ? 1u : 0u;
-			result.pressed = state.pressed ? 1u : 0u;
-			result.held = state.held ? 1u : 0u;
-			result.focused = state.focused ? 1u : 0u;
-			result.min = state.min;
-			result.max = state.max;
-			result.pointer = state.pointer;
-		}
-		return Support::WriteSized(a_result, result) ?
-			DMUI_RESULT_OK :
-			DMUI_RESULT_INVALID_ARGUMENT;
+		const auto state = DrawCanvas({
+			.id = id->data(),
+			.height = UnitsToPixels(canvas->heightUnits),
+			.focusable = (canvas->flags & DMUI_CANVAS_FOCUSABLE) != 0
+		});
+		result.hovered = state.hovered ? 1u : 0u;
+		result.pressed = state.pressed ? 1u : 0u;
+		result.held = state.held ? 1u : 0u;
+		result.focused = state.focused ? 1u : 0u;
+		result.min = state.min;
+		result.max = state.max;
+		result.pointer = state.pointer;
+		(void)Support::WriteSized(a_result, result);
+		return DMUI_RESULT_OK;
 	}
 
 	DMUI_Result DMUI_CALL Draw(
@@ -58,10 +58,12 @@ namespace DearModdingUI::UI::Bindings
 			return call.result;
 		if (!a_commands && a_byteCount != 0)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		return PresentationServices::DrawShapes(
-			a_client,
-			a_target,
-			{ static_cast<const std::byte*>(a_commands), a_byteCount },
-			call.draw);
+		return Guarded([&] {
+			return PresentationServices::DrawShapes(
+				a_client,
+				a_target,
+				{ static_cast<const std::byte*>(a_commands), a_byteCount },
+				call.draw);
+		});
 	}
 }

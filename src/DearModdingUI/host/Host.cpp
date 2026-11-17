@@ -145,24 +145,6 @@ namespace DearModdingUI
 			return result == DMUI_RESULT_OK;
 		}
 
-		// The page keeps running, so each scope kind it leaves open is said once.
-		void ReportLeftOpen(
-			DMUI_ClientHandle a_client,
-			std::string_view a_pageId,
-			const char* a_scope) noexcept
-		{
-			try
-			{
-				ReportClientProblem(
-					a_client,
-					DMUI_SEVERITY_WARNING,
-					a_pageId,
-					std::format("The page left a {} scope open; the host closed it", a_scope));
-			}
-			catch (...)
-			{}
-		}
-
 		// Frame observers run after Present, outside the frame, where there is nothing to isolate.
 		template <class InvokeCallback>
 		[[nodiscard]] bool InvokeNonDrawingClientCallback(
@@ -426,9 +408,15 @@ namespace DearModdingUI
 				} };
 				MarkSectionContentStart();
 				const auto result = service.registry.InvokePage(a_page);
+				// The page keeps running, so each scope kind it leaves open is said once.
 				if (const auto* leftOpen = scopes.CloseLeftOpen();
 					leftOpen && result == DMUI_RESULT_OK && page != pages.end())
-					ReportLeftOpen(page->client, page->id, leftOpen);
+					ReportClientProblem(
+						page->client,
+						DMUI_SEVERITY_WARNING,
+						page->id,
+						"The page left a {} scope open; the host closed it",
+						leftOpen);
 				PageFilter::EndDraw(a_page, scopes.Rows(), scopes.Revealed());
 				return result;
 			},
@@ -636,16 +624,17 @@ namespace DearModdingUI
 			a_message);
 	}
 
-	void ReportClientProblem(
+	void ReportClientProblemArgs(
 		DMUI_ClientHandle a_client,
 		DMUI_Severity a_severity,
 		std::string_view a_scope,
-		std::string_view a_summary) noexcept
+		std::string_view a_format,
+		std::format_args a_arguments) noexcept
 	{
 		try
 		{
 			const std::string scope{ a_scope };
-			const std::string summary{ a_summary };
+			const auto summary = std::vformat(a_format, a_arguments);
 			auto diagnostic = Support::MakeSized<DMUI_DiagnosticDescriptor>();
 			diagnostic.severity = a_severity;
 			diagnostic.scope = scope.c_str();

@@ -53,7 +53,9 @@ namespace DearModdingUI::HostAPIInternal
 					a_client,
 					DMUI_SEVERITY_ERROR,
 					scope,
-					std::format("{} was refused: {}", a_subject, DMUI_ResultToString(a_result)));
+					"{} was refused: {}",
+					a_subject,
+					DMUI_ResultToString(a_result));
 			}
 			catch (...)
 			{}
