@@ -153,5 +153,40 @@ namespace vmm_tests
 				"malformed slider diagnostics were incomplete");
 		});
 
+		runner.test("MCM numeric formats must be printf formats of the row's type", [] {
+			const auto result = ParseConfig(R"json({
+				"modName":"Formats",
+				"content":[
+					{"id":"fKept:S","type":"slider","valueOptions":{
+						"sourceType":"ModSettingFloat","min":0,"max":1,"step":0.1,
+						"format":"%.1f m/s %%"}},
+					{"id":"fInt:S","type":"slider","valueOptions":{
+						"sourceType":"ModSettingFloat","min":0,"max":1,"step":0.1,
+						"format":"%d"}},
+					{"id":"fBrace:S","type":"slider","valueOptions":{
+						"sourceType":"ModSettingFloat","min":0,"max":1,"step":0.1,
+						"format":"{0}"}},
+					{"id":"iKept:S","type":"slider","valueOptions":{
+						"sourceType":"ModSettingInt","min":0,"max":9,"step":1,
+						"format":"%03d"}}
+				]
+			})json", "formats.json");
+			const auto format = [&](std::string_view a_id) {
+				const auto& control = RowNamed(result.pages.front(), a_id).control;
+				if (const auto* number = std::get_if<DoubleControl>(&control))
+					return number->format;
+				return std::get<SignedControl>(control).format;
+			};
+			require(format("fKept:S") == "%.1f m/s %%" &&
+					format("iKept:S") == "%03d" &&
+					format("fInt:S").empty() &&
+					format("fBrace:S").empty(),
+				"a numeric format was kept or dropped against its type");
+			require(DiagnosticCount(result, "not a printf format") == 2 &&
+					HasDiagnostic(result, "not a printf format", "$.content[1]") &&
+					HasDiagnostic(result, "not a printf format", "$.content[2]"),
+				"dropped numeric formats were not diagnosed");
+		});
+
 	}
 }

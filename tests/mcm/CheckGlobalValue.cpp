@@ -36,14 +36,14 @@ namespace vmm_tests
 		});
 
 		runner.test("MCM globals reject out-of-range integral reads", [] {
-			require(!GlobalToSettingValue(
+			require(!GlobalToScalar(
 						-1.0f, Scalar{ uint64_t{} }),
 				"negative global became an unsigned integer");
-			require(!GlobalToSettingValue(
+			require(!GlobalToScalar(
 						(std::numeric_limits<float>::infinity)(),
 						Scalar{ int64_t{} }),
 				"non-finite global became a signed integer");
-			require(!SettingValueToGlobal(
+			require(!ScalarToGlobal(
 						Scalar{
 							(std::numeric_limits<double>::infinity)() }),
 				"non-finite descriptor value was accepted");
@@ -51,16 +51,16 @@ namespace vmm_tests
 
 		runner.test("MCM global choices translate only numeric index strings", [] {
 			const auto read =
-				GlobalToSettingValue(2.0f, Scalar{ std::string{} });
+				GlobalToScalar(2.0f, Scalar{ std::string{} });
 			require(read && std::get<std::string>(*read) == "2",
 				"global choice did not become an index string");
-			require(SettingValueToGlobal(
+			require(ScalarToGlobal(
 						Scalar{ std::string{ "7" } }) == 7.0f,
 				"global choice index did not become a float");
-			require(!SettingValueToGlobal(
+			require(!ScalarToGlobal(
 						Scalar{ std::string{ "61 (FX) slot" } }),
 				"global choice accepted an option label instead of an index");
-			require(!SettingValueToGlobal(
+			require(!ScalarToGlobal(
 						Scalar{ std::string{ "2 trailing" } }),
 				"global choice accepted a partially numeric string");
 		});

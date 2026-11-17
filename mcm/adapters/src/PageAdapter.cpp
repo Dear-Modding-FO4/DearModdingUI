@@ -74,39 +74,13 @@ namespace DearModdingUI::MCM
 			return list;
 		}
 
-		// File listings change between frames, so the options are read per draw.
-		class FileChoiceOptions
+		// File listings change between frames, so a draw reads the options anew.
+		struct FileOptionsCache
 		{
-		public:
-			explicit FileChoiceOptions(std::shared_ptr<FileChoiceState> a_state) :
-				cache_(std::make_shared<Cache>(std::move(a_state)))
-			{}
-
-			[[nodiscard]] dmui::View<ui::ChoiceOption<std::string>> operator()(
-				const MappedPage&) const
-			{
-				auto& cache = *cache_;
-				const auto applied = cache.generation;
-				cache.state->Apply(cache.source, cache.generation);
-				if (cache.generation != applied)
-					cache.options = ChoiceList(cache.source);
-				return cache.options;
-			}
-
-		private:
-			struct Cache
-			{
-				explicit Cache(std::shared_ptr<FileChoiceState> a_state) :
-					state(std::move(a_state))
-				{}
-
-				std::shared_ptr<FileChoiceState> state;
-				uint64_t generation{ (std::numeric_limits<uint64_t>::max)() };
-				std::vector<ChoiceOption> source;
-				std::vector<ui::ChoiceOption<std::string>> options;
-			};
-
-			std::shared_ptr<Cache> cache_;
+			std::shared_ptr<FileChoiceState> state;
+			uint64_t generation{ (std::numeric_limits<uint64_t>::max)() };
+			std::vector<ChoiceOption> source;
+			std::vector<ui::ChoiceOption<std::string>> options;
 		};
 
 		[[nodiscard]] dmui::Severity SeverityOf(InertReason a_reason) noexcept
@@ -174,10 +148,9 @@ namespace DearModdingUI::MCM
 			{
 				continue;
 			}
-			else if (const auto* readOnly =
-					std::get_if<ReadOnlyControl>(&row.control))
+			else if (std::holds_alternative<ReadOnlyControl>(row.control))
 			{
-				entry.slot = readOnly->labeled ? Slot::kReadOnly : Slot::kText;
+				entry.slot = row.label.empty() ? Slot::kText : Slot::kReadOnly;
 			}
 			else if (std::holds_alternative<UnsupportedControl>(row.control) ||
 				!row.read ||
@@ -186,18 +159,14 @@ namespace DearModdingUI::MCM
 				// Without a bound value the row has nothing to edit.
 				entry.slot = Slot::kUnsupported;
 			}
-			else if (row.resettable)
-			{
-				entry.slot = Slot::kDeclared;
-				Declare(index);
-			}
-			else if (std::holds_alternative<ToggleControl>(row.control))
+			else if (row.valueRoute == ValueRoute::kLocalUiState)
 			{
 				entry.slot = Slot::kLocalToggle;
 			}
 			else
 			{
-				entry.slot = Slot::kUnsupported;
+				entry.slot = Slot::kDeclared;
+				Declare(index);
 			}
 		}
 	}
@@ -261,7 +230,16 @@ namespace DearModdingUI::MCM
 					BindRow<std::string>(a_index, row),
 					info,
 					dmui::Choices<MappedPage, std::string>(
-						FileChoiceOptions{ row.fileChoiceState }),
+						[cache = std::make_shared<FileOptionsCache>(
+							 FileOptionsCache{ row.fileChoiceState })](
+							const MappedPage&)
+							-> dmui::View<ui::ChoiceOption<std::string>> {
+							const auto applied = cache->generation;
+							cache->state->Apply(cache->source, cache->generation);
+							if (cache->generation != applied)
+								cache->options = ChoiceList(cache->source);
+							return cache->options;
+						}),
 					options
 				});
 			}
@@ -394,7 +372,7 @@ namespace DearModdingUI::MCM
 			DrawUnsupported(a_index, a_view);
 			break;
 		case Slot::kAction:
-			DrawAction(row, a_view);
+			DrawAction(a_index, a_view);
 			break;
 		default:
 			break;
@@ -473,10 +451,11 @@ namespace DearModdingUI::MCM
 		}
 	}
 
-	void PageAdapter::DrawAction(const MappedRow& a_row, const RowView& a_view) const
+	void PageAdapter::DrawAction(size_t a_index, const RowView& a_view) const
 	{
-		const auto enabled = a_view.operable && a_row.activate;
-		auto tooltip = a_row.help;
+		const auto& row = page_.rows[a_index];
+		const auto enabled = a_view.operable && row.activate;
+		auto tooltip = row.help;
 		if (!a_view.explanation.empty())
 		{
 			if (!tooltip.empty())
@@ -484,12 +463,12 @@ namespace DearModdingUI::MCM
 			tooltip.append(a_view.explanation);
 		}
 		if (ui::Button({
-				.label = a_row.label,
-				.id = a_row.id,
+				.label = row.label,
+				.id = entries_[a_index].id,
 				.tooltip = tooltip,
 				.enabled = static_cast<bool>(enabled)
 			}) &&
 			enabled)
-			a_row.activate();
+			row.activate();
 	}
 }

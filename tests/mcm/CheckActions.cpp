@@ -232,6 +232,7 @@ namespace vmm_tests
 
 		[[nodiscard]] std::string ActionFailureText(const MappedPage& a_page)
 		{
+			PumpActions(a_page);
 			for (const auto& note : ResolveNotes(a_page))
 			{
 				if (note.text.find("Action '") != std::string::npos)

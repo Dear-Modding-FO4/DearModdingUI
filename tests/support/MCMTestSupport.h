@@ -26,14 +26,13 @@ namespace vmm_tests::support::mcm
 		~TemporaryFileCleanup();
 	};
 
+	[[nodiscard]] RowView ViewOf(const MappedRow& a_row);
 	[[nodiscard]] const PageNote* FindNote(
 		const std::vector<PageNote>& a_notes,
 		std::string_view a_id);
-	// Sections and dividers come first on a page, so tests skip them.
 	[[nodiscard]] MappedRow& FirstControl(MappedPage& a_page);
 	[[nodiscard]] const MappedRow& FirstControl(const MappedPage& a_page);
 	[[nodiscard]] size_t ControlRowCount(const MappedPage& a_page);
-	// The text a read-only row draws.
 	[[nodiscard]] const std::string& DisplayedText(const MappedRow& a_row);
 	[[nodiscard]] const MappedRow& RowNamed(
 		const MappedPage& a_page,

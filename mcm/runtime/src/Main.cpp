@@ -364,14 +364,16 @@ namespace DearModdingUI::MCM
 					auto adapter = std::make_unique<PageAdapter>(*page, s_text);
 					auto* drawn = adapter.get();
 					auto* values = mod->values.get();
+					const auto* mapped = page.get();
 					const auto registered = mod->client->AddPage(
 						{
 							.id = page->id,
 							.name = page->displayName,
 							.sortKey = static_cast<int32_t>(index)
 						},
-						[values, drawn] {
+						[values, mapped, drawn] {
 							values->Pump();
+							PumpActions(*mapped);
 							drawn->Draw();
 						},
 						adapter->Fields());

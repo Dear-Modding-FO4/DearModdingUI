@@ -28,7 +28,7 @@ namespace DearModdingUI::MCM
 					entry == globals_.end() ? 0 : entry->second.generation
 				};
 			const auto value =
-				GlobalToSettingValue(global->GetValue(), a_binding.target);
+				GlobalToScalar(global->GetValue(), a_binding.target);
 			return value ?
 				ValueSnapshot{ ReadyValue{
 					std::move(*value),
@@ -82,7 +82,7 @@ namespace DearModdingUI::MCM
 			const std::scoped_lock lock{ mutex_ };
 			auto* global = Find(a_binding);
 			const auto* source = Global(a_binding);
-			const auto value = SettingValueToGlobal(a_value);
+			const auto value = ScalarToGlobal(a_value);
 			if (!global || !source)
 				return MissingValue{};
 			auto& entry = globals_[source->form];
@@ -91,7 +91,7 @@ namespace DearModdingUI::MCM
 			global->value = *value;
 			++entry.generation;
 			auto effective =
-				GlobalToSettingValue(global->GetValue(), a_binding.target);
+				GlobalToScalar(global->GetValue(), a_binding.target);
 			return effective ?
 				ValueSnapshot{ ReadyValue{
 					std::move(*effective),

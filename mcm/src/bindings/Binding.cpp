@@ -42,7 +42,6 @@ namespace DearModdingUI::MCM
 			int64_t a_control,
 			std::shared_ptr<LocalToggleState> a_state)
 		{
-			a_row.resettable = false;
 			a_row.read = [a_control, a_state]() -> Scalar {
 				return a_state->values.at(a_control);
 			};
@@ -67,7 +66,7 @@ namespace DearModdingUI::MCM
 		{
 			auto fallback = a_row.defaultValue;
 
-			// A mismatched alternative would throw out of the page draw.
+			// A mismatched alternative reads the configured default.
 			const auto matched =
 				[](const ValueSnapshot& a_snapshot,
 					const Scalar& a_fallback) -> const Scalar* {

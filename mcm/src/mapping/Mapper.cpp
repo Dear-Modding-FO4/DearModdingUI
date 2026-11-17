@@ -272,7 +272,6 @@ namespace DearModdingUI::MCM::detail
 		{
 			ChoiceControl mapped;
 			const auto none = BridgeText::Render(BridgeText::kNone, a_catalog);
-			mapped.options.push_back({ "", none });
 			mapped.unmatchedLabel = none;
 			a_row.defaultValue = std::string{};
 			a_row.control = std::move(mapped);
@@ -376,27 +375,21 @@ namespace DearModdingUI::MCM::detail
 					a_control.html.value_or(false),
 					alignment);
 				a_row.label.clear();
-				a_row.control = ReadOnlyControl{ std::move(presentation), false };
-				a_row.resettable = false;
+				a_row.control = ReadOnlyControl{ std::move(presentation) };
 				break;
 			}
 			case ControlType::kKeymap:
 			{
 				auto unbound = BridgeText::Render(BridgeText::kUnbound, a_catalog);
 				a_row.control = ReadOnlyControl{
-					TextPresentation{ std::move(unbound) },
-					true
+					TextPresentation{ std::move(unbound) }
 				};
 				a_row.keybindId = a_control.id;
-				a_row.resettable = false;
 				break;
 			}
 			default:
-				a_row.control = UnsupportedControl{
-					static_cast<uint32_t>(a_control.type) + 1
-				};
+				a_row.control = UnsupportedControl{};
 				a_row.defaultValue = false;
-				a_row.resettable = false;
 				break;
 			}
 		}
@@ -602,7 +595,6 @@ namespace DearModdingUI::MCM::detail
 				std::string_view a_location) {
 				MappedRow section;
 				section.kind = RowKind::kSection;
-				section.emitted = true;
 				section.id = a_diag.UniqueId(
 					std::move(a_id),
 					sectionIds,
@@ -622,7 +614,6 @@ namespace DearModdingUI::MCM::detail
 					{
 						MappedRow divider;
 						divider.kind = RowKind::kDivider;
-						divider.emitted = true;
 						mapped.rows.push_back(std::move(divider));
 						continue;
 					}
@@ -678,7 +669,6 @@ namespace DearModdingUI::MCM::detail
 				if (control.type == ControlType::kButton)
 				{
 					row.kind = RowKind::kAction;
-					row.resettable = false;
 					row.label = control.text.empty() ?
 						(control.id.empty() ?
 							BridgeText::Render(BridgeText::kAction, a_catalog) :
@@ -725,7 +715,6 @@ namespace DearModdingUI::MCM::detail
 				{
 					row.defaultValue = false;
 					row.valueRoute = ValueRoute::kLocalUiState;
-					row.resettable = false;
 					++mapped.localUiStateRows;
 				}
 				else

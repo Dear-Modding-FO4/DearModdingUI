@@ -53,12 +53,6 @@ namespace vmm_tests
 			return RowNamed(a_page, "sPreset:Files");
 		}
 
-		[[nodiscard]] RowView ViewOf(const MappedRow& a_row)
-		{
-			return ResolveRow(a_row, DearModdingUI::Support::EnglishCatalog());
-		}
-
-		// What the row offers right now.
 		[[nodiscard]] std::vector<ChoiceOption> Options(const MappedRow& a_row)
 		{
 			std::vector<ChoiceOption> options;

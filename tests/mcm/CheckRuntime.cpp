@@ -137,11 +137,6 @@ namespace vmm_tests
 			return RowNamed(a_page, "dependent");
 		}
 
-		[[nodiscard]] RowView ViewOf(const MappedRow& a_row)
-		{
-			return ResolveRow(a_row, DearModdingUI::Support::EnglishCatalog());
-		}
-
 		[[nodiscard]] bool HasConditionNote(const MappedPage& a_page)
 		{
 			return std::ranges::any_of(
@@ -223,7 +218,6 @@ namespace vmm_tests
 					!toggle.unmappedSource &&
 					toggle.read &&
 					!std::get<bool>(toggle.Read()) &&
-					!toggle.resettable &&
 					Dependent(page).resolveInertState &&
 					!ViewOf(Dependent(page)).visible &&
 					summary.localUiStateRows == 1 &&

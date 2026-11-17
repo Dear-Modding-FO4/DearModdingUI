@@ -501,17 +501,13 @@ namespace DearModdingUI::MCM
 		std::string unmatchedLabel;
 	};
 
-	// Static text, or a keybind's current binding when it has a label.
 	struct ReadOnlyControl
 	{
 		TextPresentation text;
-		bool labeled{};
 	};
 
 	struct UnsupportedControl
-	{
-		uint32_t kind{};
-	};
+	{};
 
 	using RowControl = std::variant<
 		ToggleControl,
@@ -522,7 +518,6 @@ namespace DearModdingUI::MCM
 		ReadOnlyControl,
 		UnsupportedControl>;
 
-	// One entry of a page, in the order MCM lists its controls.
 	struct MappedRow
 	{
 		std::string id;
@@ -533,7 +528,6 @@ namespace DearModdingUI::MCM
 		std::string help;
 		RowControl control{ UnsupportedControl{} };
 		Scalar defaultValue{ false };
-		bool resettable{ true };
 		std::optional<int64_t> groupControl;
 		std::optional<GroupCondition> groupCondition;
 		std::optional<MappedBinding> binding;
@@ -555,7 +549,6 @@ namespace DearModdingUI::MCM
 		std::function<void()> activate;
 		std::function<ResolvedInertState()> resolveInertState;
 
-		// Sections and dividers shape the page; the rest carry a control.
 		[[nodiscard]] bool IsControl() const noexcept
 		{
 			return kind == RowKind::kSetting || kind == RowKind::kAction;
@@ -579,7 +572,6 @@ namespace DearModdingUI::MCM
 		}
 	};
 
-	// What a row looks like right now.
 	struct RowView
 	{
 		bool visible{ true };
@@ -613,6 +605,7 @@ namespace DearModdingUI::MCM
 		std::vector<MappedRow> rows;
 		std::vector<PageNote> notes;
 		std::vector<NoteSource> noteSources;
+		std::function<void()> pumpActions;
 		size_t localUiStateRows{};
 	};
 
@@ -620,7 +613,6 @@ namespace DearModdingUI::MCM
 
 	struct PageCompatibilitySummary
 	{
-		size_t rows{};
 		size_t unsupported{};
 		size_t bindings{};
 		size_t localUiStateRows{};

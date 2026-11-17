@@ -25,6 +25,11 @@ TemporaryFileCleanup::~TemporaryFileCleanup()
 	std::filesystem::remove(path, error);
 }
 
+[[nodiscard]] RowView ViewOf(const MappedRow& a_row)
+{
+	return ResolveRow(a_row, DearModdingUI::Support::EnglishCatalog());
+}
+
 [[nodiscard]] const PageNote* FindNote(
 	const std::vector<PageNote>& a_notes,
 	std::string_view a_id)

@@ -15,13 +15,6 @@ namespace vmm_tests
 
 	namespace
 	{
-		[[nodiscard]] bool Operable(const MappedRow& a_row)
-		{
-			return ResolveRow(
-				a_row,
-				DearModdingUI::Support::EnglishCatalog()).operable;
-		}
-
 		class ReadySource final : public ValueSource
 		{
 		public:
@@ -103,7 +96,7 @@ namespace vmm_tests
 				const auto inert = row.resolveInertState();
 				require(
 					row.resolveInertState &&
-						Operable(row) == enabled &&
+						ViewOf(row).operable == enabled &&
 						inert.governingReason == reason,
 					"production composition drifted from its authoritative reason");
 			}
@@ -117,7 +110,7 @@ namespace vmm_tests
 				auto global = StatePage("GlobalValue");
 				BindPage(global, source, [state] { return state; });
 				require(FirstControl(global).resolveInertState &&
-						Operable(FirstControl(global)) &&
+						ViewOf(FirstControl(global)).operable &&
 						FirstControl(global).resolveInertState().governingReason ==
 							InertReason::kNone,
 					"global composition depended on MCM or Papyrus readiness");
@@ -125,7 +118,7 @@ namespace vmm_tests
 				auto local = LocalStatePage();
 				BindPage(local, source, [state] { return state; });
 				require(FirstControl(local).resolveInertState &&
-						Operable(FirstControl(local)) &&
+						ViewOf(FirstControl(local)).operable &&
 						FirstControl(local).resolveInertState().governingReason ==
 							InertReason::kNone,
 					"local UI composition depended on MCM or Papyrus readiness");
@@ -140,7 +133,7 @@ namespace vmm_tests
 				BindPage(property, source, [state] { return state; });
 				const auto expected = state.runtimeReady;
 				require(FirstControl(property).resolveInertState &&
-						Operable(FirstControl(property)) == expected &&
+						ViewOf(FirstControl(property)).operable == expected &&
 						FirstControl(property)
 								.resolveInertState()
 								.governingReason ==

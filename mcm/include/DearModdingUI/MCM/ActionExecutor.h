@@ -82,6 +82,9 @@ namespace DearModdingUI::MCM
 		MappedPage& a_page,
 		const ActionExecutor& a_executor) noexcept;
 
+	// Applies completions queued by finished actions; call once per frame.
+	void PumpActions(const MappedPage& a_page) noexcept;
+
 	// Rows capture the executor, source, and catalog; they outlive the page.
 	void BindActions(
 		MappedPage& a_page,

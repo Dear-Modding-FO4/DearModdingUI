@@ -2,8 +2,10 @@
 
 #include "../support/SliderNormalization.h"
 
+#include <cctype>
 #include <cmath>
 #include <limits>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -72,6 +74,68 @@ namespace DearModdingUI::MCM::detail
 				*a_value >= 0x1p63)
 				return std::nullopt;
 			return static_cast<int64_t>(*a_value);
+		}
+
+		// Exactly one conversion of a_conversions; "%%" is a literal.
+		[[nodiscard]] bool IsPrintfFormat(
+			std::string_view a_format,
+			std::string_view a_conversions) noexcept
+		{
+			constexpr std::string_view kFlags{ "-+ #0" };
+			constexpr std::string_view kLength{ "hljztL" };
+			const auto skip = [&](auto a_accept) {
+				return [&, a_accept](size_t& a_index) {
+					while (a_index < a_format.size() &&
+						a_accept(a_format[a_index]))
+						++a_index;
+				};
+			};
+			const auto skipFlags = skip([&](char a_c) { return kFlags.contains(a_c); });
+			const auto skipDigits = skip([](char a_c) {
+				return std::isdigit(static_cast<unsigned char>(a_c)) != 0;
+			});
+			const auto skipLength = skip([&](char a_c) { return kLength.contains(a_c); });
+
+			auto converted = false;
+			for (size_t index = 0; index < a_format.size(); ++index)
+			{
+				if (a_format[index] != '%')
+					continue;
+				if (++index == a_format.size())
+					return false;
+				if (a_format[index] == '%')
+					continue;
+				if (converted)
+					return false;
+				skipFlags(index);
+				skipDigits(index);
+				if (index < a_format.size() && a_format[index] == '.')
+				{
+					++index;
+					skipDigits(index);
+				}
+				skipLength(index);
+				if (index == a_format.size() ||
+					!a_conversions.contains(a_format[index]))
+					return false;
+				converted = true;
+			}
+			return converted;
+		}
+
+		[[nodiscard]] bool AcceptFormat(
+			const std::string& a_format,
+			std::string_view a_conversions,
+			const std::string& a_location,
+			Diagnostics& a_diagnostics)
+		{
+			if (IsPrintfFormat(a_format, a_conversions))
+				return true;
+			a_diagnostics.Add(
+				DiagnosticSeverity::kWarning,
+				a_location + ".valueOptions.format",
+				"format is not a printf format for this value and was ignored");
+			return false;
 		}
 	}
 
@@ -143,7 +207,12 @@ namespace DearModdingUI::MCM::detail
 			const auto& options = *a_control.valueOptions;
 			mapped.minimum = options.minimum;
 			mapped.maximum = options.maximum;
-			if (options.format)
+			if (options.format &&
+				AcceptFormat(
+					*options.format,
+					"fFeEgG",
+					a_control.location,
+					a_diagnostics))
 				mapped.format = *options.format;
 			if (options.step &&
 				std::isfinite(*options.step) &&
@@ -233,7 +302,12 @@ namespace DearModdingUI::MCM::detail
 					a_control.location + ".valueOptions.max",
 					"integer setting has a non-integral or out-of-range maximum");
 			}
-			if (options.format)
+			if (options.format &&
+				AcceptFormat(
+					*options.format,
+					"diuxX",
+					a_control.location,
+					a_diagnostics))
 				mapped.format = *options.format;
 			auto step = SignedBound(options.step);
 			if (a_control.type == ControlType::kSlider &&

@@ -27,7 +27,6 @@ namespace DearModdingUI::MCM
 			return fields_;
 		}
 
-		// The page function.
 		void Draw();
 
 	private:
@@ -67,7 +66,7 @@ namespace DearModdingUI::MCM
 		void DrawUnsupported(
 			size_t a_index,
 			const RowView& a_view) const;
-		void DrawAction(const MappedRow& a_row, const RowView& a_view) const;
+		void DrawAction(size_t a_index, const RowView& a_view) const;
 
 		MappedPage& page_;
 		const Support::TextCatalog& catalog_;

@@ -15,11 +15,6 @@ namespace vmm_tests
 		using namespace DearModdingUI::MCM;
 		using namespace support::mcm;
 
-		[[nodiscard]] RowView ViewOf(const MappedRow& a_row)
-		{
-			return ResolveRow(a_row, DearModdingUI::Support::EnglishCatalog());
-		}
-
 		constexpr std::string_view kBindingConfig = R"json({
 			"modName": "BindingExample",
 			"displayName": "Binding Example",
@@ -285,7 +280,7 @@ namespace vmm_tests
 				"negative integer half-step stopped rounding toward positive infinity");
 		});
 
-		runner.test("MCM slider resets converge on their effective defaults", [] {
+		runner.test("MCM slider defaults use the same zero-grid normalization as edits", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"SliderDefaults",
 				"displayName":"Slider defaults",
@@ -299,21 +294,7 @@ namespace vmm_tests
 				]
 			})json");
 			require(result.diagnostics.empty(), "valid slider defaults were rejected");
-			auto page = std::move(result.pages.front());
-			FakeValueSource source{ SourceFamily::kGlobal };
-			source.Seed("floating", 0.8);
-			source.Seed("integer", int64_t{ 9 });
-			BindPage(page, source);
-			for (const auto id : { "floating", "integer" })
-			{
-				const auto& setting = RowNamed(page, id);
-				const auto before = source.writes;
-				const auto reset = setting.Write(setting.defaultValue);
-				require(reset == setting.defaultValue &&
-						setting.Read() == setting.defaultValue &&
-						source.writes == before + 1,
-					"slider reset did not reach the effective default");
-			}
+			const auto& page = result.pages.front();
 			require(std::abs(std::get<double>(
 						RowNamed(page, "floating").defaultValue) - 0.6) < 1e-9 &&
 					std::get<int64_t>(RowNamed(page, "integer").defaultValue) == 6,

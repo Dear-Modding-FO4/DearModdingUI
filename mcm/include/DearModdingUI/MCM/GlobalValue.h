@@ -18,10 +18,10 @@ namespace DearModdingUI::MCM
 	[[nodiscard]] std::optional<GlobalFormReference> ParseGlobalFormReference(
 		std::string_view a_sourceForm) noexcept;
 
-	[[nodiscard]] std::optional<Scalar> GlobalToSettingValue(
+	[[nodiscard]] std::optional<Scalar> GlobalToScalar(
 		float a_value,
 		const Scalar& a_target) noexcept;
 
-	[[nodiscard]] std::optional<float> SettingValueToGlobal(
+	[[nodiscard]] std::optional<float> ScalarToGlobal(
 		const Scalar& a_value) noexcept;
 }

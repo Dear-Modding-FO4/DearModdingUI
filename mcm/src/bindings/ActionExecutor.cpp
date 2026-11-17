@@ -251,10 +251,7 @@ namespace DearModdingUI::MCM
 				}
 			}
 
-			// Applies queued completions, then lists one note per failed row.
-			void Resolve(
-				ValueSource& a_values,
-				std::vector<PageNote>& a_notes) noexcept
+			void Pump(ValueSource& a_values) noexcept
 			{
 				try
 				{
@@ -304,10 +301,6 @@ namespace DearModdingUI::MCM
 							if (a_values.Supports(binding.Family()))
 								(void)a_values.Refresh(binding);
 					}
-					a_notes.insert(
-						a_notes.end(),
-						failures_.begin(),
-						failures_.end());
 				}
 				catch (...)
 				{
@@ -318,6 +311,14 @@ namespace DearModdingUI::MCM
 						"queued page completions could not be applied"
 					});
 				}
+			}
+
+			void AppendFailures(std::vector<PageNote>& a_notes) const
+			{
+				a_notes.insert(
+					a_notes.end(),
+					failures_.begin(),
+					failures_.end());
 			}
 
 		private:
@@ -604,6 +605,12 @@ namespace DearModdingUI::MCM
 		}
 	}
 
+	void PumpActions(const MappedPage& a_page) noexcept
+	{
+		if (a_page.pumpActions)
+			a_page.pumpActions();
+	}
+
 	void BindActions(
 		MappedPage& a_page,
 		ActionExecutor& a_executor,
@@ -624,11 +631,10 @@ namespace DearModdingUI::MCM
 				a_diagnostics,
 				a_catalog);
 			a_page.noteSources.push_back(
-				[state, &a_values](
-					const MappedPage&,
-					std::vector<PageNote>& a_notes) {
-					state->Resolve(a_values, a_notes);
+				[state](const MappedPage&, std::vector<PageNote>& a_notes) {
+					state->AppendFailures(a_notes);
 				});
+			a_page.pumpActions = [state, &a_values] { state->Pump(a_values); };
 			return state;
 		};
 

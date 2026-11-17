@@ -40,7 +40,7 @@ namespace DearModdingUI::MCM
 		}
 	}
 
-	std::optional<Scalar> GlobalToSettingValue(
+	std::optional<Scalar> GlobalToScalar(
 		float a_value,
 		const Scalar& a_target) noexcept
 	{
@@ -81,7 +81,7 @@ namespace DearModdingUI::MCM
 			a_target);
 	}
 
-	std::optional<float> SettingValueToGlobal(
+	std::optional<float> ScalarToGlobal(
 		const Scalar& a_value) noexcept
 	{
 		const auto inFloatRange = [](long double a_number) noexcept {

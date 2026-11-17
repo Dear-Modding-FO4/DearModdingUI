@@ -14,7 +14,6 @@ namespace DearModdingUI::MCM
 		{
 			if (!row.IsControl())
 				continue;
-			++result.rows;
 			if (row.binding)
 			{
 				++result.bindings;
