@@ -46,6 +46,15 @@ jobs:
             if ($env:RELEASE_VERSION -ne $version) {
               throw "Requested version does not match xmake.lua ($version)."
             }
+          } else {
+            # A dev build precedes the next release: this version until it is tagged.
+            git fetch --unshallow --tags --quiet origin
+            $lastStable = git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-dev.*'
+            if (git tag --list "v$version") {
+              $major, $minor, $patch = $version.Split('.')
+              $version = "$major.$minor.$([int]$patch + 1)"
+            }
+            $version = "$version-dev.$(git rev-list --count "$lastStable..HEAD")"
           }
           "version=$version" >> $env:GITHUB_OUTPUT
       - name: Set up xmake
@@ -61,7 +70,7 @@ jobs:
           $env:FO4_DEV_MODS = Join-Path $projectRoot '.Build\ci-no-deploy'
           $env:XSE_FO4_MODS_PATH = $env:FO4_DEV_MODS
           Remove-Item Env:XSE_FO4_GAME_PATH -ErrorAction SilentlyContinue
-          xmake f -P "$projectRoot" -m release --test-release=n -y
+          xmake f -P "$projectRoot" -m release --test-release=n "--release-identity=$env:PRODUCT_VERSION" -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           xmake build -P "$projectRoot" -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -149,7 +158,7 @@ jobs:
           path: .Build/packages/DearModdingUI-MCM-${{ steps.version.outputs.version }}-release.zip
           if-no-files-found: error
   publish:
-    if: github.event_name == 'workflow_dispatch' && inputs.release_version != ''
+    if: github.event_name == 'push' || inputs.release_version != ''
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -172,7 +181,7 @@ jobs:
         with:
           name: dearmoddingui-mcm-${{ needs.build.outputs.version }}-release-${{ github.sha }}
           path: release-assets
-      - name: Publish stable release
+      - name: Publish release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -180,6 +189,9 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           $tag = "v$env:PRODUCT_VERSION"
+          $devTag = '^v\d+\.\d+\.\d+-dev\.\d+$'
+          $channel = ($tag -match $devTag) ? @('--prerelease', '--latest=false') : @('--latest')
+          $notes = ./tools/release/ReleaseNotes.ps1 -Version $env:PRODUCT_VERSION
           $existing = git rev-parse --verify --quiet "$tag^{commit}"
           if ($LASTEXITCODE -eq 0 -and $existing -ne $env:GITHUB_SHA) {
             throw "$tag already points to another commit."
@@ -189,7 +201,14 @@ jobs:
           $mcmZip = "release-assets/DearModdingUI-MCM-$env:PRODUCT_VERSION-release.zip"
           gh release create $tag $hostZip $mcmZip --repo "$env:REPOSITORY" `
             --target "$env:GITHUB_SHA" --title "DearModdingUI $env:PRODUCT_VERSION" `
-            --generate-notes --draft
+            --notes $notes --draft
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          gh release edit $tag --repo "$env:REPOSITORY" --draft=false --latest
+          gh release edit $tag --repo "$env:REPOSITORY" --draft=false @channel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Only the newest dev build stays published.
+          $published = gh release list --repo "$env:REPOSITORY" --limit 100 --json tagName --jq '.[].tagName'
+          foreach ($old in $published) {
+            if ($old -ne $tag -and $old -match $devTag) {
+              gh release delete $old --repo "$env:REPOSITORY" --cleanup-tag --yes
+            }
+          }

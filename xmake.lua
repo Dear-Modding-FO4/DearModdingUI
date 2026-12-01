@@ -119,6 +119,19 @@ end)
 
 configured_release_variant = has_config("test-release") and "test" or "release"
 
+option("release-identity", function()
+    set_default("")
+    set_showmenu(true)
+    set_description("Version shown by the build and named in packages, such as 0.2.5-dev.3")
+end)
+
+-- F4SE reports plugin_version; the identity also tells dev builds apart.
+local function product_version(identity)
+    return identity and identity ~= "" and identity or plugin_version
+end
+
+local configured_product_version = product_version(get_config("release-identity"))
+
 local function configure_dmui_target()
     set_optimize("fastest")
     add_defines("NDEBUG", "NOMINMAX", "WIN32_LEAN_AND_MEAN")
@@ -363,7 +376,7 @@ target("dmui-tests", function()
     set_kind("binary")
     configure_dmui_target()
     set_targetdir(project_dir(".Build/Tests"))
-    add_defines('DMUI_VERSION="' .. plugin_version .. '"')
+    add_defines('DMUI_VERSION="' .. configured_product_version .. '"')
     set_objectdir(".LinkConf/xmake/dmui-tests")
     set_dependir(".LinkConf/xmake/dmui-tests/deps")
 
@@ -408,7 +421,7 @@ target("dmui-preview", function()
     set_symbols("debug")
     set_exceptions("cxx")
     set_targetdir(project_dir(".Build/Preview"))
-    add_defines('DMUI_VERSION="' .. plugin_version .. '"')
+    add_defines('DMUI_VERSION="' .. configured_product_version .. '"')
     set_objectdir(".LinkConf/xmake/dmui-preview")
     set_dependir(".LinkConf/xmake/dmui-preview/deps")
 
@@ -476,7 +489,7 @@ target(plugin_name, function()
     set_symbols("debug")
     set_exceptions("cxx")
     set_targetdir(plugin_output_dir())
-    add_defines('DMUI_VERSION="' .. plugin_version .. '"')
+    add_defines('DMUI_VERSION="' .. configured_product_version .. '"')
     set_objectdir(plugin_object_dir("DearModdingUI"))
     set_dependir(path.join(plugin_object_dir("DearModdingUI"), "deps"))
 
@@ -607,6 +620,7 @@ task("package-release", function()
             raise("run from the DearModdingUI project root and name that absolute path with -P")
         end
         local variant = config.read("test-release") and "test" or "release"
+        local package_version = product_version(config.read("release-identity"))
         local targets = { plugin_name, "DearModdingUI-MCM" }
         if variant == "test" then
             table.insert(targets, "dmui-test-client")
@@ -628,8 +642,8 @@ task("package-release", function()
             components = { plugin_name }
             for _, obsolete in ipairs({
                 path.join(package_owner, "test", "DearModdingUI-MCM"),
-                path.join(package_owner, "DearModdingUI-MCM-" .. plugin_version .. "-test.zip"),
-                path.join(package_owner, "DearModdingUI-MCM-" .. plugin_version .. "-test.partial.zip")
+                path.join(package_owner, "DearModdingUI-MCM-" .. package_version .. "-test.zip"),
+                path.join(package_owner, "DearModdingUI-MCM-" .. package_version .. "-test.partial.zip")
             }) do
                 if os.exists(obsolete) then
                     os.rm(obsolete)
@@ -639,7 +653,7 @@ task("package-release", function()
         for _, component in ipairs(components) do
             local folder = path.join(package_owner, variant, component)
             local zip = path.join(
-                package_owner, component .. "-" .. plugin_version .. "-" .. variant .. ".zip")
+                package_owner, component .. "-" .. package_version .. "-" .. variant .. ".zip")
             local partial = zip:gsub("%.zip$", ".partial.zip")
             if not path_is_within(folder, package_owner) or
                 canonical_path(folder) == canonical_path(package_owner) then
