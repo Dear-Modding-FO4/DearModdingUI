@@ -40,16 +40,16 @@ namespace DearModdingUI::PlatformImGui
 
 	[[nodiscard]] constexpr MousePosition MapNativeCursorToTarget(
 		MousePosition a_position,
-		uint32_t a_clientWidth,
-		uint32_t a_clientHeight,
+		uint32_t a_sourceWidth,
+		uint32_t a_sourceHeight,
 		uint32_t a_targetWidth,
 		uint32_t a_targetHeight) noexcept
 	{
 		return {
 			a_position.x * static_cast<float>(a_targetWidth) /
-				static_cast<float>(a_clientWidth),
+				static_cast<float>(a_sourceWidth),
 			a_position.y * static_cast<float>(a_targetHeight) /
-				static_cast<float>(a_clientHeight)
+				static_cast<float>(a_sourceHeight)
 		};
 	}
 

@@ -98,7 +98,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 			DearModdingUI::HostSubsystemHealthRegistry()
 		};
 
-		struct ClientSize
+		struct PixelSize
 		{
 			uint32_t width{ 0 };
 			uint32_t height{ 0 };
@@ -109,7 +109,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 			return Context().window.load(std::memory_order_acquire);
 		}
 
-		[[nodiscard]] ClientSize ReadClientSize(HWND a_window) noexcept
+		[[nodiscard]] PixelSize ReadClientSize(HWND a_window) noexcept
 		{
 			RECT client{};
 			if (!GetClientRect(a_window, std::addressof(client)) ||
@@ -328,16 +328,37 @@ namespace DearModdingUI::PlatformImGuiDetail
 			return target;
 		}
 
+		// The engine bounds MenuCursor to its screen size, not to a scaled window.
+		[[nodiscard]] PixelSize NativeCursorSpace(const RE::MenuCursor& a_cursor) noexcept
+		{
+			if (a_cursor.maxCursorX <= 0 || a_cursor.maxCursorY <= 0)
+				return {};
+			return {
+				static_cast<uint32_t>(a_cursor.maxCursorX),
+				static_cast<uint32_t>(a_cursor.maxCursorY)
+			};
+		}
+
+		[[nodiscard]] std::optional<MousePosition> MapNativeCursor(
+			const RE::MenuCursor& a_cursor,
+			uint32_t a_targetWidth,
+			uint32_t a_targetHeight) noexcept
+		{
+			const auto space = NativeCursorSpace(a_cursor);
+			if (!space.width || !space.height || !a_targetWidth || !a_targetHeight)
+				return std::nullopt;
+			return MapNativeCursorToTarget(
+				{ static_cast<float>(a_cursor.cursorPosX), static_cast<float>(a_cursor.cursorPosY) },
+				space.width, space.height, a_targetWidth, a_targetHeight);
+		}
+
 		[[nodiscard]] std::optional<MousePosition> NativeCursorPositionLocked(
 			const FrameTarget& a_target) noexcept
 		{
 			const auto* cursor = RE::MenuCursor::GetSingleton();
-			const auto client = ReadClientSize(GameWindow());
-			if (!cursor || !cursor->registeredCursors || !client.width || !client.height)
+			if (!cursor || !cursor->registeredCursors)
 				return std::nullopt;
-			return MapNativeCursorToTarget(
-				{ static_cast<float>(cursor->cursorPosX), static_cast<float>(cursor->cursorPosY) },
-				client.width, client.height, a_target.width, a_target.height);
+			return MapNativeCursor(*cursor, a_target.width, a_target.height);
 		}
 
 		void ApplyCoordinateSpaceLocked(
@@ -388,23 +409,24 @@ namespace DearModdingUI::PlatformImGuiDetail
 			if (!target)
 				return;
 			auto* cursor = RE::MenuCursor::GetSingleton();
-			const auto client = ReadClientSize(GameWindow());
-			if (!cursor || !client.width || !client.height)
+			if (!cursor)
+				return;
+			const auto space = NativeCursorSpace(*cursor);
+			if (!space.width || !space.height)
 				return;
 			const auto native = MapNativeCursorToTarget(
 				{ target->x, target->y },
 				s_backendState.targetWidth, s_backendState.targetHeight,
-				client.width, client.height);
+				space.width, space.height);
 			// The engine setter also dispatches the position to registered Scaleform cursors.
 			using SetCursorPos = void (*)(RE::MenuCursor*, int32_t, int32_t);
 			static const REL::Relocation<SetCursorPos> setCursorPos{ REL::VariantID{ 865628, 2287488 } };
 			setCursorPos(cursor, static_cast<int32_t>(std::lround(native.x)),
 				static_cast<int32_t>(std::lround(native.y)));
-			const auto position = MapNativeCursorToTarget(
-				{ static_cast<float>(cursor->cursorPosX), static_cast<float>(cursor->cursorPosY) },
-				client.width, client.height,
-				s_backendState.targetWidth, s_backendState.targetHeight);
-			DearModdingUI::CursorLoader::ApplyNativePosition(position.x, position.y);
+			const auto position = MapNativeCursor(
+				*cursor, s_backendState.targetWidth, s_backendState.targetHeight);
+			if (position)
+				DearModdingUI::CursorLoader::ApplyNativePosition(position->x, position->y);
 		}
 
 		struct PipelineState
@@ -544,14 +566,11 @@ namespace DearModdingUI::PlatformImGuiDetail
 	MousePosition SamplePointerLocked() noexcept
 	{
 		const auto* cursor = RE::MenuCursor::GetSingleton();
-		const auto client = ReadClientSize(GameWindow());
-		if (cursor && cursor->registeredCursors && client.width && client.height &&
-			s_backendState.targetWidth && s_backendState.targetHeight)
+		if (cursor && cursor->registeredCursors)
 		{
-			return MapNativeCursorToTarget(
-				{ static_cast<float>(cursor->cursorPosX), static_cast<float>(cursor->cursorPosY) },
-				client.width, client.height,
-				s_backendState.targetWidth, s_backendState.targetHeight);
+			if (const auto position = MapNativeCursor(
+					*cursor, s_backendState.targetWidth, s_backendState.targetHeight))
+				return *position;
 		}
 		const auto& mouse = ImGui::GetIO().MousePos;
 		return { mouse.x, mouse.y };

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- The mouse lines up with the menu when the game renders below the window size and is upscaled, such as High FPS Physics Fix's borderless upscale.
+
 ## [0.2.4] - 2026-12-01
 
 ### Changed
