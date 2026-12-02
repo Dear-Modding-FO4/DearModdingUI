@@ -6,7 +6,6 @@
 #include <DearModdingUI/host/ClientText.h>
 #include <DearModdingUI/host/FieldRegistry.h>
 #include <DearModdingUI/host/PageFilter.h>
-#include <DearModdingUI/host/SwapChainAttachment.h>
 #include <Platform/rendering/PlatformImGui.h>
 #include <Support/BoundedString.h>
 #include <Support/SizedStruct.h>
@@ -322,18 +321,9 @@ namespace DearModdingUI::HostAPIInternal
 		DMUI_ClientHandle a_client,
 		void* a_nativeSwapChain) noexcept
 	{
+		// The host draws in the engine's UI pass, so no swapchain is needed.
 		if (a_client == DMUI_INVALID_CLIENT_HANDLE || !a_nativeSwapChain)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		auto& service = GetService();
-		const auto state = service.state.load(std::memory_order_acquire);
-		if (state == DMUI_HOST_STATE_INITIALIZING)
-			return DMUI_RESULT_RENDERER_BUSY;
-		if (state != DMUI_HOST_STATE_WAITING_FOR_PRESENT && state != DMUI_HOST_STATE_READY)
-			return StateResult(state);
-		const auto client = service.registry.ValidateSwapChainClient(a_client);
-		if (client != DMUI_RESULT_OK)
-			return client;
-		return SwapChainAttachmentResult(PlatformImGui::AttachSwapChain(
-			static_cast<IDXGISwapChain*>(a_nativeSwapChain)));
+		return GetService().registry.ValidateClient(a_client);
 	}
 }

@@ -64,7 +64,6 @@ namespace vmm_tests
 		int _tests{};
 	};
 
-	void run_imgui_platform_checks(Runner& runner);
 	void run_gamepad_input_checks(Runner& runner);
 	void run_engine_key_checks(Runner& runner);
 	void run_thread_message_tap_checks(Runner& runner);

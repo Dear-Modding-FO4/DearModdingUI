@@ -43,6 +43,9 @@ Release builds produce two installable packages in `.Build/packages/`:
 | `DearModdingUI-MCM-<version>-release.zip` | Optional bridge DLL for legacy MCM menus. Requires the host. |
 
 Package versions come from `plugin_version` in `xmake.lua`.
+CI publishes each push to `main` as an `X.Y.Z-dev.N` prerelease and keeps only the newest;
+a stable release is published by running the workflow with `release_version`.
+Release notes are the matching `CHANGELOG.md` section.
 Packaging reads runtime assets from the working tree under `data\F4SE\Plugins` and `data\Interface\Translations`.
 
 ## Local fixtures
@@ -67,7 +70,7 @@ Optional project generation, run from the repository root:
 | Path | Purpose |
 |---|---|
 | `src\DearModdingUI\`, `include\DearModdingUI\` | Matching `host`, `controls`, `navigation`, `pages`, `settings`, `presentation`, and `localization` components. |
-| `src\Platform\`, `include\Platform\` | Native input, renderer attachment, external-file, system-font, and game-text adapters. |
+| `src\Platform\`, `include\Platform\` | Native input, UI-pass drawing, external-file, system-font, and game-text adapters. |
 | `src\Support\`, `include\Support\` | Shared runtime, bounded-string, task, and health primitives. |
 | `mcm\src\`, `mcm\include\` | Game-independent configuration decoding, mapping, and bindings. |
 | `mcm\adapters\` | Stable-UI rendering adapters shared by MCM consumers. |

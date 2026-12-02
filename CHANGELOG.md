@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-01
+
+### Changed
+- **Drawing follows the game's UI pass**: upscalers, frame generation, ReShade, and ENB can no longer detach DMUI, and the game cursor draws on top.
+- Clients can register during `kGameLoaded` even when another plugin displaces F4SE's hook.
+- Frame observers and queued hotkey callbacks run once per UI pass, before the host draws, instead of after `Present`.
+- `attachSwapChain` succeeds without doing anything; the host needs no swapchain.
+- Overlays appear in game screenshots, like the game's own UI.
+
+### Fixed
+- The menu no longer closes in a loop when the swapchain's `Present` reports device loss.
+- The menu no longer closes itself when the game cursor is not drawn for two seconds.
+- The first-launch hint is recorded as shown only once the host can draw it.
+
+## [0.2.3] - 2026-11-16
+
 ### Added
 - **Monospace font**: The monospace role uses the bundled JetBrains Mono. The built-in vector font is the fallback when the face is missing.
 - **Toggle hint**: The first launch shows a toast naming the menu key and the game Settings row; `bToggleHintShown` records that it was shown.
@@ -26,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Non-English games no longer get stuck in English when a mod asks for translated text while it loads.
 - Escape closes only DMUI when it was opened from the Settings, pause, or main menu, instead of also closing the game menu underneath.
+- Unlabeled full-span rows leave their width to the client, and Reset stays on the first line of a tall row.
 
 ## [0.2.2] - 2026-11-01
 
@@ -164,7 +181,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional `DearModdingUI-MCM` bridge translating legacy MCM JSON configurations.
 - In-game diagnostic test client and standalone desktop UI preview (`dmui-preview`).
 
-[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.3...v0.2.4
+[0.2.3]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.1.3...v0.2.0

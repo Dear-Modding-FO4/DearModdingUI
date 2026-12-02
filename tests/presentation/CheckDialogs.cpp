@@ -45,7 +45,6 @@ namespace vmm_tests
 			RenderExecution::Guard execution{
 				RenderExecution::Phase::kFrameObservation
 			};
-			(void)execution.NoteBinding(1);
 			const RenderExecution::ClientGuard callback{ 16, false };
 			const auto descriptor = Dialog(
 				DMUI_DIALOG_KIND_TEXT_ENTRY,
@@ -157,7 +156,6 @@ namespace vmm_tests
 			RenderExecution::Guard execution{
 				RenderExecution::Phase::kFrameObservation
 			};
-			(void)execution.NoteBinding(1);
 			const RenderExecution::ClientGuard callback{ 17, false };
 			const auto descriptor = Dialog(
 				DMUI_DIALOG_KIND_CONFIRM, "Confirm sample", "Confirm a harmless operation.");
