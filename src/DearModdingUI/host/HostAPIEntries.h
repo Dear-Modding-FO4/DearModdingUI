@@ -41,5 +41,4 @@ namespace DearModdingUI::HostAPIInternal
 	[[nodiscard]] remove_pointer_t<decltype(DMUI_HostAPI::resolveText)> ApiResolveText;
 	[[nodiscard]] remove_pointer_t<decltype(DMUI_HostAPI::resolveIconGlyph)> ApiResolveIconGlyph;
 	[[nodiscard]] remove_pointer_t<decltype(DMUI_HostAPI::openExternal)> ApiOpenExternal;
-	[[nodiscard]] remove_pointer_t<decltype(DMUI_HostAPI::attachSwapChain)> ApiAttachSwapChain;
 }

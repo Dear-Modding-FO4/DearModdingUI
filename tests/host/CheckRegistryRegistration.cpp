@@ -19,25 +19,6 @@ namespace vmm_tests
 
 	void run_registry_registration_checks(Runner& runner)
 	{
-		runner.test("client registration accepts only published capabilities", [] {
-			Registry registry;
-			CallbackState state;
-			auto renderer = Client("renderer.mod", "Renderer", state);
-			renderer.capabilities = DMUI_CLIENT_CAPABILITY_RENDERER_REPLACEMENT;
-			DMUI_ClientHandle rendererHandle{};
-			require(registry.RegisterClient(
-						&renderer, &rendererHandle) == DMUI_RESULT_OK,
-				"renderer replacement client was rejected");
-
-			auto unknown = Client("unknown.mod", "Unknown", state);
-			unknown.capabilities = 0x80000000u;
-			DMUI_ClientHandle unknownHandle{};
-			require(registry.RegisterClient(
-						&unknown, &unknownHandle) ==
-					DMUI_RESULT_INVALID_DESCRIPTOR,
-				"unknown client capabilities were accepted");
-		});
-
 		runner.test("duplicate client and page IDs are rejected in their scopes", [] {
 			Registry registry;
 			CallbackState state;

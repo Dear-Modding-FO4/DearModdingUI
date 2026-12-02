@@ -207,8 +207,7 @@ namespace DearModdingUI
 			.getOverlayInfo = &ApiGetOverlayInfo,
 			.resolveText = &ApiResolveText,
 			.resolveIconGlyph = &ApiResolveIconGlyph,
-			.openExternal = &ApiOpenExternal,
-			.attachSwapChain = &ApiAttachSwapChain
+			.openExternal = &ApiOpenExternal
 		};
 		return api;
 	}

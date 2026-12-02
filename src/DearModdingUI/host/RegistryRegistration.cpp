@@ -42,9 +42,6 @@ namespace DearModdingUI
 		*a_client = DMUI_INVALID_CLIENT_HANDLE;
 		if (!a_descriptor->onHostReady || !a_descriptor->onHostUnavailable)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
-		if ((a_descriptor->capabilities &
-				~DMUI_CLIENT_CAPABILITY_RENDERER_REPLACEMENT) != 0)
-			return DMUI_RESULT_INVALID_DESCRIPTOR;
 		if (a_descriptor->origin != DMUI_CLIENT_ORIGIN_NATIVE &&
 			a_descriptor->origin != DMUI_CLIENT_ORIGIN_BRIDGED)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;

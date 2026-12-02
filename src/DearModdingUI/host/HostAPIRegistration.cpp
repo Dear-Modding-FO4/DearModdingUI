@@ -316,14 +316,4 @@ namespace DearModdingUI::HostAPIInternal
 		const auto client = service.registry.ValidateClient(a_client);
 		return client != DMUI_RESULT_OK ? client : service.diagnostics.Report(a_client, *diagnostic);
 	}
-
-	DMUI_Result DMUI_CALL ApiAttachSwapChain(
-		DMUI_ClientHandle a_client,
-		void* a_nativeSwapChain) noexcept
-	{
-		// The host draws in the engine's UI pass, so no swapchain is needed.
-		if (a_client == DMUI_INVALID_CLIENT_HANDLE || !a_nativeSwapChain)
-			return DMUI_RESULT_INVALID_ARGUMENT;
-		return GetService().registry.ValidateClient(a_client);
-	}
 }
