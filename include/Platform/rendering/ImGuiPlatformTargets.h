@@ -38,21 +38,6 @@ namespace DearModdingUI::PlatformImGui
 		float y{ 0.0f };
 	};
 
-	[[nodiscard]] constexpr MousePosition MapNativeCursorToTarget(
-		MousePosition a_position,
-		uint32_t a_sourceWidth,
-		uint32_t a_sourceHeight,
-		uint32_t a_targetWidth,
-		uint32_t a_targetHeight) noexcept
-	{
-		return {
-			a_position.x * static_cast<float>(a_targetWidth) /
-				static_cast<float>(a_sourceWidth),
-			a_position.y * static_cast<float>(a_targetHeight) /
-				static_cast<float>(a_sourceHeight)
-		};
-	}
-
 	[[nodiscard]] constexpr MousePosition MapClientToTarget(
 		MousePosition a_position,
 		uint32_t a_clientWidth,
@@ -72,8 +57,12 @@ namespace DearModdingUI::PlatformImGui
 				a_position.y < static_cast<float>(a_clientHeight)))
 			return a_position;
 
-		return MapNativeCursorToTarget(
-			a_position, a_clientWidth, a_clientHeight, a_targetWidth, a_targetHeight);
+		return {
+			a_position.x * static_cast<float>(a_targetWidth) /
+				static_cast<float>(a_clientWidth),
+			a_position.y * static_cast<float>(a_targetHeight) /
+				static_cast<float>(a_clientHeight)
+		};
 	}
 
 	[[nodiscard]] constexpr uint32_t MouseKeyCode(uint32_t a_idCode) noexcept
