@@ -1,7 +1,7 @@
 $DMUI_Controls_PressButtons	Нажмите кнопки...
 $DMUI_Controls_PressKeys	Нажмите клавиши...
 $DMUI_Controls_CheckBinding	Проверить назначение
-$DMUI_Controls_ReleaseToBind	Отпустите для назначения. Esc / B — отмена.
+$DMUI_Controls_ReleaseToBind	Отпустите для назначения. Esc / B отменяет.
 $DMUI_Controls_Unbind	Снять назначение
 $DMUI_Controls_FeedbackUnderLabel	Под меткой
 $DMUI_Controls_FeedbackUnderControl	Под элементом
@@ -117,7 +117,7 @@ $DMUI_Health_DurationHours	{}ч {}м
 $DMUI_Health_RegisteredMods	Зарегистрированные моды
 $DMUI_Health_BridgedMods	Связанные моды
 $DMUI_Health_SourceMods	{} модов
-$DMUI_Home_About	DearModdingUI — общее меню настроек для Fallout 4. Моды регистрируют свои страницы в одном оверлее вместо отдельного меню у каждого, а моды, изначально не созданные для него, тоже могут отображаться здесь.
+$DMUI_Home_About	DearModdingUI представляет собой общее меню настроек для Fallout 4. Моды регистрируют свои страницы в одном оверлее вместо отдельного меню у каждого, а моды, изначально не созданные для него, тоже могут отображаться здесь.
 $DMUI_Home_FaqOpenQuestion	Как открыть меню?
 $DMUI_Home_FaqOpenAnswer	Нажмите {}, чтобы открыть или закрыть DearModdingUI, или выберите DMUI в меню «Настройки» игры. Клавишу можно изменить на странице «Настройки».
 $DMUI_Home_FaqStorageQuestion	Где хранятся настройки?
