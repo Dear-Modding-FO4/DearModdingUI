@@ -124,10 +124,9 @@ namespace vmm_tests
 				"the tap missed a sent cursor request");
 		});
 
-		runner.test("Thread tap binds to the installing thread and rejects a second install", [] {
+		runner.test("Thread tap rejects a second install", [] {
 			HiddenWindow window;
 			require(ThreadMessageTap::Install(MakeSink()), "tap did not install");
-			require(ThreadMessageTap::Thread() == GetCurrentThreadId(), "tap bound to another thread");
 			require(!ThreadMessageTap::Install(MakeSink()),
 				"a second install leaked a hook pair");
 		});

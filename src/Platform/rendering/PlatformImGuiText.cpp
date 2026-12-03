@@ -120,38 +120,21 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 namespace DearModdingUI::PlatformImGui
 {
-	bool InstallThreadTap() noexcept
+	void InstallThreadTap() noexcept
 	{
 		using namespace PlatformImGuiDetail;
-		if (ThreadMessageTap::Installed())
-			return true;
-		if (!ThreadMessageTap::Install(
-				{ &ClaimsKeyDown, &RouteText, &NoteInputLanguage, &ApplySetCursor }))
-		{
-			REX::ERROR(
-				"DearModdingUI: message tap unavailable on thread {}"sv,
-				GetCurrentThreadId());
-			return false;
-		}
-		REX::INFO("DearModdingUI: message tap installed on thread {}"sv, ThreadMessageTap::Thread());
-		return true;
-	}
+		static std::atomic<bool> s_attempted{ false };
+		if (s_attempted.load(std::memory_order_acquire) || !EngineFocus::OnUiThread() ||
+			s_attempted.exchange(true, std::memory_order_acq_rel))
+			return;
 
-	bool VerifyThreadTap() noexcept
-	{
-		using namespace std::literals;
-		const auto tapped = ThreadMessageTap::Thread();
-		const auto ui = EngineFocus::UiThread();
-		const auto valid = tapped != 0 && tapped == ui;
-		if (!valid)
-		{
-			REX::ERROR(
-				"DearModdingUI: message tap is on thread {} but the game window is on thread {}; "
-				"typed text and cursor ownership will not work"sv,
-				tapped,
-				ui);
-		}
-		GameInput::PublishThreadTapHealth(ui, valid);
-		return valid;
+		const auto thread = GetCurrentThreadId();
+		const auto installed = ThreadMessageTap::Install(
+			{ &ClaimsKeyDown, &RouteText, &NoteInputLanguage, &ApplySetCursor });
+		if (installed)
+			REX::INFO("DearModdingUI: message tap installed on window thread {}"sv, thread);
+		else
+			REX::ERROR("DearModdingUI: message tap unavailable on window thread {}"sv, thread);
+		GameInput::PublishThreadTapHealth(thread, installed);
 	}
 }

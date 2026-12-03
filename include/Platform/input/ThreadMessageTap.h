@@ -19,7 +19,4 @@ namespace DearModdingUI::ThreadMessageTap
 	// Windows drops a hook with its installing thread; the tapped thread installs.
 	[[nodiscard]] bool Install(const Sink& a_sink) noexcept;
 	void Uninstall() noexcept;
-	[[nodiscard]] bool Installed() noexcept;
-	// The tapped thread, or zero before install.
-	[[nodiscard]] uint32_t Thread() noexcept;
 }

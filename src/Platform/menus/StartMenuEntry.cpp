@@ -519,8 +519,6 @@ namespace DearModdingUI::StartMenuEntry
 
 	bool Register(void (*a_open)() noexcept) noexcept
 	{
-		if (s_open)
-			return true;
 		auto* ui = RE::UI::GetSingleton();
 		if (!a_open || !ui)
 			return false;

@@ -13,7 +13,6 @@ namespace DearModdingUI::ThreadMessageTap
 		Sink s_sink{};
 		HHOOK s_getMessage{ nullptr };
 		HHOOK s_callWndProcRet{ nullptr };
-		DWORD s_thread{ 0 };
 		std::atomic<UINT> s_codePage{ CP_ACP };
 		// Pairs a char with the key press that produced it.
 		bool s_claimNextChar{ false };
@@ -126,7 +125,6 @@ namespace DearModdingUI::ThreadMessageTap
 		if (s_getMessage && s_callWndProcRet)
 		{
 			RefreshCodePage(thread);
-			s_thread = thread;
 			return true;
 		}
 		Uninstall();
@@ -141,17 +139,6 @@ namespace DearModdingUI::ThreadMessageTap
 			UnhookWindowsHookEx(s_callWndProcRet);
 		s_getMessage = nullptr;
 		s_callWndProcRet = nullptr;
-		s_thread = 0;
 		s_sink = {};
-	}
-
-	bool Installed() noexcept
-	{
-		return s_getMessage != nullptr;
-	}
-
-	uint32_t Thread() noexcept
-	{
-		return s_thread;
 	}
 }
