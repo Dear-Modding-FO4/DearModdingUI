@@ -21,9 +21,13 @@
 #include <DearModdingUI/Client.h>
 
 #include <F4SE/F4SE.h>
+#include <RE/B/BSScaleformManager.h>
+#include <RE/B/BSScaleformTranslator.h>
 #include <RE/B/BSScript_IStackCallbackFunctor.h>
+#include <REX/CONVERT.h>
 #include <REX/FModule.h>
 #include <REX/REX.h>
+#include <Scaleform/P/Ptr.h>
 #include <Support/Utf8.h>
 
 #include <Windows.h>
@@ -91,15 +95,51 @@ namespace DearModdingUI::MCM
 			return Support::PathToUtf8(a_path).value_or(std::string{});
 		}
 
-		// MCM names translation files after the config folder.
-		// Lookup failures throw so the mapper reports them apart from misses.
-		[[nodiscard]] TextResolver HostTextResolver(std::string a_owner)
+		[[nodiscard]] Scaleform::Ptr<RE::BSScaleformTranslator> AcquireTranslator() noexcept
 		{
-			return [owner = std::move(a_owner)](std::string_view a_key) {
+			auto* manager = RE::BSScaleformManager::GetSingleton();
+			Scaleform::Ptr<RE::BSScaleformTranslator> translator{
+				manager && manager->loader ? manager->GetTranslator() : nullptr
+			};
+			if (!translator)
+			{
+				REX::ERROR("DearModdingUI-MCM: game translator unavailable; plugin-named translations are skipped"sv);
+				return translator;
+			}
+			// Adopt the reference GetTranslator added.
+			translator->Release();
+			return translator;
+		}
+
+		[[nodiscard]] std::optional<std::string> ResolveGameText(
+			const RE::BSScaleformTranslator& a_translator, std::string_view a_key)
+		{
+			std::wstring wideKey;
+			if (!REX::UTF8_TO_UTF16(a_key, wideKey))
+				return std::nullopt;
+			const auto& translations = a_translator.translator.translationMap;
+			const auto found = translations.find(RE::BSFixedStringWCS{ wideKey });
+			if (found == translations.end())
+				return std::nullopt;
+			std::string text;
+			const std::wstring_view value{ found->second };
+			if (!value.empty() && !REX::UTF16_TO_UTF8(value, text))
+				return std::nullopt;
+			return text;
+		}
+
+		// F4SE puts only plugin-named files in the game table; MCM folders may differ.
+		[[nodiscard]] TextResolver ModTextResolver(
+			const RE::BSScaleformTranslator* a_translator, std::string a_owner)
+		{
+			return [a_translator, owner = std::move(a_owner)](std::string_view a_key) {
 				DMUI_Result result{ DMUI_RESULT_OK };
 				auto text = dmui::Client::ResolveText(owner, a_key, &result);
+				if (!text && result == DMUI_RESULT_TEXT_NOT_FOUND && a_translator)
+					return ResolveGameText(*a_translator, a_key);
 				if (text || result == DMUI_RESULT_TEXT_NOT_FOUND)
 					return text;
+				// Thrown so the mapper reports failures apart from misses.
 				throw std::runtime_error(
 					std::string{ "host text lookup failed: " } + DMUI_ResultToString(result));
 			};
@@ -494,6 +534,8 @@ namespace DearModdingUI::MCM
 				const auto keybinds = LoadUserKeybinds(
 					std::filesystem::current_path() /
 					"Data" / "MCM" / "Settings" / "Keybinds.json");
+				// Resolvers run only while configs load, inside this handle's lifetime.
+				const auto translator = AcquireTranslator();
 				for (const auto& entry : entries)
 				{
 					if (!entry.is_directory(error))
@@ -505,7 +547,9 @@ namespace DearModdingUI::MCM
 					if (std::filesystem::is_regular_file(config, error))
 						RegisterConfig(
 							config,
-							HostTextResolver(PathText(entry.path().filename())),
+							ModTextResolver(
+								translator.get(),
+								PathText(entry.path().filename())),
 							keybinds);
 					error.clear();
 				}

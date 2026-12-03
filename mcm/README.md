@@ -15,7 +15,8 @@ the host links no MCM or JSON code.
 - **Total parsing.** `ParseConfig` and `LoadConfig` are `noexcept`: third-party JSON failures are
   diagnosed and skipped, never thrown.
 - **Localization.** Mod text and bridge text resolve separately. An optional resolver translates exact
-  `$KEY` display text from the mod, including HTML text nodes, against the config-folder owner. Text
+  `$KEY` display text from the mod, including HTML text nodes, against the config-folder owner, then
+  the game's translation table. Text
   the bridge writes itself (fallback labels, availability reasons, page notes) is a `Support::Message`
   rendered through a `Support::TextCatalog` against the host owner `DearModdingUI`; the library
   defaults to English and the runtime plugin passes the host catalog. Identities, bindings, stored
@@ -47,7 +48,8 @@ in-memory map.
 
 `DearModdingUI-MCM` detects MCM at `kPostPostLoad` by checking whether `mcm.dll` is loaded. At
 `kGameLoaded` it registers each valid `Data\MCM\Config\*\config.json` as an independent client,
-resolving `$KEY` text through the host's `resolveText`. Page activity refreshes values and emits
+resolving `$KEY` text through the host's `resolveText`, then the game's translation table, which holds
+F4SE's plugin-named files. Page activity refreshes values and emits
 MCM's menu and setting-change events at mod boundaries.
 
 Health receives parser diagnostics plus the actionable faults found afterward: unsupported
