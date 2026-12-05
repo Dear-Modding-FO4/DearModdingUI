@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-04
+
 ### Fixed
 - Non-English characters (such as Cyrillic) work in text fields again.
 - On the 1.10.163 runtime, the menu key, hotkeys, and overlays work in gameplay again instead of only while a game menu shows the cursor.
@@ -188,7 +190,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional `DearModdingUI-MCM` bridge translating legacy MCM JSON configurations.
 - In-game diagnostic test client and standalone desktop UI preview (`dmui-preview`).
 
-[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.1...v0.2.2
