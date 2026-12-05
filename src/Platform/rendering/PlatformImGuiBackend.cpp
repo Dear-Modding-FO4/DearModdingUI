@@ -40,13 +40,6 @@
 static_assert(IMGUI_VERSION_NUM == 19300);
 static_assert(std::string_view{ IMGUI_VERSION } == "1.93.0");
 
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(
-	HWND hWnd,
-	UINT msg,
-	WPARAM wParam,
-	LPARAM lParam,
-	ImGuiIO& io);
-
 namespace DearModdingUI::PlatformImGuiDetail
 {
 	using namespace std::literals;
@@ -540,12 +533,6 @@ namespace DearModdingUI::PlatformImGuiDetail
 			return *native;
 		const auto& mouse = ImGui::GetIO().MousePos;
 		return { mouse.x, mouse.y };
-	}
-
-	void RefreshInputLanguageLocked(HWND a_window, ImGuiIO& a_io) noexcept
-	{
-		// The backend's code page serves the IME path of ANSI windows.
-		(void)ImGui_ImplWin32_WndProcHandlerEx(a_window, WM_INPUTLANGCHANGE, 0, 0, a_io);
 	}
 
 	bool QueryVideoMemoryLocked(uint64_t& a_used, uint64_t& a_budget) noexcept

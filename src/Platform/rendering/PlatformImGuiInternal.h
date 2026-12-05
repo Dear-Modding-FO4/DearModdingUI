@@ -71,8 +71,6 @@ namespace DearModdingUI::PlatformImGuiDetail
 	[[nodiscard]] PlatformImGui::MousePosition SamplePointerLocked() noexcept;
 	[[nodiscard]] bool InstallGameCursorHook() noexcept;
 
-	void RefreshInputLanguageLocked(HWND a_window, ImGuiIO& a_io) noexcept;
-
 	// Typed text arrives on the window thread and joins the next frame.
 	void DrainTextInputLocked() noexcept;
 	void ClearTextInput() noexcept;

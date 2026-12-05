@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- Non-English characters (such as Cyrillic) work in text fields again.
 - On the 1.10.163 runtime, the menu key, hotkeys, and overlays work in gameplay again instead of only while a game menu shows the cursor.
 - On the 1.10.163 runtime, typing in text fields and the menu's cursor shapes work.
 - The mouse lines up with the menu when the game renders below the window size and is upscaled, such as High FPS Physics Fix's borderless upscale.

@@ -2,7 +2,6 @@
 
 #include <Windows.h>
 
-#include <atomic>
 #include <utility>
 
 namespace DearModdingUI::ThreadMessageTap
@@ -13,50 +12,18 @@ namespace DearModdingUI::ThreadMessageTap
 		Sink s_sink{};
 		HHOOK s_getMessage{ nullptr };
 		HHOOK s_callWndProcRet{ nullptr };
-		std::atomic<UINT> s_codePage{ CP_ACP };
 		// Pairs a char with the key press that produced it.
 		bool s_claimNextChar{ false };
-
-		void RefreshCodePage(DWORD a_thread) noexcept
-		{
-			const auto layout = reinterpret_cast<uintptr_t>(GetKeyboardLayout(a_thread));
-			UINT codePage{ 0 };
-			if (!GetLocaleInfoW(
-					LOWORD(layout),
-					LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER,
-					reinterpret_cast<LPWSTR>(&codePage),
-					sizeof(codePage) / sizeof(wchar_t)) ||
-				!codePage)
-				codePage = CP_ACP;
-			s_codePage.store(codePage, std::memory_order_release);
-		}
-
-		// An ANSI window posts bytes in the input language's code page.
-		[[nodiscard]] char16_t DecodeAnsi(WPARAM a_unit) noexcept
-		{
-			const char bytes[2]{
-				static_cast<char>(a_unit > 0xFF ? HIBYTE(a_unit) : LOBYTE(a_unit)),
-				static_cast<char>(LOBYTE(a_unit))
-			};
-			wchar_t wide{ 0 };
-			MultiByteToWideChar(
-				s_codePage.load(std::memory_order_acquire),
-				MB_PRECOMPOSED,
-				bytes,
-				a_unit > 0xFF ? 2 : 1,
-				&wide,
-				1);
-			return wide;
-		}
 
 		void TapChar(MSG& a_message) noexcept
 		{
 			const auto claimed = std::exchange(s_claimNextChar, false);
 			if (!s_sink.text)
 				return;
-			const auto unit = IsWindowUnicode(a_message.hwnd) ?
-				static_cast<char16_t>(a_message.wParam < 0x10000 ? a_message.wParam : 0) :
-				DecodeAnsi(a_message.wParam);
+			// A Unicode WH_GETMESSAGE hook always receives UTF-16, even on ANSI windows.
+			const auto unit = a_message.wParam < 0x10000 ?
+				static_cast<char16_t>(a_message.wParam) :
+				char16_t{ 0 };
 			if (unit && s_sink.text(unit, claimed))
 				a_message.message = WM_NULL;
 		}
@@ -92,12 +59,6 @@ namespace DearModdingUI::ThreadMessageTap
 				const auto& message = *reinterpret_cast<const CWPRETSTRUCT*>(a_lparam);
 				if (message.message == WM_SETCURSOR && s_sink.setCursor)
 					s_sink.setCursor(message.hwnd, LOWORD(message.lParam));
-				else if (message.message == WM_INPUTLANGCHANGE)
-				{
-					RefreshCodePage(0);
-					if (s_sink.inputLanguageChanged)
-						s_sink.inputLanguageChanged();
-				}
 			}
 			return CallNextHookEx(nullptr, a_code, a_wparam, a_lparam);
 		}
@@ -123,10 +84,7 @@ namespace DearModdingUI::ThreadMessageTap
 		s_getMessage = SetWindowsHookExW(WH_GETMESSAGE, &GetMessageProc, module, thread);
 		s_callWndProcRet = SetWindowsHookExW(WH_CALLWNDPROCRET, &CallWndProcRet, module, thread);
 		if (s_getMessage && s_callWndProcRet)
-		{
-			RefreshCodePage(thread);
 			return true;
-		}
 		Uninstall();
 		return false;
 	}

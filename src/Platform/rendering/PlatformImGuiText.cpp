@@ -22,30 +22,24 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 	namespace
 	{
-		struct TextEvent
-		{
-			char16_t unit{ 0 };
-			bool languageChanged{ false };
-		};
-
 		constexpr size_t kTextCapacity = 64;
 
 		// The tap fills this on the window thread; the frame drains it.
 		struct TextQueue
 		{
 			std::mutex mutex;
-			std::array<TextEvent, kTextCapacity> events{};
+			std::array<char16_t, kTextCapacity> units{};
 			size_t count{ 0 };
 		};
 
 		TextQueue s_text;
 		std::atomic<bool> s_wantsText{ false };
 
-		void Enqueue(TextEvent a_event) noexcept
+		void Enqueue(char16_t a_unit) noexcept
 		{
 			const std::scoped_lock lock{ s_text.mutex };
-			if (s_text.count < s_text.events.size())
-				s_text.events[s_text.count++] = a_event;
+			if (s_text.count < s_text.units.size())
+				s_text.units[s_text.count++] = a_unit;
 		}
 
 		bool ClaimsKeyDown(uint32_t a_virtualKey) noexcept
@@ -69,13 +63,8 @@ namespace DearModdingUI::PlatformImGuiDetail
 				return true;
 			if (!Context().drawingEnabled.load(std::memory_order_acquire))
 				return false;
-			Enqueue({ a_unit, false });
+			Enqueue(a_unit);
 			return s_wantsText.load(std::memory_order_acquire);
-		}
-
-		void NoteInputLanguage() noexcept
-		{
-			Enqueue({ 0, true });
 		}
 
 		void ApplySetCursor(void* a_window, uint32_t a_hitTest) noexcept
@@ -87,23 +76,18 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 	void DrainTextInputLocked() noexcept
 	{
-		std::array<TextEvent, kTextCapacity> events;
+		std::array<char16_t, kTextCapacity> units;
 		size_t count;
 		{
 			const std::scoped_lock lock{ s_text.mutex };
-			events = s_text.events;
+			units = s_text.units;
 			count = std::exchange(s_text.count, size_t{ 0 });
 		}
 		if (!count || !ImGui::GetCurrentContext())
 			return;
 		auto& io = ImGui::GetIO();
 		for (size_t index = 0; index < count; ++index)
-		{
-			if (events[index].languageChanged)
-				RefreshInputLanguageLocked(Context().window.load(std::memory_order_acquire), io);
-			else
-				io.AddInputCharacterUTF16(events[index].unit);
-		}
+			io.AddInputCharacterUTF16(units[index]);
 	}
 
 	void ClearTextInput() noexcept
@@ -130,7 +114,7 @@ namespace DearModdingUI::PlatformImGui
 
 		const auto thread = GetCurrentThreadId();
 		const auto installed = ThreadMessageTap::Install(
-			{ &ClaimsKeyDown, &RouteText, &NoteInputLanguage, &ApplySetCursor });
+			{ &ClaimsKeyDown, &RouteText, &ApplySetCursor });
 		if (installed)
 			REX::INFO("DearModdingUI: message tap installed on window thread {}"sv, thread);
 		else
