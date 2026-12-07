@@ -189,6 +189,44 @@ namespace vmm_tests
 				RowNamed(page,group.settings[1].id).hoverHelp=="Hover help","incorrect MCM presentation");
 		});
 
+		runner.test("MCM information sections centre each displayed line at wide and narrow widths", [] {
+			auto result = ParseConfig(R"({"modName":"Info","content":[{"id":"details","type":"text","html":true,
+				"text":"<p align='right'>AAAA<br><br>AAAA AAAA AAAA AAAA AAAA</p>"}]})");
+			auto& page = result.pages.at(0);
+			AttachTextRendering(page);
+			const auto& control = std::get<dmui::ReadOnlySettingControl>(SettingNamed(page, "details").control);
+			support::presentation::InteractiveImGui gui;
+			DearModdingUI::RenderExecution::Guard rendering{DearModdingUI::RenderExecution::Phase::kFrameDraw};
+			DearModdingUI::RenderExecution::ClientGuard drawing{1, true};
+			for (const float width : {400.f, 90.f}) {
+				gui.Begin({}, false);
+				auto pos = ImGui::GetCursorScreenPos();
+				pos.x += ImGui::GetContentRegionAvail().x - width;
+				ImGui::SetCursorScreenPos(pos);
+				auto* list = ImGui::GetWindowDrawList();
+				const int start = list->VtxBuffer.Size;
+				control.draw();
+				// Each quad contains one visible A. Group ink bounds by baseline.
+				std::map<float, std::pair<float, float>> lines;
+				for (int v = start; v + 3 < list->VtxBuffer.Size; v += 4) {
+					const auto left = list->VtxBuffer[v].pos;
+					const auto right = list->VtxBuffer[v+2].pos;
+					auto [it, inserted] = lines.try_emplace(left.y, left.x, right.x);
+					it->second.second = right.x;
+				}
+				const auto font = ImGui::GetFontSize();
+				gui.End();
+				require(lines.size() == (width == 400.f ? 2u : 4u), "unexpected number of displayed lines");
+				require(std::next(lines.begin())->first - lines.begin()->first >= font * 2.f,
+					"lost the blank line after the heading");
+				for (const auto& [baseline, bounds] : lines) {
+					const auto centre = (bounds.first + bounds.second) * 0.5f;
+					require(std::abs(centre - (pos.x + width * 0.5f)) <= 2.f,
+						"line was not centred in its row");
+				}
+			}
+		});
+
 		runner.test("MCM hover help wraps to readable lines in an auto-sized tooltip", [] {
 			auto result = ParseConfig(R"({"modName":"Help","content":[{"id":"tip","type":"text",
 				"text":"Hover here","help":"A long tooltip should wrap across a few readable lines and preserve literal values such as 75% when the cursor rests on a menu item."}]})");
