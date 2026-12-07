@@ -14,6 +14,7 @@
 #include <DearModdingUI/MCM/RexDiagnosticReporter.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
 
+#include <DearModdingUI/MCM/ImageRendering.h>
 #include <DearModdingUI/MCM/TextRendering.h>
 #include <DearModdingUI/MCM/Compatibility.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
@@ -60,6 +61,7 @@ namespace DearModdingUI::MCM
 		{
 			std::unique_ptr<MappedPage> page;
 			FileChoiceController fileChoices;
+			std::function<void()> releaseImages;
 			DMUI_PageHandle handle{ DMUI_INVALID_PAGE_HANDLE };
 		};
 
@@ -385,6 +387,7 @@ namespace DearModdingUI::MCM
 						*mod->diagnostics,
 						s_text);
 					AttachTextRendering(*page);
+					auto releaseImages = AttachImageRendering(*page, *mod->client);
 					auto priorPrepare = std::move(page->settings.prepare);
 					auto* values = mod->values.get();
 					page->settings.prepare =
@@ -431,6 +434,7 @@ namespace DearModdingUI::MCM
 					mod->pages.push_back({
 						std::move(page),
 						std::move(fileChoices),
+						std::move(releaseImages),
 						*registered
 					});
 				}
@@ -444,6 +448,14 @@ namespace DearModdingUI::MCM
 							{
 								s_events.DispatchEvents(
 									s_eventLifecycle.PageActivated(modName));
+							}
+							if (a_activity.kind != dmui::PageActivityKind::kActivated) {
+								for (auto& page : observed->pages) {
+									if (page.handle == a_activity.previousPage) {
+										page.releaseImages();
+										break;
+									}
+								}
 							}
 							if (a_activity.kind ==
 								dmui::PageActivityKind::kDeactivated)
