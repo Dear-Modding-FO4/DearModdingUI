@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DearModdingUI/MCM/Compatibility.h>
+#include <DearModdingUI/MCM/HoverHelp.h>
 #include <DearModdingUI/MCM/PageLookup.h>
 
 namespace DearModdingUI::MCM
@@ -39,10 +40,7 @@ namespace DearModdingUI::MCM
 						dmui::ui::SetCursorScreenPos(cursor);
 					}
 					dmui::ui::TextWrapped("%s", text.c_str());
-					if (!help.empty() && dmui::ui::BeginItemTooltip()) {
-						dmui::ui::TextWrapped("%s", help.c_str());
-						dmui::ui::EndTooltip();
-					}
+					DrawHoverHelp(help);
 				}
 			};
 		}

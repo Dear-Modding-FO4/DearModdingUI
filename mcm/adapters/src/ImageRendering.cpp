@@ -1,6 +1,7 @@
 #include <DearModdingUI/MCM/ImageRendering.h>
 #include <DearModdingUI/MCM/GifAnimation.h>
 #include <DearModdingUI/MCM/SwfMedia.h>
+#include <DearModdingUI/MCM/HoverHelp.h>
 #include <DearModdingUI/MCM/PageLookup.h>
 #include <algorithm>
 #include <future>
@@ -76,7 +77,7 @@ namespace DearModdingUI::MCM
 				}
 			}
 
-			void Draw(const Image& media, dmui::Client& client)
+			void Draw(const Image& media, dmui::Client& client, std::string_view help)
 			{
 				const auto& path = media.file;
 				if (error.empty()) {
@@ -105,7 +106,8 @@ namespace DearModdingUI::MCM
 								if (scale > 0) {
 									const auto offset = (available - w * scale) * 0.5f;
 									dmui::ui::SetCursorPosX(dmui::ui::GetCursorPosX() + offset);
-									(void)dmui::ui::Image(texture->Handle(), { w * scale, h * scale });
+									if (dmui::ui::Image(texture->Handle(), { w * scale, h * scale }))
+										DrawHoverHelp(help);
 								}
 							} else if (info && info->status == DMUI_IMAGE_STATUS_FAILED) {
 								error = DMUI_ResultToString(info->failure);
@@ -137,11 +139,7 @@ namespace DearModdingUI::MCM
 			if (auto* setting = FindSettingDescriptor(page.settings, row.id)) {
 				setting->control = dmui::ReadOnlySettingControl{
 					[cache, &client, media = *row.image, key = Key{row.image->file, row.image->symbol}, help = row.hoverHelp] {
-						(*cache)[key].Draw(media, client);
-						if (!help.empty() && dmui::ui::BeginItemTooltip()) {
-							dmui::ui::TextWrapped("%s", help.c_str());
-							dmui::ui::EndTooltip();
-						}
+						(*cache)[key].Draw(media, client, help);
 					}
 				};
 			}

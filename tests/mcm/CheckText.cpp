@@ -1,6 +1,10 @@
 #include "../support/MCMTestSupport.h"
 
+#include "../support/PresentationTestSupport.h"
 #include <DearModdingUI/MCM/PageLookup.h>
+#include <DearModdingUI/MCM/TextRendering.h>
+#include <DearModdingUI/host/RenderExecution.h>
+#include <imgui/imgui_internal.h>
 
 #include <algorithm>
 #include <map>
@@ -183,6 +187,30 @@ namespace vmm_tests
 				opt.value=="<b>Fancy</b>" && group.actionRows.size()==1 && group.actionRows[0].buttonLabel=="Save" &&
 				group.settings.size()==2 && group.settings[1].description.empty() &&
 				RowNamed(page,group.settings[1].id).hoverHelp=="Hover help","incorrect MCM presentation");
+		});
+
+		runner.test("MCM hover help wraps to readable lines in an auto-sized tooltip", [] {
+			auto result = ParseConfig(R"({"modName":"Help","content":[{"id":"tip","type":"text",
+				"text":"Hover here","help":"A long tooltip should wrap across a few readable lines and preserve literal values such as 75% when the cursor rests on a menu item."}]})");
+			auto& page = result.pages.at(0);
+			AttachTextRendering(page);
+			const auto& control = std::get<dmui::ReadOnlySettingControl>(SettingNamed(page, "tip").control);
+			support::presentation::InteractiveImGui gui;
+			DearModdingUI::RenderExecution::Guard rendering{DearModdingUI::RenderExecution::Phase::kFrameDraw};
+			DearModdingUI::RenderExecution::ClientGuard drawing{1, true};
+			ImVec2 content{};
+			float font{};
+			for (int frame = 0; frame < 60; ++frame) {
+				gui.Begin({25, 25}, false);
+				font = ImGui::GetFontSize();
+				control.draw();
+				gui.End();
+				for (const auto* window : ImGui::GetCurrentContext()->Windows)
+					if (window->Active && (window->Flags & ImGuiWindowFlags_Tooltip))
+						content = window->ContentSize;
+			}
+			require(content.x > 12 * font && content.y >= 2 * font && content.y < 8 * font,
+				"tooltip did not wrap within a readable width and height");
 		});
 
 		runner.test("MCM failed text resolvers preserve tokens", [] {
