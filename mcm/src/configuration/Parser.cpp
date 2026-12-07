@@ -32,13 +32,34 @@ namespace DearModdingUI::MCM
 				.AddTerminal(std::move(a_message));
 		}
 
+		bool SafeRelativePath(const std::filesystem::path& path)
+		{
+			if (path.empty() || path.has_root_path())
+				return false;
+			for (const auto& part : path) {
+				const auto& name = part.native();
+				if (name.empty() || name.back() == L'.' || name.back() == L' ' ||
+					name.find_first_of(L":*?\"<>|") != name.npos ||
+					name.find(L'\0') != name.npos)
+					return false;
+			}
+			return true;
+		}
+
+		std::filesystem::path Utf8Path(const std::string& text)
+		{
+			return std::filesystem::path{ std::u8string(text.begin(), text.end()) };
+		}
+
 		class ConfigReader
 		{
 		public:
 			ConfigReader(
 				std::string a_source,
 				LoadResult& a_result,
-				const Support::TextCatalog& a_catalog) :
+				const Support::TextCatalog& a_catalog,
+				const std::filesystem::path& a_folder) :
+				m_folder(a_folder),
 				m_source(std::move(a_source)),
 				m_result(a_result),
 				m_catalog(a_catalog),
@@ -479,6 +500,36 @@ namespace DearModdingUI::MCM
 						library.value_or(""),
 						symbol.value_or("")
 					};
+					auto& image = *control.image;
+					if (const auto file = ReadString(a_value, "imagePath", a_location)) {
+						const auto relative = Utf8Path(*file);
+						if (SafeRelativePath(relative))
+							image.file = m_folder / relative;
+						else
+							Diagnose(DiagnosticSeverity::kWarning, a_location + ".imagePath",
+								"expected a path within the mod's MCM config folder");
+					} else if (!m_folder.empty()) {
+						const auto lib = Utf8Path(image.library);
+						const auto name = Utf8Path(image.symbol);
+						if (SafeRelativePath(lib) && lib == lib.filename() &&
+							SafeRelativePath(name) && name == name.filename()) {
+							auto libraryFile = m_folder.parent_path() / lib / "lib.swf";
+							std::error_code fileError;
+							if (std::filesystem::is_regular_file(libraryFile, fileError))
+								image.file = std::move(libraryFile);
+							auto base = m_folder.parent_path() / lib / "DMUI" / name;
+							for (const auto ext : { L".png", L".gif", L".jpg" }) {
+								if (!image.file.empty()) break;
+								auto candidate = base;
+								candidate += ext;
+								std::error_code error;
+								if (std::filesystem::is_regular_file(candidate, error)) {
+									image.file = std::move(candidate);
+									break;
+								}
+							}
+						}
+					}
 				}
 
 				const auto valueOptions = a_value.find("valueOptions");
@@ -517,6 +568,14 @@ namespace DearModdingUI::MCM
 				if (control.type == ControlType::kFileMenu)
 					CheckFileChoice(control);
 
+				// Some menus use anonymous HTML buttons for explanatory copy and spacers.
+				if (control.type == ControlType::kButton && control.id.empty() &&
+					control.html.value_or(false) && !a_value.contains("action") &&
+					!control.valueOptions && !control.groupControl) {
+					const auto body = ResolveTextPresentation(control.text, true).text;
+					control.type = body.find_first_not_of(" \t\r\n") == std::string::npos &&
+						control.help.empty() ? ControlType::kSpacing : ControlType::kText;
+				}
 				return control;
 			}
 
@@ -741,6 +800,7 @@ namespace DearModdingUI::MCM
 					a_location);
 			}
 
+			std::filesystem::path m_folder;
 			std::string m_source;
 			LoadResult& m_result;
 			const Support::TextCatalog& m_catalog;
@@ -749,7 +809,8 @@ namespace DearModdingUI::MCM
 		};
 	}
 
-	LoadResult ParseConfig(
+	static LoadResult ParseConfigInFolder(
+		const std::filesystem::path& folder,
 		std::string_view a_json,
 		std::string_view a_source,
 		const TextResolver& a_textResolver,
@@ -772,7 +833,7 @@ namespace DearModdingUI::MCM
 				nullptr,
 				true,
 				false);
-			ConfigReader reader{ source, result, a_catalog };
+			ConfigReader reader{ source, result, a_catalog, folder };
 			reader.Read(document);
 			if (result.configuration)
 			{
@@ -811,6 +872,12 @@ namespace DearModdingUI::MCM
 		return result;
 	}
 
+	LoadResult ParseConfig(std::string_view json, std::string_view source,
+		const TextResolver& resolver, const Support::TextCatalog& catalog) noexcept
+	{
+		return ParseConfigInFolder({}, json, source, resolver, catalog);
+	}
+
 	LoadResult LoadConfig(
 		const std::filesystem::path& a_path,
 		const TextResolver& a_textResolver,
@@ -842,7 +909,8 @@ namespace DearModdingUI::MCM
 					std::move(message));
 				return result;
 			}
-			return ParseConfig(file.text, source, a_textResolver, a_catalog);
+			return ParseConfigInFolder(std::filesystem::absolute(a_path).parent_path(),
+				file.text, source, a_textResolver, a_catalog);
 		}
 		catch (const std::exception& a_error)
 		{

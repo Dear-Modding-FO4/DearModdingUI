@@ -78,7 +78,7 @@ namespace DearModdingUI::MCM
 		}
 		try
 		{
-			scheduler_.Schedule(
+			scheduler_.ScheduleUi(
 				[this,
 				 key,
 				 generation,
@@ -148,7 +148,7 @@ namespace DearModdingUI::MCM
 			std::make_shared<ValueWriteCompletion>(std::move(a_completion));
 		try
 		{
-			scheduler_.Schedule(
+			scheduler_.ScheduleUi(
 				[this,
 				 key,
 				 generation,

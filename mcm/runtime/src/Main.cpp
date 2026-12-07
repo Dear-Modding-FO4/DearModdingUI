@@ -4,16 +4,18 @@
 #include <DearModdingUI/MCM/ExternalEventDispatcher.h>
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
 #include <DearModdingUI/MCM/FileChoices.h>
-#include <DearModdingUI/MCM/GamePapyrusDispatcher.h>
+#include <DearModdingUI/MCM/NativeMcm.h>
 #include <DearModdingUI/MCM/GameScaleformInvoker.h>
 #include <DearModdingUI/MCM/GlobalValueSource.h>
 #include <DearModdingUI/MCM/Keybinds.h>
+#include <DearModdingUI/MCM/HotkeyEditor.h>
 #include <DearModdingUI/MCM/ModSettingValueSource.h>
 #include <DearModdingUI/MCM/PapyrusActionExecutor.h>
 #include <DearModdingUI/MCM/PropertyValueSource.h>
 #include <DearModdingUI/MCM/RexDiagnosticReporter.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
 
+#include <DearModdingUI/MCM/ImageRendering.h>
 #include <DearModdingUI/MCM/TextRendering.h>
 #include <DearModdingUI/MCM/Compatibility.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
@@ -60,6 +62,8 @@ namespace DearModdingUI::MCM
 		{
 			std::unique_ptr<MappedPage> page;
 			FileChoiceController fileChoices;
+			std::function<void()> releaseImages;
+			std::function<void()> resetHotkeys;
 			DMUI_PageHandle handle{ DMUI_INVALID_PAGE_HANDLE };
 		};
 
@@ -81,7 +85,7 @@ namespace DearModdingUI::MCM
 		BridgeTextCatalog s_text;
 		GlobalValueSource s_globalValues;
 		F4SETaskScheduler s_scheduler;
-		GamePapyrusDispatcher s_dispatcher;
+		NativeModSettings s_dispatcher;
 		GameScaleformInvoker s_scaleform;
 		Win32FileListingAdapter s_files;
 		ExternalEventDispatcher s_events{ s_scheduler };
@@ -341,6 +345,9 @@ namespace DearModdingUI::MCM
 						a_keybinds,
 						*mod->diagnostics,
 						s_text);
+					for (auto& row : page->rows)
+						if (row.keybindId && definitions.Contains(*row.keybindId))
+							row.keybindInertState = ResolvedInertState{};
 					ResolveActionAvailability(*page, *mod->actions);
 					auto fileChoices = AttachFileChoices(
 						*page,
@@ -385,6 +392,8 @@ namespace DearModdingUI::MCM
 						*mod->diagnostics,
 						s_text);
 					AttachTextRendering(*page);
+					auto resetHotkeys = AttachHotkeyEditors(*page, definitions, s_text);
+					auto releaseImages = AttachImageRendering(*page, *mod->client);
 					auto priorPrepare = std::move(page->settings.prepare);
 					auto* values = mod->values.get();
 					page->settings.prepare =
@@ -431,6 +440,8 @@ namespace DearModdingUI::MCM
 					mod->pages.push_back({
 						std::move(page),
 						std::move(fileChoices),
+						std::move(releaseImages),
+						std::move(resetHotkeys),
 						*registered
 					});
 				}
@@ -444,6 +455,15 @@ namespace DearModdingUI::MCM
 							{
 								s_events.DispatchEvents(
 									s_eventLifecycle.PageActivated(modName));
+							}
+							if (a_activity.kind != dmui::PageActivityKind::kActivated) {
+								for (auto& page : observed->pages) {
+									if (page.handle == a_activity.previousPage) {
+										page.releaseImages();
+										page.resetHotkeys();
+										break;
+									}
+								}
 							}
 							if (a_activity.kind ==
 								dmui::PageActivityKind::kDeactivated)
@@ -545,12 +565,16 @@ namespace DearModdingUI::MCM
 					}
 					const auto config = entry.path() / "config.json";
 					if (std::filesystem::is_regular_file(config, error))
+					{
+						if (translator)
+							translator->AddTranslationsMod(PathText(entry.path().filename()).c_str());
 						RegisterConfig(
 							config,
 							ModTextResolver(
 								translator.get(),
 								PathText(entry.path().filename())),
 							keybinds);
+					}
 					error.clear();
 				}
 			}
@@ -647,6 +671,9 @@ namespace DearModdingUI::MCM
 			static bool initialized{ false };
 			std::call_once(once, [&]() noexcept {
 				F4SE::Init(a_f4se);
+				auto* scaleform = F4SE::GetScaleformInterface();
+				if (!scaleform || !scaleform->Register("dmui_mcm", ObserveMcmMovie))
+					return;
 				auto* messaging = F4SE::GetMessagingInterface();
 				if (!messaging || !messaging->RegisterListener(MessageListener))
 				{

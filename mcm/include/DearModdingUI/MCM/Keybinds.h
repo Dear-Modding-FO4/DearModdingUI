@@ -67,6 +67,10 @@ namespace DearModdingUI::MCM
 	[[nodiscard]] UserKeybinds LoadUserKeybinds(
 		const std::filesystem::path& a_path) noexcept;
 
+	// Preserve saved bindings for mods outside MCM's current in-memory registry.
+	bool CommitUserKeybind(const std::filesystem::path& path, std::string_view mod,
+		std::string_view id, const UserKeybind& requested, const std::function<bool()>& commit);
+
 	[[nodiscard]] std::string KeyName(
 		int32_t a_keycode,
 		const Support::TextCatalog& a_catalog = Support::EnglishCatalog());

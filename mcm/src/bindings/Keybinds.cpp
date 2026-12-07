@@ -127,6 +127,11 @@ namespace DearModdingUI::MCM
 			const auto root = Json::parse(NormalizeJson(a_json), nullptr, false);
 			if (!root.is_object())
 				return result;
+			// MCM omits the keybinds member after clearing the last shortcut.
+			if (root.value("version", 0) == 1 && !root.contains("keybinds")) {
+				result.state = KeybindFileState::kLoaded;
+				return result;
+			}
 			const auto keybinds = root.find("keybinds");
 			if (keybinds == root.end() || !keybinds->is_array())
 				return result;

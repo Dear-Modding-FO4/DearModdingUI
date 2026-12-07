@@ -353,7 +353,10 @@ target("imgui", function()
     )
 end)
 
+add_requires("zlib 1.3.1")
+
 target("dmui-mcm", function()
+    add_packages("zlib", { public = true })
     set_kind("static")
     configure_dmui_target()
     set_exceptions("cxx")
@@ -361,7 +364,9 @@ target("dmui-mcm", function()
     set_objectdir(".LinkConf/xmake/dmui-mcm")
     set_dependir(".LinkConf/xmake/dmui-mcm/deps")
 
-    add_files("mcm/src/**.cpp")
+    add_files("mcm/src/**.cpp", "mcm/adapters/src/**.cpp")
+    add_includedirs("mcm/adapters/include", { public = true })
+    add_syslinks("gdiplus", { public = true })
     add_headerfiles("mcm/include/**.h")
     add_includedirs(
         "mcm/include",

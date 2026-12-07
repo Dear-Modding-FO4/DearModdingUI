@@ -31,6 +31,30 @@ the host links no MCM or JSON code.
 - **Conditions fail open.** Unresolvable dependencies keep content visible and add a page diagnostic;
   no unresolved state is replaced with a configured default.
 
+## Photos and animations
+
+A bridge image row can load a loose photo or GIF relative to its mod's MCM config folder.
+For example, place `preview.gif` under `Data/MCM/Config/MyMod/images/` and include
+this entry in the page's `content` array:
+
+```json
+{ "type": "image", "imagePath": "images/preview.gif" }
+```
+
+PNG and JPEG use the host file-image service. GIFs use their own frame delays and loop
+count. Images are centred and scaled down to the available width and the MCM
+690 by 400 display bounds. A GIF is limited to 4096 frames, 8192 pixels per axis,
+64 MiB on disk and 64 MiB of retained RGBA frames after adjacent duplicates are
+combined. Page changes release the decoded frames and textures.
+
+With `libName` and `className`, the bridge opens the installed
+`Data/MCM/Config/<libName>/lib.swf` and renders the named MovieClip in memory.
+It supports uncompressed and zlib-compressed SWFs, solid vector fills and curved outlines,
+32-bit lossless bitmap fills and frame-driven placements. The original library
+supplies the pixels, placement and frame timing. Script-driven clips and more
+complex Flash artwork still require Scaleform. If a library is absent, existing
+loose `DMUI/<className>` PNG, GIF and JPG assets are also recognised.
+
 ## Writing values
 
 | Family | Path | Raises `OnMCMSettingChange` |
