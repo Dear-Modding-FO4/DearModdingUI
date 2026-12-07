@@ -113,10 +113,10 @@ namespace vmm_tests
 				"modName":"IdentityMod",
 				"displayName":"$CLIENT NAME",
 				"content":[
-					{"id":"sMode:Main","type":"dropdown","text":"$LABEL",
+					{"id":"sMode:Main","type":"dropdown","text":"$LABEL","help":"<font color='#fff'>$LABEL</font><br>Details",
 					 "valueOptions":{"sourceType":"ModSettingString",
 					 "default":"$OPTION","options":["$OPTION","literal"]}},
-					{"id":"action","type":"button","text":"$LABEL",
+					{"id":"action","type":"button","text":"$LABEL","help":"<b>$OPTION</b>",
 					 "action":{"type":"SendEvent","event":"$EVENT","params":["$ARG"]}},
 					{"id":"rich","type":"text",
 					 "text":"<b>Prefix</b> $OPTION","html":true},
@@ -136,6 +136,9 @@ namespace vmm_tests
 
 			const auto& root = result.pages.front();
 			const auto& choice = SettingNamed(root, "sMode:Main");
+			require(choice.description == "Localized Label\nDetails" &&
+				FindActionRow(root.settings, "action")->description == "Localized Option",
+				"translated help must hide Scaleform formatting on both settings and actions");
 			const auto* choiceControl =
 				std::get_if<dmui::ChoiceSettingControl>(&choice.control);
 			require(choice.label == "Localized Label" &&

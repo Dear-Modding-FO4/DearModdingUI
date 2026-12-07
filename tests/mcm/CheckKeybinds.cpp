@@ -95,6 +95,22 @@ namespace vmm_tests
 				"loader paths or parsed keybind content changed");
 		});
 
+		runner.test("Clearing the last loaded MCM hotkey preserves disabled mods' bindings", [] {
+			const auto path = std::filesystem::temp_directory_path() / "dmui-mcm-preserve-bindings.json";
+			std::ofstream(path) << R"({"version":1,"keybinds":[
+				{"modName":"AbsentMod","id":"other","keycode":117,"modifiers":0},
+				{"modName":"PhotoMode","id":"startPhotoMode","keycode":87,"modifiers":3}]})";
+			const bool ok = CommitUserKeybind(path, "PhotoMode", "startPhotoMode",
+				{0,0,"PhotoMode","startPhotoMode"}, [&] {
+					std::ofstream(path) << R"({"version":1})";
+					return true;
+				});
+			const auto saved = LoadUserKeybinds(path);
+			std::filesystem::remove(path);
+			require(ok && saved.bindings.size() == 1 && saved.Find("AbsentMod", "other") &&
+				saved.bindings.front().keycode == 117, "MCM dropped an unrelated saved keybind");
+		});
+
 		runner.test("MCM malformed keybind JSON remains explicit", [] {
 			const auto definitions = ParseKeybindDefinitions("{not json");
 			const auto bindings = ParseUserKeybinds(R"({"keybinds":[

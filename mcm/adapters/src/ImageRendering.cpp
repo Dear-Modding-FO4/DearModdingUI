@@ -92,7 +92,10 @@ namespace DearModdingUI::MCM
 								const auto w = static_cast<float>(info->contentWidth);
 								const auto h = static_cast<float>(info->contentHeight);
 								const auto available = dmui::ui::GetContentRegionAvail().x;
-								const auto scale = std::min({ 1.f, available / w, 690.f / w, 400.f / h });
+								if (w <= 0 || h <= 0) return;
+								const auto maxScale = (w >= 256.f || h >= 256.f) ? 2.f : 1.f;
+								const auto scale = std::min({ maxScale, available / w,
+									std::max(400.f, available * 0.65f) / h });
 								if (scale > 0) {
 									const auto offset = (available - w * scale) * 0.5f;
 									dmui::ui::SetCursorPosX(dmui::ui::GetCursorPosX() + offset);

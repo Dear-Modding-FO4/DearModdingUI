@@ -1,5 +1,6 @@
 #include <DearModdingUI/MCM/GameScaleformInvoker.h>
 
+#include <DearModdingUI/MCM/NativeMcm.h>
 #include <RE/H/HUDMenu.h>
 #include <RE/I/IMenu.h>
 #include <RE/P/PauseMenu.h>
@@ -28,17 +29,16 @@ namespace DearModdingUI::MCM
 			auto suitableMovieLoaded = false;
 			auto pluginRegistered = false;
 			auto functionRegistered = false;
-			const std::array menuNames{
-				RE::HUDMenu::MENU_NAME,
-				RE::PauseMenu::MENU_NAME
-			};
-			for (const auto menuName : menuNames)
+			const auto hud = ui->GetMenu(RE::BSFixedString{RE::HUDMenu::MENU_NAME});
+			const auto pause = ui->GetMenu(RE::BSFixedString{RE::PauseMenu::MENU_NAME});
+			const auto mcm = GetMcmMovie();
+			const std::array movies{hud ? hud->uiMovie.get() : nullptr,
+				pause ? pause->uiMovie.get() : nullptr, mcm.get()};
+			for (auto* movie : movies)
 			{
-				auto menu = ui->GetMenu(RE::BSFixedString{ menuName });
-				if (!menu || !menu->uiMovie)
-					continue;
+				if (!movie) continue;
 				Scaleform::GFx::Value plugins;
-				if (!menu->uiMovie->GetVariable(
+				if (!movie->GetVariable(
 						&plugins,
 						"root.f4se.plugins") ||
 					!plugins.IsObject())

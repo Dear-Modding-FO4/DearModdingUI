@@ -297,9 +297,8 @@ namespace DearModdingUI::MCM::detail
 					a_control.html.value_or(false));
 			if (descriptor.label.empty() && a_control.type != ControlType::kText)
 				descriptor.label = descriptor.id;
-			descriptor.description = a_textResolver.Resolve(
-				a_control.help,
-				a_control.location + ".help");
+			descriptor.description = ResolveTextPresentation(a_textResolver.Resolve(
+				a_control.help, a_control.location + ".help", true), true).text;
 
 			switch (a_control.type)
 			{
@@ -728,9 +727,8 @@ namespace DearModdingUI::MCM::detail
 							control.text,
 							control.location + ".text",
 							control.html.value_or(false));
-					auto description = a_textResolver.Resolve(
-						control.help,
-						control.location + ".help");
+					auto description = ResolveTextPresentation(a_textResolver.Resolve(
+						control.help, control.location + ".help", true), true).text;
 					if (!control.action)
 					{
 						if (!description.empty())
