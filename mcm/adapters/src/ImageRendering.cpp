@@ -1,5 +1,6 @@
 #include <DearModdingUI/MCM/ImageRendering.h>
 #include <DearModdingUI/MCM/GifAnimation.h>
+#include <DearModdingUI/MCM/SwfMedia.h>
 #include <DearModdingUI/MCM/PageLookup.h>
 #include <algorithm>
 #include <future>
@@ -31,15 +32,17 @@ namespace DearModdingUI::MCM
 					pending.wait();
 			}
 
-			void Animate(const std::filesystem::path& path, dmui::Client& client)
+			void Animate(const std::filesystem::path& path, const std::string& symbol, dmui::Client& client)
 			{
 				if (!animation) {
 					if (!pending.valid()) {
 						if (!decoderSlots.try_acquire())
 							return;
 						try {
-							pending = std::async(std::launch::async, [this, path] {
+							pending = std::async(std::launch::async, [this, path, symbol] {
 								struct Slot { ~Slot() { decoderSlots.release(); } } slot;
+								if (_wcsicmp(path.extension().c_str(), L".swf") == 0)
+									return LoadSwfAnimation(path, symbol, cancelled);
 								return LoadGif(path, cancelled);
 							});
 						} catch (...) {
@@ -73,12 +76,14 @@ namespace DearModdingUI::MCM
 				}
 			}
 
-			void Draw(const std::filesystem::path& path, dmui::Client& client)
+			void Draw(const Image& media, dmui::Client& client)
 			{
+				const auto& path = media.file;
 				if (error.empty()) {
 					try {
-						if (_wcsicmp(path.extension().c_str(), L".gif") == 0)
-							Animate(path, client);
+						if (_wcsicmp(path.extension().c_str(), L".gif") == 0 ||
+							_wcsicmp(path.extension().c_str(), L".swf") == 0)
+							Animate(path, media.symbol, client);
 						else if (!texture) {
 							const auto bytes = path.u8string();
 							texture = client.LoadImageFile(reinterpret_cast<const char*>(bytes.c_str()));
@@ -89,8 +94,9 @@ namespace DearModdingUI::MCM
 						if (texture) {
 							const auto info = client.QueryImage(texture->Handle());
 							if (info && info->status == DMUI_IMAGE_STATUS_READY) {
-								const auto w = static_cast<float>(info->contentWidth);
-								const auto h = static_cast<float>(info->contentHeight);
+								const auto density = animation ? animation->rasterScale : 1.f;
+								const auto w = static_cast<float>(info->contentWidth) / density;
+								const auto h = static_cast<float>(info->contentHeight) / density;
 								const auto available = dmui::ui::GetContentRegionAvail().x;
 								if (w <= 0 || h <= 0) return;
 								const auto maxScale = (w >= 256.f || h >= 256.f) ? 2.f : 1.f;
@@ -122,14 +128,21 @@ namespace DearModdingUI::MCM
 
 	std::function<void()> AttachImageRendering(MappedPage& page, dmui::Client& client)
 	{
-		using Cache = std::map<std::filesystem::path, ImageRow>;
+		using Key = std::pair<std::filesystem::path, std::string>;
+		using Cache = std::map<Key, ImageRow>;
 		auto cache = std::make_shared<Cache>();
 		for (const auto& row : page.rows) {
 			if (!row.image || row.image->file.empty())
 				continue;
 			if (auto* setting = FindSettingDescriptor(page.settings, row.id)) {
 				setting->control = dmui::ReadOnlySettingControl{
-					[cache, &client, path = row.image->file] { (*cache)[path].Draw(path, client); }
+					[cache, &client, media = *row.image, key = Key{row.image->file, row.image->symbol}, help = row.hoverHelp] {
+						(*cache)[key].Draw(media, client);
+						if (!help.empty() && dmui::ui::BeginItemTooltip()) {
+							dmui::ui::TextWrapped("%s", help.c_str());
+							dmui::ui::EndTooltip();
+						}
+					}
 				};
 			}
 		}

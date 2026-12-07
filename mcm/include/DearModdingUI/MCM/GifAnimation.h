@@ -17,6 +17,7 @@ namespace DearModdingUI::MCM
 	struct GifAnimation
 	{
 		uint32_t width{}, height{};
+		float rasterScale{ 1.0f };
 		uint32_t plays{ 1 };  // Zero means loop indefinitely.
 		std::vector<GifFrame> frames;
 

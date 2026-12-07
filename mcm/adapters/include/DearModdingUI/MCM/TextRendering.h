@@ -19,7 +19,7 @@ namespace DearModdingUI::MCM
 
 			descriptor->control = dmui::ReadOnlySettingControl{
 				[text = mapped.presentation.text,
-				 alignment = mapped.presentation.alignment] {
+				 alignment = mapped.presentation.alignment, help = row.hoverHelp] {
 					const auto availableWidth =
 						dmui::ui::GetContentRegionAvail().x;
 					const auto textWidth = dmui::ui::CalcTextSize(
@@ -39,6 +39,10 @@ namespace DearModdingUI::MCM
 						dmui::ui::SetCursorScreenPos(cursor);
 					}
 					dmui::ui::TextWrapped("%s", text.c_str());
+					if (!help.empty() && dmui::ui::BeginItemTooltip()) {
+						dmui::ui::TextWrapped("%s", help.c_str());
+						dmui::ui::EndTooltip();
+					}
 				}
 			};
 		}

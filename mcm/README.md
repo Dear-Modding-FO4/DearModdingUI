@@ -47,19 +47,13 @@ count. Images are centred and scaled down to the available width and the MCM
 64 MiB on disk and 64 MiB of retained RGBA frames after adjacent duplicates are
 combined. Page changes release the decoded frames and textures.
 
-Existing MCM configs can keep their `libName` and `className` entries. To prepare a
-decorative SWF library, use Python 3, Java and a portable FFDec installation:
-
-```powershell
-python tools/export-mcm-media.py C:\Tools\ffdec\ffdec.jar .\lib.swf .\DMUI
-```
-
-Install the resulting folder as `Data/MCM/Config/<libName>/DMUI/`. The bridge
-looks for `<className>.png`, `.gif`, then `.jpg` there. Static sprites export as
-lossless PNGs and multi-frame sprite timelines as GIFs. The original SWF stays
-available to MCM. Interactive ActionScript and script-driven animation require
-their original Scaleform runtime. The exporter is an authoring tool and is not
-needed on the player's PC.
+With `libName` and `className`, the bridge opens the installed
+`Data/MCM/Config/<libName>/lib.swf` and renders the named MovieClip in memory.
+It supports uncompressed and zlib-compressed SWFs, solid vector fills and curved outlines,
+32-bit lossless bitmap fills and frame-driven placements. The original library
+supplies the pixels, placement and frame timing. Script-driven clips and more
+complex Flash artwork still require Scaleform. If a library is absent, existing
+loose `DMUI/<className>` PNG, GIF and JPG assets are also recognised.
 
 ## Writing values
 

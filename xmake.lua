@@ -353,7 +353,10 @@ target("imgui", function()
     )
 end)
 
+add_requires("zlib 1.3.1")
+
 target("dmui-mcm", function()
+    add_packages("zlib", { public = true })
     set_kind("static")
     configure_dmui_target()
     set_exceptions("cxx")

@@ -513,8 +513,13 @@ namespace DearModdingUI::MCM
 						const auto name = Utf8Path(image.symbol);
 						if (SafeRelativePath(lib) && lib == lib.filename() &&
 							SafeRelativePath(name) && name == name.filename()) {
+							auto libraryFile = m_folder.parent_path() / lib / "lib.swf";
+							std::error_code fileError;
+							if (std::filesystem::is_regular_file(libraryFile, fileError))
+								image.file = std::move(libraryFile);
 							auto base = m_folder.parent_path() / lib / "DMUI" / name;
 							for (const auto ext : { L".png", L".gif", L".jpg" }) {
+								if (!image.file.empty()) break;
 								auto candidate = base;
 								candidate += ext;
 								std::error_code error;
@@ -563,6 +568,14 @@ namespace DearModdingUI::MCM
 				if (control.type == ControlType::kFileMenu)
 					CheckFileChoice(control);
 
+				// Some menus use anonymous HTML buttons for explanatory copy and spacers.
+				if (control.type == ControlType::kButton && control.id.empty() &&
+					control.html.value_or(false) && !a_value.contains("action") &&
+					!control.valueOptions && !control.groupControl) {
+					const auto body = ResolveTextPresentation(control.text, true).text;
+					control.type = body.find_first_not_of(" \t\r\n") == std::string::npos &&
+						control.help.empty() ? ControlType::kSpacing : ControlType::kText;
+				}
 				return control;
 			}
 

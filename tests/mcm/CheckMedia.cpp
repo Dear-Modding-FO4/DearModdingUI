@@ -7,6 +7,9 @@
 #include "../support/PresentationTestSupport.h"
 #include <fstream>
 #include <thread>
+#include <set>
+#include <iostream>
+#include <DearModdingUI/MCM/SwfMedia.h>
 
 namespace vmm_tests
 {
@@ -31,6 +34,66 @@ namespace vmm_tests
 
 	void run_mcm_media_checks(Runner& runner)
 	{
+		runner.test("MCM native MovieClip renders its own colours and timeline", [] {
+			using namespace std::chrono_literals;
+			// Hand-built uncompressed SWF: a 4x4 square changes from red to blue at 10 fps.
+			const uint8_t bytes[]{
+				0x46, 0x57, 0x53, 0x09, 0x70, 0x00, 0x00, 0x00, 0x40, 0x02, 0x80, 0x02, 0x80, 0x00,
+				0x0a, 0x01, 0x00, 0x19, 0x08, 0x01, 0x00, 0x40, 0x02, 0x80, 0x02, 0x80, 0x01, 0x00,
+				0xff, 0x00, 0x00, 0xff, 0x00, 0x10, 0x13, 0xb0, 0xa1, 0xb2, 0xa1, 0xb1, 0x61, 0xb3,
+				0x60, 0x00, 0x19, 0x08, 0x02, 0x00, 0x40, 0x02, 0x80, 0x02, 0x80, 0x01, 0x00, 0x00,
+				0x00, 0xff, 0xff, 0x00, 0x10, 0x13, 0xb0, 0xa1, 0xb2, 0xa1, 0xb1, 0x61, 0xb3, 0x60,
+				0x00, 0xd8, 0x09, 0x03, 0x00, 0x02, 0x00, 0x85, 0x06, 0x02, 0x01, 0x00, 0x01, 0x00,
+				0x40, 0x00, 0x85, 0x06, 0x02, 0x01, 0x00, 0x02, 0x00, 0x40, 0x00, 0x00, 0x00, 0x09,
+				0x13, 0x01, 0x00, 0x03, 0x00, 0x43, 0x6c, 0x69, 0x70, 0x00, 0x40, 0x00, 0x00, 0x00,
+			};
+			const TemporaryFileCleanup file{TemporaryConfigPath("movieclip").replace_extension(".swf")};
+			std::ofstream(file.path, std::ios::binary).write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
+			const auto clip = LoadSwfAnimation(file.path, "Clip", std::atomic_bool{false});
+			require(clip.width == 4 && clip.height == 4 && clip.frames.size() == 2, "wrong MovieClip bounds or frames");
+			const auto& red = clip.frames[0].rgba;
+			const auto& blue = clip.frames[1].rgba;
+			require(red[20] == 255 && red[22] == 0 && red[23] == 255 &&
+				blue[20] == 0 && blue[22] == 255 && blue[23] == 255, "wrong MovieClip fill or layer");
+			require(clip.FrameAt(99ms) == 0 && clip.FrameAt(100ms) == 1 && clip.FrameAt(200ms) == 0,
+				"wrong MovieClip playback timing");
+		});
+
+		wchar_t* env{};
+		size_t size{};
+		_wdupenv_s(&env, &size, L"DMUI_TEST_NATIVE_MCM_CONFIG");
+		const std::unique_ptr<wchar_t, decltype(&std::free)> configPath(env, std::free);
+		if (const auto* config = configPath.get()) {
+			runner.test("Installed MCM config renders every library symbol directly from SWF", [config] {
+				auto result = LoadConfig(config);
+				std::set<std::pair<std::filesystem::path,std::string>> symbols;
+				size_t rows{};
+				for (const auto& page : result.pages) for (const auto& row : page.rows) {
+					if (!row.image) continue;
+					const auto& image = *row.image;
+					require(row.emitted && !row.unsupported && image.file.extension() == L".swf",
+						"expected native SWF source for " + image.symbol);
+					symbols.emplace(image.file,image.symbol);
+					++rows;
+				}
+				require(rows > 0, "no native media rows in selected config");
+				for (const auto& [file,symbol] : symbols) {
+					try {
+						const auto clip = LoadSwfAnimation(file,symbol,std::atomic_bool{false});
+						require(!clip.frames.empty() && clip.width && clip.height, "empty symbol");
+						for (const auto& frame : clip.frames)
+							require(frame.rgba.size() == size_t(clip.width)*clip.height*4, "invalid frame");
+						bool visible = false;
+						for (size_t i = 3; i < clip.frames[0].rgba.size(); i += 4) visible |= clip.frames[0].rgba[i] != 0;
+						require(visible, "empty first frame");
+						if (clip.frames.size()>1) require(clip.frames[0].rgba!=clip.frames[1].rgba,"static animation");
+						std::cout << symbol << " " << clip.width << "x" << clip.height << " frames="
+							<< clip.frames.size() << " duration_ms=" << clip.frames.back().end.count() << '\n';
+					} catch (const std::exception& error) { throw Failure(symbol + ": " + error.what()); }
+				}
+				std::cout << "Native SWF: " << rows << " rows, " << symbols.size() << " unique symbols\n";
+			});
+		}
 		runner.test("MCM photo rows preserve order and restrict file paths", [] {
 			const auto result = ParseConfig(R"({
 				"modName":"Media","content":[

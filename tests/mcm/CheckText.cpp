@@ -163,6 +163,28 @@ namespace vmm_tests
 				"prose HTML opt-in or literal markup mapping changed");
 		});
 
+		runner.test("MCM sections and buttons handle authored markup without changing bindings", [] {
+			const auto result = ParseConfig(R"json({"modName":"Markup","content":[
+				{"type":"section","text":"<font size='20'><b>$SECTION</b></font>"},
+				{"id":"sChoice:Main","type":"dropdown","html":true,"text":"<p align='right'>Current Preset</p>",
+				 "valueOptions":{"sourceType":"ModSettingString","options":["<b>Fancy</b>"]}},
+				{"type":"button","html":true,"text":"<p>Explanation</p>","help":"Hover help"},
+				{"type":"button","html":true,"text":"<p><font size='8'></font></p>"},
+				{"type":"button","id":"save","html":true,"text":"<font size='14'>Save</font>",
+				 "action":{"type":"SendEvent","event":"KeepMyEvent"}}]})json","labels.json",
+				[](std::string_view key)->std::optional<std::string>{
+					return key=="$SECTION"?std::optional<std::string>{"Settings"}:std::nullopt;
+				});
+			const auto& page=result.pages.at(0);
+			const auto& group=page.settings.groups.at(0);
+			const auto& choice=SettingNamed(page,"sChoice:Main");
+			const auto& opt=std::get<dmui::ChoiceSettingControl>(choice.control).options.at(0);
+			require(group.label=="Settings" && choice.label=="Current Preset" && opt.label=="Fancy" &&
+				opt.value=="<b>Fancy</b>" && group.actionRows.size()==1 && group.actionRows[0].buttonLabel=="Save" &&
+				group.settings.size()==2 && group.settings[1].description.empty() &&
+				RowNamed(page,group.settings[1].id).hoverHelp=="Hover help","incorrect MCM presentation");
+		});
+
 		runner.test("MCM failed text resolvers preserve tokens", [] {
 			const TextResolver failed =
 				[](std::string_view) -> std::optional<std::string> {
