@@ -468,6 +468,7 @@ namespace DearModdingUI::MCM
 		std::optional<MappedBinding> binding;
 		std::optional<SourceType> unmappedSource;
 		std::optional<MappedText> text;
+		std::string hoverHelp;
 		std::optional<Action> action;
 		std::optional<Image> image;
 		std::optional<FileChoiceMetadata> fileChoices;

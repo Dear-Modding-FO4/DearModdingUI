@@ -568,12 +568,17 @@ namespace DearModdingUI::MCM
 					}
 					const auto config = entry.path() / "config.json";
 					if (std::filesystem::is_regular_file(config, error))
+					{
+						if (translator)
+							translator->AddTranslationsMod(
+								PathText(entry.path().filename()).c_str());
 						RegisterConfig(
 							config,
 							ModTextResolver(
 								translator.get(),
 								PathText(entry.path().filename())),
 							keybinds);
+					}
 					error.clear();
 				}
 			}

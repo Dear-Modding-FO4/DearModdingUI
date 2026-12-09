@@ -1,6 +1,10 @@
 #include "../support/MCMTestSupport.h"
 
+#include "../support/PresentationTestSupport.h"
 #include <DearModdingUI/MCM/PageLookup.h>
+#include <DearModdingUI/MCM/TextRendering.h>
+#include <DearModdingUI/host/RenderExecution.h>
+#include <imgui/imgui_internal.h>
 
 #include <algorithm>
 #include <map>
@@ -113,10 +117,10 @@ namespace vmm_tests
 				"modName":"IdentityMod",
 				"displayName":"$CLIENT NAME",
 				"content":[
-					{"id":"sMode:Main","type":"dropdown","text":"$LABEL",
+					{"id":"sMode:Main","type":"dropdown","text":"$LABEL","help":"<font color='#fff'>$LABEL</font><br>Details",
 					 "valueOptions":{"sourceType":"ModSettingString",
 					 "default":"$OPTION","options":["$OPTION","literal"]}},
-					{"id":"action","type":"button","text":"$LABEL",
+					{"id":"action","type":"button","text":"$LABEL","help":"<b>$OPTION</b>",
 					 "action":{"type":"SendEvent","event":"$EVENT","params":["$ARG"]}},
 					{"id":"rich","type":"text",
 					 "text":"<b>Prefix</b> $OPTION","html":true},
@@ -136,6 +140,10 @@ namespace vmm_tests
 
 			const auto& root = result.pages.front();
 			const auto& choice = SettingNamed(root, "sMode:Main");
+			const auto* actionRow = FindActionRow(root.settings, "action");
+			require(choice.description == "Localized Label\nDetails" && actionRow &&
+						actionRow->description == "Localized Option",
+				"translated help must hide Scaleform formatting on both settings and actions");
 			const auto* choiceControl =
 				std::get_if<dmui::ChoiceSettingControl>(&choice.control);
 			require(choice.label == "Localized Label" &&
@@ -159,6 +167,113 @@ namespace vmm_tests
 						"<b>Prefix</b> $OPTION",
 				"prose HTML opt-in or literal markup mapping changed");
 		});
+
+		runner.test("MCM sections and buttons handle authored markup without changing bindings",
+			[]
+			{
+				const auto result = ParseConfig(R"json({"modName":"Markup","content":[
+				{"type":"section","text":"<font size='20'><b>$SECTION</b></font>"},
+				{"id":"sChoice:Main","type":"dropdown","html":true,"text":"<p align='right'>Current Preset</p>",
+				 "valueOptions":{"sourceType":"ModSettingString","options":["<b>Fancy</b>"]}},
+				{"type":"button","html":true,"text":"<p>Explanation</p>","help":"Hover help"},
+				{"type":"button","html":true,"text":"<p><font size='8'></font></p>"},
+				{"type":"button","id":"save","html":true,"text":"<font size='14'>Save</font>",
+				 "action":{"type":"SendEvent","event":"KeepMyEvent"}}]})json",
+					"labels.json",
+					[](std::string_view key) -> std::optional<std::string>
+					{
+						return key == "$SECTION" ? std::optional<std::string>{"Settings"}
+												 : std::nullopt;
+					});
+				const auto& page = result.pages.at(0);
+				const auto& group = page.settings.groups.at(0);
+				const auto& choice = SettingNamed(page, "sChoice:Main");
+				const auto& opt =
+					std::get<dmui::ChoiceSettingControl>(choice.control).options.at(0);
+				require(group.label == "Settings" && choice.label == "Current Preset" &&
+							opt.label == "Fancy" && opt.value == "<b>Fancy</b>" &&
+							group.actionRows.size() == 1 &&
+							group.actionRows[0].buttonLabel == "Save" &&
+							group.settings.size() == 2 && group.settings[1].description.empty() &&
+							RowNamed(page, group.settings[1].id).hoverHelp == "Hover help",
+					"incorrect MCM presentation");
+			});
+
+		runner.test("MCM information sections center each displayed line at wide and narrow widths",
+			[]
+			{
+				auto result = ParseConfig(
+					R"({"modName":"Info","content":[{"id":"details","type":"text","html":true,
+				"text":"<p align='right'>AAAA<br><br>AAAA AAAA AAAA AAAA AAAA</p>"}]})");
+				auto& page = result.pages.at(0);
+				AttachTextRendering(page);
+				const auto& control =
+					std::get<dmui::ReadOnlySettingControl>(SettingNamed(page, "details").control);
+				support::presentation::InteractiveImGui gui;
+				DearModdingUI::RenderExecution::Guard rendering{
+					DearModdingUI::RenderExecution::Phase::kFrameDraw};
+				DearModdingUI::RenderExecution::ClientGuard drawing{1, true};
+				for (const float width : {400.f, 90.f})
+				{
+					gui.Begin({}, false);
+					auto pos = ImGui::GetCursorScreenPos();
+					pos.x += ImGui::GetContentRegionAvail().x - width;
+					ImGui::SetCursorScreenPos(pos);
+					auto* list = ImGui::GetWindowDrawList();
+					const int start = list->VtxBuffer.Size;
+					control.draw();
+					// Each quad contains one visible A. Group ink bounds by baseline.
+					std::map<float, std::pair<float, float>> lines;
+					for (int v = start; v + 3 < list->VtxBuffer.Size; v += 4)
+					{
+						const auto left = list->VtxBuffer[v].pos;
+						const auto right = list->VtxBuffer[v + 2].pos;
+						auto [it, inserted] = lines.try_emplace(left.y, left.x, right.x);
+						it->second.second = right.x;
+					}
+					const auto font = ImGui::GetFontSize();
+					gui.End();
+					require(lines.size() == (width == 400.f ? 2u : 4u),
+						"unexpected number of displayed lines");
+					require(std::next(lines.begin())->first - lines.begin()->first >= font * 2.f,
+						"lost the blank line after the heading");
+					for (const auto& [baseline, bounds] : lines)
+					{
+						const auto center = (bounds.first + bounds.second) * 0.5f;
+						require(std::abs(center - (pos.x + width * 0.5f)) <= 2.f,
+							"line was not centered in its row");
+					}
+				}
+			});
+
+		runner.test("MCM hover help wraps to readable lines in an auto-sized tooltip",
+			[]
+			{
+				auto result = ParseConfig(R"({"modName":"Help","content":[{"id":"tip","type":"text",
+				"text":"Hover here","help":"A long tooltip should wrap across a few readable lines and preserve literal values such as 75% when the cursor rests on a menu item."}]})");
+				auto& page = result.pages.at(0);
+				AttachTextRendering(page);
+				const auto& control =
+					std::get<dmui::ReadOnlySettingControl>(SettingNamed(page, "tip").control);
+				support::presentation::InteractiveImGui gui;
+				DearModdingUI::RenderExecution::Guard rendering{
+					DearModdingUI::RenderExecution::Phase::kFrameDraw};
+				DearModdingUI::RenderExecution::ClientGuard drawing{1, true};
+				ImVec2 content{};
+				float font{};
+				for (int frame = 0; frame < 60; ++frame)
+				{
+					gui.Begin({25, 25}, false);
+					font = ImGui::GetFontSize();
+					control.draw();
+					gui.End();
+					for (const auto* window : ImGui::GetCurrentContext()->Windows)
+						if (window->Active && (window->Flags & ImGuiWindowFlags_Tooltip))
+							content = window->ContentSize;
+				}
+				require(content.x > 12 * font && content.y >= 2 * font && content.y < 8 * font,
+					"tooltip did not wrap within a readable width and height");
+			});
 
 		runner.test("MCM failed text resolvers preserve tokens", [] {
 			const TextResolver failed =

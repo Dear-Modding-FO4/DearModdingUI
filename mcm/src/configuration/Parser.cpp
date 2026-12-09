@@ -517,6 +517,15 @@ namespace DearModdingUI::MCM
 				if (control.type == ControlType::kFileMenu)
 					CheckFileChoice(control);
 
+				// Some menus use anonymous HTML buttons for explanatory copy and spacers.
+				if (control.type == ControlType::kButton && control.id.empty() &&
+					control.html.value_or(false) && !a_value.contains("action") &&
+					!control.valueOptions && !control.groupControl)
+				{
+					const auto body = ResolveTextPresentation(control.text, true).text;
+					const bool blank = body.find_first_not_of(" \t\r\n") == std::string::npos;
+					control.type = blank && control.help.empty() ? ControlType::kSpacing : ControlType::kText;
+				}
 				return control;
 			}
 
