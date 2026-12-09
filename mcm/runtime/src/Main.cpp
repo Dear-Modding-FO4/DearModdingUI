@@ -4,7 +4,7 @@
 #include <DearModdingUI/MCM/ExternalEventDispatcher.h>
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
 #include <DearModdingUI/MCM/FileChoices.h>
-#include <DearModdingUI/MCM/GamePapyrusDispatcher.h>
+#include <DearModdingUI/MCM/NativeMCM.h>
 #include <DearModdingUI/MCM/GameScaleformInvoker.h>
 #include <DearModdingUI/MCM/GlobalValueSource.h>
 #include <DearModdingUI/MCM/Keybinds.h>
@@ -81,7 +81,7 @@ namespace DearModdingUI::MCM
 		BridgeTextCatalog s_text;
 		GlobalValueSource s_globalValues;
 		F4SETaskScheduler s_scheduler;
-		GamePapyrusDispatcher s_dispatcher;
+		NativeModSettings s_dispatcher;
 		GameScaleformInvoker s_scaleform;
 		Win32FileListingAdapter s_files;
 		ExternalEventDispatcher s_events{ s_scheduler };
@@ -647,6 +647,9 @@ namespace DearModdingUI::MCM
 			static bool initialized{ false };
 			std::call_once(once, [&]() noexcept {
 				F4SE::Init(a_f4se);
+				auto* scaleform = F4SE::GetScaleformInterface();
+				if (!scaleform || !scaleform->Register("dmui_mcm", ObserveMcmMovie))
+					REX::WARN("DearModdingUI-MCM: native MCM controls unavailable"sv);
 				auto* messaging = F4SE::GetMessagingInterface();
 				if (!messaging || !messaging->RegisterListener(MessageListener))
 				{

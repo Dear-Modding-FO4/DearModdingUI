@@ -37,7 +37,9 @@ the host links no MCM or JSON code.
 |---|---|---|
 | `kGlobal` | assign `TESGlobal::value` | no |
 | `kProperty` | write the Papyrus property slot | no |
-| `kModSetting` | `MCM.SetModSetting*` through the Papyrus VM | yes |
+| `kModSetting` | `root.mcm.SetModSetting*` with native readback | yes |
+
+If the main menu movie has no MCM API, the bridge uses the Papyrus dispatcher for mod settings.
 
 Buttons are `SettingsActionRow`s with no value, dirty state, or reset. The runtime executes
 `CallFunction`, `CallGlobalFunction`, and `CallExternalFunction`; console-command and event actions
