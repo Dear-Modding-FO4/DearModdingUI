@@ -1,6 +1,7 @@
 #include <DearModdingUI/MCM/Keybinds.h>
 
 #include "../Harness.h"
+#include "../support/MCMTestSupport.h"
 #include "../FakeDiagnosticReporter.h"
 
 #include <filesystem>
@@ -94,6 +95,119 @@ namespace vmm_tests
 					modified->modifiers == 3,
 				"loader paths or parsed keybind content changed");
 		});
+
+		runner.test("Clearing the last loaded MCM hotkey preserves disabled mods' bindings",
+			[]
+			{
+				const auto path = support::mcm::TemporaryConfigPath("mcm-preserve-bindings");
+				std::ofstream(path) << R"({"version":1,"keybinds":[
+				{"modName":"AbsentMod","id":"other","keycode":117,"modifiers":0},
+				{"modName":"PhotoMode","id":"startPhotoMode","keycode":87,"modifiers":3}]})";
+				const bool ok = CommitUserKeybind(path,
+					"PhotoMode",
+					"startPhotoMode",
+					{0, 0, "PhotoMode", "startPhotoMode"},
+					[&]
+					{
+						std::ofstream(path) << R"({"version":1})";
+						return true;
+					});
+				const auto saved = LoadUserKeybinds(path);
+				std::filesystem::remove(path);
+				require(ok && saved.bindings.size() == 1 && saved.Find("AbsentMod", "other") &&
+							saved.bindings.front().keycode == 117,
+					"MCM dropped an unrelated saved keybind");
+			});
+
+		runner.test("A failed native hotkey save restores the original and permits a retry",
+			[]
+			{
+				const auto path = support::mcm::TemporaryConfigPath("recover-bindings");
+				const auto backup = std::filesystem::path(path).concat(L".dmui-backup");
+				const auto original =
+					R"({"version":1,"keybinds":[{"modName":"Other","id":"A","keycode":21,"modifiers":0}]})";
+				std::ofstream(path) << original;
+				const UserKeybind requested{22, 0, "Test", "B"};
+				require(!CommitUserKeybind(path,
+							"Test",
+							"B",
+							requested,
+							[&]
+							{
+								std::ofstream(path) << R"({"version":1})";
+								return false;
+							}),
+					"failed native save reported success");
+				require(
+					LoadUserKeybinds(path).Find("Other", "A") && !std::filesystem::exists(backup),
+					"failed save lost the old binding");
+				std::filesystem::rename(path, backup);
+				std::ofstream(path) << "{";
+				require(RecoverUserKeybinds(path) && LoadUserKeybinds(path).Find("Other", "A"),
+					"interrupted save did not recover");
+				require(
+					CommitUserKeybind(path,
+						"Test",
+						"B",
+						requested,
+						[&]
+						{
+							std::ofstream(path)
+								<< R"({"version":1,"keybinds":[{"modName":"Test","id":"B","keycode":22,"modifiers":0}]})";
+							return true;
+						}),
+					"retry failed");
+				require(LoadUserKeybinds(path).Find("Other", "A"),
+					"retry discarded another mod's binding");
+				std::filesystem::remove(path);
+			});
+
+		runner.test("Malformed saved bindings prevent a native write",
+			[]
+			{
+				const support::mcm::TemporaryFileCleanup file{
+					support::mcm::TemporaryConfigPath("invalid-binding")};
+				std::ofstream(file.path) << R"({"version":1,"keybinds":[{"id":"missing-fields"}]})";
+				bool called = false;
+				const bool saved = CommitUserKeybind(file.path,
+					"Test",
+					"B",
+					{22, 0, "Test", "B"},
+					[&]
+					{
+						called = true;
+						return true;
+					});
+				require(!saved && !called &&
+							LoadUserKeybinds(file.path).state == KeybindFileState::kMalformed,
+					"attempted to overwrite malformed bindings");
+			});
+
+		runner.test("The first MCM hotkey save can recover after interruption",
+			[]
+			{
+				const auto path = support::mcm::TemporaryConfigPath("first-binding");
+				const auto backup = std::filesystem::path(path).concat(L".dmui-backup");
+				const auto snapshot = std::filesystem::path(path).concat(L".test-snapshot");
+				const UserKeybind requested{22, 0, "Test", "B"};
+				require(!CommitUserKeybind(path,
+							"Test",
+							"B",
+							requested,
+							[&]
+							{
+								std::filesystem::copy_file(backup, snapshot);
+								std::ofstream(path) << "{";
+								return false;
+							}) &&
+							!std::filesystem::exists(path),
+					"failed first save left a partial file");
+				std::filesystem::rename(snapshot, backup);
+				std::ofstream(path) << "{";
+				require(RecoverUserKeybinds(path) && !std::filesystem::exists(path) &&
+							!std::filesystem::exists(backup),
+					"first-save interruption prevented recovery");
+			});
 
 		runner.test("MCM malformed keybind JSON remains explicit", [] {
 			const auto definitions = ParseKeybindDefinitions("{not json");

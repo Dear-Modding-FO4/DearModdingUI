@@ -43,8 +43,9 @@ If the main menu movie has no MCM API, the bridge uses the Papyrus dispatcher fo
 
 Buttons are `SettingsActionRow`s with no value, dirty state, or reset. The runtime executes
 `CallFunction`, `CallGlobalFunction`, and `CallExternalFunction`; console-command and event actions
-are disabled rather than ignored. Hotkeys are read-only, because MCM dispatches from its own
-in-memory map.
+are disabled. Select a hotkey to record a new combination. Tab clears the binding
+and Escape cancels the edit. The bridge checks the saved bindings as well as
+MCM's live registry so a mod that is currently disabled keeps its shortcuts.
 
 ## Runtime plugin
 

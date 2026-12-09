@@ -47,6 +47,30 @@ namespace vmm_tests
 
 	void run_popup_checks(Runner& runner)
 	{
+		runner.test("Escape dismisses a page-owned binding prompt and leaves the shell open",
+			[]
+			{
+				PopupFrame frame;
+				frame.Begin();
+				{
+					RenderExecution::ClientGuard page{77, true, 101};
+					bool open = true;
+					dmui::ui::OpenPopup("Bind MCM hotkey");
+					{
+						dmui::ui::ModalScope prompt("Bind MCM hotkey", open, false);
+						require(bool(prompt), "binding modal did not open");
+						dmui::ui::TextUnformatted("Press a key");
+					}
+					CaptureMenuEscapePress(HostInputMode::kShell, false, 0);
+					require(DismissCapturedMenuPopup() &&
+								!ConsumeMenuEscapeTarget(MenuEscapeTarget::kHost),
+						"Escape reached the shell");
+					dmui::ui::ModalScope dismissed("Bind MCM hotkey", open, false);
+					require(!dismissed && !open, "dismissed prompt continued to capture input");
+				}
+				frame.End();
+			});
+
 		runner.test("modal arbitration preserves blocked opens and page identity", [] {
 			PopupFrame frame;
 			frame.Begin();

@@ -8,6 +8,7 @@
 #include <DearModdingUI/MCM/GameScaleformInvoker.h>
 #include <DearModdingUI/MCM/GlobalValueSource.h>
 #include <DearModdingUI/MCM/Keybinds.h>
+#include <DearModdingUI/MCM/HotkeyEditor.h>
 #include <DearModdingUI/MCM/ModSettingValueSource.h>
 #include <DearModdingUI/MCM/PapyrusActionExecutor.h>
 #include <DearModdingUI/MCM/PropertyValueSource.h>
@@ -60,6 +61,7 @@ namespace DearModdingUI::MCM
 		{
 			std::unique_ptr<MappedPage> page;
 			FileChoiceController fileChoices;
+			std::function<void()> resetHotkeys;
 			DMUI_PageHandle handle{ DMUI_INVALID_PAGE_HANDLE };
 		};
 
@@ -341,6 +343,11 @@ namespace DearModdingUI::MCM
 						a_keybinds,
 						*mod->diagnostics,
 						s_text);
+					// Only valid, unassigned shortcuts need enabling.
+					for (auto& row : page->rows)
+						if (row.keybindInertState &&
+							row.keybindInertState->governingReason == InertReason::kKeybindUnbound)
+							row.keybindInertState = ResolvedInertState{};
 					ResolveActionAvailability(*page, *mod->actions);
 					auto fileChoices = AttachFileChoices(
 						*page,
@@ -385,6 +392,7 @@ namespace DearModdingUI::MCM
 						*mod->diagnostics,
 						s_text);
 					AttachTextRendering(*page);
+					auto resetHotkeys = AttachHotkeyEditors(*page, definitions, s_text);
 					auto priorPrepare = std::move(page->settings.prepare);
 					auto* values = mod->values.get();
 					page->settings.prepare =
@@ -431,6 +439,7 @@ namespace DearModdingUI::MCM
 					mod->pages.push_back({
 						std::move(page),
 						std::move(fileChoices),
+						std::move(resetHotkeys),
 						*registered
 					});
 				}
@@ -444,6 +453,17 @@ namespace DearModdingUI::MCM
 							{
 								s_events.DispatchEvents(
 									s_eventLifecycle.PageActivated(modName));
+							}
+							else
+							{
+								for (auto& page : observed->pages)
+								{
+									if (page.handle == a_activity.previousPage)
+									{
+										page.resetHotkeys();
+										break;
+									}
+								}
 							}
 							if (a_activity.kind ==
 								dmui::PageActivityKind::kDeactivated)
@@ -531,9 +551,12 @@ namespace DearModdingUI::MCM
 						"DearModdingUI-MCM: no MCM configuration directory was found"sv);
 					return;
 				}
-				const auto keybinds = LoadUserKeybinds(
-					std::filesystem::current_path() /
-					"Data" / "MCM" / "Settings" / "Keybinds.json");
+				const auto bindingsPath = root.parent_path() / "Settings" / "Keybinds.json";
+				UserKeybinds keybinds;
+				if (RecoverUserKeybinds(bindingsPath))
+					keybinds = LoadUserKeybinds(bindingsPath);
+				else
+					keybinds.state = KeybindFileState::kMalformed;
 				// Resolvers run only while configs load, inside this handle's lifetime.
 				const auto translator = AcquireTranslator();
 				for (const auto& entry : entries)
