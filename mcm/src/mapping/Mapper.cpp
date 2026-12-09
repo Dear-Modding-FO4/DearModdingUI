@@ -402,6 +402,13 @@ namespace DearModdingUI::MCM::detail
 				descriptor.defaultValue = std::move(defaultValue);
 				break;
 			}
+			case ControlType::kImage:
+				descriptor.control = dmui::ReadOnlySettingControl{};
+				descriptor.label.clear();
+				descriptor.showReset = false;
+				descriptor.presentation = {dmui::RowPresentation::LabelMode::kHidden,
+					dmui::RowPresentation::Layout::kFullSpan};
+				break;
 			case ControlType::kText:
 			{
 				const auto alignment = a_control.alignment ?
@@ -589,6 +596,8 @@ namespace DearModdingUI::MCM::detail
 				break;
 			case ControlType::kImage:
 			{
+				if (a_control.image && !a_control.image->file.empty())
+					break;
 				auto message = std::string{ "SWF component not rendered: " };
 				if (a_control.image &&
 					!a_control.image->library.empty() &&
@@ -708,14 +717,14 @@ namespace DearModdingUI::MCM::detail
 					control.location);
 				MappedRow row;
 				row.id = id;
-				row.emitted = control.type != ControlType::kHidden &&
-					control.type != ControlType::kImage;
-				row.unsupported = control.type == ControlType::kImage;
+				row.unsupported = control.type == ControlType::kImage &&
+								  (!control.image || control.image->file.empty());
+				row.emitted = control.type != ControlType::kHidden && !row.unsupported;
 				row.groupControl = control.groupControl;
 				row.groupCondition = control.groupCondition;
 				row.action = control.action;
 				row.image = control.image;
-				if (control.type == ControlType::kImage)
+				if (row.unsupported)
 				{
 					mapped.rows.push_back(std::move(row));
 					DiagnoseUnsupported(control, a_diag);

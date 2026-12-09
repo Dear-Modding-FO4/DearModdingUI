@@ -178,6 +178,8 @@ namespace DearModdingUI::MCM
 	{
 		std::string library;
 		std::string symbol;
+		std::filesystem::path file;
+		std::filesystem::path fallback;
 	};
 
 	struct ValueOptions
