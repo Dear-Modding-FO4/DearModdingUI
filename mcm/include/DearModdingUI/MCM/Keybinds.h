@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -66,6 +67,12 @@ namespace DearModdingUI::MCM
 
 	[[nodiscard]] UserKeybinds LoadUserKeybinds(
 		const std::filesystem::path& a_path) noexcept;
+
+	bool RecoverUserKeybinds(const std::filesystem::path& path) noexcept;
+
+	// Preserve saved bindings for mods outside MCM's current in-memory registry.
+	bool CommitUserKeybind(const std::filesystem::path& path, std::string_view mod,
+		std::string_view id, const UserKeybind& requested, const std::function<bool()>& commit);
 
 	[[nodiscard]] std::string KeyName(
 		int32_t a_keycode,

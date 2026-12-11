@@ -31,18 +31,51 @@ the host links no MCM or JSON code.
 - **Conditions fail open.** Unresolvable dependencies keep content visible and add a page diagnostic;
   no unresolved state is replaced with a configured default.
 
+## Photos and animations
+
+A bridge image row can load a loose photo or GIF relative to its mod's MCM config folder.
+For example, place `preview.gif` under `Data/MCM/Config/MyMod/images/` and include
+this entry in the page's `content` array:
+
+```json
+{ "type": "image", "imagePath": "images/preview.gif" }
+```
+
+PNG and JPEG use the host file-image service. GIFs use their own frame delays and loop
+count. Images are centered and scaled to fit the row. Larger artwork can scale up
+to twice its original size. A GIF is limited to 4096 frames, 8192 pixels per axis,
+64 MiB on disk and 64 MiB of retained RGBA frames after adjacent duplicates are
+combined. Page changes release the decoded frames and textures.
+
+With `libName` and `className`, the bridge opens the installed
+`Data/MCM/Config/<libName>/lib.swf` and renders the named MovieClip in memory.
+It supports uncompressed and zlib-compressed SWFs, solid vector fills and curved outlines,
+32-bit lossless bitmap fills and frame-driven placements. The original library
+supplies the pixels, placement and frame timing. Script-driven clips and more
+complex Flash artwork still require Scaleform. If the library is missing or the clip
+cannot be decoded, the bridge looks for `DMUI/<className>` beside the library,
+trying PNG, GIF and JPG in that order. To export loose copies with JPEXS Free Flash
+Decompiler, run `python tools/ExportMCMMedia.py <ffdec.jar> <lib.swf> <new DMUI folder>`.
+
+To check a local menu that uses only MovieClips, set `DMUI_TEST_NATIVE_MCM_CONFIG`
+to the path of its `config.json` before running `dmui-tests`. The test decodes each
+distinct symbol from the installed SWF.
+
 ## Writing values
 
 | Family | Path | Raises `OnMCMSettingChange` |
 |---|---|---|
 | `kGlobal` | assign `TESGlobal::value` | no |
 | `kProperty` | write the Papyrus property slot | no |
-| `kModSetting` | `MCM.SetModSetting*` through the Papyrus VM | yes |
+| `kModSetting` | `root.mcm.SetModSetting*` with native readback | yes |
+
+If the main menu movie has no MCM API, the bridge uses the Papyrus dispatcher for mod settings.
 
 Buttons are `SettingsActionRow`s with no value, dirty state, or reset. The runtime executes
 `CallFunction`, `CallGlobalFunction`, and `CallExternalFunction`; console-command and event actions
-are disabled rather than ignored. Hotkeys are read-only, because MCM dispatches from its own
-in-memory map.
+are disabled. Select a hotkey to record a new combination. Tab clears the binding
+and Escape cancels the edit. The bridge checks the saved bindings as well as
+MCM's live registry so a mod that is currently disabled keeps its shortcuts.
 
 ## Runtime plugin
 

@@ -78,7 +78,7 @@ namespace DearModdingUI::MCM
 		}
 		try
 		{
-			scheduler_.Schedule(
+			scheduler_.ScheduleUi(
 				[this,
 				 key,
 				 generation,
@@ -148,7 +148,7 @@ namespace DearModdingUI::MCM
 			std::make_shared<ValueWriteCompletion>(std::move(a_completion));
 		try
 		{
-			scheduler_.Schedule(
+			scheduler_.ScheduleUi(
 				[this,
 				 key,
 				 generation,
@@ -211,13 +211,13 @@ namespace DearModdingUI::MCM
 									settle(resultValue);
 								else
 									settle(std::unexpected(std::format(
-										"Papyrus canceled {} for mod setting '{}'",
+										"MCM canceled {} for mod setting '{}'",
 										function,
 										key)));
 							}))
 					{
 						settle(std::unexpected(std::format(
-							"Papyrus rejected {} dispatch for mod setting '{}'",
+							"MCM rejected {} dispatch for mod setting '{}'",
 							function,
 							key)));
 						return;

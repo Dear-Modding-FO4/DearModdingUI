@@ -548,6 +548,15 @@ namespace DearModdingUI
 			});
 			if (found == m_actions.end())
 				return DMUI_RESULT_ACTION_NOT_FOUND;
+			// Keep existing user assignments when resolving an interactive edit. Sorting
+			// by id is only a tie-breaker for conflicting settings loaded from disk.
+			const auto index = static_cast<size_t>(a_slot);
+			const auto ownsChord = [&](const auto& other) {
+				return other.live && other.id != found->id && overrides.contains(other.id) &&
+					other.bindings[index].effective == parsed.chord;
+			};
+			if (!parsed.chord.IsNone() && std::ranges::any_of(m_actions, ownsChord))
+				return DMUI_RESULT_DUPLICATE_ACTION_ID;
 			const auto previous = overrides.find(found->id);
 			const auto hadPrevious = previous != overrides.end();
 			const auto previousChord = hadPrevious ? previous->second : std::string{};

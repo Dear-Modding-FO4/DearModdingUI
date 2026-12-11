@@ -103,6 +103,21 @@ namespace DearModdingUI::MCM::detail
 				return std::string{ a_text };
 			}
 
+			[[nodiscard]] std::string Label(std::string_view text, std::string_view location,
+				std::optional<bool> html = std::nullopt)
+			{
+				// MCM sections commonly wrap a translation key in font tags without an html flag.
+				const auto tagged = [](std::string_view s)
+				{
+					return s.find("<font ") != s.npos || s.find("<p ") != s.npos ||
+						   s.find("<p>") != s.npos || s.find("<b>") != s.npos;
+				};
+				const bool parse = html.value_or(tagged(text));
+				auto resolved = Resolve(text, location, parse);
+				const bool richText = html.value_or(parse || tagged(resolved));
+				return ResolveTextPresentation(resolved, richText).text;
+			}
+
 		private:
 			static constexpr size_t kMaxMissingDiagnostics = 32;
 
@@ -233,10 +248,9 @@ namespace DearModdingUI::MCM::detail
 				for (size_t index = 0; index < options.options.size(); ++index)
 				{
 					auto rawLabel = ScalarText(options.options[index]);
-					auto label = a_textResolver.Resolve(
-						rawLabel,
-						a_control.location + ".valueOptions.options[" +
-							std::to_string(index) + "]");
+					auto label = a_textResolver.Label(rawLabel,
+						a_control.location + ".valueOptions.options[" + std::to_string(index) +
+							"]");
 					mapped.options.push_back({
 						stringChoices ?
 							rawLabel :
@@ -288,19 +302,21 @@ namespace DearModdingUI::MCM::detail
 		{
 			dmui::SettingDescriptor descriptor;
 			descriptor.id = std::move(a_id);
-			descriptor.label = a_control.text.empty() &&
-					a_control.type != ControlType::kText ?
-				(a_control.id.empty() ? a_control.rawType : a_control.id) :
-				a_textResolver.Resolve(
-					a_control.text,
-					a_control.location + ".text",
-					a_control.html.value_or(false));
+			if (a_control.type == ControlType::kText)
+				descriptor.label = a_textResolver.Resolve(
+					a_control.text, a_control.location + ".text", a_control.html.value_or(false));
+			else if (a_control.text.empty())
+				descriptor.label = a_control.id.empty() ? a_control.rawType : a_control.id;
+			else
+				descriptor.label = a_textResolver.Label(
+					a_control.text, a_control.location + ".text", a_control.html);
 			if (descriptor.label.empty() && a_control.type != ControlType::kText)
 				descriptor.label = descriptor.id;
-			descriptor.description = a_textResolver.Resolve(
-				a_control.help,
-				a_control.location + ".help");
+			descriptor.description = a_textResolver.Label(
+				a_control.help, a_control.location + ".help", true);
 
+			if (a_control.type == ControlType::kImage || a_control.type == ControlType::kText)
+				a_row.hoverHelp = std::exchange(descriptor.description, {});
 			switch (a_control.type)
 			{
 			case ControlType::kSwitch:
@@ -386,6 +402,13 @@ namespace DearModdingUI::MCM::detail
 				descriptor.defaultValue = std::move(defaultValue);
 				break;
 			}
+			case ControlType::kImage:
+				descriptor.control = dmui::ReadOnlySettingControl{};
+				descriptor.label.clear();
+				descriptor.showReset = false;
+				descriptor.presentation = {dmui::RowPresentation::LabelMode::kHidden,
+					dmui::RowPresentation::Layout::kFullSpan};
+				break;
 			case ControlType::kText:
 			{
 				const auto alignment = a_control.alignment ?
@@ -573,6 +596,8 @@ namespace DearModdingUI::MCM::detail
 				break;
 			case ControlType::kImage:
 			{
+				if (a_control.image && !a_control.image->file.empty())
+					break;
 				auto message = std::string{ "SWF component not rendered: " };
 				if (a_control.image &&
 					!a_control.image->library.empty() &&
@@ -660,12 +685,8 @@ namespace DearModdingUI::MCM::detail
 						MakeIdentifier(rawLabel, "section") + "-" +
 							std::to_string(control.sourceIndex + 1) :
 						control.id;
-					auto label = a_textResolver.Resolve(
-						rawLabel,
-						control.location + ".text",
-						control.html.value_or(false));
-					label = ResolveTextPresentation(
-						label, control.html.value_or(false)).text;
+					auto label =
+						a_textResolver.Label(rawLabel, control.location + ".text", control.html);
 					addGroup(
 						std::move(id),
 						std::move(label),
@@ -696,14 +717,14 @@ namespace DearModdingUI::MCM::detail
 					control.location);
 				MappedRow row;
 				row.id = id;
-				row.emitted = control.type != ControlType::kHidden &&
-					control.type != ControlType::kImage;
-				row.unsupported = control.type == ControlType::kImage;
+				row.unsupported = control.type == ControlType::kImage &&
+								  (!control.image || control.image->file.empty());
+				row.emitted = control.type != ControlType::kHidden && !row.unsupported;
 				row.groupControl = control.groupControl;
 				row.groupCondition = control.groupCondition;
 				row.action = control.action;
 				row.image = control.image;
-				if (control.type == ControlType::kImage)
+				if (row.unsupported)
 				{
 					mapped.rows.push_back(std::move(row));
 					DiagnoseUnsupported(control, a_diag);
@@ -712,16 +733,10 @@ namespace DearModdingUI::MCM::detail
 				if (control.type == ControlType::kButton)
 				{
 					auto label = control.text.empty() ?
-						(control.id.empty() ?
-							BridgeText::Render(BridgeText::kAction, a_catalog) :
-							control.id) :
-						a_textResolver.Resolve(
-							control.text,
-							control.location + ".text",
-							control.html.value_or(false));
-					auto description = a_textResolver.Resolve(
-						control.help,
-						control.location + ".help");
+						(control.id.empty() ? BridgeText::Render(BridgeText::kAction, a_catalog) : control.id) :
+						a_textResolver.Label(control.text, control.location + ".text", control.html);
+					auto description = a_textResolver.Label(
+						control.help, control.location + ".help", true);
 					if (!control.action)
 					{
 						if (!description.empty())
@@ -808,14 +823,6 @@ namespace DearModdingUI::MCM::detail
 				DiagnoseUnsupported(
 					control,
 					a_diag);
-				if (control.type != ControlType::kText &&
-					control.html.value_or(false))
-				{
-					a_diag.Add(
-						DiagnosticSeverity::kWarning,
-						control.location + ".html",
-						"HTML text presentation is not represented by settings controls");
-				}
 				if (control.type != ControlType::kText &&
 					control.alignment)
 				{
