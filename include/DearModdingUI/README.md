@@ -91,10 +91,10 @@ data. Client pages inherit the active theme and may use their own balanced child
 
 The host owns the palette, font roles, icons, and background blur. Layout is saved to
 `Data\F4SE\Plugins\DearModdingUI\imgui.ini`; fonts and icons load from that directory.
-The Settings page previews appearance changes. Apply saves them to the `[Additional]` table in
-`Data\F4SE\Plugins\DearModdingUI.toml`; Revert or leaving the page discards the draft.
-UI scale and font changes take effect after Apply. A failed save leaves the active settings
-and draft unchanged.
+The Settings page saves each change to the `[Additional]` table in
+`Data\F4SE\Plugins\DearModdingUI.toml` when the edit finishes, such as on slider release.
+Appearance previews while editing; UI scale and font changes take effect once saved.
+A failed save restores the saved values.
 
 Body-font families are enumerated from subfolders of
 `Data\F4SE\Plugins\DearModdingUI\Fonts`; the selected regular face is rebuilt only between frames.

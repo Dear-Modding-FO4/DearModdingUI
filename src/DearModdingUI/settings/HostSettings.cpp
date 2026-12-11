@@ -391,45 +391,6 @@ namespace DearModdingUI::HostSettings
 		return true;
 	}
 
-	bool SetSidebarLayout(SidebarLayoutKind a_layout) noexcept
-	{
-		EnsureLoaded();
-		const auto layout = NormalizeUserSidebarLayout(a_layout);
-		Support::Message error;
-		auto saved = true;
-		{
-			const std::scoped_lock lock{ s_settingsMutex };
-			if (s_settings.sidebarLayout != layout)
-			{
-				auto updated = s_settings;
-				updated.sidebarLayout = layout;
-				if (SaveSettings(updated, s_hotkeyOverrides, s_toggleHintShown, error))
-				{
-					s_settings = std::move(updated);
-					s_revision.Advance();
-				}
-				else
-					saved = false;
-			}
-		}
-		if (!saved)
-		{
-			REX::WARN(
-				"DearModdingUI: sidebar layout could not be persisted: {}"sv,
-				error.English());
-			(void)SetHostStatus(DMUI_STATUS_SEVERITY_ERROR, Localization::Render(error));
-			return false;
-		}
-
-		const std::scoped_lock lock{ s_previewMutex };
-		if (s_preview && s_preview->sidebarLayout != layout)
-		{
-			s_preview->sidebarLayout = layout;
-			s_revision.Advance();
-		}
-		return true;
-	}
-
 	void SetPreview(
 		HostInterfacePreviewSettings a_settings,
 		uint64_t a_pageRevision) noexcept

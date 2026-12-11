@@ -125,9 +125,7 @@ $DMUI_Home_SubsystemsStartingModsAttention	Host subsystems starting: {}; mods ne
 $DMUI_Home_SubsystemsAttention	Host subsystems needing attention: {}
 $DMUI_Home_SubsystemsStarting	Host subsystems starting: {}
 $DMUI_Home_ModsAttention	Mods needing attention: {}
-$DMUI_Pages_SettingsApply	Apply
 $DMUI_Pages_SettingsReset	Reset
-$DMUI_Pages_SettingsRevert	Revert
 $DMUI_Home_AboutHeader	About
 $DMUI_Home_OverviewHeader	Overview
 $DMUI_Count_ModsOne	{} mod
@@ -153,12 +151,12 @@ $DMUI_Health_SubsystemConfiguration	Configuration
 $DMUI_Health_SubsystemGameInput	Game input
 $DMUI_Health_SubsystemThreadTap	Text input
 $DMUI_Health_SubsystemRenderer	Renderer
-$DMUI_Pages_SettingsResetTooltip	Reset saves the default sidebar layout immediately and loads other shipped interface defaults into the draft. Use Apply to save those.
-$DMUI_Pages_SettingsRevertTooltip	Revert discards pending interface edits and restores saved settings. Sidebar layout changes are already saved.
-$DMUI_Pages_SettingsApplyTooltip	Apply saves host settings to DearModdingUI.toml. Sidebar layout changes save immediately; appearance previews update live, and typography rebuilds once if needed.
+$DMUI_Pages_SettingsResetTooltip	Reset every setting on this page to its default.
 $DMUI_Dialog_Working	Working...
 $DMUI_Settings_SettingsSaved	Settings saved.
-$DMUI_Settings_SyncColorAvailable	Copy this game color to the accent preview. Use Apply to save.
+$DMUI_Settings_ResetConfirm	Reset every setting on this page, including the menu toggles? Client hotkeys are kept.
+$DMUI_Settings_ResetCancel	Cancel
+$DMUI_Settings_SyncColorAvailable	Copy this game color to the accent.
 $DMUI_Settings_SyncColorUnavailable	Color unavailable. Requires Fallout 4 with valid game color preferences.
 $DMUI_Settings_SyncFromHud	Sync from HUD
 $DMUI_Settings_SyncFromPipboy	Sync from Pip-Boy
@@ -179,11 +177,11 @@ $DMUI_Settings_FeedbackExampleWarning	This option may affect gameplay timing.
 $DMUI_Settings_FeedbackExampleError	Minimum cannot exceed maximum.
 $DMUI_Settings_FeedbackPreview	Field feedback preview
 $DMUI_Settings_Appearance	Appearance
-$DMUI_Settings_SidebarLayout	Sidebar layout (saved immediately)
+$DMUI_Settings_SidebarLayout	Sidebar layout
 $DMUI_Settings_AccentColor	Accent color
 $DMUI_Settings_AccentColorHelp	Retints selections, controls, links, and every Phosphor menu icon in colored mode.
 $DMUI_Settings_SyncAccent	Sync accent with game
-$DMUI_Settings_SyncAccentHelp	Copies the current HUD or Pip-Boy color once. Use Apply to save or Revert to discard.
+$DMUI_Settings_SyncAccentHelp	Copies the current HUD or Pip-Boy color once.
 $DMUI_Settings_IconColorMode	Icon color mode
 $DMUI_Settings_IconColorModeHelp	Colored icons use the accent above; monochrome icons use the active text color.
 $DMUI_Settings_IconModeColored	Colored (accent)
@@ -210,10 +208,10 @@ $DMUI_Settings_FeedbackWarningHelp	Color used only for warning field feedback.
 $DMUI_Settings_FeedbackError	Field feedback: error
 $DMUI_Settings_FeedbackErrorHelp	Color used only for error field feedback.
 $DMUI_Settings_Readability	Readability
-$DMUI_Settings_UiScale	UI scale (requires Apply)
-$DMUI_Settings_UiScaleHelp	Multiplies resolution-derived sizing; Apply rebuilds typography once before the next frame.
-$DMUI_Settings_BodyFontFamily	Body font family (requires Apply)
-$DMUI_Settings_BodyFontFamilyHelp	Lists font-family folders in Data/F4SE/Plugins/DearModdingUI/Fonts; Apply rebuilds the selected family once.
+$DMUI_Settings_UiScale	UI scale
+$DMUI_Settings_UiScaleHelp	Multiplies resolution-derived sizing. Takes effect when the slider is released.
+$DMUI_Settings_BodyFontFamily	Body font family
+$DMUI_Settings_BodyFontFamilyHelp	Lists font-family folders in Data/F4SE/Plugins/DearModdingUI/Fonts.
 $DMUI_Settings_AppliedThisFrame	Applied this frame: {}
 $DMUI_Settings_HotkeyConflictDefault	Conflict: suggested default is already assigned.
 $DMUI_Settings_HotkeyConflictOverride	Conflict: saved binding is assigned to another action or menu toggle.
@@ -222,7 +220,7 @@ $DMUI_Settings_InputAndBehavior	Input and behavior
 $DMUI_Settings_TypingNeedsKeyboard	Typing needs a keyboard.
 $DMUI_Settings_MenuToggleController	Menu toggle (controller)
 $DMUI_Settings_MenuToggleKeyboard	Menu toggle (keyboard)
-$DMUI_Settings_MenuToggleHelp	Opens and closes the shared menu. Apply saves the binding for this session and future launches.
+$DMUI_Settings_MenuToggleHelp	Opens and closes the shared menu.
 $DMUI_Settings_FallSoulsMode	FallSouls mode
 $DMUI_Settings_FallSoulsModeHelp	Keep the game running while this menu is open. Applies the next time the menu opens.
 $DMUI_Settings_PauseMenuEntry	Pause menu entry
@@ -240,7 +238,7 @@ $DMUI_Settings_SettingsMenuEntry	Settings menu entry
 $DMUI_Settings_SettingsMenuEntryHelp	Adds this menu after Audio in the Settings submenu of the pause and main menus.
 $DMUI_MenuEntry	DMUI
 $DMUI_Settings_ClientHotkeys	Client hotkeys
-$DMUI_Settings_ClientHotkeysHelp	Bindings are owned by DearModdingUI. Changes below are saved immediately.
+$DMUI_Settings_ClientHotkeysHelp	Bindings are owned by DearModdingUI.
 $DMUI_Settings_NoClientActions	No client actions or saved overrides.
 $DMUI_Settings_HotkeyColumnAction	Action
 $DMUI_Settings_HotkeyColumnKeyboard	Keyboard / mouse
@@ -286,7 +284,7 @@ $DMUI_Config_CorrectionReplaced	{} {} used {}
 $DMUI_Config_BindingIgnored	{}.{} was ignored because it was not text
 $DMUI_Config_MoreCorrectionsOne	and {} more correction
 $DMUI_Config_MoreCorrectionsOther	and {} more corrections
-$DMUI_Config_CorrectedSummary	Using corrected settings: {}. Use {} on the Settings page to persist the accepted values.
+$DMUI_Config_CorrectedSummary	Using corrected settings: {}. Changing any setting saves the accepted values.
 $DMUI_Config_InspectFailed	Could not inspect {}: {}. Using defaults; check file permissions and restart.
 $DMUI_Config_Absent	Using defaults; configuration file is absent.
 $DMUI_Config_Loaded	Loaded settings from {}.

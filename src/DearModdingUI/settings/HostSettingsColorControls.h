@@ -15,12 +15,12 @@ namespace DearModdingUI::HostSettingsViewDetail
 		HostAccentColor color;
 	};
 
-	[[nodiscard]] bool DrawColorSettingControl(
+	void DrawColorSettingControl(
 		HostAccentColor& a_color,
 		std::span<const ColorPreset> a_presets,
 		float a_width) noexcept;
 
-	[[nodiscard]] bool DrawGameColorSyncControls(
+	void DrawGameColorSyncControls(
 		HostAccentColor& a_color,
 		std::optional<HostAccentColor> a_hudColor,
 		std::optional<HostAccentColor> a_pipboyColor,

@@ -31,7 +31,6 @@ namespace DearModdingUI
 	namespace
 	{
 		constexpr Support::Phrase kSettingsResetText{ "$DMUI_Pages_SettingsReset", "Reset" };
-		constexpr Support::Phrase kSettingsRevertText{ "$DMUI_Pages_SettingsRevert", "Revert" };
 
 		[[nodiscard]] Support::Message ModCount(uint64_t a_count)
 		{
@@ -47,15 +46,6 @@ namespace DearModdingUI
 		{
 			return Support::Message::Plural({ "$DMUI_Count_Actions", "{} action", "{} actions" }, a_count, a_count);
 		}
-
-		struct HostSettingsTitleButton
-		{
-			SettingsAction action;
-			const char* id;
-			const char* label;
-			const char* tooltip;
-			float width;
-		};
 
 		template <class DrawValue>
 		void DrawHostDetailRow(
@@ -499,66 +489,22 @@ namespace DearModdingUI
 				extentPolicy,
 				ImGui::GetFontSize(),
 				TitleBarButtonPadding());
-			const std::array actions{
-				HostSettingsTitleButton{
-					SettingsAction::kReset,
+			constexpr auto action = SettingsAction::kReset;
+			const auto* label = Localization::Text(kSettingsResetText);
+			const auto presentation = ResolveSettingsActionButtonPresentation(
+				action,
+				HasIconGlyph(SettingsActionGlyph(action)));
+			const std::array buttons{
+				TitleRowButton{
 					"##DearModdingUI.HostSettingsResetButton",
-					Localization::Text(kSettingsResetText),
+					SettingsActionButtonWidth(action, label, extent),
+					presentation.glyph,
+					label,
 					Localization::Text(
 						"$DMUI_Pages_SettingsResetTooltip",
-						"Reset saves the default sidebar layout immediately and "
-						"loads other shipped interface defaults into the draft. "
-						"Use Apply to save those."),
-					SettingsActionButtonWidth(
-						SettingsAction::kReset,
-						Localization::Text(kSettingsResetText),
-						extent) },
-				HostSettingsTitleButton{
-					SettingsAction::kRevert,
-					"##DearModdingUI.HostSettingsRevertButton",
-					Localization::Text(kSettingsRevertText),
-					Localization::Text(
-						"$DMUI_Pages_SettingsRevertTooltip",
-						"Revert discards pending interface edits and restores "
-						"saved settings. Sidebar layout changes are already saved."),
-					SettingsActionButtonWidth(
-						SettingsAction::kRevert,
-						Localization::Text(kSettingsRevertText),
-						extent) },
-				HostSettingsTitleButton{
-					SettingsAction::kApply,
-					"##DearModdingUI.HostSettingsApplyButton",
-					Localization::Text(kSettingsApplyControl),
-					Localization::Text(
-						"$DMUI_Pages_SettingsApplyTooltip",
-						"Apply saves host settings to DearModdingUI.toml. "
-						"Sidebar layout changes save immediately; appearance "
-						"previews update live, and typography rebuilds once if "
-						"needed."),
-					SettingsActionButtonWidth(
-						SettingsAction::kApply,
-						Localization::Text(kSettingsApplyControl),
-						extent) }
+						"Reset every setting on this page to its default."),
+					HostSettings::Current() != DefaultHostInterfaceSettings() }
 			};
-			const auto dirty =
-				HostSettingsTitleActionEnabled(SettingsAction::kApply);
-			std::array<TitleRowButton, actions.size()> buttons{};
-			for (size_t index = 0; index < actions.size(); ++index)
-			{
-				const auto& action = actions[index];
-				const auto presentation =
-					ResolveSettingsActionButtonPresentation(
-						action.action,
-						HasIconGlyph(SettingsActionGlyph(action.action)));
-				buttons[index] = {
-					action.id,
-					action.width,
-					presentation.glyph,
-					action.label,
-					action.tooltip,
-					SettingsActionEnabled(action.action, dirty)
-				};
-			}
 			const auto pressed = DrawTitleRow({
 				.title = HostPageName(HostPageKind::kSettings),
 				.titleScale = Theme::kFeatureTitleScale,
@@ -566,9 +512,7 @@ namespace DearModdingUI
 				.buttonExtentPolicy = extentPolicy,
 				.summary = HostPageSummary(HostPageKind::kSettings)
 			});
-			if (pressed)
-				InvokeHostSettingsTitleAction(actions[*pressed].action);
-			DrawHostSettingsControls();
+			DrawHostSettingsControls(pressed.has_value());
 		}
 	}
 

@@ -10,7 +10,7 @@
 
 namespace DearModdingUI::HostSettingsViewDetail
 {
-	bool DrawGameColorSyncControls(
+	void DrawGameColorSyncControls(
 		HostAccentColor& a_color,
 		std::optional<HostAccentColor> a_hudColor,
 		std::optional<HostAccentColor> a_pipboyColor,
@@ -27,15 +27,13 @@ namespace DearModdingUI::HostSettingsViewDetail
 				ImGui::SetTooltip("%s", a_source ?
 					Localization::Text(
 						"$DMUI_Settings_SyncColorAvailable",
-						"Copy this game color to the accent preview. Use Apply to save.") :
+						"Copy this game color to the accent.") :
 					Localization::Text(
 						"$DMUI_Settings_SyncColorUnavailable",
 						"Color unavailable. Requires Fallout 4 with valid game color preferences."));
 			}
-			if (!pressed || !a_source || a_color == *a_source)
-				return false;
-			a_color = *a_source;
-			return true;
+			if (pressed && a_source)
+				a_color = *a_source;
 		};
 
 		const auto* hudText = Localization::Text(
@@ -50,19 +48,17 @@ namespace DearModdingUI::HostSettingsViewDetail
 		const auto buttonWidth = ImGui::CalcTextSize(hudText).x +
 			ImGui::CalcTextSize(pipboyText).x +
 			style.FramePadding.x * 4.0f + style.ItemSpacing.x;
-		auto changed = drawButton(hudLabel, a_hudColor);
+		drawButton(hudLabel, a_hudColor);
 		if (buttonWidth <= a_width)
 			ImGui::SameLine();
-		changed |= drawButton(pipboyLabel, a_pipboyColor);
-		return changed;
+		drawButton(pipboyLabel, a_pipboyColor);
 	}
 
-	bool DrawColorSettingControl(
+	void DrawColorSettingControl(
 		HostAccentColor& a_color,
 		std::span<const ColorPreset> a_presets,
 		float a_width) noexcept
 	{
-		auto changed = false;
 		a_width = (std::max)(a_width, 1.0f);
 		const auto origin = ImGui::GetCursorScreenPos();
 		const auto targetRight = origin.x + a_width;
@@ -76,13 +72,10 @@ namespace DearModdingUI::HostSettingsViewDetail
 					ImGuiColorEditFlags_DisplayRGB |
 					ImGuiColorEditFlags_InputRGB |
 					ImGuiColorEditFlags_PickerHueBar))
-		{
 			a_color = HostAccentFromImVec4(color);
-			changed = true;
-		}
 
 		if (a_presets.empty())
-			return changed;
+			return;
 
 		const auto* label = Localization::Text(
 			"$DMUI_Settings_ColorVisionPresets",
@@ -150,14 +143,10 @@ namespace DearModdingUI::HostSettingsViewDetail
 					HostAccentToImVec4(preset.color),
 					ImGuiColorEditFlags_NoAlpha,
 					{ swatchWidth, swatchHeight }))
-			{
 				a_color = preset.color;
-				changed = true;
-			}
 			if (ImGui::IsItemHovered())
 				ImGui::SetTooltip("%s", preset.description);
 			ImGui::PopID();
 		}
-		return changed;
 	}
 }

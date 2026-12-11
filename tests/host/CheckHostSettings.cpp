@@ -3,10 +3,9 @@
 #include "../support/LanguageScope.h"
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/FontCatalog.h>
+#include <DearModdingUI/settings/EditInProgress.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/settings/HostSettingsHealthState.h>
-#include <DearModdingUI/settings/HostSettingsView.h>
-#include <DearModdingUI/SettingsActions.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/ThemeDefaults.h>
 #include <Platform/settings/GameColors.h>
@@ -41,59 +40,59 @@ namespace vmm_tests
 
 	void run_host_settings_checks(Runner& runner)
 	{
-		runner.test("host settings draft reverts and resets safely", [] {
-			const HostInterfaceSettings changed{
-				Theme::IconColorMode::kMonochrome,
-				SidebarLayoutKind::DrillDown,
-				{ 0xD5, 0x5E, 0x00 },
-				0.80f,
-				{ 0x12, 0x12, 0x12 },
-				0.70f,
-				false,
-				0.75f,
-				1.75f,
-				"Atkinson Hyperlegible",
-				"Home"
+		runner.test("a settings edit finishes once, on release or when focus moves away", [] {
+			support::ImGuiTestContext context{ { .disableInputTrickle = true } };
+			float value{};
+			float saved{};
+			size_t saves{};
+			ImVec2 slider{};
+			ImVec2 other{};
+			const auto frame = [&] {
+				context.BeginWindow("Edit", { 0.0f, 0.0f }, { 400.0f, 200.0f });
+				(void)ImGui::SliderFloat("Value", &value, 0.0f, 100.0f);
+				slider = ImGui::GetItemRectMin();
+				(void)ImGui::Button("Other");
+				other = ImGui::GetItemRectMin();
+				if (!EditInProgress() && value != saved)
+				{
+					saved = value;
+					++saves;
+				}
+				context.EndWindow();
 			};
-			auto state = BeginHostSettingsDraft(changed);
-			state.draft.accentColor = { 0xE6, 0x9F, 0x00 };
-			state.draft.fallSoulsMode = true;
-			RevertHostSettingsDraft(state);
-			require(state.draft == changed &&
-					!HostSettingsDraftDiffers(state),
-				"revert did not restore committed preview fields");
+			auto& io = ImGui::GetIO();
+			frame();
+			frame();
 
-			state.draft.accentColor = { 0xE6, 0x9F, 0x00 };
-			LeaveHostSettingsDraft(state);
-			require(!state.active && state.draft == changed,
-				"leaving settings did not discard the draft");
+			io.AddMousePosEvent(slider.x + 40.0f, slider.y + 5.0f);
+			frame();
+			io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+			frame();
+			io.AddMousePosEvent(slider.x + 90.0f, slider.y + 5.0f);
+			frame();
+			frame();
+			require(value > 0.0f && saves == 0, "a drag saved before its release");
+			io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+			frame();
+			frame();
+			require(saves == 1, "a released drag did not save exactly once");
 
-			state = BeginHostSettingsDraft(changed);
-			ResetHostSettingsDraft(state);
-			require(state.draft == DefaultHostInterfaceSettings(),
-				"reset did not populate shipped defaults");
-			require(state.committed == changed &&
-					HostSettingsDraftDiffers(state),
-				"reset committed instead of updating the draft");
-
-			state = BeginHostSettingsDraft(DefaultHostInterfaceSettings());
-			state.draft.accentColor = { 0x00, 0x72, 0xB2 };
-			CommitHostSettingsSidebarLayout(state, SidebarLayoutKind::DrillDown);
-			LeaveHostSettingsDraft(state);
-			require(
-				state.draft.sidebarLayout == SidebarLayoutKind::DrillDown &&
-					state.draft.accentColor ==
-						DefaultHostInterfaceSettings().accentColor &&
-					!HostSettingsDraftDiffers(state),
-				"discarding cosmetic previews also discarded the saved layout");
-			state = BeginHostSettingsDraft(state.committed);
-			ResetHostSettingsDraft(state);
-			CommitHostSettingsSidebarLayout(state, state.draft.sidebarLayout);
-			RevertHostSettingsDraft(state);
-			require(
-				state.committed.sidebarLayout == DEFAULT_SIDEBAR_LAYOUT &&
-					state.draft == state.committed,
-				"reset and revert disagreed with the immediately saved layout");
+			// Typed values must survive a click that leaves the page.
+			io.AddKeyEvent(ImGuiMod_Ctrl, true);
+			io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+			frame();
+			io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+			io.AddKeyEvent(ImGuiMod_Ctrl, false);
+			frame();
+			io.AddInputCharacter('7');
+			frame();
+			io.AddMousePosEvent(other.x + 5.0f, other.y + 5.0f);
+			frame();
+			io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
+			frame();
+			frame();
+			require(saved == 7.0f && saves == 2,
+				"a typed value was still unsaved while the next click was held");
 		});
 
 		runner.test("host settings persistence round trips every stored value", [] {
@@ -387,7 +386,7 @@ namespace vmm_tests
 			std::filesystem::remove_all(root, error);
 		});
 
-		runner.test("configuration corrections count the hidden ones and name the Apply control per language", [] {
+		runner.test("configuration corrections count the hidden ones and explain saving per language", [] {
 			const auto root =
 				std::filesystem::current_path() /
 				".Build" /
@@ -414,22 +413,17 @@ namespace vmm_tests
 			require(
 				loaded.corrections.size() == 6 &&
 					contains(english, "sMenuSidebarLayout \"columns\" used \"") &&
-					contains(english, "; and 1 more correction. Use Apply on the Settings page to persist the accepted values."),
-				"the hidden correction count or the Apply control changed in English");
+					contains(english, "; and 1 more correction. Changing any setting saves the accepted values."),
+				"the hidden correction count or the save advice changed in English");
 
 			{
 				const support::LanguageScope language{ "ru" };
 				const auto russian = Localization::Render(loaded.detail);
-				// The Settings page "Apply" button, in Cyrillic.
-				constexpr std::string_view apply{
-					"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xBC\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x82\xD1\x8C"
-				};
 				require(
 					russian != english &&
 						contains(russian, "sMenuSidebarLayout \"columns\"") &&
 						!contains(russian, " used ") &&
-						!contains(russian, "Apply") &&
-						contains(russian, apply),
+						!contains(russian, "Changing any setting"),
 					"the correction summary was not translated around its arguments");
 				require(Localization::Render(loaded.detail, false) == english,
 					"reports lost their English rendering");

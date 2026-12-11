@@ -125,9 +125,7 @@ $DMUI_Home_SubsystemsStartingModsAttention	Sous-systèmes de l'hôte en cours de
 $DMUI_Home_SubsystemsAttention	Sous-systèmes de l'hôte nécessitant attention : {}
 $DMUI_Home_SubsystemsStarting	Sous-systèmes de l'hôte en cours de démarrage : {}
 $DMUI_Home_ModsAttention	Mods nécessitant attention : {}
-$DMUI_Pages_SettingsApply	Appliquer
 $DMUI_Pages_SettingsReset	Réinitialiser
-$DMUI_Pages_SettingsRevert	Annuler
 $DMUI_Home_AboutHeader	À propos
 $DMUI_Home_OverviewHeader	Aperçu
 $DMUI_Count_ModsOne	{} mod
@@ -153,12 +151,12 @@ $DMUI_Health_SubsystemConfiguration	Configuration
 $DMUI_Health_SubsystemGameInput	Entrée du jeu
 $DMUI_Health_SubsystemThreadTap	Saisie de texte
 $DMUI_Health_SubsystemRenderer	Moteur de rendu
-$DMUI_Pages_SettingsResetTooltip	Réinitialiser enregistre immédiatement la disposition par défaut de la barre latérale et charge les autres valeurs par défaut d'interface dans le brouillon. Utilisez Appliquer pour les enregistrer.
-$DMUI_Pages_SettingsRevertTooltip	Annuler supprime les modifications d'interface en attente et restaure les paramètres enregistrés. Les modifications de la disposition de la barre latérale sont déjà enregistrées.
-$DMUI_Pages_SettingsApplyTooltip	Appliquer enregistre les paramètres de l'hôte dans DearModdingUI.toml. Les modifications de la disposition de la barre latérale sont enregistrées immédiatement ; les aperçus d'apparence se mettent à jour en direct, et la typographie est reconstruite une fois si nécessaire.
+$DMUI_Pages_SettingsResetTooltip	Rétablir la valeur par défaut de tous les paramètres de cette page.
 $DMUI_Dialog_Working	Traitement...
 $DMUI_Settings_SettingsSaved	Paramètres enregistrés.
-$DMUI_Settings_SyncColorAvailable	Copier cette couleur du jeu vers l'aperçu de l'accent. Utilisez Appliquer pour enregistrer.
+$DMUI_Settings_ResetConfirm	Réinitialiser tous les paramètres de cette page, y compris les touches du menu ? Les raccourcis des clients sont conservés.
+$DMUI_Settings_ResetCancel	Annuler
+$DMUI_Settings_SyncColorAvailable	Copier cette couleur du jeu vers l'accent.
 $DMUI_Settings_SyncColorUnavailable	Couleur indisponible. Nécessite Fallout 4 avec des préférences de couleur de jeu valides.
 $DMUI_Settings_SyncFromHud	Synchroniser depuis le HUD
 $DMUI_Settings_SyncFromPipboy	Synchroniser depuis le Pip-Boy
@@ -179,11 +177,11 @@ $DMUI_Settings_FeedbackExampleWarning	Cette option peut affecter le rythme du je
 $DMUI_Settings_FeedbackExampleError	Le minimum ne peut pas dépasser le maximum.
 $DMUI_Settings_FeedbackPreview	Aperçu du retour de champ
 $DMUI_Settings_Appearance	Apparence
-$DMUI_Settings_SidebarLayout	Disposition de la barre latérale (enregistrée immédiatement)
+$DMUI_Settings_SidebarLayout	Disposition de la barre latérale
 $DMUI_Settings_AccentColor	Couleur d'accent
 $DMUI_Settings_AccentColorHelp	Recolore les sélections, contrôles, liens et chaque icône de menu Phosphor en mode coloré.
 $DMUI_Settings_SyncAccent	Synchroniser l'accent avec le jeu
-$DMUI_Settings_SyncAccentHelp	Copie la couleur actuelle du HUD ou du Pip-Boy une fois. Utilisez Appliquer pour enregistrer ou Annuler pour ignorer.
+$DMUI_Settings_SyncAccentHelp	Copie la couleur actuelle du HUD ou du Pip-Boy une fois.
 $DMUI_Settings_IconColorMode	Mode de couleur des icônes
 $DMUI_Settings_IconColorModeHelp	Les icônes colorées utilisent l'accent ci-dessus ; les icônes monochromes utilisent la couleur de texte active.
 $DMUI_Settings_IconModeColored	Coloré (accent)
@@ -210,10 +208,10 @@ $DMUI_Settings_FeedbackWarningHelp	Couleur utilisée uniquement pour le retour d
 $DMUI_Settings_FeedbackError	Retour de champ : erreur
 $DMUI_Settings_FeedbackErrorHelp	Couleur utilisée uniquement pour le retour d'erreur de champ.
 $DMUI_Settings_Readability	Lisibilité
-$DMUI_Settings_UiScale	Échelle de l'interface (nécessite Appliquer)
-$DMUI_Settings_UiScaleHelp	Multiplie le dimensionnement dérivé de la résolution ; Appliquer reconstruit la typographie une fois avant l'image suivante.
-$DMUI_Settings_BodyFontFamily	Famille de police de corps (nécessite Appliquer)
-$DMUI_Settings_BodyFontFamilyHelp	Liste les dossiers de familles de polices dans Data/F4SE/Plugins/DearModdingUI/Fonts ; Appliquer reconstruit la famille sélectionnée une fois.
+$DMUI_Settings_UiScale	Échelle de l'interface
+$DMUI_Settings_UiScaleHelp	Multiplie le dimensionnement dérivé de la résolution. Prend effet au relâchement du curseur.
+$DMUI_Settings_BodyFontFamily	Famille de police de corps
+$DMUI_Settings_BodyFontFamilyHelp	Liste les dossiers de familles de polices dans Data/F4SE/Plugins/DearModdingUI/Fonts.
 $DMUI_Settings_AppliedThisFrame	Appliqué à cette image : {}
 $DMUI_Settings_HotkeyConflictDefault	Conflit : la valeur par défaut suggérée est déjà assignée.
 $DMUI_Settings_HotkeyConflictOverride	Conflit : l'assignation enregistrée est attribuée à une autre action ou au basculement de menu.
@@ -222,7 +220,7 @@ $DMUI_Settings_InputAndBehavior	Saisie et comportement
 $DMUI_Settings_TypingNeedsKeyboard	La saisie nécessite un clavier.
 $DMUI_Settings_MenuToggleController	Basculement du menu (manette)
 $DMUI_Settings_MenuToggleKeyboard	Basculement du menu (clavier)
-$DMUI_Settings_MenuToggleHelp	Ouvre et ferme le menu partagé. Appliquer enregistre l'assignation pour cette session et les lancements futurs.
+$DMUI_Settings_MenuToggleHelp	Ouvre et ferme le menu partagé.
 $DMUI_Settings_FallSoulsMode	Mode FallSouls
 $DMUI_Settings_FallSoulsModeHelp	Maintient le jeu en cours d'exécution lorsque ce menu est ouvert. S'applique à la prochaine ouverture du menu.
 $DMUI_Settings_PauseMenuEntry	Entrée du menu pause
@@ -240,7 +238,7 @@ $DMUI_Settings_SettingsMenuEntry	Entrée du menu Paramètres
 $DMUI_Settings_SettingsMenuEntryHelp	Ajoute ce menu après Audio dans le sous-menu Paramètres des menus pause et principal.
 $DMUI_MenuEntry	DMUI
 $DMUI_Settings_ClientHotkeys	Raccourcis client
-$DMUI_Settings_ClientHotkeysHelp	Les assignations appartiennent à DearModdingUI. Les modifications ci-dessous sont enregistrées immédiatement.
+$DMUI_Settings_ClientHotkeysHelp	Les assignations appartiennent à DearModdingUI.
 $DMUI_Settings_NoClientActions	Aucune action client ou assignation enregistrée.
 $DMUI_Settings_HotkeyColumnAction	Action
 $DMUI_Settings_HotkeyColumnKeyboard	Clavier / souris
@@ -286,7 +284,7 @@ $DMUI_Config_CorrectionReplaced	{} {} remplacé par {}
 $DMUI_Config_BindingIgnored	{}.{} a été ignoré car ce n'était pas du texte
 $DMUI_Config_MoreCorrectionsOne	et {} correction supplémentaire
 $DMUI_Config_MoreCorrectionsOther	et {} corrections supplémentaires
-$DMUI_Config_CorrectedSummary	Paramètres corrigés utilisés : {}. Utilisez {} sur la page Paramètres pour enregistrer les valeurs acceptées.
+$DMUI_Config_CorrectedSummary	Paramètres corrigés utilisés : {}. Modifier un paramètre enregistre les valeurs acceptées.
 $DMUI_Config_InspectFailed	Impossible d'examiner {} : {}. Les valeurs par défaut sont utilisées ; vérifiez les autorisations du fichier et redémarrez.
 $DMUI_Config_Absent	Les valeurs par défaut sont utilisées ; le fichier de configuration est absent.
 $DMUI_Config_Loaded	Paramètres chargés depuis {}.

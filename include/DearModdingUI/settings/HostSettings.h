@@ -16,9 +16,6 @@
 
 namespace DearModdingUI
 {
-	// The Settings page control that persists edits; messages point to it.
-	inline constexpr Support::Phrase kSettingsApplyControl{ "$DMUI_Pages_SettingsApply", "Apply" };
-
 	enum class LogoColorMode
 	{
 		kOriginal,
@@ -541,7 +538,6 @@ namespace DearModdingUI
 		[[nodiscard]] const HostInterfaceSettings& Current() noexcept;
 		[[nodiscard]] HostInterfacePreviewSettings EffectivePreview() noexcept;
 		[[nodiscard]] bool Apply(HostInterfaceSettings a_settings) noexcept;
-		[[nodiscard]] bool SetSidebarLayout(SidebarLayoutKind a_layout) noexcept;
 		void SetPreview(
 			HostInterfacePreviewSettings a_settings,
 			uint64_t a_pageRevision) noexcept;
