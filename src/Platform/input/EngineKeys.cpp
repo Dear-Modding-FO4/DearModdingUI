@@ -97,32 +97,59 @@ namespace DearModdingUI::EngineKeys
 
 	namespace
 	{
-		// The engine only reports these VKs for the extended cluster.
-		[[nodiscard]] constexpr bool IsExtendedNavigation(uint32_t a_virtualKey) noexcept
+		// Wine's MapVirtualKeyEx fails numpad keys and drops most E0 prefixes.
+		[[nodiscard]] constexpr uint32_t FixedHotkeyCode(uint32_t a_virtualKey) noexcept
 		{
-			return (a_virtualKey >= VK_PRIOR && a_virtualKey <= VK_DOWN) ||
-				a_virtualKey == VK_INSERT || a_virtualKey == VK_DELETE;
+			switch (a_virtualKey)
+			{
+			case VK_NUMPAD7: return 0x47;
+			case VK_NUMPAD8: return 0x48;
+			case VK_NUMPAD9: return 0x49;
+			case VK_NUMPAD4: return 0x4B;
+			case VK_NUMPAD5: return 0x4C;
+			case VK_NUMPAD6: return 0x4D;
+			case VK_NUMPAD1: return 0x4F;
+			case VK_NUMPAD2: return 0x50;
+			case VK_NUMPAD3: return 0x51;
+			case VK_NUMPAD0: return 0x52;
+			case VK_DECIMAL: return 0x53;
+			case VK_DIVIDE: return 0xB5;
+			case VK_LWIN: return 0xDB;
+			case VK_RWIN: return 0xDC;
+			case VK_APPS: return 0xDD;
+			// The engine reports numpad navigation as numpad digits.
+			case VK_HOME: return 0xC7;
+			case VK_UP: return 0xC8;
+			case VK_PRIOR: return 0xC9;
+			case VK_LEFT: return 0xCB;
+			case VK_RIGHT: return 0xCD;
+			case VK_END: return 0xCF;
+			case VK_DOWN: return 0xD0;
+			case VK_NEXT: return 0xD1;
+			case VK_INSERT: return 0xD2;
+			case VK_DELETE: return 0xD3;
+			// Windows scan codes collapse or misreport these.
+			case VK_PAUSE: return 0xC5;
+			case VK_NUMLOCK: return 0x45;
+			case VK_SNAPSHOT: return 0xB7;
+			default: return 0;
+			}
 		}
 	}
 
 	HotkeyCodes ToHotkeyCode(uint32_t a_virtualKey, void* a_layout) noexcept
 	{
-		// Scan codes collapse or misreport these; the catalog keys them by VK.
-		if (a_virtualKey == VK_PAUSE)
-			return { { 0xC5 }, 1 };
-		if (a_virtualKey == VK_NUMLOCK)
-			return { { 0x45 }, 1 };
-		if (a_virtualKey == VK_SNAPSHOT)
-			return { { 0xB7 }, 1 };
 		if (a_virtualKey == VK_RETURN)
 			return { { 0x1C, 0x9C }, 2 };
+		if (const auto code = FixedHotkeyCode(a_virtualKey))
+			return { { code }, 1 };
 
 		const auto mapped = MapVirtualKeyExW(a_virtualKey, MAPVK_VK_TO_VSC_EX, ResolveLayout(a_layout));
 		const auto scanCode = mapped & 0xFFu;
 		if (!scanCode)
 			return {};
 		const auto prefix = (mapped >> 8) & 0xFFu;
-		const auto extended = prefix == 0xE0 || prefix == 0xE1 || IsExtendedNavigation(a_virtualKey);
+		const auto extended = prefix == 0xE0 || prefix == 0xE1;
 		return { { scanCode | (extended ? 0x80u : 0u) }, 1 };
 	}
 
