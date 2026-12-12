@@ -30,8 +30,6 @@ namespace DearModdingUI
 {
 	namespace
 	{
-		constexpr Support::Phrase kSettingsResetText{ "$DMUI_Pages_SettingsReset", "Reset" };
-
 		[[nodiscard]] Support::Message ModCount(uint64_t a_count)
 		{
 			return Support::Message::Plural({ "$DMUI_Count_Mods", "{} mod", "{} mods" }, a_count, a_count);

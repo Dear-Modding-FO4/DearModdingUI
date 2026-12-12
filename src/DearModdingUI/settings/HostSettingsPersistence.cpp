@@ -96,10 +96,6 @@ namespace DearModdingUI
 			"$DMUI_Config_LoadFailed",
 			"Could not load {}: {}. Using defaults; correct or remove the file and restart."
 		};
-		constexpr Support::Phrase kLoadFailedUnknown{
-			"$DMUI_Config_LoadFailedUnknown",
-			"Could not load {}. Using defaults; correct or remove the file and restart."
-		};
 		constexpr Support::Phrase kSaved{
 			"$DMUI_Config_Saved",
 			"Saved settings to {}."

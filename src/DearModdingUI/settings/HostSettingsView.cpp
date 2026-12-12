@@ -2,7 +2,6 @@
 
 #include "HostSettingsColorControls.h"
 
-#include <DearModdingUI/settings/EditInProgress.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/host/Hotkeys.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -13,6 +12,7 @@
 #include <Support/Revision.h>
 
 #include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
 
 #include <algorithm>
 #include <array>
@@ -172,7 +172,13 @@ namespace DearModdingUI
 			g_observedPageRevision = revision;
 			g_hudColor = ReadGameColor(GameColorSource::kHUD);
 			g_pipboyColor = ReadGameColor(GameColorSource::kPipboy);
-			PreviewDraft();
+		}
+
+		// True until the widget that changed a value is released.
+		[[nodiscard]] bool EditInProgress() noexcept
+		{
+			const auto& context = *ImGui::GetCurrentContext();
+			return context.ActiveId && context.ActiveIdHasBeenEditedBefore;
 		}
 
 		void SaveFinishedEdit() noexcept
@@ -182,7 +188,6 @@ namespace DearModdingUI
 			// A failed save reports itself; the page returns to the saved values.
 			(void)HostSettings::Apply(g_draft);
 			g_draft = HostSettings::Current();
-			PreviewDraft();
 		}
 
 		void DrawColorSettingRow(
@@ -1103,7 +1108,7 @@ namespace DearModdingUI
 				"$DMUI_Settings_ResetConfirm",
 				"Reset every setting on this page, including the menu toggles? Client hotkeys are kept."));
 			ImGui::PopTextWrapPos();
-			if (ImGui::Button(Localization::Text("$DMUI_Pages_SettingsReset", "Reset")))
+			if (ImGui::Button(Localization::Text(kSettingsResetText)))
 			{
 				g_draft = DefaultSettings();
 				ImGui::CloseCurrentPopup();
@@ -1128,7 +1133,7 @@ namespace DearModdingUI
 		Theme::SectionSpacing();
 		DrawReadOnlyFacts();
 
-		PreviewDraft();
 		SaveFinishedEdit();
+		PreviewDraft();
 	}
 }

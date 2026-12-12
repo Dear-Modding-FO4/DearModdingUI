@@ -249,6 +249,12 @@ namespace DearModdingUI::HostSettings
 		{
 			try
 			{
+				// Saving over a file that failed to load would discard it.
+				if (!s_loaded)
+				{
+					a_error = Support::Message{ kLoadFailedUnknown, "DearModdingUI.toml" };
+					return false;
+				}
 				auto persisted =
 					EncodeNormalizedHostInterfaceSettings(a_settings);
 				persisted.hotkeys = a_hotkeyOverrides[0];
@@ -439,7 +445,6 @@ namespace DearModdingUI::HostSettings
 		Support::Message error;
 		{
 			const std::scoped_lock lock{ s_settingsMutex };
-			// Saving over a file that failed to load would discard it.
 			if (s_toggleHintShown || !s_loaded)
 				return false;
 			s_toggleHintShown = true;

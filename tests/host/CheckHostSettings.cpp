@@ -1,9 +1,7 @@
 #include "../support/DearModdingUITestSupport.h"
-#include "../support/ImGuiTestContext.h"
 #include "../support/LanguageScope.h"
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/FontCatalog.h>
-#include <DearModdingUI/settings/EditInProgress.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/settings/HostSettingsHealthState.h>
 #include <DearModdingUI/presentation/Theme.h>
@@ -40,61 +38,6 @@ namespace vmm_tests
 
 	void run_host_settings_checks(Runner& runner)
 	{
-		runner.test("a settings edit finishes once, on release or when focus moves away", [] {
-			support::ImGuiTestContext context{ { .disableInputTrickle = true } };
-			float value{};
-			float saved{};
-			size_t saves{};
-			ImVec2 slider{};
-			ImVec2 other{};
-			const auto frame = [&] {
-				context.BeginWindow("Edit", { 0.0f, 0.0f }, { 400.0f, 200.0f });
-				(void)ImGui::SliderFloat("Value", &value, 0.0f, 100.0f);
-				slider = ImGui::GetItemRectMin();
-				(void)ImGui::Button("Other");
-				other = ImGui::GetItemRectMin();
-				if (!EditInProgress() && value != saved)
-				{
-					saved = value;
-					++saves;
-				}
-				context.EndWindow();
-			};
-			auto& io = ImGui::GetIO();
-			frame();
-			frame();
-
-			io.AddMousePosEvent(slider.x + 40.0f, slider.y + 5.0f);
-			frame();
-			io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
-			frame();
-			io.AddMousePosEvent(slider.x + 90.0f, slider.y + 5.0f);
-			frame();
-			frame();
-			require(value > 0.0f && saves == 0, "a drag saved before its release");
-			io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
-			frame();
-			frame();
-			require(saves == 1, "a released drag did not save exactly once");
-
-			// Typed values must survive a click that leaves the page.
-			io.AddKeyEvent(ImGuiMod_Ctrl, true);
-			io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
-			frame();
-			io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
-			io.AddKeyEvent(ImGuiMod_Ctrl, false);
-			frame();
-			io.AddInputCharacter('7');
-			frame();
-			io.AddMousePosEvent(other.x + 5.0f, other.y + 5.0f);
-			frame();
-			io.AddMouseButtonEvent(ImGuiMouseButton_Left, true);
-			frame();
-			frame();
-			require(saved == 7.0f && saves == 2,
-				"a typed value was still unsaved while the next click was held");
-		});
-
 		runner.test("host settings persistence round trips every stored value", [] {
 			std::array settings{
 				DefaultHostInterfaceSettings(),

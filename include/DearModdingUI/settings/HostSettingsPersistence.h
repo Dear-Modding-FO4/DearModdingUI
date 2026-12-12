@@ -57,6 +57,10 @@ namespace DearModdingUI
 		Support::Message detail;
 	};
 
+	inline constexpr Support::Phrase kLoadFailedUnknown{
+		"$DMUI_Config_LoadFailedUnknown",
+		"Could not load {}. Using defaults; correct or remove the file and restart."
+	};
 	// Also used when a save throws before the persister can describe it.
 	inline constexpr Support::Phrase kPersistFailedUnknown{
 		"$DMUI_Config_PersistFailedUnknown",

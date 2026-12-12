@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The Settings page saves each change as you finish it. Apply and Revert are gone, and Reset asks for confirmation.
+
+### Fixed
+- Settings and hotkey changes no longer overwrite a `DearModdingUI.toml` that could not be read; the menu shows the error instead.
+- Numpad, arrow, and navigation keys work as hotkeys under Wine and Proton.
+
 ## [0.2.5] - 2026-12-04
 
 ### Fixed
