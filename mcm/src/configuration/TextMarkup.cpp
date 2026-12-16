@@ -217,6 +217,19 @@ namespace DearModdingUI::MCM
 		}
 	}
 
+	std::string DecodeTextEntities(std::string_view a_text)
+	{
+		std::string result;
+		result.reserve(a_text.size());
+		for (size_t offset = 0; offset < a_text.size();)
+		{
+			if (a_text[offset] == '&' && AppendEntity(result, a_text, offset))
+				continue;
+			result.push_back(a_text[offset++]);
+		}
+		return result;
+	}
+
 	TextPresentation ResolveTextPresentation(
 		std::string_view a_text,
 		bool a_html,

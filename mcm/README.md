@@ -14,10 +14,9 @@ the host links no MCM or JSON code.
 
 - **Total parsing.** `ParseConfig` and `LoadConfig` are `noexcept`: third-party JSON failures are
   diagnosed and skipped, never thrown.
-- **Localization.** Mod text and bridge text resolve separately. An optional resolver translates exact
-  `$KEY` display text from the mod, including HTML text nodes, against the config-folder owner, then
-  the game's translation table. Text
-  the bridge writes itself (fallback labels, availability reasons, page notes) is a `Support::Message`
+- **Localization.** Mod text and bridge text resolve separately. The bridge checks the menu's own
+  translations first, then the config folder's translations and finally the game's translation table.
+  The bridge's own text (fallback labels, availability reasons, page notes) is a `Support::Message`
   rendered through a `Support::TextCatalog` against the host owner `DearModdingUI`; the library
   defaults to English and the runtime plugin passes the host catalog. Identities, bindings, stored
   values, action arguments, diagnostics, and logs are never translated. Missing keys stay visible with
@@ -30,6 +29,19 @@ the host links no MCM or JSON code.
 - **Game thread.** Every Papyrus VM operation goes through the `TaskScheduler` boundary.
 - **Conditions fail open.** Unresolvable dependencies keep content visible and add a page diagnostic;
   no unresolved state is replaced with a configured default.
+
+## FallUI menu translations
+
+When a root content row declares `$fallUILanguageFile`, the bridge reads the menu's
+tab-separated translations in the game language, with English fallback for each key.
+It handles standalone `$Key` labels and inline references such as `- ${Key}` in display
+text, including HTML text nodes. The `$text` and `$help` fields can supply keys for
+literal captions and descriptions. Menus that set `$translateOnlyTextWith$` to `false`
+can also translate a label such as `Time format` using `$Time_format`.
+
+`LoadConfig` takes the language and UTF-8 file reader from the runtime. It accepts tables
+under the declaring menu's `Translation` folder and the older `Interface/<mod>/Translation`
+layout. `ParseConfig` reads no files.
 
 ## Writing values
 
@@ -48,8 +60,9 @@ in-memory map.
 
 `DearModdingUI-MCM` detects MCM at `kPostPostLoad` by checking whether `mcm.dll` is loaded. At
 `kGameLoaded` it registers each valid `Data\MCM\Config\*\config.json` as an independent client,
-resolving `$KEY` text through the host's `resolveText`, then the game's translation table, which holds
-F4SE's plugin-named files. Page activity refreshes values and emits
+resolving any keys missing from the menu through the host's `resolveText` and then the game's
+translation table. The bridge asks the game to load the config folder's matching
+`Interface/Translations` file before resolving its keys. Page activity refreshes values and emits
 MCM's menu and setting-change events at mod boundaries.
 
 Health receives parser diagnostics plus the actionable faults found afterward: unsupported

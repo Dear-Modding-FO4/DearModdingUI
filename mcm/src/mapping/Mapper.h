@@ -4,6 +4,8 @@
 
 namespace DearModdingUI::MCM::detail
 {
+	struct MenuTranslations;
+
 	[[nodiscard]] std::string MakeIdentifier(
 		std::string_view a_text,
 		std::string_view a_fallback);
@@ -15,5 +17,6 @@ namespace DearModdingUI::MCM::detail
 		std::vector<MappedPage>& a_pages,
 		std::vector<Diagnostic>& a_diagnostics,
 		const TextResolver& a_textResolver,
+		const MenuTranslations& a_translations,
 		const Support::TextCatalog& a_catalog);
 }
