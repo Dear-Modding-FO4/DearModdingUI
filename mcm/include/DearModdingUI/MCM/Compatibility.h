@@ -27,6 +27,14 @@ namespace DearModdingUI::MCM
 	using TextResolver =
 		std::function<std::optional<std::string>(std::string_view)>;
 
+	// The caller supplies the game's language and a reader that returns UTF-8.
+	struct MenuTranslationSource
+	{
+		using Reader = std::optional<std::string> (*)(const std::filesystem::path&) noexcept;
+		std::string_view language;
+		Reader read{};
+	};
+
 	enum class ControlType : uint8_t
 	{
 		kSwitch,
@@ -215,6 +223,8 @@ namespace DearModdingUI::MCM
 		std::optional<Action> action;
 		std::optional<Image> image;
 		size_t sourceIndex{};
+		std::string textKey;
+		std::string helpKey;
 	};
 
 	struct Page
@@ -536,7 +546,8 @@ namespace DearModdingUI::MCM
 	[[nodiscard]] LoadResult LoadConfig(
 		const std::filesystem::path& a_path,
 		const TextResolver& a_textResolver = {},
-		const Support::TextCatalog& a_catalog = Support::EnglishCatalog()) noexcept;
+		const Support::TextCatalog& a_catalog = Support::EnglishCatalog(),
+		MenuTranslationSource a_translations = {}) noexcept;
 
 	[[nodiscard]] PageCompatibilitySummary SummarizeCompatibility(
 		const MappedPage& a_page) noexcept;

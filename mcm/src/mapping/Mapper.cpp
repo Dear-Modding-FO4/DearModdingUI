@@ -1,5 +1,6 @@
 #include "Mapper.h"
 
+#include "../configuration/MenuTranslations.h"
 #include "../support/Conditions.h"
 #include "ControlMapping.h"
 #include "../support/Diagnostics.h"
@@ -55,36 +56,155 @@ namespace DearModdingUI::MCM::detail
 		public:
 			DisplayTextResolver(
 				const TextResolver& a_resolver,
+				const MenuTranslations& a_translations,
 				detail::Diagnostics& a_diagnostics) :
 				resolver_(a_resolver),
+				translations_(a_translations),
 				diagnostics_(a_diagnostics)
 			{}
 
 			[[nodiscard]] std::string Resolve(
 				std::string_view a_text,
 				std::string_view a_location,
-				bool a_html = false)
+				bool a_html = false,
+				std::string_view a_key = {})
 			{
-				if (!resolver_ || failed_)
+				auto text = ResolveRaw(a_text, a_location, a_html, a_key);
+				// FallUI also escapes labels like &lt;Activate&gt; outside HTML.
+				// HTML rows decode entities once, after resolving all text nodes.
+				if (translations_.enabled && !a_html && text != a_text && text.contains('&'))
+					return DecodeTextEntities(text);
+				return text;
+			}
+
+			[[nodiscard]] std::string ResolveHelp(
+				std::string_view a_text,
+				std::string_view a_location,
+				std::string_view a_key)
+			{
+				// FallUI uses font tags around defaults in otherwise unmarked help.
+				if (translations_.enabled && a_text.contains("<font "))
+					return ResolveTextPresentation(ResolveRaw(a_text, a_location, true, a_key), true).text;
+				return Resolve(a_text, a_location, false, a_key);
+			}
+
+		private:
+			[[nodiscard]] std::string ResolveRaw(
+				std::string_view a_text,
+				std::string_view a_location,
+				bool a_html,
+				std::string_view a_key)
+			{
+				if (!translations_.enabled && (!resolver_ || failed_))
 					return std::string{ a_text };
+				if (!a_key.empty())
+				{
+					if (const auto* text = FindLocal(a_key))
+						return *text;
+				}
 				if (a_html)
 					return ResolveHtml(a_text, a_location);
-				if (a_text.size() < 2 || a_text.front() != '$')
+				if (translations_.enabled && a_text.contains("${"))
+					return ResolveInline(a_text, a_location);
+
+				// FallUI prefixes nested settings with spaces and a dash.
+				constexpr std::string_view padding = " \t\r\n-.";
+				const auto start = translations_.enabled ? a_text.find_first_not_of(padding) : 0;
+				if (start == a_text.npos)
 					return std::string{ a_text };
+				const auto end = translations_.enabled ? a_text.find_last_not_of(padding) + 1 : a_text.size();
+				const auto label = a_text.substr(start, end - start);
+				if (label.size() > 1 && label.front() == '$')
+				{
+					if (auto value = Lookup(label, a_location))
+					{
+						if (label.size() == a_text.size())
+							return std::move(*value);
+						return std::string{ a_text }.replace(start, label.size(), *value);
+					}
+				}
+				else if (translations_.translateLabels)
+				{
+					if (const auto* text = FindLocal(LabelKey(label)))
+						return std::string{ a_text }.replace(start, label.size(), *text);
+				}
+				return std::string{ a_text };
+			}
+
+			static constexpr size_t kMaxMissingDiagnostics = 32;
+
+			[[nodiscard]] const std::string* FindLocal(std::string_view a_key) const
+			{
+				const auto found = translations_.strings.find(a_key);
+				return found == translations_.strings.end() ? nullptr : &found->second;
+			}
+
+			[[nodiscard]] static std::string LabelKey(std::string_view a_label)
+			{
+				std::string key{ "$" };
+				for (const auto c : a_label)
+				{
+					if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+						key += c;
+					else if ((c == '_' || c == ' ' || c == '\t' || c == '\n') && key.back() != '_')
+						key += '_';
+				}
+				return key;
+			}
+
+			[[nodiscard]] std::string ResolveInline(std::string_view a_text, std::string_view a_location)
+			{
+				// Scan only the original text. A translated value may itself contain a token.
+				std::string result;
+				while (!a_text.empty())
+				{
+					const auto start = a_text.find("${");
+					if (start == a_text.npos)
+						break;
+					const auto end = a_text.find('}', start + 2);
+					if (end == a_text.npos)
+						break;
+					auto name = a_text.substr(start + 2, end - start - 2);
+					if (name.starts_with('$'))
+						name.remove_prefix(1);
+					result.append(a_text.substr(0, start));
+					const auto token = a_text.substr(start, end + 1 - start);
+					if (name.empty() || name.contains('{'))
+						result.append(token);
+					else if (auto value = Lookup("$" + std::string{ name }, a_location))
+						result.append(*value);
+					else
+						result.append(token);
+					a_text.remove_prefix(end + 1);
+				}
+				result.append(a_text);
+				return result;
+			}
+
+			[[nodiscard]] std::optional<std::string> Lookup(
+				std::string_view a_text, std::string_view a_location)
+			{
+				if (const auto* text = FindLocal(a_text))
+					return *text;
+				if (failed_)
+					return std::nullopt;
 				try
 				{
-					if (auto value = resolver_(a_text))
-						return std::move(*value);
+					if (resolver_)
+					{
+						if (auto value = resolver_(a_text))
+							return value;
+					}
 				}
 				catch (const std::exception& a_error)
 				{
 					DiagnoseFailure(a_location, a_error.what());
-					return std::string{ a_text };
+					return std::nullopt;
 				}
 				catch (...)
 				{
 					DiagnoseFailure(a_location, {});
-					return std::string{ a_text };
+					return std::nullopt;
 				}
 
 				if (missingKeys_.insert(std::string{ a_text }).second)
@@ -100,11 +220,8 @@ namespace DearModdingUI::MCM::detail
 							std::string{ a_location },
 							"additional missing localization keys omitted");
 				}
-				return std::string{ a_text };
+				return std::nullopt;
 			}
-
-		private:
-			static constexpr size_t kMaxMissingDiagnostics = 32;
 
 			[[nodiscard]] std::string ResolveHtml(
 				std::string_view a_text,
@@ -149,7 +266,7 @@ namespace DearModdingUI::MCM::detail
 				}
 				const auto end = a_text.find_last_not_of(" \t\r\n") + 1;
 				a_result.append(a_text.substr(0, begin));
-				a_result.append(Resolve(a_text.substr(begin, end - begin), a_location));
+				a_result.append(ResolveRaw(a_text.substr(begin, end - begin), a_location, false, {}));
 				a_result.append(a_text.substr(end));
 			}
 
@@ -171,6 +288,7 @@ namespace DearModdingUI::MCM::detail
 			}
 
 			const TextResolver& resolver_;
+			const MenuTranslations& translations_;
 			detail::Diagnostics& diagnostics_;
 			std::unordered_set<std::string> missingKeys_;
 			bool failed_{};
@@ -294,12 +412,11 @@ namespace DearModdingUI::MCM::detail
 				a_textResolver.Resolve(
 					a_control.text,
 					a_control.location + ".text",
-					a_control.html.value_or(false));
+					a_control.html.value_or(false), a_control.textKey);
 			if (descriptor.label.empty() && a_control.type != ControlType::kText)
 				descriptor.label = descriptor.id;
-			descriptor.description = a_textResolver.Resolve(
-				a_control.help,
-				a_control.location + ".help");
+			descriptor.description = a_textResolver.ResolveHelp(
+				a_control.help, a_control.location + ".help", a_control.helpKey);
 
 			switch (a_control.type)
 			{
@@ -663,7 +780,7 @@ namespace DearModdingUI::MCM::detail
 					auto label = a_textResolver.Resolve(
 						rawLabel,
 						control.location + ".text",
-						control.html.value_or(false));
+						control.html.value_or(false), control.textKey);
 					label = ResolveTextPresentation(
 						label, control.html.value_or(false)).text;
 					addGroup(
@@ -718,10 +835,9 @@ namespace DearModdingUI::MCM::detail
 						a_textResolver.Resolve(
 							control.text,
 							control.location + ".text",
-							control.html.value_or(false));
-					auto description = a_textResolver.Resolve(
-						control.help,
-						control.location + ".help");
+							control.html.value_or(false), control.textKey);
+					auto description = a_textResolver.ResolveHelp(
+						control.help, control.location + ".help", control.helpKey);
 					if (!control.action)
 					{
 						if (!description.empty())
@@ -855,10 +971,11 @@ namespace DearModdingUI::MCM::detail
 		std::vector<MappedPage>& a_pages,
 		std::vector<Diagnostic>& a_diagnostics,
 		const TextResolver& a_textResolver,
+		const MenuTranslations& a_translations,
 		const Support::TextCatalog& a_catalog)
 	{
 		detail::Diagnostics diagnostics{ std::string{ a_source }, a_diagnostics };
-		DisplayTextResolver textResolver{ a_textResolver, diagnostics };
+		DisplayTextResolver textResolver{ a_textResolver, a_translations, diagnostics };
 		a_displayName = a_configuration.displayName.empty() ?
 			a_configuration.modName :
 			textResolver.Resolve(a_configuration.displayName, "$.displayName");

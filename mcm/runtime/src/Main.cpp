@@ -21,6 +21,7 @@
 #include <DearModdingUI/Client.h>
 
 #include <F4SE/F4SE.h>
+#include <Platform/localization/TranslationFiles.h>
 #include <RE/B/BSScaleformManager.h>
 #include <RE/B/BSScaleformTranslator.h>
 #include <RE/B/BSScript_IStackCallbackFunctor.h>
@@ -242,11 +243,12 @@ namespace DearModdingUI::MCM
 		void RegisterConfig(
 			const std::filesystem::path& a_config,
 			const TextResolver& a_textResolver,
+			MenuTranslationSource a_translations,
 			const UserKeybinds& a_keybinds) noexcept
 		{
 			try
 			{
-				auto result = LoadConfig(a_config, a_textResolver, s_text);
+				auto result = LoadConfig(a_config, a_textResolver, s_text, a_translations);
 				LogErrors(result);
 				const auto folder = PathText(a_config.parent_path().filename());
 				if (!result.configuration)
@@ -536,6 +538,7 @@ namespace DearModdingUI::MCM
 					"Data" / "MCM" / "Settings" / "Keybinds.json");
 				// Resolvers run only while configs load, inside this handle's lifetime.
 				const auto translator = AcquireTranslator();
+				const auto language = ReadGameLanguage();
 				for (const auto& entry : entries)
 				{
 					if (!entry.is_directory(error))
@@ -545,12 +548,18 @@ namespace DearModdingUI::MCM
 					}
 					const auto config = entry.path() / "config.json";
 					if (std::filesystem::is_regular_file(config, error))
+					{
+						if (translator)
+							translator->AddTranslationsMod(
+								PathText(entry.path().filename()).c_str());
 						RegisterConfig(
 							config,
 							ModTextResolver(
 								translator.get(),
 								PathText(entry.path().filename())),
+							{ language, ReadTranslationFile },
 							keybinds);
+					}
 					error.clear();
 				}
 			}

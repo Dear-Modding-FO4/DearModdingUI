@@ -6,6 +6,7 @@
 #include "ActionDecoding.h"
 #include "ControlDecoding.h"
 #include "JsonReading.h"
+#include "MenuTranslations.h"
 #include "../support/TextFile.h"
 
 #include <nlohmann/json.hpp>
@@ -45,7 +46,7 @@ namespace DearModdingUI::MCM
 				m_diagnostics(m_source, a_result.diagnostics)
 			{}
 
-			void Read(const Json& a_document)
+			void Read(const Json& a_document, const detail::MenuTranslations& a_translations)
 			{
 				if (!a_document.is_object())
 				return Diagnose(
@@ -67,6 +68,7 @@ namespace DearModdingUI::MCM
 						a_document, "displayName", "$", true))
 					configuration.displayName = *value;
 
+				m_hasMenuTranslations = a_translations.enabled;
 				ReadRequirements(a_document, configuration);
 				ReadRootPage(a_document, configuration);
 				ReadPages(a_document, configuration);
@@ -446,6 +448,13 @@ namespace DearModdingUI::MCM
 					control.text = *text;
 				if (const auto help = ReadString(a_value, "help", a_location))
 					control.help = *help;
+				if (m_hasMenuTranslations)
+				{
+					if (const auto key = ReadString(a_value, "$text", a_location))
+						control.textKey = *key;
+					if (const auto key = ReadString(a_value, "$help", a_location))
+						control.helpKey = *key;
+				}
 				if (const auto type = ReadString(
 						a_value, "type", a_location, true))
 				{
@@ -745,11 +754,14 @@ namespace DearModdingUI::MCM
 			LoadResult& m_result;
 			const Support::TextCatalog& m_catalog;
 			detail::Diagnostics m_diagnostics;
+			bool m_hasMenuTranslations{};
 			std::unordered_set<std::string> m_pageIds;
 		};
 	}
 
-	LoadResult ParseConfig(
+	static LoadResult ParseConfigInFolder(
+		const std::filesystem::path& a_folder,
+		MenuTranslationSource a_files,
 		std::string_view a_json,
 		std::string_view a_source,
 		const TextResolver& a_textResolver,
@@ -772,8 +784,10 @@ namespace DearModdingUI::MCM
 				nullptr,
 				true,
 				false);
+			const auto translations = detail::ReadMenuTranslations(
+				document, a_folder, a_files, detail::Diagnostics{ source, result.diagnostics });
 			ConfigReader reader{ source, result, a_catalog };
-			reader.Read(document);
+			reader.Read(document, translations);
 			if (result.configuration)
 			{
 				detail::MapConfiguration(
@@ -783,6 +797,7 @@ namespace DearModdingUI::MCM
 					result.pages,
 					result.diagnostics,
 					a_textResolver,
+					translations,
 					a_catalog);
 			}
 		}
@@ -811,10 +826,20 @@ namespace DearModdingUI::MCM
 		return result;
 	}
 
+	LoadResult ParseConfig(
+		std::string_view a_json,
+		std::string_view a_source,
+		const TextResolver& a_textResolver,
+		const Support::TextCatalog& a_catalog) noexcept
+	{
+		return ParseConfigInFolder({}, {}, a_json, a_source, a_textResolver, a_catalog);
+	}
+
 	LoadResult LoadConfig(
 		const std::filesystem::path& a_path,
 		const TextResolver& a_textResolver,
-		const Support::TextCatalog& a_catalog) noexcept
+		const Support::TextCatalog& a_catalog,
+		MenuTranslationSource a_translations) noexcept
 	{
 		LoadResult result;
 		auto source = std::string{ "<path>" };
@@ -842,7 +867,8 @@ namespace DearModdingUI::MCM
 					std::move(message));
 				return result;
 			}
-			return ParseConfig(file.text, source, a_textResolver, a_catalog);
+			return ParseConfigInFolder(a_path.parent_path(), a_translations,
+				file.text, source, a_textResolver, a_catalog);
 		}
 		catch (const std::exception& a_error)
 		{

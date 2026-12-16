@@ -543,7 +543,7 @@ target("DearModdingUI-MCM", function()
     end)
 
     add_deps("dmui-mcm")
-    add_files("mcm/runtime/src/**.cpp")
+    add_files("mcm/runtime/src/**.cpp", "src/Platform/localization/TranslationFiles.cpp")
     add_headerfiles("mcm/runtime/include/**.h", "mcm/adapters/include/**.h")
     add_extrafiles("mcm/README.md")
     add_includedirs("mcm/runtime/include", "mcm/adapters/include", "include")
