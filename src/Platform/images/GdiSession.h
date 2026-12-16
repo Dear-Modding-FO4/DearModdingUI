@@ -6,7 +6,7 @@
 
 #include <stdexcept>
 
-namespace DearModdingUI::MCM
+namespace DearModdingUI::Media
 {
 	struct GdiSession
 	{

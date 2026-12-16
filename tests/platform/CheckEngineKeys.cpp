@@ -1,6 +1,7 @@
 #include <Windows.h>
 
 #include "../Harness.h"
+#include <Platform/input/BindingCapture.h>
 #include <Platform/input/EngineKeys.h>
 #include <DearModdingUI/host/HeldInput.h>
 #include <DearModdingUI/host/MenuToggleChord.h>
@@ -48,6 +49,23 @@ namespace vmm_tests
 
 	void run_engine_key_checks(Runner& runner)
 	{
+		runner.test("Binding capture ignores held buttons and uses the engine key codes", [] {
+			BindingKeys previous;
+			previous.down.set(VK_LBUTTON);
+			auto current = previous;
+			current.down.set(VK_SHIFT).set(VK_LSHIFT).set(VK_CONTROL).set(VK_RCONTROL);
+			require(!current.PressedSince(previous), "held mouse button or modifier became a binding");
+			current.down.set(VK_SNAPSHOT);
+			const auto key = current.PressedSince(previous);
+			require(key && key->code == 0xB7 && key->modifiers == 3, "wrong scan code or modifiers");
+			previous = current;
+			current.down.set(VK_XBUTTON2);
+			const auto mouse = current.PressedSince(previous);
+			require(mouse && mouse->code == KeyCatalog::kMouseButtonOffset + 4, "wrong mouse binding");
+			current.down.set(VK_ESCAPE);
+			require(current.EscapeDown(), "binding prompt lost Escape");
+		});
+
 		runner.test("Engine virtual keys round trip to every catalog keyboard code", [] {
 			auto* layout = UsLayout();
 			require(layout != nullptr, "US keyboard layout is unavailable");

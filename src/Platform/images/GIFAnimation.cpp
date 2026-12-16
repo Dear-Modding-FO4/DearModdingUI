@@ -1,4 +1,4 @@
-#include <DearModdingUI/MCM/GIFAnimation.h>
+#include <Platform/images/Animation.h>
 
 #include "GdiSession.h"
 
@@ -6,7 +6,7 @@
 #include <cstring>
 #include <stdexcept>
 
-namespace DearModdingUI::MCM
+namespace DearModdingUI::Media
 {
 	namespace
 	{
@@ -29,22 +29,11 @@ namespace DearModdingUI::MCM
 		}
 	}
 
-	size_t GifAnimation::FrameAt(std::chrono::milliseconds elapsed) const
+	std::optional<Support::ImageAnimation> LoadGifAnimation(
+		const std::filesystem::path& file, const std::atomic_bool& cancelled)
 	{
-		const auto duration = frames.back().end;
-		if (plays && elapsed / duration >= plays)
-			return frames.size() - 1;
-		const auto time = elapsed % duration;
-		return static_cast<size_t>(
-			std::upper_bound(frames.begin(),
-				frames.end(),
-				time,
-				[](auto t, const GifFrame& frame) { return t < frame.end; }) -
-			frames.begin());
-	}
-
-	GifAnimation LoadGif(const std::filesystem::path& file, const std::atomic_bool& cancelled)
-	{
+		if (cancelled.load())
+			throw std::runtime_error("cancelled");
 		if (std::filesystem::file_size(file) > maxBytes)
 			throw std::runtime_error("GIF exceeds file size limit");
 		GdiSession session;
@@ -52,7 +41,7 @@ namespace DearModdingUI::MCM
 		GUID format{};
 		if (image.GetRawFormat(&format) != Gdiplus::Ok || format != Gdiplus::ImageFormatGIF)
 			throw std::runtime_error("invalid GIF");
-		GifAnimation result;
+		Support::ImageAnimation result;
 		result.width = image.GetWidth();
 		result.height = image.GetHeight();
 		const auto bytes = uint64_t(result.width) * result.height * 4;
@@ -60,6 +49,8 @@ namespace DearModdingUI::MCM
 		if (!count || count > 4096 || !bytes || result.width > 8192 || result.height > 8192 ||
 			bytes > maxBytes)
 			throw std::runtime_error("unsupported GIF dimensions or frame count");
+		if (count == 1)
+			return std::nullopt;
 
 		const auto delays = Property<uint32_t>(image, PropertyTagFrameDelay, PropertyTagTypeLong);
 		const auto loops = Property<uint16_t>(image, PropertyTagLoopCount, PropertyTagTypeShort);

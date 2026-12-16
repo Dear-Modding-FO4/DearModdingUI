@@ -3,9 +3,10 @@
 #include <DearModdingUI/MCM/PageLookup.h>
 #include <DearModdingUI/MCM/BridgeText.h>
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
+#include <Platform/files/FileMove.h>
+#include <Platform/input/BindingCapture.h>
+
 #include <array>
-#include <Windows.h>
-#include <bitset>
 #include <mutex>
 
 namespace DearModdingUI::MCM
@@ -29,7 +30,7 @@ namespace DearModdingUI::MCM
 		struct Capture
 		{
 			Editor* active{};
-			std::bitset<256> down;
+			EngineKeys::BindingKeys keys;
 		};
 
 		std::optional<int> Integer(const Value& object, const char* name)
@@ -59,7 +60,7 @@ namespace DearModdingUI::MCM
 				return "MCM could not read this binding.";
 			current = *before;
 			const std::filesystem::path path{"Data/MCM/Settings/Keybinds.json"};
-			if (!RecoverUserKeybinds(path))
+			if (!RecoverUserKeybinds(Files::MoveWithWriteThrough, path))
 				return "MCM hotkey backup could not be restored.";
 			auto saved = LoadUserKeybinds(path);
 			if (saved.state == KeybindFileState::kMalformed)
@@ -133,7 +134,7 @@ namespace DearModdingUI::MCM
 			};
 
 			std::string error;
-			const bool committed = CommitUserKeybind(path,
+			const bool committed = CommitUserKeybind(Files::MoveWithWriteThrough, path,
 				editor.mod,
 				editor.id,
 				{requested->code,
@@ -219,55 +220,6 @@ namespace DearModdingUI::MCM
 			}
 		}
 
-		bool GameFocused()
-		{
-			DWORD process{};
-			GetWindowThreadProcessId(GetForegroundWindow(), &process);
-			return process == GetCurrentProcessId();
-		}
-
-		std::bitset<256> PressedKeys()
-		{
-			std::bitset<256> keys;
-			for (int key = 1; key < 256; ++key)
-				keys[key] = (GetAsyncKeyState(key) & 0x8000) != 0;
-			return keys;
-		}
-
-		int McmCode(int key)
-		{
-			switch (key)
-			{
-			case VK_LBUTTON:
-				return 256;
-			case VK_RBUTTON:
-				return 257;
-			case VK_MBUTTON:
-				return 258;
-			case VK_XBUTTON1:
-				return 259;
-			case VK_XBUTTON2:
-				return 260;
-			case VK_NUMLOCK:
-				return 0x45;
-			case VK_PAUSE:
-				return 0xc5;
-			case VK_SNAPSHOT:
-				return 0xb7;
-			case VK_SHIFT:
-			case VK_CONTROL:
-			case VK_MENU:
-			case VK_LWIN:
-			case VK_RWIN:
-				return 0;
-			}
-
-			if (key >= VK_LSHIFT && key <= VK_RMENU)
-				return 0;
-			const auto scan = MapVirtualKeyW(key, MAPVK_VK_TO_VSC_EX);
-			return (scan & 0xff) | ((scan & 0xff00) ? 0x80 : 0);
-		}
-
 		void Draw(const std::shared_ptr<Editor>& editor, Capture& capture,
 			const Support::TextCatalog& catalog)
 		{
@@ -275,11 +227,13 @@ namespace DearModdingUI::MCM
 			if (editor->needsRead && !editor->busy)
 				Queue(editor, {}, catalog);
 			constexpr auto prompt = "Bind MCM hotkey";
-			if (dmui::ui::Button(editor->label.c_str()) && !editor->busy && !capture.active &&
-				GameFocused())
+			if (dmui::ui::Button(editor->label.c_str()) && !editor->busy && !capture.active)
 			{
+				const auto keys = EngineKeys::ReadBindingKeys();
+				if (!keys)
+					return;
 				capture.active = editor.get();
-				capture.down = PressedKeys();
+				capture.keys = *keys;
 				editor->status.clear();
 				dmui::ui::OpenPopup(prompt);
 			}
@@ -296,33 +250,26 @@ namespace DearModdingUI::MCM
 				}
 
 				dmui::ui::TextUnformatted("Press a key. Tab clears the binding. Escape cancels.");
-				if (!GameFocused())
+				const auto keys = EngineKeys::ReadBindingKeys();
+				if (!keys)
 				{
 					dmui::ui::CloseCurrentPopup();
 					capture.active = nullptr;
 					return;
 				}
 
-				const auto down = PressedKeys();
-				const auto pressed = down & ~capture.down;
-				capture.down = down;
+				const auto press = keys->PressedSince(capture.keys);
+				capture.keys = *keys;
 				// The shell dismisses this popup on Escape. Leave it open until
 				// the input router has consumed the press, even if polling sees it first.
-				if (down[VK_ESCAPE])
+				if (keys->EscapeDown())
 					return;
-				const int mods =
-					int(down[VK_SHIFT]) | int(down[VK_CONTROL]) * 2 | int(down[VK_MENU]) * 4;
-				for (int key = 1; key < 256; ++key)
+				if (press)
 				{
-					if (!pressed[key])
-						continue;
-					const auto code = McmCode(key);
-					if (!code)
-						continue;
+					constexpr auto tab = 0x0F;
 					dmui::ui::CloseCurrentPopup();
 					capture.active = nullptr;
-					Queue(editor, key == VK_TAB ? Chord{} : Chord{code, mods}, catalog);
-					break;
+					Queue(editor, press->code == tab ? Chord{} : Chord{press->code, press->modifiers}, catalog);
 				}
 			}
 

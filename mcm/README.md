@@ -7,8 +7,11 @@ the host links no MCM or JSON code.
 | Path | Owns |
 |---|---|
 | `include`, `src` | Pure parsing, mapping, value caches, conditions, and page binding; no game or F4SE headers |
-| `adapters` | Consumer rendering through stable `dmui::ui` calls (`AttachTextRendering`) |
+| `adapters` | Text and image rows drawn through the client API |
 | `runtime` | The bridge plugin and game-facing adapters; the only F4SE dependency |
+
+The bridge supplies the animation decoders and file operations from `src/Platform`.
+The MCM library has no dependency on GDI+ or zlib.
 
 ## Contracts
 
@@ -41,8 +44,10 @@ this entry in the page's `content` array:
 { "type": "image", "imagePath": "images/preview.gif" }
 ```
 
-PNG and JPEG use the host file-image service. GIFs use their own frame delays and loop
-count. Images are centered and scaled to fit the row. Larger artwork can scale up
+The bridge uses `Client::LoadImageFile()` for PNG, JPEG, BMP, TIFF, DDS and single-frame
+GIFs. The host reads only the first frame of a GIF, so the bridge checks the frame
+count on a worker thread and plays animated GIFs with their own delays and loop
+counts. Images are centred and scaled to fit the row. Larger artwork can scale up
 to twice its original size. A GIF is limited to 4096 frames, 8192 pixels per axis,
 64 MiB on disk and 64 MiB of retained RGBA frames after adjacent duplicates are
 combined. Page changes release the decoded frames and textures.
@@ -54,7 +59,8 @@ It supports uncompressed and zlib-compressed SWFs, solid vector fills and curved
 supplies the pixels, placement and frame timing. Script-driven clips and more
 complex Flash artwork still require Scaleform. If the library is missing or the clip
 cannot be decoded, the bridge looks for `DMUI/<className>` beside the library,
-trying PNG, GIF and JPG in that order. To export loose copies with JPEXS Free Flash
+trying `.png`, `.gif`, `.jpg`, `.jpeg`, `.bmp`, `.dds`, `.tif` and `.tiff` in that order.
+To export loose copies with JPEXS Free Flash
 Decompiler, run `python tools/ExportMCMMedia.py <ffdec.jar> <lib.swf> <new DMUI folder>`.
 
 To check a local menu that uses only MovieClips, set `DMUI_TEST_NATIVE_MCM_CONFIG`

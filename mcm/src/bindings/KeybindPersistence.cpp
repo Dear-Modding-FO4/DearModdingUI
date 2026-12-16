@@ -2,7 +2,6 @@
 #include <nlohmann/json.hpp>
 #include <fstream>
 #include <mutex>
-#include <Windows.h>
 
 namespace DearModdingUI::MCM
 {
@@ -22,7 +21,8 @@ namespace DearModdingUI::MCM
 		std::mutex transactionMutex;
 		constexpr std::string_view absentMarker = "DMUI: no previous keybind file";
 
-		bool RestoreBackup(const std::filesystem::path& path, const std::filesystem::path& backup)
+		bool RestoreBackup(MoveBindingFile& moveFile, const std::filesystem::path& path,
+			const std::filesystem::path& backup)
 		{
 			if (!std::filesystem::exists(backup))
 				return true;
@@ -40,18 +40,16 @@ namespace DearModdingUI::MCM
 
 			if (LoadUserKeybinds(backup).state != KeybindFileState::kLoaded)
 				return false;
-			return MoveFileExW(backup.c_str(),
-					   path.c_str(),
-					   MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+			return moveFile(backup, path, true);
 		}
 	}
 
-	bool RecoverUserKeybinds(const std::filesystem::path& path) noexcept
+	bool RecoverUserKeybinds(MoveBindingFile& moveFile, const std::filesystem::path& path) noexcept
 	{
 		try
 		{
 			const std::scoped_lock lock(transactionMutex);
-			return RestoreBackup(path, std::filesystem::path(path).concat(L".dmui-backup"));
+			return RestoreBackup(moveFile, path, std::filesystem::path(path).concat(".dmui-backup"));
 		}
 		catch (...)
 		{
@@ -59,17 +57,17 @@ namespace DearModdingUI::MCM
 		}
 	}
 
-	bool CommitUserKeybind(const std::filesystem::path& path, std::string_view mod,
+	bool CommitUserKeybind(MoveBindingFile& moveFile, const std::filesystem::path& path, std::string_view mod,
 		std::string_view id, const UserKeybind& requested, const std::function<bool()>& commit)
 	{
-		const auto backup = std::filesystem::path(path).concat(L".dmui-backup");
-		const auto pending = std::filesystem::path(path).concat(L".dmui-pending");
+		const auto backup = std::filesystem::path(path).concat(".dmui-backup");
+		const auto pending = std::filesystem::path(path).concat(".dmui-pending");
 		std::error_code ec;
 		const std::scoped_lock lock(transactionMutex);
 		bool backedUp = false;
 		try
 		{
-			if (!RestoreBackup(path, backup))
+			if (!RestoreBackup(moveFile, path, backup))
 				return false;
 			Json original;
 			const bool exists = std::filesystem::exists(path);
@@ -92,7 +90,7 @@ namespace DearModdingUI::MCM
 				marker.close();
 			}
 
-			if (!MoveFileExW(pending.c_str(), backup.c_str(), MOVEFILE_WRITE_THROUGH))
+			if (!moveFile(pending, backup, false))
 				throw std::runtime_error("Could not back up MCM hotkeys");
 			backedUp = true;
 			if (!commit())
@@ -125,9 +123,7 @@ namespace DearModdingUI::MCM
 				file.exceptions(std::ios::badbit | std::ios::failbit);
 				file << written.dump() << '\n';
 				file.close();
-				if (!MoveFileExW(pending.c_str(),
-						path.c_str(),
-						MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+				if (!moveFile(pending, path, true))
 					throw std::runtime_error("Could not preserve existing keybinds");
 			}
 
@@ -139,10 +135,10 @@ namespace DearModdingUI::MCM
 		{
 			if (backedUp)
 			{
-				// Leave the backup for a later retry if Windows still has the live file locked.
+				// Leave the backup for a later retry if the live file is locked.
 				try
 				{
-					RestoreBackup(path, backup);
+					RestoreBackup(moveFile, path, backup);
 				}
 				catch (...)
 				{

@@ -38,9 +38,9 @@ namespace DearModdingUI::MCM
 				return false;
 			for (const auto& part : path)
 			{
-				const auto& name = part.native();
-				if (name.empty() || name.back() == L'.' || name.back() == L' ' ||
-					name.find_first_of(L":*?\"<>|") != name.npos || name.find(L'\0') != name.npos)
+				const auto name = part.u8string();
+				if (name.empty() || name.back() == u8'.' || name.back() == u8' ' ||
+					name.find_first_of(u8":*?\"<>|") != name.npos || name.find(u8'\0') != name.npos)
 					return false;
 			}
 			return true;
@@ -523,7 +523,8 @@ namespace DearModdingUI::MCM
 							if (std::filesystem::is_regular_file(libraryFile, fileError))
 								image.file = std::move(libraryFile);
 							auto base = m_folder.parent_path() / lib / "DMUI" / name;
-							for (const auto ext : {L".png", L".gif", L".jpg"})
+							for (const auto ext : {".png", ".gif", ".jpg", ".jpeg",
+								".bmp", ".dds", ".tif", ".tiff"})
 							{
 								auto candidate = base;
 								candidate += ext;

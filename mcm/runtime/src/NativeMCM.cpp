@@ -2,6 +2,7 @@
 #include <DearModdingUI/MCM/PapyrusValue.h>
 #include <DearModdingUI/MCM/GamePapyrusDispatcher.h>
 #include <RE/B/BSScriptUtil.h>
+#include <Support/KeyCatalog.h>
 
 #include <array>
 #include <mutex>
@@ -56,7 +57,7 @@ namespace DearModdingUI::MCM
 	{
 		Value url;
 		if (movie && movie->GetVariable(&url, "root.loaderInfo.url") && url.IsString() &&
-			_stricmp(url.GetString(), "Interface/MainMenu.swf") == 0)
+			EqualsIgnoringCase(url.GetString(), "Interface/MainMenu.swf"))
 		{
 			std::scoped_lock lock(movieMutex);
 			mainMovie.reset(movie);

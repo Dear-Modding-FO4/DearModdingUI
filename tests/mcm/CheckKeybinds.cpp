@@ -1,4 +1,5 @@
 #include <DearModdingUI/MCM/Keybinds.h>
+#include <Platform/files/FileMove.h>
 
 #include "../Harness.h"
 #include "../support/MCMTestSupport.h"
@@ -11,6 +12,8 @@
 
 namespace vmm_tests
 {
+	using DearModdingUI::Files::MoveWithWriteThrough;
+
 	namespace
 	{
 		FakeDiagnosticReporter diagnostics;
@@ -103,7 +106,7 @@ namespace vmm_tests
 				std::ofstream(path) << R"({"version":1,"keybinds":[
 				{"modName":"AbsentMod","id":"other","keycode":117,"modifiers":0},
 				{"modName":"PhotoMode","id":"startPhotoMode","keycode":87,"modifiers":3}]})";
-				const bool ok = CommitUserKeybind(path,
+				const bool ok = CommitUserKeybind(MoveWithWriteThrough, path,
 					"PhotoMode",
 					"startPhotoMode",
 					{0, 0, "PhotoMode", "startPhotoMode"},
@@ -128,7 +131,7 @@ namespace vmm_tests
 					R"({"version":1,"keybinds":[{"modName":"Other","id":"A","keycode":21,"modifiers":0}]})";
 				std::ofstream(path) << original;
 				const UserKeybind requested{22, 0, "Test", "B"};
-				require(!CommitUserKeybind(path,
+				require(!CommitUserKeybind(MoveWithWriteThrough, path,
 							"Test",
 							"B",
 							requested,
@@ -143,10 +146,10 @@ namespace vmm_tests
 					"failed save lost the old binding");
 				std::filesystem::rename(path, backup);
 				std::ofstream(path) << "{";
-				require(RecoverUserKeybinds(path) && LoadUserKeybinds(path).Find("Other", "A"),
+				require(RecoverUserKeybinds(MoveWithWriteThrough, path) && LoadUserKeybinds(path).Find("Other", "A"),
 					"interrupted save did not recover");
 				require(
-					CommitUserKeybind(path,
+					CommitUserKeybind(MoveWithWriteThrough, path,
 						"Test",
 						"B",
 						requested,
@@ -169,7 +172,7 @@ namespace vmm_tests
 					support::mcm::TemporaryConfigPath("invalid-binding")};
 				std::ofstream(file.path) << R"({"version":1,"keybinds":[{"id":"missing-fields"}]})";
 				bool called = false;
-				const bool saved = CommitUserKeybind(file.path,
+				const bool saved = CommitUserKeybind(MoveWithWriteThrough, file.path,
 					"Test",
 					"B",
 					{22, 0, "Test", "B"},
@@ -190,7 +193,7 @@ namespace vmm_tests
 				const auto backup = std::filesystem::path(path).concat(L".dmui-backup");
 				const auto snapshot = std::filesystem::path(path).concat(L".test-snapshot");
 				const UserKeybind requested{22, 0, "Test", "B"};
-				require(!CommitUserKeybind(path,
+				require(!CommitUserKeybind(MoveWithWriteThrough, path,
 							"Test",
 							"B",
 							requested,
@@ -204,7 +207,7 @@ namespace vmm_tests
 					"failed first save left a partial file");
 				std::filesystem::rename(snapshot, backup);
 				std::ofstream(path) << "{";
-				require(RecoverUserKeybinds(path) && !std::filesystem::exists(path) &&
+				require(RecoverUserKeybinds(MoveWithWriteThrough, path) && !std::filesystem::exists(path) &&
 							!std::filesystem::exists(backup),
 					"first-save interruption prevented recovery");
 			});

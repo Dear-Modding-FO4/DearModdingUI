@@ -1,4 +1,4 @@
-#include <DearModdingUI/MCM/SWFMedia.h>
+#include <Platform/images/Animation.h>
 
 #include "GdiSession.h"
 
@@ -15,7 +15,7 @@
 #include <stdexcept>
 #include <string_view>
 
-namespace DearModdingUI::MCM
+namespace DearModdingUI::Media
 {
 	namespace
 	{
@@ -165,6 +165,14 @@ namespace DearModdingUI::MCM
 			std::map<unsigned, Tag> definitions;
 			std::map<std::string, unsigned, std::less<>> symbols;
 			unsigned rate{};
+
+			const Tag& Definition(unsigned id) const
+			{
+				const auto it = definitions.find(id);
+				Check(it != definitions.end(),
+					"MovieClip references a missing or unsupported SWF object");
+				return it->second;
+			}
 
 			explicit Library(const std::filesystem::path& path)
 			{
@@ -635,7 +643,7 @@ namespace DearModdingUI::MCM
 
 	} // namespace
 
-	GifAnimation LoadSwfAnimation(const std::filesystem::path& file, std::string_view symbol,
+	Support::ImageAnimation LoadSwfAnimation(const std::filesystem::path& file, std::string_view symbol,
 		const std::atomic_bool& cancelled)
 	{
 		using namespace Gdiplus;
@@ -644,7 +652,7 @@ namespace DearModdingUI::MCM
 		const auto library = Open(file);
 		auto name = library->symbols.find(symbol);
 		Check(name != library->symbols.end(), "MovieClip symbol missing from SWF");
-		auto scenes = Timeline(library->definitions.at(name->second));
+		auto scenes = Timeline(library->Definition(name->second));
 		std::map<unsigned, Shape> shapes;
 		size_t recordsLeft = 262144;
 		float minX = INFINITY, minY = INFINITY, maxX = -INFINITY, maxY = -INFINITY, density = 1;
@@ -655,7 +663,7 @@ namespace DearModdingUI::MCM
 				auto [it, inserted] = shapes.try_emplace(layer.id);
 				auto& shape = it->second;
 				if (inserted)
-					ReadShape(library->definitions.at(layer.id), shape, recordsLeft);
+					ReadShape(library->Definition(layer.id), shape, recordsLeft);
 				const auto& m = layer.transform;
 				for (int x : {shape.rect.left, shape.rect.right})
 					for (int y : {shape.rect.top, shape.rect.bottom})
@@ -678,7 +686,7 @@ namespace DearModdingUI::MCM
 		const float scale = density / 20.f;
 		auto w = std::ceil((maxX - minX) * scale), h = std::ceil((maxY - minY) * scale);
 		Check(w >= 1 && h >= 1 && w <= 8192 && h <= 8192, "Invalid MovieClip bounds");
-		GifAnimation result;
+		Support::ImageAnimation result;
 		result.width = uint32_t(w);
 		result.height = uint32_t(h);
 		result.plays = 0;
@@ -717,7 +725,7 @@ namespace DearModdingUI::MCM
 						{
 							Check(!cancelled.load(), "Cancelled");
 							auto surface =
-								ReadBitmap(library->definitions.at(fill->bitmap), layer.tint);
+								ReadBitmap(library->Definition(fill->bitmap), layer.tint);
 							const auto f = fill->matrix;
 							Gdiplus::Matrix uv(f.a, f.b, f.c, f.d, f.x, f.y);
 							if (fill->clipped)
@@ -756,4 +764,4 @@ namespace DearModdingUI::MCM
 
 		return result;
 	}
-} // namespace DearModdingUI::MCM
+} // namespace DearModdingUI::Media

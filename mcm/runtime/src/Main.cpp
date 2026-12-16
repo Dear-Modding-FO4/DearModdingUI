@@ -23,6 +23,8 @@
 #include <DearModdingUI/Client.h>
 
 #include <F4SE/F4SE.h>
+#include <Platform/files/FileMove.h>
+#include <Platform/images/Animation.h>
 #include <RE/B/BSScaleformManager.h>
 #include <RE/B/BSScaleformTranslator.h>
 #include <RE/B/BSScript_IStackCallbackFunctor.h>
@@ -395,7 +397,8 @@ namespace DearModdingUI::MCM
 						s_text);
 					AttachTextRendering(*page);
 					auto resetHotkeys = AttachHotkeyEditors(*page, definitions, s_text);
-					auto releaseImages = AttachImageRendering(*page, *mod->client);
+					auto releaseImages = AttachImageRendering(
+						*page, *mod->client, { Media::LoadGifAnimation, Media::LoadSwfAnimation });
 					auto priorPrepare = std::move(page->settings.prepare);
 					auto* values = mod->values.get();
 					page->settings.prepare =
@@ -558,7 +561,7 @@ namespace DearModdingUI::MCM
 				}
 				const auto bindingsPath = root.parent_path() / "Settings" / "Keybinds.json";
 				UserKeybinds keybinds;
-				if (RecoverUserKeybinds(bindingsPath))
+				if (RecoverUserKeybinds(Files::MoveWithWriteThrough, bindingsPath))
 					keybinds = LoadUserKeybinds(bindingsPath);
 				else
 					keybinds.state = KeybindFileState::kMalformed;
