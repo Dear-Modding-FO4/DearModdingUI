@@ -353,6 +353,18 @@ target("imgui", function()
     )
 end)
 
+add_requires("zlib 1.3.1")
+
+local function add_bridge_platform()
+    add_files(
+        "src/Platform/files/FileMove.cpp",
+        "src/Platform/images/*.cpp",
+        "src/Platform/input/BindingCapture.cpp"
+    )
+    add_packages("zlib")
+    add_syslinks("gdiplus")
+end
+
 target("dmui-mcm", function()
     set_kind("static")
     configure_dmui_target()
@@ -361,7 +373,8 @@ target("dmui-mcm", function()
     set_objectdir(".LinkConf/xmake/dmui-mcm")
     set_dependir(".LinkConf/xmake/dmui-mcm/deps")
 
-    add_files("mcm/src/**.cpp")
+    add_files("mcm/src/**.cpp", "mcm/adapters/src/**.cpp")
+    add_includedirs("mcm/adapters/include", { public = true })
     add_headerfiles("mcm/include/**.h")
     add_includedirs(
         "mcm/include",
@@ -382,6 +395,7 @@ target("dmui-tests", function()
 
     add_deps("imgui", "dmui-mcm")
     add_source_sets("core", "navigation_preview")
+    add_bridge_platform()
     add_shaders()
     add_files(
         "tests/**.cpp",
@@ -543,10 +557,11 @@ target("DearModdingUI-MCM", function()
     end)
 
     add_deps("dmui-mcm")
-    add_files("mcm/runtime/src/**.cpp")
+    add_bridge_platform()
+    add_files("mcm/runtime/src/**.cpp", "src/Platform/input/EngineKeys.cpp")
     add_headerfiles("mcm/runtime/include/**.h", "mcm/adapters/include/**.h")
     add_extrafiles("mcm/README.md")
-    add_includedirs("mcm/runtime/include", "mcm/adapters/include", "include")
+    add_includedirs("mcm/runtime/include", "mcm/adapters/include", "include", "Depends")
     set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 end)
 

@@ -287,6 +287,25 @@ namespace vmm_tests
 				"dual slots changed callback identity or ABI query slot");
 		});
 
+		runner.test("An earlier action id cannot displace another user hotkey",
+			[]
+			{
+				HotkeyRegistry registry;
+				CallbackState state;
+				const auto earlier = Register(registry, 1, "A.Toggle", "F5", state);
+				const auto later = Register(registry, 2, "Z.Toggle", "F6", state);
+				require(registry.SetOverride("Z.Toggle", "Ctrl+F9") == DMUI_RESULT_OK &&
+							registry.SetOverride("A.Toggle", "Ctrl+F9") ==
+								DMUI_RESULT_DUPLICATE_ACTION_ID,
+					"duplicate edit displaced the later action");
+				require(Query(registry, 2, later).state == DMUI_HOTKEY_BINDING_BOUND &&
+							Query(registry, 1, earlier).state == DMUI_HOTKEY_BINDING_BOUND &&
+							std::string{ Query(registry, 2, later).chord } == "Ctrl+F9" &&
+							std::string{ Query(registry, 1, earlier).chord } == "F5" &&
+							!registry.Overrides().contains("A.Toggle"),
+					"rejected edit changed the registry");
+			});
+
 		runner.test("slot conflicts and reserved toggles share one matching owner", [] {
 			HotkeyRegistry registry;
 			CallbackState state;
