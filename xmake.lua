@@ -685,7 +685,8 @@ task("package-release", function()
                     local relative = path.relative(source, data_root)
                     local translation = extension == ".txt" and
                         path.filename(path.directory(source)) == "Translations"
-                    if extension == ".toml" or extension == ".ttf" or translation then
+                    local font_license = path.filename(source) == "OFL.txt" or path.filename(source) == "LICENSE"
+                    if extension == ".toml" or extension == ".ttf" or translation or font_license then
                         local destination = path.join(folder, relative)
                         os.mkdir(path.directory(destination))
                         os.cp(source, destination)

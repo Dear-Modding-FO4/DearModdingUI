@@ -5,6 +5,7 @@
 #include <DearModdingUI/controls/SettingsTable.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/HostAPIEntries.h>
+#include <DearModdingUI/host/RenderExecution.h>
 
 #include <imgui/imgui.h>
 
@@ -59,7 +60,7 @@ namespace
 
 namespace DearModdingUI::HostInternal
 {
-	DMUI_Result ValidateDrawingClient(DMUI_ClientHandle a_client) noexcept
+	DMUI_Result ValidateReadyClient(DMUI_ClientHandle a_client) noexcept
 	{
 		return a_client == DMUI_INVALID_CLIENT_HANDLE ?
 			DMUI_RESULT_INVALID_ARGUMENT :
@@ -169,6 +170,14 @@ namespace vmm_tests
 				{ 640.0f, 480.0f });
 			{
 				const SettingsTable::ClientCallbackGuard guard{ owner };
+				const RenderExecution::Guard execution{ RenderExecution::Phase::kFrameDraw };
+				{
+					const RenderExecution::ClientGuard observer{ owner, false };
+					require(HostAPIInternal::ApiBeginSettingsRow(owner, "observer", "", nullptr, &visible) ==
+							DMUI_RESULT_WRONG_THREAD,
+						"a non-drawing observer entered the settings row renderer");
+				}
+				const RenderExecution::ClientGuard drawing{ owner, true };
 				const auto table = SettingsTable::Begin(owner, "legacy-settings");
 				require(table.result == DMUI_RESULT_OK && table.visible,
 					"shared settings table did not begin");

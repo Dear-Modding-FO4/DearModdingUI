@@ -296,21 +296,6 @@ namespace DearModdingUI::HostSettings
 			}
 		}
 
-		void StorePageActive(bool a_active) noexcept
-		{
-			const auto current = s_pageActive.load(std::memory_order_acquire);
-			if (current == a_active)
-				return;
-			const std::scoped_lock lock{ s_previewMutex };
-			if (current && !a_active)
-			{
-				s_preview.reset();
-				s_pageRevision.fetch_add(1, std::memory_order_release);
-				s_revision.Advance();
-			}
-			s_pageActive.store(a_active, std::memory_order_release);
-		}
-
 		[[nodiscard]] bool PersistHotkeyChange(
 			HotkeySlot a_slot, std::map<std::string, std::string> a_previous) noexcept
 		{
@@ -412,15 +397,19 @@ namespace DearModdingUI::HostSettings
 		s_revision.Advance();
 	}
 
-	void NotifyMenuVisible(bool a_visible) noexcept
-	{
-		if (!a_visible)
-			StorePageActive(false);
-	}
-
 	void SetPageActive(bool a_active) noexcept
 	{
-		StorePageActive(a_active);
+		if (s_pageActive.load(std::memory_order_acquire) == a_active)
+			return;
+		const std::scoped_lock lock{ s_previewMutex };
+		if (!a_active)
+		{
+			(void)Hotkeys::CancelCapture();
+			s_preview.reset();
+			s_pageRevision.fetch_add(1, std::memory_order_release);
+			s_revision.Advance();
+		}
+		s_pageActive.store(a_active, std::memory_order_release);
 	}
 
 	void ReportRowAboveSettings(StartMenu a_menu, uint32_t a_row) noexcept

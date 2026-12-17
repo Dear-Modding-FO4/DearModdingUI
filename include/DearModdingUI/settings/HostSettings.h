@@ -541,7 +541,6 @@ namespace DearModdingUI
 		void SetPreview(
 			HostInterfacePreviewSettings a_settings,
 			uint64_t a_pageRevision) noexcept;
-		void NotifyMenuVisible(bool a_visible) noexcept;
 		void SetPageActive(bool a_active) noexcept;
 		[[nodiscard]] uint64_t PageRevision() noexcept;
 		// True once per install: the caller shows the toggle hint, now saved.

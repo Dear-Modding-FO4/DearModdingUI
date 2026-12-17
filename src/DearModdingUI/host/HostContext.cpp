@@ -3,7 +3,6 @@
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/host/MenuDismissal.h>
-#include <DearModdingUI/host/Hotkeys.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
 
 #include <REX/REX.h>
@@ -45,12 +44,11 @@ namespace DearModdingUI::HostInternal
 
 		if (!a_visible)
 		{
-			(void)Hotkeys::CancelCapture();
+			HostSettings::SetPageActive(false);
 			ResetMenuEscapeRequest();
 			PresentationServices::NotifyMenuClosed();
 			ModalCoordinator::NotifyMenuClosed();
 		}
-		HostSettings::NotifyMenuVisible(a_visible);
 	}
 
 	DMUI_Result StateResult(DMUI_HostState a_state) noexcept
@@ -71,7 +69,7 @@ namespace DearModdingUI::HostInternal
 		}
 	}
 
-	DMUI_Result ValidateDrawingClient(DMUI_ClientHandle a_client) noexcept
+	DMUI_Result ValidateReadyClient(DMUI_ClientHandle a_client) noexcept
 	{
 		if (a_client == DMUI_INVALID_CLIENT_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;

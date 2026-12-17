@@ -84,13 +84,14 @@ jobs:
             try {
               $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object FullName)
               $expected = @("F4SE/Plugins/$component.dll")
-              $dlls = @($names | Where-Object { $_ -like '*.dll' })
-              if (Compare-Object $expected $dlls) { throw "$component has the wrong DLLs." }
-              if ($names | Where-Object { $_ -notmatch '^(F4SE/Plugins/.+\.(dll|toml|ttf)|Interface/Translations/[^/]+\.txt)$' }) {
-                throw "$component contains non-runtime files."
+              if ($component -eq 'DearModdingUI') {
+                $assets = git ls-files 'data/F4SE/Plugins/*.toml' 'data/F4SE/Plugins/*.ttf' `
+                  'data/F4SE/Plugins/*/OFL.txt' 'data/F4SE/Plugins/*/LICENSE' 'data/Interface/Translations/*.txt'
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+                $expected += $assets -replace '^data/', ''
               }
-              if ($component -eq 'DearModdingUI-MCM' -and $names.Count -ne 1) {
-                throw 'The MCM archive must contain only the bridge DLL.'
+              if (Compare-Object $expected $names -CaseSensitive) {
+                throw "$component archive does not match the expected files."
               }
             } finally {
               $zip.Dispose()
@@ -190,6 +191,14 @@ jobs:
         run: |
           $tag = "v$env:PRODUCT_VERSION"
           $devTag = '^v\d+\.\d+\.\d+-dev\.\d+$'
+          if ($tag -match $devTag) {
+            $main = gh api "repos/$env:REPOSITORY/commits/main" --jq .sha
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($main -ne $env:GITHUB_SHA) {
+              Write-Host "Skipping superseded build $tag."
+              exit 0
+            }
+          }
           $channel = ($tag -match $devTag) ? @('--prerelease', '--latest=false') : @('--latest')
           $notes = ./tools/release/ReleaseNotes.ps1 -Version $env:PRODUCT_VERSION
           $existing = git rev-parse --verify --quiet "$tag^{commit}"
@@ -205,10 +214,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           gh release edit $tag --repo "$env:REPOSITORY" --draft=false @channel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # Only the newest dev build stays published.
+          # A late build must never prune a newer commit's release.
+          $merged = git tag --merged HEAD --list 'v*-dev.*'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $published = gh release list --repo "$env:REPOSITORY" --limit 100 --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($old in $published) {
-            if ($old -ne $tag -and $old -match $devTag) {
+            if ($old -ne $tag -and $old -match $devTag -and $old -in $merged) {
               gh release delete $old --repo "$env:REPOSITORY" --cleanup-tag --yes
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }

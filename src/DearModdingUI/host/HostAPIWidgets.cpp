@@ -5,7 +5,6 @@
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Faq.h>
 #include <DearModdingUI/host/Host.h>
-#include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/controls/LinkRow.h>
 #include <DearModdingUI/controls/SettingsTable.h>
 #include <DearModdingUI/controls/TextViewer.h>
@@ -33,8 +32,6 @@ namespace DearModdingUI::HostAPIInternal
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		const auto *context = ImGui::GetCurrentContext();
-		if (!context)
-			return DMUI_RESULT_HOST_NOT_READY;
 
 		try
 		{
@@ -62,7 +59,7 @@ namespace DearModdingUI::HostAPIInternal
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		const auto *context = ImGui::GetCurrentContext();
-		if (!context || g_clientFontPushes.empty() ||
+		if (g_clientFontPushes.empty() ||
 			g_clientFontPushes.back().client != a_client ||
 			g_clientFontPushes.back().depth != context->FontStack.Size)
 			return DMUI_RESULT_INVALID_ARGUMENT;
@@ -124,10 +121,6 @@ namespace DearModdingUI::HostAPIInternal
 		const auto validation = ValidateDrawingClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
-		if (!RenderExecution::IsActiveClient(a_client, true))
-			return DMUI_RESULT_WRONG_THREAD;
-		if (!ImGui::GetCurrentContext())
-			return DMUI_RESULT_HOST_NOT_READY;
 		bool changed{};
 		const auto result = DrawSearchInput(a_id, a_hint, *a_buffer, changed);
 		if (result == DMUI_RESULT_OK)
@@ -145,9 +138,7 @@ namespace DearModdingUI::HostAPIInternal
 		const auto validation = ValidateDrawingClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
-		if (!RenderExecution::IsActiveClient(a_client, true))
-			return DMUI_RESULT_WRONG_THREAD;
-		if (!ImGui::GetCurrentContext() || !Theme::FontsReady())
+		if (!Theme::FontsReady())
 			return DMUI_RESULT_HOST_NOT_READY;
 		try
 		{
@@ -227,13 +218,9 @@ namespace DearModdingUI::HostAPIInternal
 	{
 		if (a_nativeError)
 			*a_nativeError = 0;
-		if (a_client == DMUI_INVALID_CLIENT_HANDLE || !a_descriptor)
+		if (!a_descriptor)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		auto &service = GetService();
-		const auto state = service.state.load(std::memory_order_acquire);
-		if (state != DMUI_HOST_STATE_READY)
-			return StateResult(state);
-		const auto clientResult = service.registry.ValidateClient(a_client);
+		const auto clientResult = ValidateReadyClient(a_client);
 		if (clientResult != DMUI_RESULT_OK)
 			return clientResult;
 		static const ExternalOpener opener;

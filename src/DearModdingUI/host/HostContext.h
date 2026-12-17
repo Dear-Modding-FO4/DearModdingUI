@@ -1,5 +1,7 @@
 #pragma once
 
+#include "UIAdapterInternal.h"
+
 #include <DearModdingUI/host/Diagnostics.h>
 #include <DearModdingUI/host/OverlayFocus.h>
 #include <DearModdingUI/host/Registry.h>
@@ -43,6 +45,12 @@ namespace DearModdingUI::HostInternal
 	void SetMenuVisibleState(Service& a_service, bool a_visible) noexcept;
 	[[nodiscard]] DMUI_Result StateResult(DMUI_HostState a_state) noexcept;
 	[[nodiscard]] DMUI_Result RegistrationResult(DMUI_HostState a_state) noexcept;
-	[[nodiscard]] DMUI_Result ValidateDrawingClient(
+	[[nodiscard]] DMUI_Result ValidateReadyClient(
 		DMUI_ClientHandle a_client) noexcept;
+
+	[[nodiscard]] inline DMUI_Result ValidateDrawingClient(DMUI_ClientHandle a_client) noexcept
+	{
+		const auto ready = ValidateReadyClient(a_client);
+		return ready == DMUI_RESULT_OK ? UI::AdapterInternal::Validate(a_client) : ready;
+	}
 }

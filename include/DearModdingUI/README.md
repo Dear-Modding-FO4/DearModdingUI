@@ -236,8 +236,9 @@ item. Pane switching stays disabled while a modal is open.
 ## Shared theme and widgets
 
 The theme and widget entries expose the host's visual vocabulary without publishing
-ImGui or C++ types in `API.h`. These calls accept only a
-registered client and are available while the host is ready on the render thread.
+ImGui or C++ types in `API.h`. Drawing widgets and pushing or popping fonts require
+the registered client's active page or action drawing callback. Frame observers
+cannot draw, even though they run on the render thread.
 
 `DMUI_UIAPI::getThemeColors` fills `DMUI_ThemeColors` with the current accent, muted accent, success,
 warning, error, info, and muted colors plus every status color. `pushFont` accepts the Body, Title,

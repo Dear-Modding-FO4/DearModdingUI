@@ -8,10 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Shared widgets, fonts, and settings rows now reject drawing from frame observers with `DMUI_RESULT_WRONG_THREAD`.
 - The Settings page saves each change as you finish it. Apply and Revert are gone, and Reset asks for confirmation.
 - DearModdingUI and MCM now accept extra tabs or spaces between translation keys and values. Both warn about malformed entries and duplicate keys, keeping the last valid translation for each key.
 
 ### Fixed
+- Leaving Settings cancels hotkey capture so the next key press cannot change a binding on a hidden page.
+- The host archive now includes the bundled fonts' licenses.
 - Settings and hotkey changes no longer overwrite a `DearModdingUI.toml` that could not be read; the menu shows the error instead.
 - Numpad, arrow, and navigation keys work as hotkeys under Wine and Proton.
 
