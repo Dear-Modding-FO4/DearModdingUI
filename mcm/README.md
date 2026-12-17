@@ -43,6 +43,13 @@ can also translate a label such as `Time format` using `$Time_format`.
 under the declaring menu's `Translation` folder and the older `Interface/<mod>/Translation`
 layout. `ParseConfig` reads no files.
 
+The host and bridge read one `$Key` and value per line, separated by a tab.
+Consecutive separator tabs count as one. Spaces around the key are ignored,
+but spaces in the value are preserved. Legacy files can use spaces instead
+when a line has no tab. The last valid entry for a key wins within each file.
+Empty or malformed entries never replace a fallback. A warning summarizes
+rejected and duplicate entries and identifies the first affected line.
+
 ## Writing values
 
 | Family | Path | Raises `OnMCMSettingChange` |

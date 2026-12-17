@@ -43,7 +43,7 @@ $DMUI_Shell_SelectPage	Please select a page from the left.
 $DMUI_Shell_ErrorFrom	Error from {}
 $DMUI_Shell_CopyDetails	Copy details
 $DMUI_Shell_Settings	Settings
-$DMUI_Shell_Dismiss		Dismiss
+$DMUI_Shell_Dismiss	Dismiss
 $DMUI_Shell_HostFooter	Host: {}
 $DMUI_Shell_ModFooter	Mod: {}
 $DMUI_Shell_VersionFooter	Version: {}.{}

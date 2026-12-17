@@ -43,7 +43,7 @@ $DMUI_Shell_SelectPage	Выберите страницу слева.
 $DMUI_Shell_ErrorFrom	Ошибка от {}
 $DMUI_Shell_CopyDetails	Скопировать подробности
 $DMUI_Shell_Settings	Настройки
-$DMUI_Shell_Dismiss		Отклонить
+$DMUI_Shell_Dismiss	Отклонить
 $DMUI_Shell_HostFooter	Хост: {}
 $DMUI_Shell_ModFooter	Мод: {}
 $DMUI_Shell_VersionFooter	Версия: {}.{}

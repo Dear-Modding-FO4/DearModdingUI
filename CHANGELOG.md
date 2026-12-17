@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The Settings page saves each change as you finish it. Apply and Revert are gone, and Reset asks for confirmation.
+- DearModdingUI and MCM now accept extra tabs or spaces between translation keys and values. Both warn about malformed entries and duplicate keys, keeping the last valid translation for each key.
 
 ### Fixed
 - Settings and hotkey changes no longer overwrite a `DearModdingUI.toml` that could not be read; the menu shows the error instead.

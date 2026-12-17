@@ -154,11 +154,14 @@ namespace vmm_tests
 				{"type":"switcher","text":"Clock","$text":"$Title","help":"Info","$help":"$Hint",
 				 "id":"bClock:Display","valueOptions":{"sourceType":"ModSettingBool"}},
 				{"type":"text","text":"   - $Title","id":"note"}]})json";
-			std::ofstream(table.path) << "bad line\n$Time_format\tTime\n$Title\tShow clock\n$Hint\tDetails\n";
+			std::ofstream(table.path) << "$Time_format\tTime\n$Title\tOld\n$Title\tShow clock\nbad line\n$Hint\tDetails\n";
 			const auto result = LoadConfig(config.path, {}, DearModdingUI::Support::EnglishCatalog(),
 				{ "fr", DearModdingUI::ReadTranslationFile });
 			const auto& page = result.pages.at(0);
 			const auto& setting = SettingNamed(page, "bClock:Display");
+			require(HasDiagnostic(result, "rejected: 1, duplicates: 1", "MCMConfig_en.txt") &&
+					HasDiagnostic(result, "line 3: duplicate key '$Title'"),
+				"the translation warning did not identify the file and conflicting line");
 			require(page.settings.groups.back().label == "Time" && setting.label == "Show clock" &&
 					setting.description == "Details" &&
 					std::get<std::string>(SettingNamed(page, "note").defaultValue) == "   - Show clock",

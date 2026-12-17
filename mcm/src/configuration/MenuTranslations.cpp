@@ -1,7 +1,7 @@
 #include "MenuTranslations.h"
 #include "JsonReading.h"
 
-#include <Support/Utf8.h>
+#include <Support/Translations.h>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -39,21 +39,6 @@ namespace DearModdingUI::MCM::detail
 					return mcm.parent_path() / "Interface" / Support::PathFromUtf8(a_directory) / "Translation";
 			}
 			return {};
-		}
-
-		void ReadTable(MenuTranslations& a_menu, std::string_view a_text)
-		{
-			while (!a_text.empty())
-			{
-				const auto end = a_text.find_first_of("\r\n");
-				const auto line = a_text.substr(0, end);
-				a_text.remove_prefix(end == a_text.npos ? a_text.size() : end + 1);
-				const auto tab = line.find('\t');
-				if (line.starts_with('$') && tab != line.npos && tab > 1 &&
-					tab + 1 < line.size() && tab == line.rfind('\t') &&
-					Support::IsValidUtf8(line.data(), line.size()))
-					a_menu.strings.insert_or_assign(std::string{ line.substr(0, tab) }, line.substr(tab + 1));
-			}
 		}
 	}
 
@@ -113,12 +98,18 @@ namespace DearModdingUI::MCM::detail
 				auto name = file;
 				name.replace(offset, kLanguage.size(), code);
 				if (const auto text = a_files.read(directory / Support::PathFromUtf8(name)))
-					ReadTable(menu, *text);
+				{
+					auto table = Support::ParseTranslations(*text);
+					if (!table.firstIssue.empty())
+						a_diagnostics.Warn(name, table.Summary());
+					menu.strings.merge(table.strings);
+				}
 			};
-			load("en");
 			const auto language = ToLowerAscii(a_files.language);
 			if (!language.empty() && language != "en" && IsComponent(language))
 				load(language);
+			// Merge only fills missing keys, so English cannot replace localized text.
+			load("en");
 			if (menu.strings.empty())
 				a_diagnostics.Warn(location + ".$fallUILanguageFile", "no menu translations loaded");
 			return menu;
