@@ -91,6 +91,14 @@ xmake build -P "$projectRoot" -y dmui-tests
 .\.Build\Tests\dmui-tests.exe
 ```
 
+To check installed or extracted menus without launching Fallout 4, run
+`.\.Build\Tests\dmui-tests.exe --mcm-scan "D:\Fallout 4\Data\MCM\Config"`.
+This reads each `<mod>\config.json`, local English menu translations, setting declarations,
+and keybinds, including `MCM\Settings\Keybinds.json` if present. It does not check game
+translations, loaded plugins, live values, or runtime actions. Exit codes: 0 for a completed
+scan without errors, 1 for diagnostic errors, 2 for invalid arguments or an inaccessible or
+empty config directory.
+
 ## Standalone preview
 
 The standalone preview runs the host UI in a desktop window without launching

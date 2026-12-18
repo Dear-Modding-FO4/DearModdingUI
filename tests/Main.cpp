@@ -2,9 +2,16 @@
 
 #include <iostream>
 
-int main()
+int wmain(int argc, wchar_t** argv)
 {
 	using namespace vmm_tests;
+	if (argc == 3 && std::wstring_view{ argv[1] } == L"--mcm-scan")
+		return ScanMcmConfigs(argv[2]);
+	if (argc != 1)
+	{
+		std::cerr << "Usage: dmui-tests [--mcm-scan <Data\\MCM\\Config>]\n";
+		return 2;
+	}
 	std::cout.setf(std::ios::unitbuf);
 
 	Runner runner;

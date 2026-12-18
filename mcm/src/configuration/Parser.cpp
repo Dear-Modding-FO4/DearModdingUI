@@ -1,5 +1,6 @@
 #include <DearModdingUI/MCM/Compatibility.h>
 #include <DearModdingUI/MCM/JsonNormalization.h>
+#include <Support/Utf8.h>
 
 #include "../support/Diagnostics.h"
 #include "../mapping/Mapper.h"
@@ -845,7 +846,7 @@ namespace DearModdingUI::MCM
 		auto source = std::string{ "<path>" };
 		try
 		{
-			source = a_path.string();
+			source = Support::PathToUtf8(a_path).value_or("<path>");
 			auto file = detail::ReadTextFile(a_path);
 			if (file.status == detail::TextFileStatus::kMissing)
 			{
