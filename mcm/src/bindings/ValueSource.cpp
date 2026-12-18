@@ -33,6 +33,17 @@ namespace DearModdingUI::MCM
 		return result;
 	}
 
+	void ValueSource::PreparePage(MappedPage& a_page, uint64_t a_revision, McmState a_state)
+	{
+		if (a_page.valueRevision != a_revision)
+		{
+			// Advance read generations before draining replies from the previous save.
+			RefreshPage(a_page, a_state);
+			a_page.valueRevision = a_revision;
+		}
+		Pump();
+	}
+
 	void ValueSource::RefreshPage(
 		const MappedPage& a_page,
 		McmState a_state)
@@ -95,14 +106,6 @@ namespace DearModdingUI::MCM
 			a_completion(std::unexpected(
 				"no value source supports this setting"));
 		return MissingValue{};
-	}
-
-	void CompositeValueSource::RefreshPage(
-		const MappedPage& a_page,
-		McmState a_state)
-	{
-		for (const auto source : sources_)
-			source.get().RefreshPage(a_page, a_state);
 	}
 
 	void CompositeValueSource::Pump() noexcept

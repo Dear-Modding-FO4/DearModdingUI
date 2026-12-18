@@ -500,6 +500,7 @@ namespace DearModdingUI::MCM
 		dmui::SettingsPage settings;
 		std::vector<MappedRow> rows;
 		size_t localUiStateRows{};
+		uint64_t valueRevision{};
 	};
 
 	struct PageCompatibilitySummary

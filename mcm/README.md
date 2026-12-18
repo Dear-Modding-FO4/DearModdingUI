@@ -69,8 +69,9 @@ in-memory map.
 `kGameLoaded` it registers each valid `Data\MCM\Config\*\config.json` as an independent client,
 resolving any keys missing from the menu through the host's `resolveText` and then the game's
 translation table. The bridge asks the game to load the config folder's matching
-`Interface/Translations` file before resolving its keys. Page activity refreshes values and emits
-MCM's menu and setting-change events at mod boundaries.
+`Interface/Translations` file before resolving its keys. The bridge reads a page's values,
+including hidden condition controls, on the first draw after activation or a save load.
+Menu open and close events follow mod boundaries, not individual page changes.
 
 Health receives parser diagnostics plus the actionable faults found afterward: unsupported
 runtime actions and undeclared persisted settings. The preview accepts

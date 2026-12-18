@@ -141,7 +141,8 @@ namespace DearModdingUI::MCM
 			const dmui::SettingValue& a_value,
 			ValueWriteCompletion a_completion);
 
-		virtual void RefreshPage(
+		void PreparePage(MappedPage& a_page, uint64_t a_revision, McmState a_state);
+		void RefreshPage(
 			const MappedPage& a_page,
 			McmState a_state = { true, true });
 		virtual void Pump() noexcept {}
@@ -169,9 +170,6 @@ namespace DearModdingUI::MCM
 			const dmui::SettingValue& a_value,
 			ValueWriteCompletion a_completion) override;
 
-		void RefreshPage(
-			const MappedPage& a_page,
-			McmState a_state = { true, true }) override;
 		void Pump() noexcept override;
 
 	private:

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- The MCM bridge loads setting values on demand instead of reading every mod's settings when a save loads.
 - Shared widgets, fonts, and settings rows now reject drawing from frame observers with `DMUI_RESULT_WRONG_THREAD`.
 - The Settings page saves each change as you finish it. Apply and Revert are gone, and Reset asks for confirmation.
 - DearModdingUI and MCM now accept extra tabs or spaces between translation keys and values. Both warn about malformed entries and duplicate keys, keeping the last valid translation for each key.

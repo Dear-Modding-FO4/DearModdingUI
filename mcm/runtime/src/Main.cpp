@@ -29,6 +29,7 @@
 #include <REX/FModule.h>
 #include <REX/REX.h>
 #include <Scaleform/P/Ptr.h>
+#include <Support/Revision.h>
 #include <Support/Utf8.h>
 
 #include <Windows.h>
@@ -78,6 +79,7 @@ namespace DearModdingUI::MCM
 		std::atomic_bool s_mcmInstalled{ false };
 		std::atomic_bool s_runtimeReady{ false };
 		std::atomic_bool s_configsRegistered{ false };
+		Support::Revision s_valueRevision;
 		// Declared before s_mods because pages hold it by reference.
 		BridgeTextCatalog s_text;
 		GlobalValueSource s_globalValues;
@@ -387,16 +389,6 @@ namespace DearModdingUI::MCM
 						*mod->diagnostics,
 						s_text);
 					AttachTextRendering(*page);
-					auto priorPrepare = std::move(page->settings.prepare);
-					auto* values = mod->values.get();
-					page->settings.prepare =
-						[priorPrepare = std::move(priorPrepare), values] {
-							if (priorPrepare)
-								priorPrepare();
-							values->Pump();
-						};
-
-					auto* settings = &page->settings;
 					auto* client = mod->client.get();
 					const auto registered = client->AddPage(
 						{
@@ -404,10 +396,12 @@ namespace DearModdingUI::MCM
 							.displayName = page->displayName.c_str(),
 							.sortKey = static_cast<int32_t>(index)
 						},
-						[settings, client] {
+						[page = page.get(), values = mod->values.get(), client] {
 							try
 							{
-								settings->Draw(*client);
+								const auto revision = s_valueRevision.Current();
+								values->PreparePage(*page, revision, CurrentMcmState());
+								page->settings.Draw(*client);
 							}
 							catch (const std::exception& a_error)
 							{
@@ -463,9 +457,7 @@ namespace DearModdingUI::MCM
 								if (registered.handle == a_activity.activePage)
 								{
 									registered.fileChoices.Refresh();
-									observed->values->RefreshPage(
-										*registered.page,
-										CurrentMcmState());
+									registered.page->valueRevision = 0;
 									break;
 								}
 							}
@@ -582,37 +574,6 @@ namespace DearModdingUI::MCM
 			DiscoverAndRegister();
 		}
 
-		void RefreshValues() noexcept
-		{
-			for (const auto& mod : s_mods)
-			{
-				for (const auto& page : mod->pages)
-					mod->values->RefreshPage(
-						*page.page,
-						CurrentMcmState());
-			}
-		}
-
-		// Load messages arrive on save-load job threads; s_mods is main-thread only.
-		void ScheduleRefresh() noexcept
-		{
-			try
-			{
-				s_scheduler.Schedule([] { RefreshValues(); });
-			}
-			catch (const std::exception& error)
-			{
-				REX::ERROR(
-					"DearModdingUI-MCM: value refresh could not be scheduled: {}"sv,
-					error.what());
-			}
-			catch (...)
-			{
-				REX::ERROR(
-					"DearModdingUI-MCM: value refresh could not be scheduled"sv);
-			}
-		}
-
 		void MessageListener(
 			F4SE::MessagingInterface::Message* a_message) noexcept
 		{
@@ -631,7 +592,7 @@ namespace DearModdingUI::MCM
 					F4SE::MessagingInterface::kGameDataReady)
 			{
 				if (a_message->data)
-					ScheduleRefresh();
+					s_valueRevision.Advance();
 			}
 			else if (a_message->type ==
 						F4SE::MessagingInterface::kPostLoadGame ||
@@ -645,7 +606,7 @@ namespace DearModdingUI::MCM
 						"DearModdingUI-MCM: Papyrus runtime: ready"sv);
 				if (a_message->type == F4SE::MessagingInterface::kGameLoaded)
 					RegisterConfigsOnce();
-				ScheduleRefresh();
+				s_valueRevision.Advance();
 			}
 		}
 
