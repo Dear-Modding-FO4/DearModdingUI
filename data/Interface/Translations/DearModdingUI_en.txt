@@ -313,6 +313,8 @@ $DMUI_MCM_ButtonNoAction	This button has no action.
 $DMUI_MCM_SwfOnlyPage	This page contains only unrendered SWF components.
 $DMUI_MCM_None	None
 $DMUI_MCM_PageName	Page {}
+$DMUI_MCM_MissingPlugins	Required plugins not loaded: {}
+$DMUI_MCM_VersionRequired	Required MCM version code: {}. Installed: {}.
 $DMUI_MCM_Unbound	Unbound
 $DMUI_MCM_CannotBind	Can't be bound
 $DMUI_MCM_BindingUnavailable	Binding unavailable

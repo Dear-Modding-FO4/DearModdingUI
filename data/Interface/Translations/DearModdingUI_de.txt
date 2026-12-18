@@ -313,6 +313,8 @@ $DMUI_MCM_ButtonNoAction	Diese Schaltfläche hat keine Aktion.
 $DMUI_MCM_SwfOnlyPage	Diese Seite enthält nur nicht dargestellte SWF-Komponenten.
 $DMUI_MCM_None	Keine
 $DMUI_MCM_PageName	Seite {}
+$DMUI_MCM_MissingPlugins	Nicht geladene erforderliche Plugins: {}
+$DMUI_MCM_VersionRequired	Erforderlicher MCM-Versionscode: {}. Installiert: {}.
 $DMUI_MCM_Unbound	Nicht belegt
 $DMUI_MCM_CannotBind	Kann nicht belegt werden
 $DMUI_MCM_BindingUnavailable	Belegung nicht verfügbar

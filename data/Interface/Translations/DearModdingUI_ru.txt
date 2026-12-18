@@ -333,6 +333,8 @@ $DMUI_MCM_ButtonNoAction	У этой кнопки нет действия.
 $DMUI_MCM_SwfOnlyPage	Эта страница содержит только неотображаемые компоненты SWF.
 $DMUI_MCM_None	Нет
 $DMUI_MCM_PageName	Страница {}
+$DMUI_MCM_MissingPlugins	Не загружены обязательные плагины: {}
+$DMUI_MCM_VersionRequired	Требуемый код версии MCM: {}. Установлен: {}.
 $DMUI_MCM_Unbound	Не назначено
 $DMUI_MCM_CannotBind	Невозможно назначить
 $DMUI_MCM_BindingUnavailable	Назначение недоступно

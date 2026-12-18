@@ -49,7 +49,8 @@ namespace vmm_tests
 			return 2;
 		}
 		std::ranges::sort(configs);
-		std::cout << "Offline scan (English). Game translations, loaded plugins, live values and actions are not evaluated.\n";
+		std::cout << "Offline scan (English). Game translations, plugin and MCM version requirements, "
+			"live values and actions are not evaluated.\n";
 		const auto keys = LoadUserKeybinds(root.parent_path() / "Settings" / "Keybinds.json");
 		ConsoleDiagnostics diagnostics;
 		size_t pages{}, rows{}, unsupported{}, bindings{}, unknown{}, resolvedKeys{};

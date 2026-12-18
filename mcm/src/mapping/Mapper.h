@@ -18,5 +18,6 @@ namespace DearModdingUI::MCM::detail
 		std::vector<Diagnostic>& a_diagnostics,
 		const TextResolver& a_textResolver,
 		const MenuTranslations& a_translations,
-		const Support::TextCatalog& a_catalog);
+		const Support::TextCatalog& a_catalog,
+		const RequirementContext& a_context);
 }

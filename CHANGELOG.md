@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- MCM menus and pages now explain missing plugin or version requirements, or stay hidden when the mod author requests it.
+
 ### Changed
 - The MCM bridge loads setting values on demand instead of reading every mod's settings when a save loads.
 - Shared widgets, fonts, and settings rows now reject drawing from frame observers with `DMUI_RESULT_WRONG_THREAD`.

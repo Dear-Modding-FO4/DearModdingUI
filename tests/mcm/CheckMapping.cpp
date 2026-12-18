@@ -11,6 +11,42 @@ namespace vmm_tests
 
 	void run_mcm_mapping_structure_checks(Runner& runner)
 	{
+		runner.test("MCM requirements gate menus and individual pages before binding", [] {
+			constexpr auto config = R"({
+				"modName":"Weather","displayName":"Weather","pluginRequirements":["Weather.esm"],
+				"content":[{"type":"text","text":"Base"}],
+				"pages":[
+					{"pageDisplayName":"Patch","pluginRequirements":["Weather.esm","Rain.esp","Sky.esl"],
+					 "messageIfMissingReqs":"$Install","content":[{"type":"button","id":"apply",
+					 "action":{"type":"CallGlobalFunction","script":"Weather","function":"Apply"}}]},
+					{"pageDisplayName":"Optional","pluginRequirements":["Rain.esp"],"hideIfMissingReqs":true,
+					 "content":[{"type":"text","text":"Rain"}]},
+					{"pageDisplayName":"Advanced","minMcmVersion":9,"content":[{"type":"text","text":"Advanced"}]}
+				]})";
+			const TextResolver text = [](std::string_view key) -> std::optional<std::string> {
+				return key == "$Install" ? "Install the patch." : std::optional<std::string>{};
+			};
+			const auto load = [&](RequirementContext context) {
+				return ParseConfig(config, "weather.json", text, DearModdingUI::Support::EnglishCatalog(), context);
+			};
+			const auto missing = load({ [](auto) { return false; }, 9 });
+			require(missing.pages.size() == 1 && missing.pages.front().rows.empty() &&
+					HasDiagnostic(missing, "Weather.esm"),
+				"missing menu dependency left accessible controls or subpages");
+			const auto partial = load({ [](auto name) { return name == "Weather.esm"; }, 8 });
+			require(partial.pages.size() == 3 && !partial.pages[0].rows.empty() &&
+					partial.pages[1].id == "patch" && partial.pages[1].rows.empty() &&
+					partial.pages[1].settings.notes.at(0).text.find("Rain.esp, Sky.esl") != std::string::npos &&
+					partial.pages[1].settings.notes.at(1).text == "Install the patch." &&
+					!HasDiagnostic(partial, "Rain.esp", "$.pages[1]") &&
+					partial.pages[2].rows.empty() && HasDiagnostic(partial, "version code", "$.pages[2]"),
+				"missing page requirements lost the reason, custom message or visibility policy");
+			const auto ready = load({ [](auto) { return true; }, 9 });
+			require(ready.pages.size() == 4 && ready.pages[1].rows.at(0).action &&
+					!ready.pages[3].rows.empty() && load({}).pages.size() == 4,
+				"met or unevaluated requirements filtered the menu");
+		});
+
 		runner.test("MCM mapping preserves root and group boundaries", [] {
 			const auto result = ParseConfig(R"json({
 				"modName":"Structure",

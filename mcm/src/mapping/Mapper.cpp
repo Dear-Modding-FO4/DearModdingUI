@@ -962,6 +962,30 @@ namespace DearModdingUI::MCM::detail
 			}
 			return mapped;
 		}
+
+		[[nodiscard]] Support::Message MissingRequirements(
+			const Requirements& a_requirements, const RequirementContext& a_context)
+		{
+			std::vector<Support::Message> reasons;
+			if (a_context.pluginLoaded)
+			{
+				std::string missing;
+				for (const auto& name : a_requirements.pluginRequirements)
+				{
+					if (a_context.pluginLoaded(name))
+						continue;
+					if (!missing.empty())
+						missing += ", ";
+					missing += name;
+				}
+				if (!missing.empty())
+					reasons.emplace_back(BridgeText::kMissingPlugins, missing);
+			}
+			const auto minimum = a_requirements.minimumMcmVersion;
+			if (a_context.mcmVersion && minimum && *a_context.mcmVersion < *minimum)
+				reasons.emplace_back(BridgeText::kMcmVersion, *minimum, *a_context.mcmVersion);
+			return Support::Message::Join(std::move(reasons), "\n");
+		}
 	}
 
 	void MapConfiguration(
@@ -972,16 +996,38 @@ namespace DearModdingUI::MCM::detail
 		std::vector<Diagnostic>& a_diagnostics,
 		const TextResolver& a_textResolver,
 		const MenuTranslations& a_translations,
-		const Support::TextCatalog& a_catalog)
+		const Support::TextCatalog& a_catalog,
+		const RequirementContext& a_context)
 	{
 		detail::Diagnostics diagnostics{ std::string{ a_source }, a_diagnostics };
 		DisplayTextResolver textResolver{ a_textResolver, a_translations, diagnostics };
 		a_displayName = a_configuration.displayName.empty() ?
 			a_configuration.modName :
 			textResolver.Resolve(a_configuration.displayName, "$.displayName");
+		const auto unavailable = [&](const Requirements& requirements, const Page* child) {
+			const auto reason = MissingRequirements(requirements, a_context);
+			if (reason.empty())
+				return false;
+			if (requirements.hideIfMissing)
+				return true;
+			const std::string location = child ? child->location : "$";
+			diagnostics.Warn(location, reason.English());
+			auto& page = a_pages.emplace_back();
+			page.id = child ? child->id : "main";
+			page.displayName = child ? textResolver.Resolve(child->displayName, location) : a_displayName;
+			page.settings.notes.push_back({ reason.Render(a_catalog), false });
+			if (!requirements.messageIfMissing.empty())
+				page.settings.notes.push_back({ textResolver.Resolve(
+					requirements.messageIfMissing, location + ".messageIfMissingReqs"), false });
+			return true;
+		};
+		if (unavailable(a_configuration.requirements, nullptr))
+			return;
 		a_pages.reserve(a_pages.size() + a_configuration.pages.size());
 		for (const auto& page : a_configuration.pages)
 		{
+			if (!page.root && unavailable(page.requirements, &page))
+				continue;
 			a_pages.push_back(MapPage(
 				page, a_displayName, diagnostics, textResolver, a_catalog));
 		}

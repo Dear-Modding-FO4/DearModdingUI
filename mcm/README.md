@@ -73,6 +73,13 @@ translation table. The bridge asks the game to load the config folder's matching
 including hidden condition controls, on the first draw after activation or a save load.
 Menu open and close events follow mod boundaries, not individual page changes.
 
+At registration, `pluginRequirements` checks the active regular and light plugins, not files
+on disk. A missing menu requirement replaces the whole menu with one explanation. A missing
+page requirement affects only that page. `hideIfMissingReqs` hides the affected menu or page
+instead, and `messageIfMissingReqs` adds the author's localized guidance to a visible notice.
+The bridge checks `minMcmVersion` against the version code when F4SE reports one for `F4MCM`.
+Offline scans leave these runtime requirements unevaluated.
+
 Health receives parser diagnostics plus the actionable faults found afterward: unsupported
 runtime actions and undeclared persisted settings. The preview accepts
 `DMUI_PREVIEW_MCM_INSTALLED=0` and `DMUI_PREVIEW_GAME_LOADED=0` for the missing-MCM and main-menu

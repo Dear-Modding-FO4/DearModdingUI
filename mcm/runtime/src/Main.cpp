@@ -25,6 +25,7 @@
 #include <RE/B/BSScaleformManager.h>
 #include <RE/B/BSScaleformTranslator.h>
 #include <RE/B/BSScript_IStackCallbackFunctor.h>
+#include <RE/T/TESDataHandler.h>
 #include <REX/CONVERT.h>
 #include <REX/FModule.h>
 #include <REX/REX.h>
@@ -246,11 +247,12 @@ namespace DearModdingUI::MCM
 			const std::filesystem::path& a_config,
 			const TextResolver& a_textResolver,
 			MenuTranslationSource a_translations,
+			const RequirementContext& a_context,
 			const UserKeybinds& a_keybinds) noexcept
 		{
 			try
 			{
-				auto result = LoadConfig(a_config, a_textResolver, s_text, a_translations);
+				auto result = LoadConfig(a_config, a_textResolver, s_text, a_translations, a_context);
 				LogErrors(result);
 				const auto folder = PathText(a_config.parent_path().filename());
 				if (!result.configuration)
@@ -262,6 +264,9 @@ namespace DearModdingUI::MCM
 					return;
 				}
 
+				// Broken configs still need a client to publish diagnostics to Health.
+				if (result.pages.empty() && result.diagnostics.empty())
+					return;
 				const auto& configuration = *result.configuration;
 				const auto displayName = result.displayName.empty() ?
 					(configuration.modName.empty() ? folder : configuration.modName) :
@@ -531,6 +536,18 @@ namespace DearModdingUI::MCM
 				// Resolvers run only while configs load, inside this handle's lifetime.
 				const auto translator = AcquireTranslator();
 				const auto language = ReadGameLanguage();
+				auto* data = RE::TESDataHandler::GetSingleton();
+				if (!data)
+				{
+					REX::ERROR("DearModdingUI-MCM: cannot check plugin requirements without game data"sv);
+					return;
+				}
+				RequirementContext context;
+				context.pluginLoaded = [data](std::string_view name) {
+					return data->LookupLoadedModByName(name) || data->LookupLoadedLightModByName(name);
+				};
+				if (const auto* mcm = F4SE::GetPluginInfo("F4MCM"))
+					context.mcmVersion = mcm->version;
 				for (const auto& entry : entries)
 				{
 					if (!entry.is_directory(error))
@@ -550,6 +567,7 @@ namespace DearModdingUI::MCM
 								translator.get(),
 								PathText(entry.path().filename())),
 							{ language, ReadTranslationFile },
+							context,
 							keybinds);
 					}
 					error.clear();

@@ -313,6 +313,8 @@ $DMUI_MCM_ButtonNoAction	Ce bouton n'a aucune action.
 $DMUI_MCM_SwfOnlyPage	Cette page ne contient que des composants SWF non affichés.
 $DMUI_MCM_None	Aucun
 $DMUI_MCM_PageName	Page {}
+$DMUI_MCM_MissingPlugins	Extensions requises non chargées : {}
+$DMUI_MCM_VersionRequired	Code de version de MCM requis : {}. Installé : {}.
 $DMUI_MCM_Unbound	Non assigné
 $DMUI_MCM_CannotBind	Ne peut pas être assigné
 $DMUI_MCM_BindingUnavailable	Assignation indisponible

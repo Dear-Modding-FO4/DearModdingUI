@@ -58,10 +58,6 @@ namespace DearModdingUI::MCM
 				m_result.configuration.emplace();
 				auto& configuration = *m_result.configuration;
 
-				// Configs write this as a marketing version as often as a version code.
-				if (const auto value = ReadNumber(
-						a_document, "minMcmVersion", "$"))
-					configuration.minimumMcmVersion = static_cast<int64_t>(*value);
 				if (const auto value = ReadString(
 						a_document, "modName", "$", true))
 					configuration.modName = *value;
@@ -70,7 +66,7 @@ namespace DearModdingUI::MCM
 					configuration.displayName = *value;
 
 				m_hasMenuTranslations = a_translations.enabled;
-				ReadRequirements(a_document, configuration);
+				ReadRequirements(a_document, "$", configuration.requirements);
 				ReadRootPage(a_document, configuration);
 				ReadPages(a_document, configuration);
 
@@ -271,16 +267,21 @@ namespace DearModdingUI::MCM
 
 			void ReadRequirements(
 				const Json& a_document,
-				Configuration& a_configuration)
+				const std::string& a_location,
+				Requirements& a_result)
 			{
+				a_result.minimumMcmVersion = ReadNumber(a_document, "minMcmVersion", a_location);
+				a_result.hideIfMissing = ReadTruthiness(a_document, "hideIfMissingReqs").value_or(false);
+				a_result.messageIfMissing = ReadString(a_document, "messageIfMissingReqs", a_location).value_or("");
 				const auto requirements = a_document.find("pluginRequirements");
 				if (requirements == a_document.end())
-				return;
+					return;
+				const auto location = a_location + ".pluginRequirements";
 				if (!requirements->is_array())
 				{
 					return Diagnose(
 						DiagnosticSeverity::kError,
-						"$.pluginRequirements",
+						location,
 						"expected an array");
 				}
 				for (size_t index = 0; index < requirements->size(); ++index)
@@ -290,11 +291,11 @@ namespace DearModdingUI::MCM
 					{
 						Diagnose(
 							DiagnosticSeverity::kError,
-							"$.pluginRequirements[" + std::to_string(index) + "]",
+							location + "[" + std::to_string(index) + "]",
 							"expected a plugin name string");
 						continue;
 					}
-					a_configuration.pluginRequirements.push_back(
+					a_result.pluginRequirements.push_back(
 						requirement.get<std::string>());
 				}
 			}
@@ -355,6 +356,7 @@ namespace DearModdingUI::MCM
 
 					Page page;
 					page.location = location;
+					ReadRequirements(value, location, page.requirements);
 					auto authoredName =
 						ReadString(value, "pageDisplayName", location);
 					if (!authoredName)
@@ -766,7 +768,8 @@ namespace DearModdingUI::MCM
 		std::string_view a_json,
 		std::string_view a_source,
 		const TextResolver& a_textResolver,
-		const Support::TextCatalog& a_catalog) noexcept
+		const Support::TextCatalog& a_catalog,
+		const RequirementContext& a_context) noexcept
 	{
 		LoadResult result;
 		auto source = std::string{ "<memory>" };
@@ -799,7 +802,8 @@ namespace DearModdingUI::MCM
 					result.diagnostics,
 					a_textResolver,
 					translations,
-					a_catalog);
+					a_catalog,
+					a_context);
 			}
 		}
 		catch (const Json::parse_error& a_error)
@@ -831,16 +835,18 @@ namespace DearModdingUI::MCM
 		std::string_view a_json,
 		std::string_view a_source,
 		const TextResolver& a_textResolver,
-		const Support::TextCatalog& a_catalog) noexcept
+		const Support::TextCatalog& a_catalog,
+		const RequirementContext& a_context) noexcept
 	{
-		return ParseConfigInFolder({}, {}, a_json, a_source, a_textResolver, a_catalog);
+		return ParseConfigInFolder({}, {}, a_json, a_source, a_textResolver, a_catalog, a_context);
 	}
 
 	LoadResult LoadConfig(
 		const std::filesystem::path& a_path,
 		const TextResolver& a_textResolver,
 		const Support::TextCatalog& a_catalog,
-		MenuTranslationSource a_translations) noexcept
+		MenuTranslationSource a_translations,
+		const RequirementContext& a_context) noexcept
 	{
 		LoadResult result;
 		auto source = std::string{ "<path>" };
@@ -869,7 +875,7 @@ namespace DearModdingUI::MCM
 				return result;
 			}
 			return ParseConfigInFolder(a_path.parent_path(), a_translations,
-				file.text, source, a_textResolver, a_catalog);
+				file.text, source, a_textResolver, a_catalog, a_context);
 		}
 		catch (const std::exception& a_error)
 		{
