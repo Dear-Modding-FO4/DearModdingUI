@@ -64,6 +64,7 @@ namespace vmm_tests
 		int _tests{};
 	};
 
+	int ScanMcmConfigs(const wchar_t* a_directory);
 	void run_imgui_platform_checks(Runner& runner);
 	void run_engine_key_checks(Runner& runner);
 	void run_thread_message_tap_checks(Runner& runner);

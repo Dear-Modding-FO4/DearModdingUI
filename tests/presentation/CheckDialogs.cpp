@@ -303,6 +303,7 @@ namespace vmm_tests
 		});
 
 		runner.test("dialog submissions reject retry and complete deterministically", [] {
+			InteractiveImGui frame;
 			auto resources = CreateImageResources();
 			PresentationServices::SetDevice(resources.device.Get());
 			RenderExecution::Guard execution{
@@ -348,6 +349,9 @@ namespace vmm_tests
 				"submitted dialog event was not pollable");
 			const auto firstSubmission = event.submissionId;
 			PresentationServices::NotifyMenuClosed();
+			frame.Begin({ -100.0f, -100.0f }, false);
+			PresentationServices::DrawDialog(false);
+			frame.End();
 			PresentationServices::InvalidateDevice();
 			require(!PresentationServices::HasFrameDemand(),
 				"backend teardown retained unavailable dialog demand");
@@ -373,6 +377,14 @@ namespace vmm_tests
 						"Name already exists.") ==
 					DMUI_RESULT_OK,
 				"dialog rejection failed");
+			require(!PresentationServices::HasFrameDemand(),
+				"a hidden retry kept gameplay frames active");
+
+			frame.Begin({ -100.0f, -100.0f }, false);
+			PresentationServices::DrawDialog(true);
+			require(ImGui::IsPopupOpen(PresentationServices::ActiveDialogPopupId(), ImGuiPopupFlags_AnyPopupLevel),
+				"rejected submission did not reopen for correction");
+			frame.End();
 
 			require(PresentationServices::PollDialogEvent(
 						16, dialog, &event, text, sizeof(text)) ==

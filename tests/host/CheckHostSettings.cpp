@@ -1,12 +1,9 @@
 #include "../support/DearModdingUITestSupport.h"
-#include "../support/ImGuiTestContext.h"
 #include "../support/LanguageScope.h"
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/FontCatalog.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/settings/HostSettingsHealthState.h>
-#include <DearModdingUI/settings/HostSettingsView.h>
-#include <DearModdingUI/SettingsActions.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/ThemeDefaults.h>
 #include <Platform/settings/GameColors.h>
@@ -41,61 +38,6 @@ namespace vmm_tests
 
 	void run_host_settings_checks(Runner& runner)
 	{
-		runner.test("host settings draft reverts and resets safely", [] {
-			const HostInterfaceSettings changed{
-				Theme::IconColorMode::kMonochrome,
-				SidebarLayoutKind::DrillDown,
-				{ 0xD5, 0x5E, 0x00 },
-				0.80f,
-				{ 0x12, 0x12, 0x12 },
-				0.70f,
-				false,
-				0.75f,
-				1.75f,
-				"Atkinson Hyperlegible",
-				"Home"
-			};
-			auto state = BeginHostSettingsDraft(changed);
-			state.draft.accentColor = { 0xE6, 0x9F, 0x00 };
-			state.draft.fallSoulsMode = true;
-			RevertHostSettingsDraft(state);
-			require(state.draft == changed &&
-					!HostSettingsDraftDiffers(state),
-				"revert did not restore committed preview fields");
-
-			state.draft.accentColor = { 0xE6, 0x9F, 0x00 };
-			LeaveHostSettingsDraft(state);
-			require(!state.active && state.draft == changed,
-				"leaving settings did not discard the draft");
-
-			state = BeginHostSettingsDraft(changed);
-			ResetHostSettingsDraft(state);
-			require(state.draft == DefaultHostInterfaceSettings(),
-				"reset did not populate shipped defaults");
-			require(state.committed == changed &&
-					HostSettingsDraftDiffers(state),
-				"reset committed instead of updating the draft");
-
-			state = BeginHostSettingsDraft(DefaultHostInterfaceSettings());
-			state.draft.accentColor = { 0x00, 0x72, 0xB2 };
-			CommitHostSettingsSidebarLayout(state, SidebarLayoutKind::DrillDown);
-			LeaveHostSettingsDraft(state);
-			require(
-				state.draft.sidebarLayout == SidebarLayoutKind::DrillDown &&
-					state.draft.accentColor ==
-						DefaultHostInterfaceSettings().accentColor &&
-					!HostSettingsDraftDiffers(state),
-				"discarding cosmetic previews also discarded the saved layout");
-			state = BeginHostSettingsDraft(state.committed);
-			ResetHostSettingsDraft(state);
-			CommitHostSettingsSidebarLayout(state, state.draft.sidebarLayout);
-			RevertHostSettingsDraft(state);
-			require(
-				state.committed.sidebarLayout == DEFAULT_SIDEBAR_LAYOUT &&
-					state.draft == state.committed,
-				"reset and revert disagreed with the immediately saved layout");
-		});
-
 		runner.test("host settings persistence round trips every stored value", [] {
 			std::array settings{
 				DefaultHostInterfaceSettings(),
@@ -387,7 +329,7 @@ namespace vmm_tests
 			std::filesystem::remove_all(root, error);
 		});
 
-		runner.test("configuration corrections count the hidden ones and name the Apply control per language", [] {
+		runner.test("configuration corrections count the hidden ones and explain saving per language", [] {
 			const auto root =
 				std::filesystem::current_path() /
 				".Build" /
@@ -414,22 +356,17 @@ namespace vmm_tests
 			require(
 				loaded.corrections.size() == 6 &&
 					contains(english, "sMenuSidebarLayout \"columns\" used \"") &&
-					contains(english, "; and 1 more correction. Use Apply on the Settings page to persist the accepted values."),
-				"the hidden correction count or the Apply control changed in English");
+					contains(english, "; and 1 more correction. Changing any setting saves the accepted values."),
+				"the hidden correction count or the save advice changed in English");
 
 			{
 				const support::LanguageScope language{ "ru" };
 				const auto russian = Localization::Render(loaded.detail);
-				// The Settings page "Apply" button, in Cyrillic.
-				constexpr std::string_view apply{
-					"\xD0\x9F\xD1\x80\xD0\xB8\xD0\xBC\xD0\xB5\xD0\xBD\xD0\xB8\xD1\x82\xD1\x8C"
-				};
 				require(
 					russian != english &&
 						contains(russian, "sMenuSidebarLayout \"columns\"") &&
 						!contains(russian, " used ") &&
-						!contains(russian, "Apply") &&
-						contains(russian, apply),
+						!contains(russian, "Changing any setting"),
 					"the correction summary was not translated around its arguments");
 				require(Localization::Render(loaded.detail, false) == english,
 					"reports lost their English rendering");

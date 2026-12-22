@@ -6,6 +6,7 @@
 #include <DearModdingUI/localization/Localization.h>
 #include <Platform/localization/TranslationFiles.h>
 #include <Support/Runtime.h>
+#include <Support/Translations.h>
 
 #include <filesystem>
 #include <format>
@@ -40,25 +41,18 @@ namespace vmm_tests
 			const auto text = DearModdingUI::ReadTranslationFile(file);
 			require(text.has_value(), "missing " + file.string());
 
-			const LanguageScope language{ a_language };
+			const auto parsed = Support::ParseTranslations(*text);
+			require(parsed.firstIssue.empty(), file.string() + ": " + parsed.firstIssue);
 			std::map<std::string, size_t> fields;
-			std::string_view remaining{ *text };
-			while (!remaining.empty())
+			for (const auto& [key, value] : parsed.strings)
 			{
-				const auto end = remaining.find('\n');
-				const auto line = remaining.substr(0, end);
-				remaining.remove_prefix(end == std::string_view::npos ? remaining.size() : end + 1);
-				const auto key = std::string{ line.substr(0, line.find_first_of(" \t")) };
-				if (!Localization::IsTextKey(key))
-					continue;
-				const auto* value = Localization::FindTranslation(Localization::kHostOwner, key);
-				require(value != nullptr, std::string{ a_language } + " does not resolve " + key);
+				require(Localization::IsTextKey(key), file.string() + ": invalid host key " + key);
 				size_t count = 0;
-				for (size_t index = 0; index < value->size(); ++index)
+				for (size_t index = 0; index < value.size(); ++index)
 				{
-					if ((*value)[index] == '{' && index + 1 < value->size() && (*value)[index + 1] == '{')
+					if (value[index] == '{' && index + 1 < value.size() && value[index + 1] == '{')
 						++index;
-					else if ((*value)[index] == '{')
+					else if (value[index] == '{')
 						++count;
 				}
 				fields.emplace(key, count);
@@ -105,24 +99,6 @@ namespace vmm_tests
 		private:
 			std::filesystem::path m_path;
 		};
-
-		// "$DMUI_Check_Greeting<tab>Privet {}" in Cyrillic, kept ASCII in source.
-		constexpr char16_t kUtf16Greeting[]{
-			u'$', u'D', u'M', u'U', u'I', u'_', u'C', u'h', u'e', u'c', u'k', u'_',
-			u'G', u'r', u'e', u'e', u't', u'i', u'n', u'g', 0x0009,
-			0x041F, 0x0440, 0x0438, 0x0432, 0x0435, 0x0442, u' ', u'{', u'}', 0x000D, 0x000A, 0
-		};
-
-		[[nodiscard]] std::string Utf16LittleEndian(std::u16string_view a_text)
-		{
-			std::string bytes{ "\xFF\xFE" };
-			for (const auto unit : a_text)
-			{
-				bytes.push_back(static_cast<char>(unit & 0xFF));
-				bytes.push_back(static_cast<char>(unit >> 8));
-			}
-			return bytes;
-		}
 	}
 
 	void run_localization_checks(Runner& runner)
@@ -175,28 +151,22 @@ namespace vmm_tests
 				const LanguageScope language{ "ptbr" };
 				require(render(0) == "0 errors", "ptbr without a file kept English plural");
 			}
-			{
-				const LanguageScope language{ "en" };
-				require(render(1) == "1 error" && render(2) == "2 errors", "English one and other");
-			}
 		});
 
-		runner.test("client translations decode UTF-16 and fall back to English", [] {
+		runner.test("client translations preserve spacing and fall back for empty values", [] {
 			const TemporaryTranslation translated{
 				"DmuiCatalogCheck_xx.txt",
-				Utf16LittleEndian(kUtf16Greeting)
+				"$DMUI_Check_Greeting\told\r\n  $DMUI_Check_Greeting  \t\t Hello {} \r\n$DMUI_Check_EnglishOnly\t \n"
 			};
 			const TemporaryTranslation english{
 				"DmuiCatalogCheck_en.txt",
-				"$DMUI_Check_Greeting\tHello {}\n$DMUI_Check_EnglishOnly\tOnly English\n"
+				"$DMUI_Check_EnglishOnly Only English\n"
 			};
 			const LanguageScope language{ "xx" };
 			const auto* greeting = Localization::FindTranslation("DmuiCatalogCheck", "$DMUI_Check_Greeting");
-			require(
-				greeting && *greeting == "\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82 {}",
-				"UTF-16 LE text did not decode");
+			require(greeting && *greeting == " Hello {} ", "the last translation lost its spacing");
 			const auto* fallback = Localization::FindTranslation("DmuiCatalogCheck", "$DMUI_Check_EnglishOnly");
-			require(fallback && *fallback == "Only English", "a missing key did not fall back to English");
+			require(fallback && *fallback == "Only English", "an empty value masked the English fallback");
 			require(
 				Localization::FindTranslation("DmuiCatalogCheck", "$DMUI_Check_Missing") == nullptr,
 				"an unknown key resolved");

@@ -558,7 +558,11 @@ target("DearModdingUI-MCM", function()
 
     add_deps("dmui-mcm")
     add_bridge_platform()
-    add_files("mcm/runtime/src/**.cpp", "src/Platform/input/EngineKeys.cpp")
+    add_files(
+        "mcm/runtime/src/**.cpp",
+        "src/Platform/input/EngineKeys.cpp",
+        "src/Platform/localization/TranslationFiles.cpp"
+    )
     add_headerfiles("mcm/runtime/include/**.h", "mcm/adapters/include/**.h")
     add_extrafiles("mcm/README.md")
     add_includedirs("mcm/runtime/include", "mcm/adapters/include", "include", "Depends")
@@ -700,7 +704,8 @@ task("package-release", function()
                     local relative = path.relative(source, data_root)
                     local translation = extension == ".txt" and
                         path.filename(path.directory(source)) == "Translations"
-                    if extension == ".toml" or extension == ".ttf" or translation then
+                    local font_license = path.filename(source) == "OFL.txt" or path.filename(source) == "LICENSE"
+                    if extension == ".toml" or extension == ".ttf" or translation or font_license then
                         local destination = path.join(folder, relative)
                         os.mkdir(path.directory(destination))
                         os.cp(source, destination)

@@ -249,6 +249,12 @@ namespace DearModdingUI::HostSettings
 		{
 			try
 			{
+				// Saving over a file that failed to load would discard it.
+				if (!s_loaded)
+				{
+					a_error = Support::Message{ kLoadFailedUnknown, "DearModdingUI.toml" };
+					return false;
+				}
 				auto persisted =
 					EncodeNormalizedHostInterfaceSettings(a_settings);
 				persisted.hotkeys = a_hotkeyOverrides[0];
@@ -288,21 +294,6 @@ namespace DearModdingUI::HostSettings
 				RecordSaveFailure(a_error);
 				return false;
 			}
-		}
-
-		void StorePageActive(bool a_active) noexcept
-		{
-			const auto current = s_pageActive.load(std::memory_order_acquire);
-			if (current == a_active)
-				return;
-			const std::scoped_lock lock{ s_previewMutex };
-			if (current && !a_active)
-			{
-				s_preview.reset();
-				s_pageRevision.fetch_add(1, std::memory_order_release);
-				s_revision.Advance();
-			}
-			s_pageActive.store(a_active, std::memory_order_release);
 		}
 
 		[[nodiscard]] bool PersistHotkeyChange(
@@ -391,45 +382,6 @@ namespace DearModdingUI::HostSettings
 		return true;
 	}
 
-	bool SetSidebarLayout(SidebarLayoutKind a_layout) noexcept
-	{
-		EnsureLoaded();
-		const auto layout = NormalizeUserSidebarLayout(a_layout);
-		Support::Message error;
-		auto saved = true;
-		{
-			const std::scoped_lock lock{ s_settingsMutex };
-			if (s_settings.sidebarLayout != layout)
-			{
-				auto updated = s_settings;
-				updated.sidebarLayout = layout;
-				if (SaveSettings(updated, s_hotkeyOverrides, s_toggleHintShown, error))
-				{
-					s_settings = std::move(updated);
-					s_revision.Advance();
-				}
-				else
-					saved = false;
-			}
-		}
-		if (!saved)
-		{
-			REX::WARN(
-				"DearModdingUI: sidebar layout could not be persisted: {}"sv,
-				error.English());
-			(void)SetHostStatus(DMUI_STATUS_SEVERITY_ERROR, Localization::Render(error));
-			return false;
-		}
-
-		const std::scoped_lock lock{ s_previewMutex };
-		if (s_preview && s_preview->sidebarLayout != layout)
-		{
-			s_preview->sidebarLayout = layout;
-			s_revision.Advance();
-		}
-		return true;
-	}
-
 	void SetPreview(
 		HostInterfacePreviewSettings a_settings,
 		uint64_t a_pageRevision) noexcept
@@ -445,15 +397,19 @@ namespace DearModdingUI::HostSettings
 		s_revision.Advance();
 	}
 
-	void NotifyMenuVisible(bool a_visible) noexcept
-	{
-		if (!a_visible)
-			StorePageActive(false);
-	}
-
 	void SetPageActive(bool a_active) noexcept
 	{
-		StorePageActive(a_active);
+		if (s_pageActive.load(std::memory_order_acquire) == a_active)
+			return;
+		const std::scoped_lock lock{ s_previewMutex };
+		if (!a_active)
+		{
+			(void)Hotkeys::CancelCapture();
+			s_preview.reset();
+			s_pageRevision.fetch_add(1, std::memory_order_release);
+			s_revision.Advance();
+		}
+		s_pageActive.store(a_active, std::memory_order_release);
 	}
 
 	void ReportRowAboveSettings(StartMenu a_menu, uint32_t a_row) noexcept
@@ -478,7 +434,6 @@ namespace DearModdingUI::HostSettings
 		Support::Message error;
 		{
 			const std::scoped_lock lock{ s_settingsMutex };
-			// Saving over a file that failed to load would discard it.
 			if (s_toggleHintShown || !s_loaded)
 				return false;
 			s_toggleHintShown = true;

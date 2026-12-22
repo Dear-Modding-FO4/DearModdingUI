@@ -256,7 +256,7 @@ namespace DearModdingUI::HostAPIInternal
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		*a_used = 0;
 		*a_budget = 0;
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PlatformImGui::QueryVideoMemory(*a_used, *a_budget)

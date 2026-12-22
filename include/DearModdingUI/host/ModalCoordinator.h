@@ -14,9 +14,9 @@ namespace DearModdingUI::ModalCoordinator
 
 	// Render-thread state; notification and modal queries also support input threads.
 	[[nodiscard]] bool ReserveDialog(DMUI_DialogHandle a_dialog) noexcept;
-	void ReleaseDialog(DMUI_DialogHandle a_dialog) noexcept;
-	[[nodiscard]] ImGuiID DialogPopupId() noexcept;
-	[[nodiscard]] bool BeginDialog(const char* a_title, bool* a_open);
+	void ReleaseDialog() noexcept;
+	[[nodiscard]] ImGuiID DialogPopupId(DMUI_DialogHandle a_dialog) noexcept;
+	[[nodiscard]] bool BeginDialog(DMUI_DialogHandle a_dialog, const char* a_title, bool* a_open);
 	void Open(Owner a_owner, const char* a_id);
 	[[nodiscard]] bool Begin(
 		Owner a_owner, const char* a_id, bool a_modal, bool* a_open,

@@ -27,6 +27,20 @@ namespace DearModdingUI::MCM
 	using TextResolver =
 		std::function<std::optional<std::string>(std::string_view)>;
 
+	struct RequirementContext
+	{
+		std::function<bool(std::string_view)> pluginLoaded;
+		std::optional<uint32_t> mcmVersion;
+	};
+
+	// The caller supplies the game's language and a reader that returns UTF-8.
+	struct MenuTranslationSource
+	{
+		using Reader = std::optional<std::string> (*)(const std::filesystem::path&) noexcept;
+		std::string_view language;
+		Reader read{};
+	};
+
 	enum class ControlType : uint8_t
 	{
 		kSwitch,
@@ -217,6 +231,16 @@ namespace DearModdingUI::MCM
 		std::optional<Action> action;
 		std::optional<Image> image;
 		size_t sourceIndex{};
+		std::string textKey;
+		std::string helpKey;
+	};
+
+	struct Requirements
+	{
+		std::vector<std::string> pluginRequirements;
+		std::optional<double> minimumMcmVersion;
+		bool hideIfMissing{};
+		std::string messageIfMissing;
 	};
 
 	struct Page
@@ -226,14 +250,14 @@ namespace DearModdingUI::MCM
 		std::string location;
 		std::vector<Control> controls;
 		bool root{};
+		Requirements requirements;
 	};
 
 	struct Configuration
 	{
-		std::optional<int64_t> minimumMcmVersion;
 		std::string modName;
 		std::string displayName;
-		std::vector<std::string> pluginRequirements;
+		Requirements requirements;
 		std::vector<Page> pages;
 	};
 
@@ -493,6 +517,7 @@ namespace DearModdingUI::MCM
 		dmui::SettingsPage settings;
 		std::vector<MappedRow> rows;
 		size_t localUiStateRows{};
+		uint64_t valueRevision{};
 	};
 
 	struct PageCompatibilitySummary
@@ -534,12 +559,15 @@ namespace DearModdingUI::MCM
 		std::string_view a_json,
 		std::string_view a_source = "<memory>",
 		const TextResolver& a_textResolver = {},
-		const Support::TextCatalog& a_catalog = Support::EnglishCatalog()) noexcept;
+		const Support::TextCatalog& a_catalog = Support::EnglishCatalog(),
+		const RequirementContext& a_context = {}) noexcept;
 
 	[[nodiscard]] LoadResult LoadConfig(
 		const std::filesystem::path& a_path,
 		const TextResolver& a_textResolver = {},
-		const Support::TextCatalog& a_catalog = Support::EnglishCatalog()) noexcept;
+		const Support::TextCatalog& a_catalog = Support::EnglishCatalog(),
+		MenuTranslationSource a_translations = {},
+		const RequirementContext& a_context = {}) noexcept;
 
 	[[nodiscard]] PageCompatibilitySummary SummarizeCompatibility(
 		const MappedPage& a_page) noexcept;

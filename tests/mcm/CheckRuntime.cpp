@@ -167,6 +167,17 @@ namespace vmm_tests
 
 	void run_mcm_runtime_checks(Runner& runner)
 	{
+		runner.test("MCM refreshes hidden dependencies only on page demand", [] {
+			SnapshotSource source;
+			auto active = ConditionPage();
+			BindPage(active, source);
+			source.PreparePage(active, 1, { true, true });
+			source.PreparePage(active, 1, { true, true });
+			require(source.refreshes == 1, "a hidden controller was skipped or fetched every frame");
+			source.PreparePage(active, 2, { true, true });
+			require(source.refreshes == 2, "an open page missed the next save's values");
+		});
+
 		runner.test("MCM value cache rejects stale and unknown completions", [] {
 			ValueCache cache;
 			require(std::holds_alternative<MissingValue>(cache.Read("setting")),

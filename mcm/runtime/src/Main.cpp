@@ -25,13 +25,16 @@
 #include <F4SE/F4SE.h>
 #include <Platform/files/FileMove.h>
 #include <Platform/images/Animation.h>
+#include <Platform/localization/TranslationFiles.h>
 #include <RE/B/BSScaleformManager.h>
 #include <RE/B/BSScaleformTranslator.h>
 #include <RE/B/BSScript_IStackCallbackFunctor.h>
+#include <RE/T/TESDataHandler.h>
 #include <REX/CONVERT.h>
 #include <REX/FModule.h>
 #include <REX/REX.h>
 #include <Scaleform/P/Ptr.h>
+#include <Support/Revision.h>
 #include <Support/Utf8.h>
 
 #include <Windows.h>
@@ -83,6 +86,7 @@ namespace DearModdingUI::MCM
 		std::atomic_bool s_mcmInstalled{ false };
 		std::atomic_bool s_runtimeReady{ false };
 		std::atomic_bool s_configsRegistered{ false };
+		Support::Revision s_valueRevision;
 		// Declared before s_mods because pages hold it by reference.
 		BridgeTextCatalog s_text;
 		GlobalValueSource s_globalValues;
@@ -248,11 +252,13 @@ namespace DearModdingUI::MCM
 		void RegisterConfig(
 			const std::filesystem::path& a_config,
 			const TextResolver& a_textResolver,
+			MenuTranslationSource a_translations,
+			const RequirementContext& a_context,
 			const UserKeybinds& a_keybinds) noexcept
 		{
 			try
 			{
-				auto result = LoadConfig(a_config, a_textResolver, s_text);
+				auto result = LoadConfig(a_config, a_textResolver, s_text, a_translations, a_context);
 				LogErrors(result);
 				const auto folder = PathText(a_config.parent_path().filename());
 				if (!result.configuration)
@@ -264,6 +270,9 @@ namespace DearModdingUI::MCM
 					return;
 				}
 
+				// Broken configs still need a client to publish diagnostics to Health.
+				if (result.pages.empty() && result.diagnostics.empty())
+					return;
 				const auto& configuration = *result.configuration;
 				const auto displayName = result.displayName.empty() ?
 					(configuration.modName.empty() ? folder : configuration.modName) :
@@ -399,16 +408,6 @@ namespace DearModdingUI::MCM
 					auto resetHotkeys = AttachHotkeyEditors(*page, definitions, s_text);
 					auto releaseImages = AttachImageRendering(
 						*page, *mod->client, { Media::LoadGifAnimation, Media::LoadSwfAnimation });
-					auto priorPrepare = std::move(page->settings.prepare);
-					auto* values = mod->values.get();
-					page->settings.prepare =
-						[priorPrepare = std::move(priorPrepare), values] {
-							if (priorPrepare)
-								priorPrepare();
-							values->Pump();
-						};
-
-					auto* settings = &page->settings;
 					auto* client = mod->client.get();
 					const auto registered = client->AddPage(
 						{
@@ -416,10 +415,12 @@ namespace DearModdingUI::MCM
 							.displayName = page->displayName.c_str(),
 							.sortKey = static_cast<int32_t>(index)
 						},
-						[settings, client] {
+						[page = page.get(), values = mod->values.get(), client] {
 							try
 							{
-								settings->Draw(*client);
+								const auto revision = s_valueRevision.Current();
+								values->PreparePage(*page, revision, CurrentMcmState());
+								page->settings.Draw(*client);
 							}
 							catch (const std::exception& a_error)
 							{
@@ -489,9 +490,7 @@ namespace DearModdingUI::MCM
 								if (registered.handle == a_activity.activePage)
 								{
 									registered.fileChoices.Refresh();
-									observed->values->RefreshPage(
-										*registered.page,
-										CurrentMcmState());
+									registered.page->valueRevision = 0;
 									break;
 								}
 							}
@@ -567,6 +566,19 @@ namespace DearModdingUI::MCM
 					keybinds.state = KeybindFileState::kMalformed;
 				// Resolvers run only while configs load, inside this handle's lifetime.
 				const auto translator = AcquireTranslator();
+				const auto language = ReadGameLanguage();
+				auto* data = RE::TESDataHandler::GetSingleton();
+				if (!data)
+				{
+					REX::ERROR("DearModdingUI-MCM: cannot check plugin requirements without game data"sv);
+					return;
+				}
+				RequirementContext context;
+				context.pluginLoaded = [data](std::string_view name) {
+					return data->LookupLoadedModByName(name) || data->LookupLoadedLightModByName(name);
+				};
+				if (const auto* mcm = F4SE::GetPluginInfo("F4MCM"))
+					context.mcmVersion = mcm->version;
 				for (const auto& entry : entries)
 				{
 					if (!entry.is_directory(error))
@@ -585,6 +597,8 @@ namespace DearModdingUI::MCM
 							ModTextResolver(
 								translator.get(),
 								PathText(entry.path().filename())),
+							{ language, ReadTranslationFile },
+							context,
 							keybinds);
 					}
 					error.clear();
@@ -609,37 +623,6 @@ namespace DearModdingUI::MCM
 			DiscoverAndRegister();
 		}
 
-		void RefreshValues() noexcept
-		{
-			for (const auto& mod : s_mods)
-			{
-				for (const auto& page : mod->pages)
-					mod->values->RefreshPage(
-						*page.page,
-						CurrentMcmState());
-			}
-		}
-
-		// Load messages arrive on save-load job threads; s_mods is main-thread only.
-		void ScheduleRefresh() noexcept
-		{
-			try
-			{
-				s_scheduler.Schedule([] { RefreshValues(); });
-			}
-			catch (const std::exception& error)
-			{
-				REX::ERROR(
-					"DearModdingUI-MCM: value refresh could not be scheduled: {}"sv,
-					error.what());
-			}
-			catch (...)
-			{
-				REX::ERROR(
-					"DearModdingUI-MCM: value refresh could not be scheduled"sv);
-			}
-		}
-
 		void MessageListener(
 			F4SE::MessagingInterface::Message* a_message) noexcept
 		{
@@ -658,7 +641,7 @@ namespace DearModdingUI::MCM
 					F4SE::MessagingInterface::kGameDataReady)
 			{
 				if (a_message->data)
-					ScheduleRefresh();
+					s_valueRevision.Advance();
 			}
 			else if (a_message->type ==
 						F4SE::MessagingInterface::kPostLoadGame ||
@@ -672,7 +655,7 @@ namespace DearModdingUI::MCM
 						"DearModdingUI-MCM: Papyrus runtime: ready"sv);
 				if (a_message->type == F4SE::MessagingInterface::kGameLoaded)
 					RegisterConfigsOnce();
-				ScheduleRefresh();
+				s_valueRevision.Advance();
 			}
 		}
 

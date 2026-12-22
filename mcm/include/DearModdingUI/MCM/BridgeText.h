@@ -26,6 +26,12 @@ namespace DearModdingUI::MCM::BridgeText
 	};
 	inline constexpr Support::Phrase kNone{ "$DMUI_MCM_None", "None" };
 	inline constexpr Support::Phrase kPageName{ "$DMUI_MCM_PageName", "Page {}" };
+	inline constexpr Support::Phrase kMissingPlugins{
+		"$DMUI_MCM_MissingPlugins", "Required plugins not loaded: {}"
+	};
+	inline constexpr Support::Phrase kMcmVersion{
+		"$DMUI_MCM_VersionRequired", "Required MCM version code: {}. Installed: {}."
+	};
 
 	inline constexpr Support::Phrase kUnbound{ "$DMUI_MCM_Unbound", "Unbound" };
 	inline constexpr Support::Phrase kCannotBind{

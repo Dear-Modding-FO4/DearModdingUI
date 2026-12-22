@@ -25,7 +25,7 @@ namespace DearModdingUI::HostAPIInternal
 	ApiImportD3D11Image(DMUI_ClientHandle a_client, const DMUI_D3D11ImageDescriptor *a_descriptor,
 						DMUI_ImageHandle *a_image) noexcept
 	{
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PresentationServices::ImportD3D11Image(a_client, a_descriptor, a_image);
@@ -35,7 +35,7 @@ namespace DearModdingUI::HostAPIInternal
 													   const DMUI_ImageDescriptor *a_descriptor,
 													   DMUI_ImageHandle *a_image) noexcept
 	{
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PresentationServices::CreateImage(a_client, a_descriptor, a_image);
@@ -45,7 +45,7 @@ namespace DearModdingUI::HostAPIInternal
 	ApiUpdateImage(DMUI_ClientHandle a_client, DMUI_ImageHandle a_image,
 				   const DMUI_ImageDescriptor *a_descriptor) noexcept
 	{
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PresentationServices::UpdateImage(a_client, a_image, a_descriptor);
@@ -186,7 +186,7 @@ namespace DearModdingUI::HostAPIInternal
 														 const DMUI_DialogDescriptor *a_descriptor,
 														 DMUI_DialogHandle *a_dialog) noexcept
 	{
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PresentationServices::RequestDialog(a_client, a_descriptor, a_dialog,
@@ -199,7 +199,7 @@ namespace DearModdingUI::HostAPIInternal
 														   char *a_textBuffer,
 														   uint32_t a_textCapacity) noexcept
 	{
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PresentationServices::PollDialogEvent(a_client, a_dialog, a_event, a_textBuffer,

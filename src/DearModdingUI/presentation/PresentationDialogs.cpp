@@ -49,7 +49,7 @@ namespace DearModdingUI::PresentationServices
 			DMUI_DialogHandle nextDialog{ 1 };
 			uint64_t nextSubmission{ 1 };
 			Dialog dialog;
-			std::atomic<bool> active{};
+			std::atomic<DMUI_DialogEventKind> event{ DMUI_DIALOG_EVENT_CANCELLED };
 		};
 
 		[[nodiscard]] DialogService& GetDialogService() noexcept
@@ -62,10 +62,8 @@ namespace DearModdingUI::PresentationServices
 		{
 			return Support::PublishingLock{ a_service.mutex, [&a_service]() noexcept {
 				const auto& dialog = a_service.dialog;
-				a_service.active.store(
-					dialog.handle != DMUI_INVALID_DIALOG_HANDLE &&
-						dialog.event != DMUI_DIALOG_EVENT_CANCELLED &&
-						dialog.event != DMUI_DIALOG_EVENT_COMPLETED,
+				a_service.event.store(
+					dialog.handle == DMUI_INVALID_DIALOG_HANDLE ? DMUI_DIALOG_EVENT_CANCELLED : dialog.event,
 					std::memory_order_release);
 			} };
 		}
@@ -205,7 +203,7 @@ namespace DearModdingUI::PresentationServices
 		if (dialog.event == DMUI_DIALOG_EVENT_CANCELLED ||
 			dialog.event == DMUI_DIALOG_EVENT_COMPLETED)
 		{
-			ModalCoordinator::ReleaseDialog(dialog.handle);
+			ModalCoordinator::ReleaseDialog();
 			dialog = {};
 		}
 		return DMUI_RESULT_OK;
@@ -295,17 +293,13 @@ namespace DearModdingUI::PresentationServices
 				auto& dialog = service.dialog;
 				if (dialog.handle == DMUI_INVALID_DIALOG_HANDLE)
 					return;
-				if (!a_menuVisible)
-				{
-					if (dialog.event == DMUI_DIALOG_EVENT_PENDING)
-						dialog.event = DMUI_DIALOG_EVENT_CANCELLED;
-					ModalCoordinator::ReleaseDialog(dialog.handle);
-					return;
-				}
-				if (dialog.event == DMUI_DIALOG_EVENT_COMPLETED ||
+				if (escapeDismissed && dialog.event == DMUI_DIALOG_EVENT_PENDING)
+					dialog.event = DMUI_DIALOG_EVENT_CANCELLED;
+				if (!a_menuVisible || escapeDismissed ||
+					dialog.event == DMUI_DIALOG_EVENT_COMPLETED ||
 					dialog.event == DMUI_DIALOG_EVENT_CANCELLED)
 				{
-					ModalCoordinator::ReleaseDialog(dialog.handle);
+					ModalCoordinator::ReleaseDialog();
 					return;
 				}
 				snapshot = dialog;
@@ -313,13 +307,13 @@ namespace DearModdingUI::PresentationServices
 
 			bool open{ true };
 			if (!ModalCoordinator::BeginDialog(
+					snapshot.handle,
 					snapshot.title.c_str(),
 					snapshot.event == DMUI_DIALOG_EVENT_PENDING ?
 						&open :
 						nullptr))
 			{
-				if ((!open || escapeDismissed) &&
-					snapshot.event == DMUI_DIALOG_EVENT_PENDING)
+				if (!open)
 				{
 					const auto lock = LockDialogs(service);
 					if (service.dialog.handle == snapshot.handle &&
@@ -367,12 +361,7 @@ namespace DearModdingUI::PresentationServices
 			}
 			if (!open && snapshot.event == DMUI_DIALOG_EVENT_PENDING)
 				action = DialogAction::kCancel;
-			if (escapeDismissed)
-			{
-				if (snapshot.event == DMUI_DIALOG_EVENT_PENDING)
-					action = DialogAction::kCancel;
-			}
-			else if (action == DialogAction::kCancel)
+			if (action == DialogAction::kCancel)
 				ImGui::CloseCurrentPopup();
 			ImGui::EndPopup();
 
@@ -408,7 +397,8 @@ namespace DearModdingUI::PresentationServices
 
 	bool HasActiveDialog() noexcept
 	{
-		return GetDialogService().active.load(std::memory_order_acquire);
+		const auto event = GetDialogService().event.load(std::memory_order_acquire);
+		return event == DMUI_DIALOG_EVENT_PENDING || event == DMUI_DIALOG_EVENT_SUBMITTED;
 	}
 
 	uint32_t ActiveDialogPopupId() noexcept
@@ -419,14 +409,15 @@ namespace DearModdingUI::PresentationServices
 			service.dialog.event == DMUI_DIALOG_EVENT_CANCELLED ||
 			service.dialog.event == DMUI_DIALOG_EVENT_COMPLETED)
 			return 0;
-		return ModalCoordinator::DialogPopupId();
+		return ModalCoordinator::DialogPopupId(service.dialog.handle);
 	}
 
 	namespace Dialogs
 	{
 		bool HasFrameDemand() noexcept
 		{
-			return HasActiveDialog();
+			// The visible shell already requests frames for editable dialogs.
+			return GetDialogService().event.load(std::memory_order_acquire) == DMUI_DIALOG_EVENT_SUBMITTED;
 		}
 	}
 }
