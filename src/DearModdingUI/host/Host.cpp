@@ -371,7 +371,11 @@ namespace DearModdingUI
 
 	HotkeyContextState CurrentHotkeyContext(bool a_gameplaySafe) noexcept
 	{
-		return { CurrentInputMode(), PresentationServices::HasActiveDialog(), a_gameplaySafe };
+		const auto dialog = PresentationServices::HasActiveDialog();
+		const auto mode = CurrentInputMode();
+		// A hidden shell keeps its last modal state until the next frame.
+		return { mode, dialog, a_gameplaySafe,
+			mode != HostInputMode::kGameplay && !dialog && ModalCoordinator::HasModal() };
 	}
 
 	void EndOverlayFocus(DMUI_OverlayFocusEndReason a_reason) noexcept

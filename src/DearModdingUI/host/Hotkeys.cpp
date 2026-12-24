@@ -455,6 +455,8 @@ namespace DearModdingUI
 		const std::scoped_lock lock{ m_mutex };
 		if (m_activeKeys[a_keyCode].IsOwned() || m_capturing)
 			return true;
+		if (m_context.pagePromptVisible)
+			return false;
 		const auto slot = HotkeySlotForKey(a_keyCode);
 		const auto index = static_cast<size_t>(slot);
 		if (ChordMatchesLocked(m_reservedChords[index], a_keyCode, a_modifiers))
@@ -643,6 +645,8 @@ namespace DearModdingUI
 			active.captured = true;
 			return HotkeyMessageResult::kConsumed;
 		}
+		if (m_context.pagePromptVisible)
+			return HotkeyMessageResult::kPassThrough;
 		const auto hasActivation = [&](DMUI_HotkeyActionHandle a_action, bool a_toggle) {
 			return std::ranges::any_of(m_activeKeys, [&](const auto& a_active) {
 				return a_active.slot == slot &&

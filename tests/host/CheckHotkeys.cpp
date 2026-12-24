@@ -306,6 +306,26 @@ namespace vmm_tests
 					"rejected edit changed the registry");
 			});
 
+		runner.test("A page prompt can record the menu toggle and other host hotkeys", [] {
+			HotkeyRegistry registry;
+			CallbackState state;
+			(void)Register(registry, 1, "Mod.Always", "F6", state);
+			registry.SetReservedChord(ParseHotkeyChord("F5").chord);
+			const auto toggle = ParseHotkeyChord("F5").chord.keys[0];
+			const auto action = ParseHotkeyChord("F6").chord.keys[0];
+			registry.SetContext({ HostInputMode::kShell, false, false, true });
+			for (const auto key : { toggle, action })
+			{
+				require(!registry.WouldActOn(key, 0) &&
+						registry.HandleKey(key, 0, true, false) == HotkeyMessageResult::kPassThrough,
+					"a host hotkey fired inside a page prompt");
+				(void)registry.HandleKey(key, 0, false, false);
+			}
+			registry.SetContext({ HostInputMode::kShell });
+			require(registry.HandleKey(toggle, 0, true, false) == HotkeyMessageResult::kMenuToggle,
+				"the toggle stayed disabled after the prompt closed");
+		});
+
 		runner.test("slot conflicts and reserved toggles share one matching owner", [] {
 			HotkeyRegistry registry;
 			CallbackState state;

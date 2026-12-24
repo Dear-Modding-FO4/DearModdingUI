@@ -102,6 +102,8 @@ namespace DearModdingUI
 		bool dialogVisible{};
 		// True only when the platform can affirm that no engine menu mode is active.
 		bool gameplaySafe{};
+		// A page's modal prompt owns every key, so it can record host hotkeys too.
+		bool pagePromptVisible{};
 	};
 
 	enum class HotkeyMessageResult : uint32_t
