@@ -338,6 +338,17 @@ $DMUI_MCM_VersionRequired	Требуемый код версии MCM: {}. Уст
 $DMUI_MCM_Unbound	Не назначено
 $DMUI_MCM_CannotBind	Невозможно назначить
 $DMUI_MCM_BindingUnavailable	Назначение недоступно
+$DMUI_MCM_BindHotkey	Назначить горячую клавишу MCM
+$DMUI_MCM_BindPrompt	Нажмите клавишу. Tab удаляет назначение. Escape отменяет.
+$DMUI_MCM_HotkeyReadFailed	MCM не удалось прочитать это назначение.
+$DMUI_MCM_HotkeyBackupFailed	Не удалось восстановить резервную копию горячих клавиш MCM.
+$DMUI_MCM_HotkeyConflict	Это сочетание уже назначено.
+$DMUI_MCM_HotkeyConflictUnknown	MCM не удалось проверить наличие конфликта.
+$DMUI_MCM_HotkeyPreviousFailed	MCM не удалось загрузить предыдущее назначение.
+$DMUI_MCM_HotkeyRejected	MCM отклонил это назначение.
+$DMUI_MCM_HotkeySaveFailed	MCM не удалось сохранить это назначение.
+$DMUI_MCM_HotkeyUnconfirmed	MCM не удалось подтвердить изменение.
+$DMUI_MCM_HotkeyRestoreFailed	MCM не удалось восстановить предыдущую горячую клавишу.
 $DMUI_MCM_Modifier	Модификатор {}
 $DMUI_MCM_Keycode	Код клавиши {}
 $DMUI_MCM_ReasonConditionFalse	Эта строка скрыта своим условием.

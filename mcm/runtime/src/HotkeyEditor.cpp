@@ -52,19 +52,20 @@ namespace DearModdingUI::MCM
 			return Chord{*code, *mods};
 		}
 
-		std::string Update(const Editor& editor, std::optional<Chord> requested, Chord& current)
+		// Empty on success.
+		Support::Message Update(const Editor& editor, std::optional<Chord> requested, Chord& current)
 		{
 			std::array<Value, 2> id{Value{editor.mod.c_str()}, Value{editor.id.c_str()}};
 			const auto before = Query(id);
 			if (!before)
-				return "MCM could not read this binding.";
+				return Support::Message{ BridgeText::kHotkeyReadFailed };
 			current = *before;
 			const std::filesystem::path path{"Data/MCM/Settings/Keybinds.json"};
 			if (!RecoverUserKeybinds(Files::MoveWithWriteThrough, path))
-				return "MCM hotkey backup could not be restored.";
+				return Support::Message{ BridgeText::kHotkeyBackupFailed };
 			auto saved = LoadUserKeybinds(path);
 			if (saved.state == KeybindFileState::kMalformed)
-				return "MCM's saved hotkeys could not be read.";
+				return Support::Message{ BridgeText::kReasonKeybindBindingsInvalid };
 			const auto* previous = saved.Find(editor.mod, editor.id);
 			if (!requested)
 			{
@@ -83,11 +84,11 @@ namespace DearModdingUI::MCM
 				if ((slot.modName != editor.mod || slot.id != editor.id) &&
 					slot.keycode == requested->code &&
 					slot.modifiers == static_cast<unsigned>(requested->modifiers))
-					return "That combination already has a saved binding.";
+					return Support::Message{ BridgeText::kHotkeyConflict };
 			}
 
 			bool changed = false;
-			auto apply = [&]() -> std::string
+			auto apply = [&]() -> Support::Message
 			{
 				Value accepted{true};
 				bool ok = true;
@@ -101,7 +102,7 @@ namespace DearModdingUI::MCM
 							Value{static_cast<int>(previous->modifiers)}};
 						if (!InvokeMcm("SetKeybind", accepted, args) || !accepted.IsBoolean() ||
 							!accepted.GetBoolean())
-							return "MCM could not load the previous binding.";
+							return Support::Message{ BridgeText::kHotkeyPreviousFailed };
 						changed = true;
 					}
 
@@ -112,28 +113,28 @@ namespace DearModdingUI::MCM
 					Value info;
 					std::array<Value, 2> chord{Value{requested->code}, Value{requested->modifiers}};
 					if (!InvokeMcm("GetKeybind", info, chord))
-						return "MCM could not check for a conflict.";
+						return Support::Message{ BridgeText::kHotkeyConflictUnknown };
 					const auto owner = Integer(info, "keybindType");
 					if (!owner)
-						return "MCM could not check for a conflict.";
+						return Support::Message{ BridgeText::kHotkeyConflictUnknown };
 					if (*owner == 1 || *owner == 3)
-						return "That combination already has a binding.";
+						return Support::Message{ BridgeText::kHotkeyConflict };
 					std::array<Value, 4> args{id[0], id[1], chord[0], chord[1]};
 					ok = InvokeMcm(current.code ? "RemapKeybind" : "SetKeybind", accepted, args);
 				}
 
 				if (!ok || !accepted.IsBoolean() || !accepted.GetBoolean())
-					return "MCM rejected this binding.";
+					return Support::Message{ BridgeText::kHotkeyRejected };
 				changed = true;
 				Value ignored;
 				if (!InvokeMcm("OnMCMClose", ignored))
-					return "MCM could not save this binding.";
+					return Support::Message{ BridgeText::kHotkeySaveFailed };
 				if (Query(id) != requested)
-					return "MCM could not confirm the change.";
+					return Support::Message{ BridgeText::kHotkeyUnconfirmed };
 				return {};
 			};
 
-			std::string error;
+			Support::Message error;
 			const bool committed = CommitUserKeybind(Files::MoveWithWriteThrough, path,
 				editor.mod,
 				editor.id,
@@ -174,10 +175,10 @@ namespace DearModdingUI::MCM
 				if (restored)
 					current = *restored;
 				if (restored != before)
-					return "MCM could not restore the previous hotkey.";
+					return Support::Message{ BridgeText::kHotkeyRestoreFailed };
 			}
 
-			return error.empty() ? "MCM could not save this binding." : error;
+			return error.empty() ? Support::Message{ BridgeText::kHotkeySaveFailed } : error;
 		}
 
 		void Queue(const std::shared_ptr<Editor>& editor, std::optional<Chord> chord,
@@ -194,8 +195,9 @@ namespace DearModdingUI::MCM
 						std::string label;
 						try
 						{
-							status = Update(*editor, chord, current);
-							if (status.empty() || current.code)
+							const auto result = Update(*editor, chord, current);
+							status = result.Render(catalog);
+							if (result.empty() || current.code)
 								label =
 									current.code
 										? FormatKeybind(current.code, current.modifiers, catalog)
@@ -226,7 +228,7 @@ namespace DearModdingUI::MCM
 			std::scoped_lock lock(editor->mutex);
 			if (editor->needsRead && !editor->busy)
 				Queue(editor, {}, catalog);
-			constexpr auto prompt = "Bind MCM hotkey";
+			const auto prompt = BridgeText::Render(BridgeText::kBindHotkey, catalog) + "###mcm-hotkey";
 			if (dmui::ui::Button(editor->label.c_str()) && !editor->busy && !capture.active)
 			{
 				const auto keys = EngineKeys::ReadBindingKeys();
@@ -235,13 +237,13 @@ namespace DearModdingUI::MCM
 				capture.active = editor.get();
 				capture.keys = *keys;
 				editor->status.clear();
-				dmui::ui::OpenPopup(prompt);
+				dmui::ui::OpenPopup(prompt.c_str());
 			}
 
 			if (capture.active == editor.get())
 			{
 				bool open = true;
-				dmui::ui::ModalScope popup(prompt, open, false);
+				dmui::ui::ModalScope popup(prompt.c_str(), open, false);
 				if (!popup)
 				{
 					if (!open)
@@ -249,7 +251,7 @@ namespace DearModdingUI::MCM
 					return;
 				}
 
-				dmui::ui::TextUnformatted("Press a key. Tab clears the binding. Escape cancels.");
+				dmui::ui::TextUnformatted(BridgeText::Render(BridgeText::kBindPrompt, catalog));
 				const auto keys = EngineKeys::ReadBindingKeys();
 				if (!keys)
 				{

@@ -318,6 +318,17 @@ $DMUI_MCM_VersionRequired	Code de version de MCM requis : {}. Installé : {}.
 $DMUI_MCM_Unbound	Non assigné
 $DMUI_MCM_CannotBind	Ne peut pas être assigné
 $DMUI_MCM_BindingUnavailable	Assignation indisponible
+$DMUI_MCM_BindHotkey	Assigner un raccourci MCM
+$DMUI_MCM_BindPrompt	Appuyez sur une touche. Tab efface l'assignation. Échap annule.
+$DMUI_MCM_HotkeyReadFailed	MCM n'a pas pu lire cette assignation.
+$DMUI_MCM_HotkeyBackupFailed	La sauvegarde des raccourcis de MCM n'a pas pu être restaurée.
+$DMUI_MCM_HotkeyConflict	Cette combinaison est déjà assignée.
+$DMUI_MCM_HotkeyConflictUnknown	MCM n'a pas pu vérifier les conflits.
+$DMUI_MCM_HotkeyPreviousFailed	MCM n'a pas pu charger l'assignation précédente.
+$DMUI_MCM_HotkeyRejected	MCM a refusé cette assignation.
+$DMUI_MCM_HotkeySaveFailed	MCM n'a pas pu enregistrer cette assignation.
+$DMUI_MCM_HotkeyUnconfirmed	MCM n'a pas pu confirmer la modification.
+$DMUI_MCM_HotkeyRestoreFailed	MCM n'a pas pu restaurer le raccourci précédent.
 $DMUI_MCM_Modifier	Modificateur {}
 $DMUI_MCM_Keycode	Code de touche {}
 $DMUI_MCM_ReasonConditionFalse	Cette ligne est masquée par sa condition.
