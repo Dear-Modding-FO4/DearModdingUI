@@ -17,7 +17,6 @@ namespace DearModdingUI::Support
 	struct ImageAnimation
 	{
 		uint32_t width{}, height{};
-		float rasterScale{1.0f};
 		uint32_t plays{1}; // Zero means loop indefinitely.
 		std::vector<ImageFrame> frames;
 

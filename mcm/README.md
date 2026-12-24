@@ -10,8 +10,8 @@ the host links no MCM or JSON code.
 | `adapters` | Text and image rows drawn through the client API |
 | `runtime` | The bridge plugin and game-facing adapters; the only F4SE dependency |
 
-The bridge supplies the animation decoders and file operations from `src/Platform`.
-The MCM library has no dependency on GDI+ or zlib.
+The bridge supplies the GIF decoder and file operations from `src/Platform`, and draws
+library clips with the game's Scaleform. The MCM library depends on neither.
 
 ## Contracts
 
@@ -71,20 +71,19 @@ to twice its original size. A GIF is limited to 4096 frames, 8192 pixels per axi
 64 MiB on disk and 64 MiB of retained RGBA frames after adjacent duplicates are
 combined. Page changes release the decoded frames and textures.
 
-With `libName` and `className`, the bridge opens the installed
-`Data/MCM/Config/<libName>/lib.swf` and renders the named MovieClip in memory.
-It supports uncompressed and zlib-compressed SWFs, solid vector fills and curved outlines,
-32-bit lossless bitmap fills and frame-driven placements. The original library
-supplies the pixels, placement and frame timing. Script-driven clips and more
-complex Flash artwork still require Scaleform. If the library is missing or the clip
-cannot be decoded, the bridge looks for `DMUI/<className>` beside the library,
-trying `.png`, `.gif`, `.jpg`, `.jpeg`, `.bmp`, `.dds`, `.tif` and `.tiff` in that order.
-To export loose copies with JPEXS Free Flash
-Decompiler, run `python tools/ExportMCMMedia.py <ffdec.jar> <lib.swf> <new DMUI folder>`.
+With `libName` and `className`, the game's Scaleform opens the installed
+`Data/MCM/Config/<libName>/lib.swf` and draws the named clip into a texture DMUI shows.
+Timelines, masks, fonts and script-driven clips play as they do in MCM. The clip is drawn
+at the size shown, so text stays sharp. A clip with no artwork leaves its row empty.
+If the library is missing or the game cannot open the clip, the bridge looks for
+`DMUI/<className>` beside the library, trying `.png`, `.gif`, `.jpg`, `.jpeg`, `.bmp`,
+`.dds`, `.tif` and `.tiff` in that order.
 
-To check a local menu that uses only MovieClips, set `DMUI_TEST_NATIVE_MCM_CONFIG`
-to the path of its `config.json` before running `dmui-tests`. The test decodes each
-distinct symbol from the installed SWF.
+`GameMovieClip` advances the movie in UI tasks and renders it inside the page's drawing
+callback, while the game's UI pass has a Scaleform frame open. Scaleform output is
+premultiplied; a compute pass converts it to the straight alpha the host expects.
+The game's image loader makes no bitmaps outside menus, so clips open with a copy that
+always does. Otherwise their pictures would be flat rectangles with the game unpaused.
 
 ## Writing values
 

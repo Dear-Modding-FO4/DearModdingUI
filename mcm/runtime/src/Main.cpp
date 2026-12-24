@@ -5,6 +5,7 @@
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
 #include <DearModdingUI/MCM/FileChoices.h>
 #include <DearModdingUI/MCM/NativeMCM.h>
+#include <DearModdingUI/MCM/GameMovieClip.h>
 #include <DearModdingUI/MCM/GameScaleformInvoker.h>
 #include <DearModdingUI/MCM/GlobalValueSource.h>
 #include <DearModdingUI/MCM/Keybinds.h>
@@ -34,6 +35,7 @@
 #include <REX/FModule.h>
 #include <REX/REX.h>
 #include <Scaleform/P/Ptr.h>
+#include <Support/ProcessLifetime.h>
 #include <Support/Revision.h>
 #include <Support/Utf8.h>
 
@@ -97,7 +99,8 @@ namespace DearModdingUI::MCM
 		ExternalEventDispatcher s_events{ s_scheduler };
 		McmEventLifecycle s_eventLifecycle;
 		bool s_visibilityObserverRegistered{};
-		std::vector<std::unique_ptr<RegisteredMod>> s_mods;
+		// An open page may hold game movies at process exit.
+		Support::ProcessLifetime<std::vector<std::unique_ptr<RegisteredMod>>> s_mods;
 
 		[[nodiscard]] std::string PathText(
 			const std::filesystem::path& a_path)
@@ -323,7 +326,7 @@ namespace DearModdingUI::MCM
 							displayName,
 							DMUI_ResultToString(mod->client->LastResult()));
 					}
-					s_mods.push_back(std::move(mod));
+					s_mods.value.push_back(std::move(mod));
 					return;
 				}
 				mod->diagnostics->AttachClient(*mod->client);
@@ -407,7 +410,7 @@ namespace DearModdingUI::MCM
 					AttachTextRendering(*page);
 					auto resetHotkeys = AttachHotkeyEditors(*page, definitions, s_text);
 					auto releaseImages = AttachImageRendering(
-						*page, *mod->client, { Media::LoadGifAnimation, Media::LoadSwfAnimation });
+						*page, *mod->client, { Media::LoadGifAnimation, OpenGameMovieClip });
 					auto* client = mod->client.get();
 					const auto registered = client->AddPage(
 						{
@@ -509,7 +512,7 @@ namespace DearModdingUI::MCM
 					mod->pages.size(),
 					descriptors,
 					result.diagnostics.size());
-				s_mods.push_back(std::move(mod));
+				s_mods.value.push_back(std::move(mod));
 			}
 			catch (const std::exception& error)
 			{

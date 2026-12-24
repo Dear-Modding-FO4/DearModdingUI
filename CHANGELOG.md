@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - MCM menus and pages now explain missing plugin or version requirements, or stay hidden when the mod author requests it.
+- MCM pages show their Flash artwork, including animated comparisons, drawn by the game itself.
+- MCM hotkeys can be assigned and cleared from the menu.
 
 ### Changed
 - The MCM bridge loads setting values on demand instead of reading every mod's settings when a save loads.
@@ -17,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - DearModdingUI and MCM now accept extra tabs or spaces between translation keys and values. Both warn about malformed entries and duplicate keys, keeping the last valid translation for each key.
 
 ### Fixed
+- MCM settings no longer stay stuck waiting for a value.
+- Assigning a hotkey another action already uses no longer takes it away from that action.
 - MCM menus load even when their folder names use characters outside the Windows system code page.
 - Rejected dialog submissions now reopen with the original text after the menu was hidden.
 - Leaving Settings cancels hotkey capture so the next key press cannot change a binding on a hidden page.

@@ -176,6 +176,7 @@ local source_sets = {
         "src/DearModdingUI/presentation/ThemeColors.cpp",
         "src/DearModdingUI/presentation/ThemeLayout.cpp",
         "src/Platform/files/ExternalOpen.cpp",
+        "src/Platform/files/FileMove.cpp",
         "src/Platform/input/CursorLoader.cpp",
         "src/Platform/input/EngineFocus.cpp",
         "src/Platform/input/EngineKeys.cpp",
@@ -234,6 +235,9 @@ local shader_entries = {
     },
     ["BackgroundBlurComposite.hlsl"] = {
         { entry = "PS_Main", profile = "ps_5_0", name = "BackgroundBlurCompositePS" }
+    },
+    ["StraightAlpha.hlsl"] = {
+        { entry = "CS_Main", profile = "cs_5_0", name = "StraightAlphaCS" }
     }
 }
 
@@ -353,15 +357,11 @@ target("imgui", function()
     )
 end)
 
-add_requires("zlib 1.3.1")
-
 local function add_bridge_platform()
     add_files(
-        "src/Platform/files/FileMove.cpp",
         "src/Platform/images/*.cpp",
         "src/Platform/input/BindingCapture.cpp"
     )
-    add_packages("zlib")
     add_syslinks("gdiplus")
 end
 
@@ -558,8 +558,11 @@ target("DearModdingUI-MCM", function()
 
     add_deps("dmui-mcm")
     add_bridge_platform()
+    add_rules("dmui.shaders")
     add_files(
+        "mcm/runtime/shaders/*.hlsl",
         "mcm/runtime/src/**.cpp",
+        "src/Platform/files/FileMove.cpp",
         "src/Platform/input/EngineKeys.cpp",
         "src/Platform/localization/TranslationFiles.cpp"
     )

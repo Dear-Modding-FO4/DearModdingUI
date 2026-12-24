@@ -8,14 +8,11 @@
 #include <array>
 #include <fstream>
 #include <thread>
-#include <set>
-#include <iostream>
 
 namespace vmm_tests
 {
 	using namespace DearModdingUI::MCM;
 	using DearModdingUI::Media::LoadGifAnimation;
-	using DearModdingUI::Media::LoadSwfAnimation;
 	using namespace support::mcm;
 
 	namespace
@@ -33,133 +30,47 @@ namespace vmm_tests
 			std::ofstream(path, std::ios::binary)
 				.write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
 		}
+
+		std::unique_ptr<MovieClip> RejectLibrary(const std::filesystem::path&, std::string_view)
+		{
+			throw std::runtime_error("unsupported library");
+		}
+
+		struct FakeStage
+		{
+			ID3D11ShaderResourceView* view{};
+			MovieClip::Size artwork;
+			float scale{};
+			std::string symbol;
+			bool failed{};
+			unsigned live{};
+		} stage;
+
+		std::unique_ptr<MovieClip> OpenFakeClip(const std::filesystem::path&, std::string_view symbol)
+		{
+			struct Fake final : MovieClip
+			{
+				Fake() { ++stage.live; }
+				~Fake() override { --stage.live; }
+				Size Update() override
+				{
+					if (stage.failed)
+						throw std::runtime_error("the game stopped the clip");
+					return stage.artwork;
+				}
+				Picture Render(float scale) override
+				{
+					stage.scale = scale;
+					return { stage.view, 1, 1 };
+				}
+			};
+			stage.symbol = symbol;
+			return std::make_unique<Fake>();
+		}
 	}
 
 	void run_mcm_media_checks(Runner& runner)
 	{
-		runner.test("MCM native MovieClip renders its own colors and timeline",
-			[]
-			{
-				using namespace std::chrono_literals;
-				// Hand-built uncompressed SWF: a 4x4 square changes from red to blue at 10 fps.
-				const uint8_t bytes[]{
-					0x46, 0x57, 0x53, 0x09, 0x70, 0x00, 0x00, 0x00, 0x40, 0x02, 0x80, 0x02, 0x80, 0x00,
-					0x0a, 0x01, 0x00, 0x19, 0x08, 0x01, 0x00, 0x40, 0x02, 0x80, 0x02, 0x80, 0x01, 0x00,
-					0xff, 0x00, 0x00, 0xff, 0x00, 0x10, 0x13, 0xb0, 0xa1, 0xb2, 0xa1, 0xb1, 0x61, 0xb3,
-					0x60, 0x00, 0x19, 0x08, 0x02, 0x00, 0x40, 0x02, 0x80, 0x02, 0x80, 0x01, 0x00, 0x00,
-					0x00, 0xff, 0xff, 0x00, 0x10, 0x13, 0xb0, 0xa1, 0xb2, 0xa1, 0xb1, 0x61, 0xb3, 0x60,
-					0x00, 0xd8, 0x09, 0x03, 0x00, 0x02, 0x00, 0x85, 0x06, 0x02, 0x01, 0x00, 0x01, 0x00,
-					0x40, 0x00, 0x85, 0x06, 0x02, 0x01, 0x00, 0x02, 0x00, 0x40, 0x00, 0x00, 0x00, 0x09,
-					0x13, 0x01, 0x00, 0x03, 0x00, 0x43, 0x6c, 0x69, 0x70, 0x00, 0x40, 0x00, 0x00, 0x00,
-				};
-				const TemporaryFileCleanup file{
-					TemporaryConfigPath("movieclip").replace_extension(".swf")};
-				std::ofstream(file.path, std::ios::binary)
-					.write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
-				const auto clip = LoadSwfAnimation(file.path, "Clip", std::atomic_bool{false});
-				require(clip.width == 4 && clip.height == 4 && clip.frames.size() == 2,
-					"wrong MovieClip bounds or frames");
-				const auto& red = clip.frames[0].rgba;
-				const auto& blue = clip.frames[1].rgba;
-				require(red[20] == 255 && red[22] == 0 && red[23] == 255 && blue[20] == 0 &&
-							blue[22] == 255 && blue[23] == 255,
-					"wrong MovieClip fill or layer");
-				require(
-					clip.FrameAt(99ms) == 0 && clip.FrameAt(100ms) == 1 && clip.FrameAt(200ms) == 0,
-					"wrong MovieClip playback timing");
-			});
-
-		runner.test("Clipped SWF fills extend the edge color and tiled fills repeat",
-			[]
-			{
-				// A two-pixel red/blue bitmap fills an eight-pixel-wide rectangle.
-				// Both symbols share the same bitmap and differ only in fill style.
-				const uint8_t bytes[]{
-					0x46, 0x57, 0x53, 0x09, 0xa4, 0x00, 0x00, 0x00, 0x48, 0x01, 0x40, 0x00, 0x14, 0x00,
-					0x00, 0x0a, 0x01, 0x00, 0x14, 0x09, 0x01, 0x00, 0x05, 0x02, 0x00, 0x01, 0x00, 0x78,
-					0x9c, 0xfb, 0xff, 0x9f, 0x81, 0x01, 0x84, 0x00, 0x13, 0xf4, 0x03, 0xfd, 0x20, 0x08,
-					0x02, 0x00, 0x48, 0x01, 0x40, 0x00, 0x14, 0x00, 0x01, 0x40, 0x01, 0x00, 0xd9, 0x40,
-					0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x10, 0x13, 0xb8, 0xa0, 0xdd, 0x14, 0x6e, 0x58,
-					0x37, 0x7b, 0x00, 0x00, 0x20, 0x08, 0x03, 0x00, 0x48, 0x01, 0x40, 0x00, 0x14, 0x00,
-					0x01, 0x41, 0x01, 0x00, 0xd9, 0x40, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x10, 0x13,
-					0xb8, 0xa0, 0xdd, 0x14, 0x6e, 0x58, 0x37, 0x7b, 0x00, 0x00, 0xcf, 0x09, 0x04, 0x00,
-					0x01, 0x00, 0x85, 0x06, 0x02, 0x01, 0x00, 0x02, 0x00, 0x40, 0x00, 0x00, 0x00, 0xcf,
-					0x09, 0x05, 0x00, 0x01, 0x00, 0x85, 0x06, 0x02, 0x01, 0x00, 0x03, 0x00, 0x40, 0x00,
-					0x00, 0x00, 0x10, 0x13, 0x02, 0x00, 0x04, 0x00, 0x54, 0x69, 0x6c, 0x65, 0x00, 0x05,
-					0x00, 0x43, 0x6c, 0x69, 0x70, 0x00, 0x40, 0x00, 0x00, 0x00,
-				};
-				const TemporaryFileCleanup file{
-					TemporaryConfigPath("bitmap-wrap").replace_extension(".swf")};
-				std::ofstream(file.path, std::ios::binary)
-					.write(reinterpret_cast<const char*>(bytes), sizeof(bytes));
-				const auto tiled = LoadSwfAnimation(file.path, "Tile", std::atomic_bool{false});
-				const auto clipped = LoadSwfAnimation(file.path, "Clip", std::atomic_bool{false});
-				require(tiled.width == 8 && clipped.width == 8, "incorrect bitmap fixture bounds");
-				const auto& repeated = tiled.frames.at(0).rgba;
-				const auto& extended = clipped.frames.at(0).rgba;
-				require(repeated[16] > 230 && repeated[18] < 25 && extended[16] < 25 &&
-							extended[18] > 230 && extended[19] > 230,
-					"out-of-bounds bitmap pixel did not use the correct wrap mode");
-			});
-
-		wchar_t* env{};
-		size_t size{};
-		_wdupenv_s(&env, &size, L"DMUI_TEST_NATIVE_MCM_CONFIG");
-		const std::unique_ptr<wchar_t, decltype(&std::free)> configPath(env, std::free);
-		if (const auto* config = configPath.get())
-		{
-			runner.test("Installed MCM config renders every library symbol directly from SWF",
-				[config]
-				{
-					auto result = LoadConfig(config);
-					std::set<std::pair<std::filesystem::path, std::string>> symbols;
-					size_t rows{};
-					for (const auto& page : result.pages)
-						for (const auto& row : page.rows)
-						{
-							if (!row.image)
-								continue;
-							const auto& image = *row.image;
-							require(row.emitted && !row.unsupported &&
-										image.file.extension() == L".swf",
-								"expected native SWF source for " + image.symbol);
-							symbols.emplace(image.file, image.symbol);
-							++rows;
-						}
-					require(rows > 0, "no native media rows in selected config");
-					for (const auto& [file, symbol] : symbols)
-					{
-						try
-						{
-							const auto clip =
-								LoadSwfAnimation(file, symbol, std::atomic_bool{false});
-							require(
-								!clip.frames.empty() && clip.width && clip.height, "empty symbol");
-							for (const auto& frame : clip.frames)
-								require(frame.rgba.size() == size_t(clip.width) * clip.height * 4,
-									"invalid frame");
-							bool visible = false;
-							for (size_t i = 3; i < clip.frames[0].rgba.size(); i += 4)
-								visible |= clip.frames[0].rgba[i] != 0;
-							require(visible, "empty first frame");
-							if (clip.frames.size() > 1)
-								require(
-									clip.frames[0].rgba != clip.frames[1].rgba, "static animation");
-							std::cout << symbol << " " << clip.width << "x" << clip.height
-									  << " frames=" << clip.frames.size()
-									  << " duration_ms=" << clip.frames.back().end.count() << '\n';
-						}
-						catch (const std::exception& error)
-						{
-							throw Failure(symbol + ": " + error.what());
-						}
-					}
-
-					std::cout << "Native SWF: " << rows << " rows, " << symbols.size()
-							  << " unique symbols\n";
-				});
-		}
-
 		runner.test("MCM photo rows preserve order and restrict file paths",
 			[]
 			{
@@ -212,7 +123,7 @@ namespace vmm_tests
 				const TemporaryFileCleanup config{folder.path / "config.json"};
 				const TemporaryFileCleanup library{folder.path / "lib.swf"};
 				const TemporaryFileCleanup gif{loose.path / "Badge.gif"};
-				std::ofstream(library.path, std::ios::binary) << "unsupported library";
+				std::ofstream(library.path) << "library";
 				WriteAnimation(gif.path);
 				const TemporaryFileCleanup still{folder.path / "Preview.GIF"};
 				const uint8_t single[]{
@@ -294,7 +205,7 @@ namespace vmm_tests
 				dmui::Client client{"media.test", "Media", {1, 0}};
 				dmui::detail::ClientTestAccess::Bind(client, api, 1);
 				auto release =
-					AttachImageRendering(page, client, {LoadGifAnimation, LoadSwfAnimation});
+					AttachImageRendering(page, client, {LoadGifAnimation, RejectLibrary});
 				bool sawSecondFrame = false;
 				const auto deadline = std::chrono::steady_clock::now() + 5s;
 				do
@@ -333,6 +244,102 @@ namespace vmm_tests
 					require(images::QueryImage(1, handle, &info) == DMUI_RESULT_OK &&
 								info.status == DMUI_IMAGE_STATUS_RELEASED,
 						"page retained its image after close");
+			});
+
+		runner.test("MCM clips drawn by the game wait for artwork and import each texture once",
+			[]
+			{
+				using namespace DearModdingUI;
+				namespace images = PresentationServices;
+				const TemporaryFileCleanup folder{
+					TemporaryConfigPath("clip-draw").replace_extension()};
+				std::filesystem::create_directories(folder.path);
+				const TemporaryFileCleanup config{folder.path / "config.json"};
+				const TemporaryFileCleanup library{folder.path / "lib.swf"};
+				std::ofstream(library.path) << "library";
+				std::ofstream(config.path)
+					<< R"({"modName":"Media","content":[{"type":"image","className":"View.Clip","libName":")"
+					<< folder.path.filename().string() << R"("}]})";
+				auto result = LoadConfig(config.path);
+				auto& page = result.pages.at(0);
+				require(page.rows.at(0).emitted, "library clip row was not emitted");
+
+				const auto first = support::CreateImageResources();
+				images::SetDevice(first.device.Get());
+				struct Reset
+				{
+					~Reset()
+					{
+						images::SetDevice(nullptr);
+						stage = {};
+					}
+				} reset;
+				support::presentation::InteractiveImGui gui;
+				RenderExecution::Guard execution{RenderExecution::Phase::kFrameDraw};
+				RenderExecution::ClientGuard drawing{1, true};
+				static unsigned imports, drawn;
+				static DMUI_Vec2 drawnSize;
+				imports = drawn = 0;
+				DMUI_HostAPI api{};
+				auto ui = UI::API();
+				ui.image = [](auto client, auto handle, const DMUI_ImageDrawOptions* options,
+							   auto* visible) noexcept
+				{
+					++drawn;
+					drawnSize = options->size;
+					return UI::API().image(client, handle, options, visible);
+				};
+				api.ui = &ui;
+				api.queryImage = &images::QueryImage;
+				api.releaseImage = &images::ReleaseImage;
+				api.importD3D11Image = [](auto owner, const auto* description, auto* out) noexcept
+				{
+					++imports;
+					return images::ImportD3D11Image(owner, description, out);
+				};
+				dmui::Client client{"media.test", "Media", {1, 0}};
+				dmui::detail::ClientTestAccess::Bind(client, api, 1);
+				auto release = AttachImageRendering(page, client, {LoadGifAnimation, OpenFakeClip});
+				const auto frame = [&]
+				{
+					images::BeginFrame();
+					gui.Begin({}, false);
+					const auto drawResult = dmui::detail::ClientTestAccess::Draw(client,
+						[&]
+						{
+							std::get<dmui::ReadOnlySettingControl>(
+								page.settings.groups.at(0).settings.at(0).control).draw();
+						});
+					gui.End();
+					images::CompleteRenderSubmission();
+					require(drawResult == DMUI_RESULT_OK, "clip row reported a UI failure");
+				};
+
+				stage.view = first.view.Get();
+				frame();
+				require(stage.symbol == "View.Clip" && !drawn && !imports,
+					"a clip without artwork was drawn");
+				stage.artwork = {8, 4};
+				frame();
+				frame();
+				require(imports == 1 && drawn == 2 && drawnSize.x == 8 * stage.scale &&
+							drawnSize.y == 4 * stage.scale,
+					"clip was imported again or drawn at its texture size");
+				Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> resized;
+				Microsoft::WRL::ComPtr<ID3D11Resource> texture;
+				first.view->GetResource(texture.GetAddressOf());
+				require(SUCCEEDED(first.device->CreateShaderResourceView(
+							texture.Get(), nullptr, resized.GetAddressOf())),
+					"could not create the replacement view");
+				stage.view = resized.Get();
+				frame();
+				require(imports == 2 && drawn == 3, "a resized clip kept its old texture");
+				stage.failed = true;
+				frame();
+				frame();
+				require(drawn == 3, "a failed clip kept drawing");
+				release();
+				require(!stage.live, "page kept its clip after close");
 			});
 	}
 }
