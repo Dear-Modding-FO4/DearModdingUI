@@ -10,7 +10,7 @@ the host links no MCM or JSON code.
 | `adapters` | Text and image rows drawn through the client API |
 | `runtime` | The bridge plugin and game-facing adapters; the only F4SE dependency |
 
-The bridge supplies the GIF decoder and file operations from `src/Platform`, and draws
+The bridge supplies key capture and file operations from `src/Platform`, and draws
 library clips with the game's Scaleform. The MCM library depends on neither.
 
 ## Contracts
@@ -53,31 +53,13 @@ when a line has no tab. The last valid entry for a key wins within each file.
 Empty or malformed entries never replace a fallback. A warning summarizes
 rejected and duplicate entries and identifies the first affected line.
 
-## Photos and animations
+## Images
 
-A bridge image row can load a loose photo or GIF relative to its mod's MCM config folder.
-For example, place `preview.gif` under `Data/MCM/Config/MyMod/images/` and include
-this entry in the page's `content` array:
-
-```json
-{ "type": "image", "imagePath": "images/preview.gif" }
-```
-
-The bridge uses `Client::LoadImageFile()` for PNG, JPEG, BMP, TIFF, DDS and single-frame
-GIFs. The host reads only the first frame of a GIF, so the bridge checks the frame
-count on a worker thread and plays animated GIFs with their own delays and loop
-counts. Images are centred and scaled to fit the row. Larger artwork can scale up
-to twice its original size. A GIF is limited to 4096 frames, 8192 pixels per axis,
-64 MiB on disk and 64 MiB of retained RGBA frames after adjacent duplicates are
-combined. Page changes release the decoded frames and textures.
-
-With `libName` and `className`, the game's Scaleform opens the installed
+For an image row's `libName` and `className`, the game's Scaleform opens the installed
 `Data/MCM/Config/<libName>/lib.swf` and draws the named clip into a texture DMUI shows.
 Timelines, masks, fonts and script-driven clips play as they do in MCM. The clip is drawn
 at the size shown, so text stays sharp. A clip with no artwork leaves its row empty.
-If the library is missing or the game cannot open the clip, the bridge looks for
-`DMUI/<className>` beside the library, trying `.png`, `.gif`, `.jpg`, `.jpeg`, `.bmp`,
-`.dds`, `.tif` and `.tiff` in that order.
+Images are centered and scaled to fit the row, up to twice their original size.
 
 `GameMovieClip` advances the movie in UI tasks and renders it inside the page's drawing
 callback, while the game's UI pass has a Scaleform frame open. Scaleform output is

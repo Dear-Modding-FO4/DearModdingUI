@@ -25,7 +25,6 @@
 
 #include <F4SE/F4SE.h>
 #include <Platform/files/FileMove.h>
-#include <Platform/images/Animation.h>
 #include <Platform/localization/TranslationFiles.h>
 #include <RE/B/BSScaleformManager.h>
 #include <RE/B/BSScaleformTranslator.h>
@@ -409,8 +408,8 @@ namespace DearModdingUI::MCM
 						s_text);
 					AttachTextRendering(*page);
 					auto resetHotkeys = AttachHotkeyEditors(*page, definitions, s_text);
-					auto releaseImages = AttachImageRendering(
-						*page, *mod->client, { Media::LoadGifAnimation, OpenGameMovieClip });
+					auto releaseImages =
+						AttachImageRendering(*page, *mod->client, OpenGameMovieClip);
 					auto* client = mod->client.get();
 					const auto registered = client->AddPage(
 						{

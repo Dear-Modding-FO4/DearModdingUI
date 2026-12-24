@@ -513,42 +513,14 @@ namespace DearModdingUI::MCM
 						symbol.value_or("")
 					};
 					auto& image = *control.image;
-					if (const auto file = ReadString(a_value, "imagePath", a_location))
+					const auto lib = Utf8Path(image.library);
+					if (!m_folder.empty() && !image.symbol.empty() &&
+						SafeRelativePath(lib) && lib == lib.filename())
 					{
-						const auto relative = Utf8Path(*file);
-						if (SafeRelativePath(relative))
-							image.file = m_folder / relative;
-						else
-							Diagnose(DiagnosticSeverity::kWarning,
-								a_location + ".imagePath",
-								"expected a path within the mod's MCM config folder");
-					}
-					else if (!m_folder.empty())
-					{
-						const auto lib = Utf8Path(image.library);
-						const auto name = Utf8Path(image.symbol);
-						if (SafeRelativePath(lib) && lib == lib.filename() &&
-							SafeRelativePath(name) && name == name.filename())
-						{
-							auto libraryFile = m_folder.parent_path() / lib / "lib.swf";
-							std::error_code fileError;
-							if (std::filesystem::is_regular_file(libraryFile, fileError))
-								image.file = std::move(libraryFile);
-							auto base = m_folder.parent_path() / lib / "DMUI" / name;
-							for (const auto ext : {".png", ".gif", ".jpg", ".jpeg",
-								".bmp", ".dds", ".tif", ".tiff"})
-							{
-								auto candidate = base;
-								candidate += ext;
-								std::error_code error;
-								if (std::filesystem::is_regular_file(candidate, error))
-								{
-									(image.file.empty() ? image.file : image.fallback) =
-										std::move(candidate);
-									break;
-								}
-							}
-						}
+						auto file = m_folder.parent_path() / lib / "lib.swf";
+						std::error_code error;
+						if (std::filesystem::is_regular_file(file, error))
+							image.file = std::move(file);
 					}
 				}
 

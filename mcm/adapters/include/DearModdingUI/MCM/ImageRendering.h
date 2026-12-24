@@ -1,12 +1,9 @@
 #pragma once
 
 #include <DearModdingUI/MCM/Compatibility.h>
-#include <Support/ImageAnimation.h>
 
-#include <atomic>
 #include <functional>
 #include <memory>
-#include <optional>
 
 namespace DearModdingUI::MCM
 {
@@ -38,16 +35,10 @@ namespace DearModdingUI::MCM
 		[[nodiscard]] virtual Picture Render(float a_scale) = 0;
 	};
 
-	struct ImageSources
-	{
-		// An empty result identifies a still GIF for Client::LoadImageFile.
-		std::optional<Support::ImageAnimation> (&gif)(
-			const std::filesystem::path&, const std::atomic_bool&);
-		std::unique_ptr<MovieClip> (&movie)(
-			const std::filesystem::path&, std::string_view);
-	};
+	using MovieClipOpener = std::unique_ptr<MovieClip> (*)(
+		const std::filesystem::path&, std::string_view);
 
-	// Release page-local image handles, clips and animation frames when the page closes.
+	// Release page-local clips and image handles when the page closes.
 	[[nodiscard]] std::function<void()> AttachImageRendering(
-		MappedPage& page, dmui::Client& client, ImageSources sources);
+		MappedPage& page, dmui::Client& client, MovieClipOpener open);
 }

@@ -146,12 +146,14 @@ namespace vmm_tests
 			std::filesystem::create_directories(folder.path);
 			std::filesystem::create_directories(tables.path);
 			const TemporaryFileCleanup config{ folder.path / "config.json" };
+			const TemporaryFileCleanup library{ folder.path / "lib.swf" };
 			const TemporaryFileCleanup table{ tables.path / "MCMConfig_en.txt" };
+			std::ofstream(library.path) << "library";
 			std::ofstream(config.path) << R"json({"modName":"Example","displayName":"Example","content":[
 				{"type":"image","libName":"Example","className":"Intro","$translateOnlyTextWith$":false,
 				 "$fallUILanguageFile":"Old Menu/Translation/MCMConfig_${LANGUAGE_CODE}.txt"},
 				{"type":"section","text":"Time format"},
-				{"type":"image","id":"clock","imagePath":"clock.png","help":"Info","$help":"$Caption"},
+				{"type":"image","id":"clock","libName":"Example","className":"Clock","help":"Info","$help":"$Caption"},
 				{"type":"switcher","text":"Clock","$text":"$Title","help":"Info","$help":"$Hint",
 				 "id":"bClock:Display","valueOptions":{"sourceType":"ModSettingBool"}},
 				{"type":"text","text":"   - $Title","id":"note"}]})json";
@@ -165,9 +167,9 @@ namespace vmm_tests
 					HasDiagnostic(result, "line 3: duplicate key '$Title'"),
 				"the translation warning did not identify the file and conflicting line");
 			const auto& image = RowNamed(page, "clock");
-			require(image.emitted && image.image && image.image->file == folder.path / "clock.png" &&
+			require(image.emitted && image.image && image.image->file == library.path &&
 					image.hoverHelp == "Time & date\n<Clock>",
-				"image path or translated hover text was lost");
+				"image library or translated hover text was lost");
 			require(page.settings.groups.back().label == "Time" && setting.label == "Show clock" &&
 					setting.description == "Details" &&
 					std::get<std::string>(SettingNamed(page, "note").defaultValue) == "   - Show clock",

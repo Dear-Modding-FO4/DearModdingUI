@@ -357,14 +357,6 @@ target("imgui", function()
     )
 end)
 
-local function add_bridge_platform()
-    add_files(
-        "src/Platform/images/*.cpp",
-        "src/Platform/input/BindingCapture.cpp"
-    )
-    add_syslinks("gdiplus")
-end
-
 target("dmui-mcm", function()
     set_kind("static")
     configure_dmui_target()
@@ -395,9 +387,9 @@ target("dmui-tests", function()
 
     add_deps("imgui", "dmui-mcm")
     add_source_sets("core", "navigation_preview")
-    add_bridge_platform()
     add_shaders()
     add_files(
+        "src/Platform/input/BindingCapture.cpp",
         "tests/**.cpp",
         "mcm/runtime/src/Win32FileListingAdapter.cpp",
         "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileHostAPILayout.cpp",
@@ -557,12 +549,12 @@ target("DearModdingUI-MCM", function()
     end)
 
     add_deps("dmui-mcm")
-    add_bridge_platform()
     add_rules("dmui.shaders")
     add_files(
         "mcm/runtime/shaders/*.hlsl",
         "mcm/runtime/src/**.cpp",
         "src/Platform/files/FileMove.cpp",
+        "src/Platform/input/BindingCapture.cpp",
         "src/Platform/input/EngineKeys.cpp",
         "src/Platform/localization/TranslationFiles.cpp"
     )
