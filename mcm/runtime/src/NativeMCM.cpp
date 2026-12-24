@@ -3,6 +3,7 @@
 #include <DearModdingUI/MCM/GamePapyrusDispatcher.h>
 #include <RE/B/BSScriptUtil.h>
 #include <Support/KeyCatalog.h>
+#include <Support/ProcessLifetime.h>
 
 #include <array>
 #include <mutex>
@@ -13,7 +14,8 @@ namespace DearModdingUI::MCM
 	namespace
 	{
 		std::mutex movieMutex;
-		Scaleform::Ptr<Scaleform::GFx::Movie> mainMovie;
+		// Releasing it during process exit would reach a dismantled Scaleform.
+		Support::ProcessLifetime<Scaleform::Ptr<Scaleform::GFx::Movie>> mainMovie;
 
 		std::optional<Value> SettingArgument(const PapyrusArgument& arg)
 		{
@@ -60,7 +62,7 @@ namespace DearModdingUI::MCM
 			EqualsIgnoringCase(url.GetString(), "Interface/MainMenu.swf"))
 		{
 			std::scoped_lock lock(movieMutex);
-			mainMovie.reset(movie);
+			mainMovie.value.reset(movie);
 		}
 
 		return true;
@@ -69,7 +71,7 @@ namespace DearModdingUI::MCM
 	Scaleform::Ptr<Scaleform::GFx::Movie> GetMcmMovie()
 	{
 		std::scoped_lock lock(movieMutex);
-		return mainMovie;
+		return mainMovie.value;
 	}
 
 	bool InvokeMcm(const char* method, Value& result, std::span<const Value> args)
