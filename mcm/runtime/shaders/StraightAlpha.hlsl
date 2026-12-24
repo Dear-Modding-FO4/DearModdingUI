@@ -1,4 +1,4 @@
-// Scaleform blends into a transparent target, so its color arrives multiplied by alpha.
+// Blending into a transparent target leaves color multiplied by alpha.
 Texture2D<float4> Premultiplied : register(t0);
 RWTexture2D<unorm float4> Straight : register(u0);
 

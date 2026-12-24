@@ -76,7 +76,7 @@ namespace DearModdingUI::MCM
 				if (LoadUserKeybinds(path).state != KeybindFileState::kLoaded)
 					return false;
 				original = ReadBindings(path);
-				// Publish only a complete backup, so a stopped copy cannot replace the live file.
+				// An interrupted copy must never pass for a complete backup.
 				std::filesystem::copy_file(
 					path, pending, std::filesystem::copy_options::overwrite_existing);
 			}

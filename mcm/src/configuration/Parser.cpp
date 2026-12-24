@@ -3,6 +3,7 @@
 #include <Support/Utf8.h>
 
 #include "../support/Diagnostics.h"
+#include "../support/PathComponent.h"
 #include "../mapping/Mapper.h"
 #include "ActionDecoding.h"
 #include "ControlDecoding.h"
@@ -32,25 +33,6 @@ namespace DearModdingUI::MCM
 		{
 			detail::Diagnostics{ std::string{ a_source }, a_result.diagnostics }
 				.AddTerminal(std::move(a_message));
-		}
-
-		bool SafeRelativePath(const std::filesystem::path& path)
-		{
-			if (path.empty() || path.has_root_path())
-				return false;
-			for (const auto& part : path)
-			{
-				const auto name = part.u8string();
-				if (name.empty() || name.back() == u8'.' || name.back() == u8' ' ||
-					name.find_first_of(u8":*?\"<>|") != name.npos || name.find(u8'\0') != name.npos)
-					return false;
-			}
-			return true;
-		}
-
-		std::filesystem::path Utf8Path(const std::string& text)
-		{
-			return std::filesystem::path{std::u8string(text.begin(), text.end())};
 		}
 
 		class ConfigReader
@@ -513,11 +495,11 @@ namespace DearModdingUI::MCM
 						symbol.value_or("")
 					};
 					auto& image = *control.image;
-					const auto lib = Utf8Path(image.library);
 					if (!m_folder.empty() && !image.symbol.empty() &&
-						SafeRelativePath(lib) && lib == lib.filename())
+						detail::IsPathComponent(image.library))
 					{
-						auto file = m_folder.parent_path() / lib / "lib.swf";
+						auto file = m_folder.parent_path() /
+							Support::PathFromUtf8(image.library) / "lib.swf";
 						std::error_code error;
 						if (std::filesystem::is_regular_file(file, error))
 							image.file = std::move(file);

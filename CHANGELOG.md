@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - MCM menus and pages now explain missing plugin or version requirements, or stay hidden when the mod author requests it.
-- MCM pages show their Flash artwork, including animated comparisons, drawn by the game itself.
+- MCM pages show their Flash artwork, including animated comparisons.
 - MCM hotkeys can be assigned and cleared from the menu.
 
 ### Changed
@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - MCM settings no longer stay stuck waiting for a value.
-- Assigning a hotkey another action already uses no longer takes it away from that action.
+- Assigning a hotkey you already gave to another action no longer takes it away from that action.
 - MCM menus load even when their folder names use characters outside the Windows system code page.
 - Rejected dialog submissions now reopen with the original text after the menu was hidden.
 - Leaving Settings cancels hotkey capture so the next key press cannot change a binding on a hidden page.

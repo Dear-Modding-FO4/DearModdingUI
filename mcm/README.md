@@ -10,8 +10,7 @@ the host links no MCM or JSON code.
 | `adapters` | Text and image rows drawn through the client API |
 | `runtime` | The bridge plugin and game-facing adapters; the only F4SE dependency |
 
-The bridge supplies key capture and file operations from `src/Platform`, and draws
-library clips with the game's Scaleform. The MCM library depends on neither.
+The MCM library does not depend on `src/Platform` or Scaleform.
 
 ## Contracts
 
@@ -57,15 +56,14 @@ rejected and duplicate entries and identifies the first affected line.
 
 For an image row's `libName` and `className`, the game's Scaleform opens the installed
 `Data/MCM/Config/<libName>/lib.swf` and draws the named clip into a texture DMUI shows.
-Timelines, masks, fonts and script-driven clips play as they do in MCM. The clip is drawn
-at the size shown, so text stays sharp. A clip with no artwork leaves its row empty.
+Timelines, masks, fonts and script-driven clips play as they do in MCM. Clips render
+at display size. A clip with no artwork leaves its row empty.
 Images are centered and scaled to fit the row, up to twice their original size.
 
 `GameMovieClip` advances the movie in UI tasks and renders it inside the page's drawing
 callback, while the game's UI pass has a Scaleform frame open. Scaleform output is
 premultiplied; a compute pass converts it to the straight alpha the host expects.
-The game's image loader makes no bitmaps outside menus, so clips open with a copy that
-always does. Otherwise their pictures would be flat rectangles with the game unpaused.
+Clips open with a copy of the game's image loader, which creates no bitmaps outside menus.
 
 ## Writing values
 

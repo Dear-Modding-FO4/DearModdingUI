@@ -153,8 +153,7 @@ namespace DearModdingUI::MCM
 				return {};
 			}
 
-			// The file transaction restores disk state. Undo any live remap without
-			// calling OnMCMClose again, which would overwrite the restored file.
+			// OnMCMClose here would overwrite the restored file.
 			if (changed)
 			{
 				const auto live = Query(id);
@@ -262,8 +261,7 @@ namespace DearModdingUI::MCM
 
 				const auto press = keys->PressedSince(capture.keys);
 				capture.keys = *keys;
-				// The shell dismisses this popup on Escape. Leave it open until
-				// the input router has consumed the press, even if polling sees it first.
+				// The shell closes this popup once it has consumed Escape.
 				if (keys->EscapeDown())
 					return;
 				if (press)

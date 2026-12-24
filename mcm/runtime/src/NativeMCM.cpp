@@ -88,8 +88,7 @@ namespace DearModdingUI::MCM
 	{
 		if (script != "MCM" || args.size() < 2 || args.size() > 3)
 			return false;
-		// The movie may be unavailable during startup.
-		// Only fall back before dispatch. Retrying an unconfirmed write could apply it twice.
+		// Fall back only before dispatch; a retry could write twice.
 		auto movie = GetMcmMovie();
 		Value api;
 		if (!movie || !movie->GetVariable(&api, "root.mcm") || !api.IsObject())

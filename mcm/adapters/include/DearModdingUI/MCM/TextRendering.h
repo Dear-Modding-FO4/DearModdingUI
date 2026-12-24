@@ -8,8 +8,7 @@
 
 namespace DearModdingUI::MCM
 {
-	// Return the longest whole-word line that fits. Split oversized words on UTF-8
-	// character boundaries so translated text can also fit a narrow row.
+	// Oversized words split between UTF-8 characters to fit narrow rows.
 	inline size_t FittingLineLength(std::string_view text, float width)
 	{
 		size_t fit = 0;
@@ -70,7 +69,7 @@ namespace DearModdingUI::MCM
 				break;
 			text.remove_prefix(newline + 1);
 		}
-		// Expose one hover target for the whole section, including the gaps between lines.
+		// One hover target also covers the gaps between lines.
 		dmui::ui::SetCursorScreenPos(origin);
 		dmui::ui::Dummy({width, height});
 	}

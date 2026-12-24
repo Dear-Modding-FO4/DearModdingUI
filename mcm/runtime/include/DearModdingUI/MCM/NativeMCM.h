@@ -6,7 +6,7 @@
 
 namespace DearModdingUI::MCM
 {
-	// Keep the latest MainMenu movie alive because MCM only registers root.mcm there.
+	// MCM registers root.mcm only on the MainMenu movie.
 	bool ObserveMcmMovie(Scaleform::GFx::Movie* movie, Scaleform::GFx::Value*);
 	Scaleform::Ptr<Scaleform::GFx::Movie> GetMcmMovie();
 	bool InvokeMcm(const char* method, Scaleform::GFx::Value& result,

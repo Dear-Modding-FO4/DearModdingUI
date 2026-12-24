@@ -221,7 +221,7 @@ namespace DearModdingUI::MCM
 									  0.0;
 		}
 
-		// The game's image creator makes no bitmaps outside menus. This copy always does.
+		// The game's own image creator makes no bitmaps outside menus.
 		class BitmapCreator
 		{
 		public:
@@ -376,26 +376,25 @@ namespace DearModdingUI::MCM
 				if (!definition)
 					throw std::runtime_error("The game could not open this library");
 				definition->Release();
-				Scaleform::Ptr<GFx::Movie> opened;
-				opened.reset(definition->CreateInstance(true));
-				if (!opened)
+				// A failed open still leaves values that need their movie.
+				movie.reset(definition->CreateInstance(true));
+				if (!movie)
 					throw std::runtime_error("The game could not start this library");
-				opened->Release();
-				opened->SetViewScaleMode(GFx::Movie::ScaleModeType::kNoScale);
-				opened->SetViewAlignment(GFx::Movie::AlignType::kTopLeft);
-				opened->SetBackgroundAlpha(0.0f);
+				movie->Release();
+				movie->SetViewScaleMode(GFx::Movie::ScaleModeType::kNoScale);
+				movie->SetViewAlignment(GFx::Movie::AlignType::kTopLeft);
+				movie->SetBackgroundAlpha(0.0f);
 
 				// Leave the named clip alone on the stage.
-				if (!opened->GetVariable(&root_, "root") || !root_.IsObject())
+				if (!movie->GetVariable(&root_, "root") || !root_.IsObject())
 					throw std::runtime_error("This library has no stage");
 				for (auto left = static_cast<int>(Number(root_, "numChildren")); left > 0; --left)
 					root_.Invoke("removeChildAt", std::array{ GFx::Value{ 0 } });
-				opened->CreateObject(&clip_, symbol_.c_str());
+				movie->CreateObject(&clip_, symbol_.c_str());
 				GFx::Value added;
 				if (!clip_.IsObject() ||
 					!root_.Invoke("addChild", &added, std::array{ clip_ }) || !added.IsObject())
 					throw std::runtime_error("This library has no such clip");
-				movie = std::move(opened);
 				last_ = Clock::now();
 			}
 

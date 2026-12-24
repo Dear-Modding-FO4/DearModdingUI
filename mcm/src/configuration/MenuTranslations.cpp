@@ -1,5 +1,6 @@
 #include "MenuTranslations.h"
 #include "JsonReading.h"
+#include "../support/PathComponent.h"
 
 #include <Support/Translations.h>
 #include <nlohmann/json.hpp>
@@ -12,13 +13,6 @@ namespace DearModdingUI::MCM::detail
 	{
 		constexpr std::string_view kLanguage = "${LANGUAGE_CODE}";
 
-		[[nodiscard]] bool IsComponent(std::string_view a_name)
-		{
-			return !a_name.empty() && !a_name.ends_with('.') && !a_name.ends_with(' ') &&
-				a_name.find_first_of("/\\:*?\"<>|") == a_name.npos &&
-				std::ranges::none_of(a_name, [](unsigned char c) { return c < ' '; });
-		}
-
 		// Scaleform starts in Data/Interface. The only parent hop we accept is
 		// the route back to the declaring mod's own MCM translation directory.
 		[[nodiscard]] std::filesystem::path TableDirectory(
@@ -28,10 +22,10 @@ namespace DearModdingUI::MCM::detail
 			if (a_directory.starts_with(prefix))
 			{
 				a_directory.remove_prefix(prefix.size());
-				if (IsComponent(a_directory) && Support::PathFromUtf8(a_directory) == a_folder.filename())
+				if (IsPathComponent(a_directory) && Support::PathFromUtf8(a_directory) == a_folder.filename())
 					return a_folder / "Translation";
 			}
-			else if (IsComponent(a_directory))
+			else if (IsPathComponent(a_directory))
 			{
 				const auto config = a_folder.parent_path();
 				const auto mcm = config.parent_path();
@@ -66,7 +60,7 @@ namespace DearModdingUI::MCM::detail
 				const auto name = ReadJsonString(row, "libName", location, true, a_diagnostics);
 				if (!name)
 					return {};
-				if (!IsComponent(*name))
+				if (!IsPathComponent(*name))
 				{
 					a_diagnostics.Warn(location + ".libName", "invalid translation library name");
 					return {};
@@ -84,7 +78,7 @@ namespace DearModdingUI::MCM::detail
 			const auto directory = TableDirectory(a_folder, pattern->substr(0, split));
 			const auto file = split == pattern->npos ? std::string{} : pattern->substr(split + separator.size());
 			const auto offset = file.find(kLanguage);
-			if (directory.empty() || !IsComponent(file) || !file.ends_with(".txt") || offset == file.npos)
+			if (directory.empty() || !IsPathComponent(file) || !file.ends_with(".txt") || offset == file.npos)
 			{
 				a_diagnostics.Warn(location + ".$fallUILanguageFile", "invalid menu translation path");
 				return {};
@@ -106,7 +100,7 @@ namespace DearModdingUI::MCM::detail
 				}
 			};
 			const auto language = ToLowerAscii(a_files.language);
-			if (!language.empty() && language != "en" && IsComponent(language))
+			if (!language.empty() && language != "en" && IsPathComponent(language))
 				load(language);
 			// Merge only fills missing keys, so English cannot replace localized text.
 			load("en");

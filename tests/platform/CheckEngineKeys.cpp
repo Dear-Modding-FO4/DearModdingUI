@@ -58,6 +58,10 @@ namespace vmm_tests
 			current.down.set(VK_SNAPSHOT);
 			const auto key = current.PressedSince(previous);
 			require(key && key->code == 0xB7 && key->modifiers == 3, "wrong scan code or modifiers");
+			previous = {};
+			current = {};
+			current.down.set(VK_LBUTTON).set(VK_RBUTTON);
+			require(!current.PressedSince(previous), "a click in the prompt became a binding");
 			previous = current;
 			current.down.set(VK_XBUTTON2);
 			const auto mouse = current.PressedSince(previous);

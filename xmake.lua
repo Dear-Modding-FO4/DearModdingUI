@@ -451,7 +451,6 @@ target("dmui-preview", function()
         "tools/preview",
         "tools/preview/navigation",
         "tools/build-support/include",
-        "mcm/adapters/include",
         "mcm/runtime/include",
         "src",
         "include",
@@ -560,7 +559,7 @@ target("DearModdingUI-MCM", function()
     )
     add_headerfiles("mcm/runtime/include/**.h", "mcm/adapters/include/**.h")
     add_extrafiles("mcm/README.md")
-    add_includedirs("mcm/runtime/include", "mcm/adapters/include", "include", "Depends")
+    add_includedirs("mcm/runtime/include", "include", "Depends")
     set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 end)
 

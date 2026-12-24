@@ -550,8 +550,7 @@ namespace DearModdingUI
 			});
 			if (found == m_actions.end())
 				return DMUI_RESULT_ACTION_NOT_FOUND;
-			// Keep existing user assignments when resolving an interactive edit. Sorting
-			// by id is only a tie-breaker for conflicting settings loaded from disk.
+			// An edit may displace a suggested default, never a user's choice.
 			const auto index = static_cast<size_t>(a_slot);
 			const auto ownsChord = [&](const auto& other) {
 				return other.live && other.id != found->id && overrides.contains(other.id) &&

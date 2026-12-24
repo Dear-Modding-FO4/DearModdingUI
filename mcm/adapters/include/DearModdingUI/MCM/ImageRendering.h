@@ -29,9 +29,9 @@ namespace DearModdingUI::MCM
 		MovieClip(const MovieClip&) = delete;
 		MovieClip& operator=(const MovieClip&) = delete;
 
-		// Plays on and returns the artwork size, zero while it has none. Throws on failure.
+		// Throws on failure. The size is zero until artwork exists.
 		[[nodiscard]] virtual Size Update() = 0;
-		// Draws at a pixel scale. The straight-alpha view is null until a frame exists.
+		// The view has straight alpha and is null until a frame exists.
 		[[nodiscard]] virtual Picture Render(float a_scale) = 0;
 	};
 

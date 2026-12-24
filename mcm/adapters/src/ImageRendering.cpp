@@ -28,12 +28,6 @@ namespace DearModdingUI::MCM
 				DrawHoverHelp(help);
 		}
 
-		[[nodiscard]] bool Retryable(DMUI_Result result) noexcept
-		{
-			return result == DMUI_RESULT_BUSY || result == DMUI_RESULT_HOST_NOT_READY ||
-				   result == DMUI_RESULT_STALE_HANDLE;
-		}
-
 		class ImageRow
 		{
 		public:
@@ -78,11 +72,7 @@ namespace DearModdingUI::MCM
 					texture = client.ImportD3D11Image(picture.view, picture.width, picture.height);
 					imported = texture ? picture.view : nullptr;
 					if (!texture)
-					{
-						if (!Retryable(client.LastResult()))
-							throw std::runtime_error(DMUI_ResultToString(client.LastResult()));
-						return;
-					}
+						throw std::runtime_error(DMUI_ResultToString(client.LastResult()));
 				}
 				DrawCentered(texture->Handle(), size.width * scale, size.height * scale, help);
 			}
