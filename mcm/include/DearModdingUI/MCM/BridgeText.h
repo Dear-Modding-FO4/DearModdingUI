@@ -42,6 +42,50 @@ namespace DearModdingUI::MCM::BridgeText
 		"$DMUI_MCM_BindingUnavailable",
 		"Binding unavailable"
 	};
+	inline constexpr Support::Phrase kBindHotkey{
+		"$DMUI_MCM_BindHotkey",
+		"Bind MCM hotkey"
+	};
+	inline constexpr Support::Phrase kBindPrompt{
+		"$DMUI_MCM_BindPrompt",
+		"Press a key. Tab clears the binding. Escape cancels."
+	};
+	inline constexpr Support::Phrase kHotkeyReadFailed{
+		"$DMUI_MCM_HotkeyReadFailed",
+		"MCM could not read this binding."
+	};
+	inline constexpr Support::Phrase kHotkeyBackupFailed{
+		"$DMUI_MCM_HotkeyBackupFailed",
+		"The backup of MCM's hotkeys could not be restored."
+	};
+	inline constexpr Support::Phrase kHotkeyConflict{
+		"$DMUI_MCM_HotkeyConflict",
+		"That combination already has a binding."
+	};
+	inline constexpr Support::Phrase kHotkeyConflictUnknown{
+		"$DMUI_MCM_HotkeyConflictUnknown",
+		"MCM could not check for a conflict."
+	};
+	inline constexpr Support::Phrase kHotkeyPreviousFailed{
+		"$DMUI_MCM_HotkeyPreviousFailed",
+		"MCM could not load the previous binding."
+	};
+	inline constexpr Support::Phrase kHotkeyRejected{
+		"$DMUI_MCM_HotkeyRejected",
+		"MCM rejected this binding."
+	};
+	inline constexpr Support::Phrase kHotkeySaveFailed{
+		"$DMUI_MCM_HotkeySaveFailed",
+		"MCM could not save this binding."
+	};
+	inline constexpr Support::Phrase kHotkeyUnconfirmed{
+		"$DMUI_MCM_HotkeyUnconfirmed",
+		"MCM could not confirm the change."
+	};
+	inline constexpr Support::Phrase kHotkeyRestoreFailed{
+		"$DMUI_MCM_HotkeyRestoreFailed",
+		"MCM could not restore the previous hotkey."
+	};
 	inline constexpr Support::Phrase kModifier{ "$DMUI_MCM_Modifier", "Modifier {}" };
 	inline constexpr Support::Phrase kKeycode{ "$DMUI_MCM_Keycode", "Keycode {}" };
 

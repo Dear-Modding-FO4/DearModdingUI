@@ -3,6 +3,7 @@
 #include <Support/Utf8.h>
 
 #include "../support/Diagnostics.h"
+#include "../support/PathComponent.h"
 #include "../mapping/Mapper.h"
 #include "ActionDecoding.h"
 #include "ControlDecoding.h"
@@ -40,7 +41,9 @@ namespace DearModdingUI::MCM
 			ConfigReader(
 				std::string a_source,
 				LoadResult& a_result,
-				const Support::TextCatalog& a_catalog) :
+				const Support::TextCatalog& a_catalog,
+				const std::filesystem::path& a_folder) :
+				m_folder(a_folder),
 				m_source(std::move(a_source)),
 				m_result(a_result),
 				m_catalog(a_catalog),
@@ -491,6 +494,16 @@ namespace DearModdingUI::MCM
 						library.value_or(""),
 						symbol.value_or("")
 					};
+					auto& image = *control.image;
+					if (!m_folder.empty() && !image.symbol.empty() &&
+						detail::IsPathComponent(image.library))
+					{
+						auto file = m_folder.parent_path() /
+							Support::PathFromUtf8(image.library) / "lib.swf";
+						std::error_code error;
+						if (std::filesystem::is_regular_file(file, error))
+							image.file = std::move(file);
+					}
 				}
 
 				const auto valueOptions = a_value.find("valueOptions");
@@ -529,6 +542,15 @@ namespace DearModdingUI::MCM
 				if (control.type == ControlType::kFileMenu)
 					CheckFileChoice(control);
 
+				// Some menus use anonymous HTML buttons for explanatory copy and spacers.
+				if (control.type == ControlType::kButton && control.id.empty() &&
+					control.html.value_or(false) && !a_value.contains("action") &&
+					!control.valueOptions && !control.groupControl)
+				{
+					const auto body = ResolveTextPresentation(control.text, true).text;
+					const bool blank = body.find_first_not_of(" \t\r\n") == std::string::npos;
+					control.type = blank && control.help.empty() ? ControlType::kSpacing : ControlType::kText;
+				}
 				return control;
 			}
 
@@ -753,6 +775,7 @@ namespace DearModdingUI::MCM
 					a_location);
 			}
 
+			std::filesystem::path m_folder;
 			std::string m_source;
 			LoadResult& m_result;
 			const Support::TextCatalog& m_catalog;
@@ -790,7 +813,7 @@ namespace DearModdingUI::MCM
 				false);
 			const auto translations = detail::ReadMenuTranslations(
 				document, a_folder, a_files, detail::Diagnostics{ source, result.diagnostics });
-			ConfigReader reader{ source, result, a_catalog };
+			ConfigReader reader{ source, result, a_catalog, a_folder };
 			reader.Read(document, translations);
 			if (result.configuration)
 			{
@@ -874,7 +897,7 @@ namespace DearModdingUI::MCM
 					std::move(message));
 				return result;
 			}
-			return ParseConfigInFolder(a_path.parent_path(), a_translations,
+			return ParseConfigInFolder(std::filesystem::absolute(a_path).parent_path(), a_translations,
 				file.text, source, a_textResolver, a_catalog, a_context);
 		}
 		catch (const std::exception& a_error)

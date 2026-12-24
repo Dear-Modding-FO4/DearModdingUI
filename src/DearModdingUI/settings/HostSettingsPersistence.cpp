@@ -1,4 +1,5 @@
 #include <DearModdingUI/settings/HostSettingsPersistence.h>
+#include <Platform/files/FileMove.h>
 
 #include <Windows.h>
 
@@ -224,16 +225,7 @@ namespace DearModdingUI
 			uint32_t a_flags,
 			uint32_t& a_nativeError) noexcept
 		{
-			if (MoveFileExW(
-					a_source.c_str(),
-					a_destination.c_str(),
-					a_flags))
-			{
-				a_nativeError = ERROR_SUCCESS;
-				return true;
-			}
-			a_nativeError = GetLastError();
-			return false;
+			return Files::Move(a_source, a_destination, a_flags, a_nativeError);
 		}
 
 		[[nodiscard]] TemporaryCleanupResult RemoveTemporary(

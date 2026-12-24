@@ -176,6 +176,7 @@ local source_sets = {
         "src/DearModdingUI/presentation/ThemeColors.cpp",
         "src/DearModdingUI/presentation/ThemeLayout.cpp",
         "src/Platform/files/ExternalOpen.cpp",
+        "src/Platform/files/FileMove.cpp",
         "src/Platform/input/CursorLoader.cpp",
         "src/Platform/input/EngineFocus.cpp",
         "src/Platform/input/EngineKeys.cpp",
@@ -234,6 +235,9 @@ local shader_entries = {
     },
     ["BackgroundBlurComposite.hlsl"] = {
         { entry = "PS_Main", profile = "ps_5_0", name = "BackgroundBlurCompositePS" }
+    },
+    ["StraightAlpha.hlsl"] = {
+        { entry = "CS_Main", profile = "cs_5_0", name = "StraightAlphaCS" }
     }
 }
 
@@ -361,7 +365,8 @@ target("dmui-mcm", function()
     set_objectdir(".LinkConf/xmake/dmui-mcm")
     set_dependir(".LinkConf/xmake/dmui-mcm/deps")
 
-    add_files("mcm/src/**.cpp")
+    add_files("mcm/src/**.cpp", "mcm/adapters/src/**.cpp")
+    add_includedirs("mcm/adapters/include", { public = true })
     add_headerfiles("mcm/include/**.h")
     add_includedirs(
         "mcm/include",
@@ -384,6 +389,7 @@ target("dmui-tests", function()
     add_source_sets("core", "navigation_preview")
     add_shaders()
     add_files(
+        "src/Platform/input/BindingCapture.cpp",
         "tests/**.cpp",
         "mcm/runtime/src/Win32FileListingAdapter.cpp",
         "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileHostAPILayout.cpp",
@@ -445,7 +451,6 @@ target("dmui-preview", function()
         "tools/preview",
         "tools/preview/navigation",
         "tools/build-support/include",
-        "mcm/adapters/include",
         "mcm/runtime/include",
         "src",
         "include",
@@ -543,10 +548,18 @@ target("DearModdingUI-MCM", function()
     end)
 
     add_deps("dmui-mcm")
-    add_files("mcm/runtime/src/**.cpp", "src/Platform/localization/TranslationFiles.cpp")
+    add_rules("dmui.shaders")
+    add_files(
+        "mcm/runtime/shaders/*.hlsl",
+        "mcm/runtime/src/**.cpp",
+        "src/Platform/files/FileMove.cpp",
+        "src/Platform/input/BindingCapture.cpp",
+        "src/Platform/input/EngineKeys.cpp",
+        "src/Platform/localization/TranslationFiles.cpp"
+    )
     add_headerfiles("mcm/runtime/include/**.h", "mcm/adapters/include/**.h")
     add_extrafiles("mcm/README.md")
-    add_includedirs("mcm/runtime/include", "mcm/adapters/include", "include")
+    add_includedirs("mcm/runtime/include", "include", "Depends")
     set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 end)
 

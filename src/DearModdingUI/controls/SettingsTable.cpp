@@ -387,6 +387,7 @@ namespace DearModdingUI::SettingsTable
 		const auto labelOrigin = ImGui::GetCursorScreenPos();
 		if (a_layout == RowLayout::kFullSpan)
 		{
+			ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, IM_COL32(0, 0, 0, 0));
 			const auto* table = ImGui::GetCurrentTable();
 			const auto finalCell = ImGui::TableGetCellBgRect(table, 1);
 			s_state.fullSpanMaxX =

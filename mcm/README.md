@@ -7,8 +7,10 @@ the host links no MCM or JSON code.
 | Path | Owns |
 |---|---|
 | `include`, `src` | Pure parsing, mapping, value caches, conditions, and page binding; no game or F4SE headers |
-| `adapters` | Consumer rendering through stable `dmui::ui` calls (`AttachTextRendering`) |
+| `adapters` | Text and image rows drawn through the client API |
 | `runtime` | The bridge plugin and game-facing adapters; the only F4SE dependency |
+
+The MCM library does not depend on `src/Platform` or Scaleform.
 
 ## Contracts
 
@@ -50,18 +52,34 @@ when a line has no tab. The last valid entry for a key wins within each file.
 Empty or malformed entries never replace a fallback. A warning summarizes
 rejected and duplicate entries and identifies the first affected line.
 
+## Images
+
+For an image row's `libName` and `className`, the game's Scaleform opens the installed
+`Data/MCM/Config/<libName>/lib.swf` and draws the named clip into a texture DMUI shows.
+Timelines, masks, fonts and script-driven clips play as they do in MCM. Clips render
+at display size. A clip with no artwork leaves its row empty.
+Images are centered and scaled to fit the row, up to twice their original size.
+
+`GameMovieClip` advances the movie in UI tasks and renders it inside the page's drawing
+callback, while the game's UI pass has a Scaleform frame open. Scaleform output is
+premultiplied; a compute pass converts it to the straight alpha the host expects.
+Clips open with a copy of the game's image loader, which creates no bitmaps outside menus.
+
 ## Writing values
 
 | Family | Path | Raises `OnMCMSettingChange` |
 |---|---|---|
 | `kGlobal` | assign `TESGlobal::value` | no |
 | `kProperty` | write the Papyrus property slot | no |
-| `kModSetting` | `MCM.SetModSetting*` through the Papyrus VM | yes |
+| `kModSetting` | `root.mcm.SetModSetting*` with native readback | yes |
+
+If the main menu movie has no MCM API, the bridge uses the Papyrus dispatcher for mod settings.
 
 Buttons are `SettingsActionRow`s with no value, dirty state, or reset. The runtime executes
 `CallFunction`, `CallGlobalFunction`, and `CallExternalFunction`; console-command and event actions
-are disabled rather than ignored. Hotkeys are read-only, because MCM dispatches from its own
-in-memory map.
+are disabled. Select a hotkey to record a new combination. Tab clears the binding
+and Escape cancels the edit. The bridge checks the saved bindings as well as
+MCM's live registry so a mod that is currently disabled keeps its shortcuts.
 
 ## Runtime plugin
 

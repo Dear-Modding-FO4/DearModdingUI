@@ -287,6 +287,45 @@ namespace vmm_tests
 				"dual slots changed callback identity or ABI query slot");
 		});
 
+		runner.test("An earlier action id cannot displace another user hotkey",
+			[]
+			{
+				HotkeyRegistry registry;
+				CallbackState state;
+				const auto earlier = Register(registry, 1, "A.Toggle", "F5", state);
+				const auto later = Register(registry, 2, "Z.Toggle", "F6", state);
+				require(registry.SetOverride("Z.Toggle", "Ctrl+F9") == DMUI_RESULT_OK &&
+							registry.SetOverride("A.Toggle", "Ctrl+F9") ==
+								DMUI_RESULT_DUPLICATE_ACTION_ID,
+					"duplicate edit displaced the later action");
+				require(Query(registry, 2, later).state == DMUI_HOTKEY_BINDING_BOUND &&
+							Query(registry, 1, earlier).state == DMUI_HOTKEY_BINDING_BOUND &&
+							std::string{ Query(registry, 2, later).chord } == "Ctrl+F9" &&
+							std::string{ Query(registry, 1, earlier).chord } == "F5" &&
+							!registry.Overrides().contains("A.Toggle"),
+					"rejected edit changed the registry");
+			});
+
+		runner.test("A page prompt can record the menu toggle and other host hotkeys", [] {
+			HotkeyRegistry registry;
+			CallbackState state;
+			(void)Register(registry, 1, "Mod.Always", "F6", state);
+			registry.SetReservedChord(ParseHotkeyChord("F5").chord);
+			const auto toggle = ParseHotkeyChord("F5").chord.keys[0];
+			const auto action = ParseHotkeyChord("F6").chord.keys[0];
+			registry.SetContext({ HostInputMode::kShell, false, false, true });
+			for (const auto key : { toggle, action })
+			{
+				require(!registry.WouldActOn(key, 0) &&
+						registry.HandleKey(key, 0, true, false) == HotkeyMessageResult::kPassThrough,
+					"a host hotkey fired inside a page prompt");
+				(void)registry.HandleKey(key, 0, false, false);
+			}
+			registry.SetContext({ HostInputMode::kShell });
+			require(registry.HandleKey(toggle, 0, true, false) == HotkeyMessageResult::kMenuToggle,
+				"the toggle stayed disabled after the prompt closed");
+		});
+
 		runner.test("slot conflicts and reserved toggles share one matching owner", [] {
 			HotkeyRegistry registry;
 			CallbackState state;

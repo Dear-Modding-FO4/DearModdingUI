@@ -4,16 +4,19 @@
 #include <DearModdingUI/MCM/ExternalEventDispatcher.h>
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
 #include <DearModdingUI/MCM/FileChoices.h>
-#include <DearModdingUI/MCM/GamePapyrusDispatcher.h>
+#include <DearModdingUI/MCM/NativeMCM.h>
+#include <DearModdingUI/MCM/GameMovieClip.h>
 #include <DearModdingUI/MCM/GameScaleformInvoker.h>
 #include <DearModdingUI/MCM/GlobalValueSource.h>
 #include <DearModdingUI/MCM/Keybinds.h>
+#include <DearModdingUI/MCM/HotkeyEditor.h>
 #include <DearModdingUI/MCM/ModSettingValueSource.h>
 #include <DearModdingUI/MCM/PapyrusActionExecutor.h>
 #include <DearModdingUI/MCM/PropertyValueSource.h>
 #include <DearModdingUI/MCM/RexDiagnosticReporter.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
 
+#include <DearModdingUI/MCM/ImageRendering.h>
 #include <DearModdingUI/MCM/TextRendering.h>
 #include <DearModdingUI/MCM/Compatibility.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
@@ -21,6 +24,7 @@
 #include <DearModdingUI/Client.h>
 
 #include <F4SE/F4SE.h>
+#include <Platform/files/FileMove.h>
 #include <Platform/localization/TranslationFiles.h>
 #include <RE/B/BSScaleformManager.h>
 #include <RE/B/BSScaleformTranslator.h>
@@ -30,6 +34,7 @@
 #include <REX/FModule.h>
 #include <REX/REX.h>
 #include <Scaleform/P/Ptr.h>
+#include <Support/ProcessLifetime.h>
 #include <Support/Revision.h>
 #include <Support/Utf8.h>
 
@@ -63,6 +68,8 @@ namespace DearModdingUI::MCM
 		{
 			std::unique_ptr<MappedPage> page;
 			FileChoiceController fileChoices;
+			std::function<void()> releaseImages;
+			std::function<void()> resetHotkeys;
 			DMUI_PageHandle handle{ DMUI_INVALID_PAGE_HANDLE };
 		};
 
@@ -85,13 +92,14 @@ namespace DearModdingUI::MCM
 		BridgeTextCatalog s_text;
 		GlobalValueSource s_globalValues;
 		F4SETaskScheduler s_scheduler;
-		GamePapyrusDispatcher s_dispatcher;
+		NativeModSettings s_dispatcher;
 		GameScaleformInvoker s_scaleform;
 		Win32FileListingAdapter s_files;
 		ExternalEventDispatcher s_events{ s_scheduler };
 		McmEventLifecycle s_eventLifecycle;
 		bool s_visibilityObserverRegistered{};
-		std::vector<std::unique_ptr<RegisteredMod>> s_mods;
+		// An open page may hold game movies at process exit.
+		Support::ProcessLifetime<std::vector<std::unique_ptr<RegisteredMod>>> s_mods;
 
 		[[nodiscard]] std::string PathText(
 			const std::filesystem::path& a_path)
@@ -317,7 +325,7 @@ namespace DearModdingUI::MCM
 							displayName,
 							DMUI_ResultToString(mod->client->LastResult()));
 					}
-					s_mods.push_back(std::move(mod));
+					s_mods.value.push_back(std::move(mod));
 					return;
 				}
 				mod->diagnostics->AttachClient(*mod->client);
@@ -350,6 +358,11 @@ namespace DearModdingUI::MCM
 						a_keybinds,
 						*mod->diagnostics,
 						s_text);
+					// Only valid, unassigned shortcuts need enabling.
+					for (auto& row : page->rows)
+						if (row.keybindInertState &&
+							row.keybindInertState->governingReason == InertReason::kKeybindUnbound)
+							row.keybindInertState = ResolvedInertState{};
 					ResolveActionAvailability(*page, *mod->actions);
 					auto fileChoices = AttachFileChoices(
 						*page,
@@ -394,6 +407,9 @@ namespace DearModdingUI::MCM
 						*mod->diagnostics,
 						s_text);
 					AttachTextRendering(*page);
+					auto resetHotkeys = AttachHotkeyEditors(*page, definitions, s_text);
+					auto releaseImages =
+						AttachImageRendering(*page, *mod->client, OpenGameMovieClip);
 					auto* client = mod->client.get();
 					const auto registered = client->AddPage(
 						{
@@ -432,6 +448,8 @@ namespace DearModdingUI::MCM
 					mod->pages.push_back({
 						std::move(page),
 						std::move(fileChoices),
+						std::move(releaseImages),
+						std::move(resetHotkeys),
 						*registered
 					});
 				}
@@ -445,6 +463,18 @@ namespace DearModdingUI::MCM
 							{
 								s_events.DispatchEvents(
 									s_eventLifecycle.PageActivated(modName));
+							}
+							else
+							{
+								for (auto& page : observed->pages)
+								{
+									if (page.handle == a_activity.previousPage)
+									{
+										page.releaseImages();
+										page.resetHotkeys();
+										break;
+									}
+								}
 							}
 							if (a_activity.kind ==
 								dmui::PageActivityKind::kDeactivated)
@@ -481,7 +511,7 @@ namespace DearModdingUI::MCM
 					mod->pages.size(),
 					descriptors,
 					result.diagnostics.size());
-				s_mods.push_back(std::move(mod));
+				s_mods.value.push_back(std::move(mod));
 			}
 			catch (const std::exception& error)
 			{
@@ -530,9 +560,12 @@ namespace DearModdingUI::MCM
 						"DearModdingUI-MCM: no MCM configuration directory was found"sv);
 					return;
 				}
-				const auto keybinds = LoadUserKeybinds(
-					std::filesystem::current_path() /
-					"Data" / "MCM" / "Settings" / "Keybinds.json");
+				const auto bindingsPath = root.parent_path() / "Settings" / "Keybinds.json";
+				UserKeybinds keybinds;
+				if (RecoverUserKeybinds(Files::MoveWithWriteThrough, bindingsPath))
+					keybinds = LoadUserKeybinds(bindingsPath);
+				else
+					keybinds.state = KeybindFileState::kMalformed;
 				// Resolvers run only while configs load, inside this handle's lifetime.
 				const auto translator = AcquireTranslator();
 				const auto language = ReadGameLanguage();
@@ -635,6 +668,9 @@ namespace DearModdingUI::MCM
 			static bool initialized{ false };
 			std::call_once(once, [&]() noexcept {
 				F4SE::Init(a_f4se);
+				auto* scaleform = F4SE::GetScaleformInterface();
+				if (!scaleform || !scaleform->Register("dmui_mcm", ObserveMcmMovie))
+					REX::WARN("DearModdingUI-MCM: native MCM controls unavailable"sv);
 				auto* messaging = F4SE::GetMessagingInterface();
 				if (!messaging || !messaging->RegisterListener(MessageListener))
 				{

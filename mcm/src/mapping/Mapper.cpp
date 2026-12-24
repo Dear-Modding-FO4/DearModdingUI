@@ -70,25 +70,39 @@ namespace DearModdingUI::MCM::detail
 				std::string_view a_key = {})
 			{
 				auto text = ResolveRaw(a_text, a_location, a_html, a_key);
-				// FallUI also escapes labels like &lt;Activate&gt; outside HTML.
-				// HTML rows decode entities once, after resolving all text nodes.
-				if (translations_.enabled && !a_html && text != a_text && text.contains('&'))
-					return DecodeTextEntities(text);
-				return text;
+				if (a_html)
+					return text;
+				return DecodeTranslation(a_text, std::move(text));
 			}
 
-			[[nodiscard]] std::string ResolveHelp(
+			[[nodiscard]] std::string Label(
 				std::string_view a_text,
 				std::string_view a_location,
-				std::string_view a_key)
+				std::optional<bool> a_html = std::nullopt,
+				std::string_view a_key = {})
 			{
-				// FallUI uses font tags around defaults in otherwise unmarked help.
-				if (translations_.enabled && a_text.contains("<font "))
-					return ResolveTextPresentation(ResolveRaw(a_text, a_location, true, a_key), true).text;
-				return Resolve(a_text, a_location, false, a_key);
+				// A menu or its translation may wrap a label in tags without an html flag.
+				const auto tagged = [](std::string_view text) {
+					return text.contains("<font ") || text.contains("<p ") || text.contains("<p>") ||
+						text.contains("<b>") || text.contains("<i>") || text.contains("<u>") ||
+						text.contains("<br>") || text.contains("<br/>") || text.contains("<br />");
+				};
+				const bool parse = a_html ? *a_html : tagged(a_text);
+				auto text = ResolveRaw(a_text, a_location, parse, a_key);
+				if (parse || (!a_html && text != a_text && tagged(text)))
+					return ResolveTextPresentation(text, true).text;
+				return DecodeTranslation(a_text, std::move(text));
 			}
 
 		private:
+			[[nodiscard]] std::string DecodeTranslation(std::string_view a_original, std::string a_text) const
+			{
+				// FallUI escapes labels like &lt;Activate&gt; outside HTML.
+				if (translations_.enabled && a_text != a_original && a_text.contains('&'))
+					return DecodeTextEntities(a_text);
+				return a_text;
+			}
+
 			[[nodiscard]] std::string ResolveRaw(
 				std::string_view a_text,
 				std::string_view a_location,
@@ -351,10 +365,9 @@ namespace DearModdingUI::MCM::detail
 				for (size_t index = 0; index < options.options.size(); ++index)
 				{
 					auto rawLabel = ScalarText(options.options[index]);
-					auto label = a_textResolver.Resolve(
-						rawLabel,
-						a_control.location + ".valueOptions.options[" +
-							std::to_string(index) + "]");
+					auto label = a_textResolver.Label(rawLabel,
+						a_control.location + ".valueOptions.options[" + std::to_string(index) +
+							"]");
 					mapped.options.push_back({
 						stringChoices ?
 							rawLabel :
@@ -406,18 +419,22 @@ namespace DearModdingUI::MCM::detail
 		{
 			dmui::SettingDescriptor descriptor;
 			descriptor.id = std::move(a_id);
-			descriptor.label = a_control.text.empty() &&
-					a_control.type != ControlType::kText ?
-				(a_control.id.empty() ? a_control.rawType : a_control.id) :
-				a_textResolver.Resolve(
-					a_control.text,
-					a_control.location + ".text",
+			if (a_control.type == ControlType::kText)
+				descriptor.label = a_textResolver.Resolve(
+					a_control.text, a_control.location + ".text",
 					a_control.html.value_or(false), a_control.textKey);
+			else if (a_control.text.empty())
+				descriptor.label = a_control.id.empty() ? a_control.rawType : a_control.id;
+			else
+				descriptor.label = a_textResolver.Label(
+					a_control.text, a_control.location + ".text", a_control.html, a_control.textKey);
 			if (descriptor.label.empty() && a_control.type != ControlType::kText)
 				descriptor.label = descriptor.id;
-			descriptor.description = a_textResolver.ResolveHelp(
-				a_control.help, a_control.location + ".help", a_control.helpKey);
+			descriptor.description = a_textResolver.Label(
+				a_control.help, a_control.location + ".help", std::nullopt, a_control.helpKey);
 
+			if (a_control.type == ControlType::kImage || a_control.type == ControlType::kText)
+				a_row.hoverHelp = std::exchange(descriptor.description, {});
 			switch (a_control.type)
 			{
 			case ControlType::kSwitch:
@@ -503,6 +520,13 @@ namespace DearModdingUI::MCM::detail
 				descriptor.defaultValue = std::move(defaultValue);
 				break;
 			}
+			case ControlType::kImage:
+				descriptor.control = dmui::ReadOnlySettingControl{};
+				descriptor.label.clear();
+				descriptor.showReset = false;
+				descriptor.presentation = {dmui::RowPresentation::LabelMode::kHidden,
+					dmui::RowPresentation::Layout::kFullSpan};
+				break;
 			case ControlType::kText:
 			{
 				const auto alignment = a_control.alignment ?
@@ -690,6 +714,8 @@ namespace DearModdingUI::MCM::detail
 				break;
 			case ControlType::kImage:
 			{
+				if (a_control.image && !a_control.image->file.empty())
+					break;
 				auto message = std::string{ "SWF component not rendered: " };
 				if (a_control.image &&
 					!a_control.image->library.empty() &&
@@ -777,12 +803,8 @@ namespace DearModdingUI::MCM::detail
 						MakeIdentifier(rawLabel, "section") + "-" +
 							std::to_string(control.sourceIndex + 1) :
 						control.id;
-					auto label = a_textResolver.Resolve(
-						rawLabel,
-						control.location + ".text",
-						control.html.value_or(false), control.textKey);
-					label = ResolveTextPresentation(
-						label, control.html.value_or(false)).text;
+					auto label =
+						a_textResolver.Label(rawLabel, control.location + ".text", control.html, control.textKey);
 					addGroup(
 						std::move(id),
 						std::move(label),
@@ -813,14 +835,14 @@ namespace DearModdingUI::MCM::detail
 					control.location);
 				MappedRow row;
 				row.id = id;
-				row.emitted = control.type != ControlType::kHidden &&
-					control.type != ControlType::kImage;
-				row.unsupported = control.type == ControlType::kImage;
+				row.unsupported = control.type == ControlType::kImage &&
+								  (!control.image || control.image->file.empty());
+				row.emitted = control.type != ControlType::kHidden && !row.unsupported;
 				row.groupControl = control.groupControl;
 				row.groupCondition = control.groupCondition;
 				row.action = control.action;
 				row.image = control.image;
-				if (control.type == ControlType::kImage)
+				if (row.unsupported)
 				{
 					mapped.rows.push_back(std::move(row));
 					DiagnoseUnsupported(control, a_diag);
@@ -832,12 +854,12 @@ namespace DearModdingUI::MCM::detail
 						(control.id.empty() ?
 							BridgeText::Render(BridgeText::kAction, a_catalog) :
 							control.id) :
-						a_textResolver.Resolve(
+						a_textResolver.Label(
 							control.text,
 							control.location + ".text",
-							control.html.value_or(false), control.textKey);
-					auto description = a_textResolver.ResolveHelp(
-						control.help, control.location + ".help", control.helpKey);
+							control.html, control.textKey);
+					auto description = a_textResolver.Label(
+						control.help, control.location + ".help", std::nullopt, control.helpKey);
 					if (!control.action)
 					{
 						if (!description.empty())
@@ -924,14 +946,6 @@ namespace DearModdingUI::MCM::detail
 				DiagnoseUnsupported(
 					control,
 					a_diag);
-				if (control.type != ControlType::kText &&
-					control.html.value_or(false))
-				{
-					a_diag.Add(
-						DiagnosticSeverity::kWarning,
-						control.location + ".html",
-						"HTML text presentation is not represented by settings controls");
-				}
 				if (control.type != ControlType::kText &&
 					control.alignment)
 				{

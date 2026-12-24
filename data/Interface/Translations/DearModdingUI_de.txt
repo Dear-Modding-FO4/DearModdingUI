@@ -318,6 +318,17 @@ $DMUI_MCM_VersionRequired	Erforderlicher MCM-Versionscode: {}. Installiert: {}.
 $DMUI_MCM_Unbound	Nicht belegt
 $DMUI_MCM_CannotBind	Kann nicht belegt werden
 $DMUI_MCM_BindingUnavailable	Belegung nicht verfügbar
+$DMUI_MCM_BindHotkey	MCM-Hotkey belegen
+$DMUI_MCM_BindPrompt	Drücken Sie eine Taste. Tab entfernt die Belegung. Escape bricht ab.
+$DMUI_MCM_HotkeyReadFailed	MCM konnte diese Belegung nicht lesen.
+$DMUI_MCM_HotkeyBackupFailed	Die Sicherung der MCM-Hotkeys konnte nicht wiederhergestellt werden.
+$DMUI_MCM_HotkeyConflict	Diese Kombination ist bereits belegt.
+$DMUI_MCM_HotkeyConflictUnknown	MCM konnte nicht auf Konflikte prüfen.
+$DMUI_MCM_HotkeyPreviousFailed	MCM konnte die vorherige Belegung nicht laden.
+$DMUI_MCM_HotkeyRejected	MCM hat diese Belegung abgelehnt.
+$DMUI_MCM_HotkeySaveFailed	MCM konnte diese Belegung nicht speichern.
+$DMUI_MCM_HotkeyUnconfirmed	MCM konnte die Änderung nicht bestätigen.
+$DMUI_MCM_HotkeyRestoreFailed	MCM konnte den vorherigen Hotkey nicht wiederherstellen.
 $DMUI_MCM_Modifier	Modifikator {}
 $DMUI_MCM_Keycode	Tastencode {}
 $DMUI_MCM_ReasonConditionFalse	Diese Zeile ist durch ihre Bedingung ausgeblendet.

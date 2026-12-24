@@ -455,6 +455,8 @@ namespace DearModdingUI
 		const std::scoped_lock lock{ m_mutex };
 		if (m_activeKeys[a_keyCode].IsOwned() || m_capturing)
 			return true;
+		if (m_context.pagePromptVisible)
+			return false;
 		const auto slot = HotkeySlotForKey(a_keyCode);
 		const auto index = static_cast<size_t>(slot);
 		if (ChordMatchesLocked(m_reservedChords[index], a_keyCode, a_modifiers))
@@ -548,6 +550,14 @@ namespace DearModdingUI
 			});
 			if (found == m_actions.end())
 				return DMUI_RESULT_ACTION_NOT_FOUND;
+			// An edit may displace a suggested default, never a user's choice.
+			const auto index = static_cast<size_t>(a_slot);
+			const auto ownsChord = [&](const auto& other) {
+				return other.live && other.id != found->id && overrides.contains(other.id) &&
+					other.bindings[index].effective == parsed.chord;
+			};
+			if (!parsed.chord.IsNone() && std::ranges::any_of(m_actions, ownsChord))
+				return DMUI_RESULT_DUPLICATE_ACTION_ID;
 			const auto previous = overrides.find(found->id);
 			const auto hadPrevious = previous != overrides.end();
 			const auto previousChord = hadPrevious ? previous->second : std::string{};
@@ -634,6 +644,8 @@ namespace DearModdingUI
 			active.captured = true;
 			return HotkeyMessageResult::kConsumed;
 		}
+		if (m_context.pagePromptVisible)
+			return HotkeyMessageResult::kPassThrough;
 		const auto hasActivation = [&](DMUI_HotkeyActionHandle a_action, bool a_toggle) {
 			return std::ranges::any_of(m_activeKeys, [&](const auto& a_active) {
 				return a_active.slot == slot &&
