@@ -39,7 +39,8 @@ namespace DearModdingUI::HostInternal
 
 #if !defined(DMUI_PREVIEW)
 		auto main = RE::Main::GetSingleton();
-		if (main) main->freezeTime = a_visible;
+		if (main)
+			main->freezeTime = a_visible && !HostSettings::Current().fallSoulsMode;
 #endif
 
 		if (!a_visible)
