@@ -141,13 +141,13 @@ namespace vmm_tests
 			SnapshotSource source;
 			auto active = ConditionPage();
 			BindPage(active, source);
-			source.PreparePage(active, 1, 1, { true, true });
-			source.PreparePage(active, 1, 1, { true, true });
+			source.PreparePage(active, 1, 1, { true });
+			source.PreparePage(active, 1, 1, { true });
 			require(source.refreshes == 1, "a hidden controller was skipped or fetched every frame");
-			source.PreparePage(active, 2, 1, { true, true });
+			source.PreparePage(active, 2, 1, { true });
 			require(source.refreshes == 2, "an open page missed the next save's values");
-			source.PreparePage(active, 2, 2, { true, true });
-			source.PreparePage(active, 2, 2, { true, true });
+			source.PreparePage(active, 2, 2, { true });
+			source.PreparePage(active, 2, 2, { true });
 			require(source.refreshes == 3, "MCM.RefreshMenu did not reread the open page once");
 		});
 
@@ -262,7 +262,7 @@ namespace vmm_tests
 				"idless local state leaked across pages");
 
 			(void)toggle.binding.set(dmui::SettingValue{ false });
-			source.RefreshPage(page, { true, true });
+			source.RefreshPage(page);
 			require(!Dependent(page).isVisible() &&
 					source.reads == 0 &&
 					source.writes == 0 &&
@@ -287,7 +287,7 @@ namespace vmm_tests
 					!Dependent(undeclared).isVisible(),
 				"an undeclared visibility toggle was not an interactive local controller");
 			(void)undeclaredToggle.binding.set(dmui::SettingValue{ true });
-			undeclaredSource.RefreshPage(undeclared, { true, true });
+			undeclaredSource.RefreshPage(undeclared);
 			require(Dependent(undeclared).isVisible() &&
 					undeclaredSource.reads == 0 &&
 					undeclaredSource.writes == 0 &&
@@ -314,7 +314,7 @@ namespace vmm_tests
 					!std::get<bool>(spacerToggle.binding.get()),
 				"binding lost local ownership after presentation mapping");
 			(void)spacerToggle.binding.set(dmui::SettingValue{ true });
-			source.RefreshPage(spacerPage, { true, true });
+			source.RefreshPage(spacerPage);
 			require(std::get<bool>(spacerToggle.binding.get()) &&
 					source.reads == 0 && source.writes == 0 && source.refreshes == 0,
 				"an explicitly local toggle did not stay independent of storage");

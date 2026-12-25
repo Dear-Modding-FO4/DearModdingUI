@@ -177,10 +177,10 @@ namespace DearModdingUI::MCM
 		std::string command;
 	};
 
+	// Hotkeys only: calls OnControlDown and OnControlUp on the form's scripts.
 	struct SendEventAction
 	{
-		std::string event;
-		std::vector<ActionArgument> arguments;
+		std::string form;
 	};
 
 	using Action = std::variant<
@@ -340,7 +340,6 @@ namespace DearModdingUI::MCM
 		kKeybindDefinitionsMissing,
 		kKeybindDefinitionsInvalid,
 		kKeybindBindingsInvalid,
-		kMcmNotInstalled,
 		kRuntimeNotReady,
 		kValuePending,
 		kValueMissing,
@@ -424,12 +423,6 @@ namespace DearModdingUI::MCM
 				InertReasonScope::kEnvironment,
 				std::nullopt,
 				Text::kReasonKeybindBindingsInvalid
-			};
-		case InertReason::kMcmNotInstalled:
-			return {
-				InertReasonScope::kEnvironment,
-				Text::kReasonMcmNotInstalled,
-				Text::kReasonMcmNotInstalledPage
 			};
 		case InertReason::kRuntimeNotReady:
 			return {

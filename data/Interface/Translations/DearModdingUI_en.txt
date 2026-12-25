@@ -339,8 +339,6 @@ $DMUI_MCM_ReasonKeybindDefinitionMissing	This hotkey is not declared in the mod'
 $DMUI_MCM_ReasonKeybindDefinitionsMissing	This mod has no MCM keybinds.json, so its hotkeys cannot be bound.
 $DMUI_MCM_ReasonKeybindDefinitionsInvalid	This mod's MCM keybinds.json could not be read, so its hotkeys cannot be bound.
 $DMUI_MCM_ReasonKeybindBindingsInvalid	MCM's user key bindings could not be read.
-$DMUI_MCM_ReasonMcmNotInstalled	Mod Configuration Menu is not installed.
-$DMUI_MCM_ReasonMcmNotInstalledPage	Mod Configuration Menu is not installed, so mod settings cannot be changed.
 $DMUI_MCM_ReasonRuntimeNotReady	Load a save to change these settings.
 $DMUI_MCM_ReasonValuePending	Waiting for this setting's value.
 $DMUI_MCM_ReasonValueMissing	This setting's value is unavailable.

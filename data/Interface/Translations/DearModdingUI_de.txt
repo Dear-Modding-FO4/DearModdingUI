@@ -339,8 +339,6 @@ $DMUI_MCM_ReasonKeybindDefinitionMissing	Dieser Hotkey ist in der MCM-Datei keyb
 $DMUI_MCM_ReasonKeybindDefinitionsMissing	Dieser Mod hat keine MCM-Datei keybinds.json, daher können seine Hotkeys nicht belegt werden.
 $DMUI_MCM_ReasonKeybindDefinitionsInvalid	Die MCM-Datei keybinds.json dieses Mods konnte nicht gelesen werden, daher können seine Hotkeys nicht belegt werden.
 $DMUI_MCM_ReasonKeybindBindingsInvalid	Die Tastenbelegungen des Benutzers in MCM konnten nicht gelesen werden.
-$DMUI_MCM_ReasonMcmNotInstalled	Mod Configuration Menu ist nicht installiert.
-$DMUI_MCM_ReasonMcmNotInstalledPage	Mod Configuration Menu ist nicht installiert, daher können Mod-Einstellungen nicht geändert werden.
 $DMUI_MCM_ReasonRuntimeNotReady	Laden Sie einen Spielstand, um diese Einstellungen zu ändern.
 $DMUI_MCM_ReasonValuePending	Warten auf den Wert dieser Einstellung.
 $DMUI_MCM_ReasonValueMissing	Der Wert dieser Einstellung ist nicht verfügbar.

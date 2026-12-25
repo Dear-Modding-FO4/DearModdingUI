@@ -57,6 +57,18 @@ namespace DearModdingUI::MCM
 		}
 	}
 
+	bool WriteUserKeybind(const std::filesystem::path& path, const UserKeybind& requested)
+	{
+		auto keybinds = Json::array();
+		if (requested.keycode)
+			keybinds.push_back({ { "keycode", requested.keycode }, { "modifiers", requested.modifiers },
+				{ "modName", requested.modName }, { "id", requested.id } });
+		std::ofstream file(path, std::ios::binary | std::ios::trunc);
+		file << Json{ { "version", 1 }, { "keybinds", keybinds } }.dump() << '\n';
+		file.close();
+		return file.good();
+	}
+
 	bool CommitUserKeybind(MoveBindingFile& moveFile, const std::filesystem::path& path, std::string_view mod,
 		std::string_view id, const UserKeybind& requested, const std::function<bool()>& commit)
 	{
@@ -110,7 +122,7 @@ namespace DearModdingUI::MCM
 				{
 					const auto owner = entry.at("modName").get<std::string>();
 					const auto action = entry.at("id").get<std::string>();
-					if ((owner == mod && action == id) || saved.Find(owner, action))
+					if (requested.Is(owner, action) || saved.Find(owner, action))
 						continue;
 					written["keybinds"].push_back(entry);
 					merge = true;

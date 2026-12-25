@@ -143,7 +143,7 @@ namespace DearModdingUI::MCM
 			uint64_t a_saveRevision, uint64_t a_menuRevision, McmState a_state);
 		void RefreshPage(
 			const MappedPage& a_page,
-			McmState a_state = { true, true });
+			McmState a_state = { true });
 		virtual void Pump() noexcept {}
 		virtual void Reset() {}
 	};

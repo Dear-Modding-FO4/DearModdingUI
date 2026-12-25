@@ -359,8 +359,6 @@ $DMUI_MCM_ReasonKeybindDefinitionMissing	Эта горячая клавиша н
 $DMUI_MCM_ReasonKeybindDefinitionsMissing	У этого мода нет файла keybinds.json MCM, поэтому его горячие клавиши нельзя назначить.
 $DMUI_MCM_ReasonKeybindDefinitionsInvalid	Не удалось прочитать файл keybinds.json MCM этого мода, поэтому его горячие клавиши нельзя назначить.
 $DMUI_MCM_ReasonKeybindBindingsInvalid	Не удалось прочитать пользовательские назначения клавиш MCM.
-$DMUI_MCM_ReasonMcmNotInstalled	Mod Configuration Menu не установлен.
-$DMUI_MCM_ReasonMcmNotInstalledPage	Mod Configuration Menu не установлен, поэтому настройки модов нельзя изменить.
 $DMUI_MCM_ReasonRuntimeNotReady	Загрузите сохранение, чтобы изменить эти настройки.
 $DMUI_MCM_ReasonValuePending	Ожидается значение этой настройки.
 $DMUI_MCM_ReasonValueMissing	Значение этой настройки недоступно.

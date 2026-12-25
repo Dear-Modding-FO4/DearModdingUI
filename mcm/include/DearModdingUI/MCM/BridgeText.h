@@ -125,14 +125,6 @@ namespace DearModdingUI::MCM::BridgeText
 		"$DMUI_MCM_ReasonKeybindBindingsInvalid",
 		"MCM's user key bindings could not be read."
 	};
-	inline constexpr Support::Phrase kReasonMcmNotInstalled{
-		"$DMUI_MCM_ReasonMcmNotInstalled",
-		"Mod Configuration Menu is not installed."
-	};
-	inline constexpr Support::Phrase kReasonMcmNotInstalledPage{
-		"$DMUI_MCM_ReasonMcmNotInstalledPage",
-		"Mod Configuration Menu is not installed, so mod settings cannot be changed."
-	};
 	inline constexpr Support::Phrase kReasonRuntimeNotReady{
 		"$DMUI_MCM_ReasonRuntimeNotReady",
 		"Load a save to change these settings."

@@ -339,8 +339,6 @@ $DMUI_MCM_ReasonKeybindDefinitionMissing	Ce raccourci n'est pas déclaré dans l
 $DMUI_MCM_ReasonKeybindDefinitionsMissing	Ce mod n'a pas de fichier keybinds.json de MCM ; ses raccourcis ne peuvent donc pas être assignés.
 $DMUI_MCM_ReasonKeybindDefinitionsInvalid	Le fichier keybinds.json de MCM de ce mod n'a pas pu être lu ; ses raccourcis ne peuvent donc pas être assignés.
 $DMUI_MCM_ReasonKeybindBindingsInvalid	Les assignations de touches de l'utilisateur dans MCM n'ont pas pu être lues.
-$DMUI_MCM_ReasonMcmNotInstalled	Mod Configuration Menu n'est pas installé.
-$DMUI_MCM_ReasonMcmNotInstalledPage	Mod Configuration Menu n'est pas installé ; les paramètres des mods ne peuvent donc pas être modifiés.
 $DMUI_MCM_ReasonRuntimeNotReady	Chargez une sauvegarde pour modifier ces paramètres.
 $DMUI_MCM_ReasonValuePending	En attente de la valeur de ce paramètre.
 $DMUI_MCM_ReasonValueMissing	La valeur de ce paramètre est indisponible.

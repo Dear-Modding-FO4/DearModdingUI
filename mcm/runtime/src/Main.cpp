@@ -15,6 +15,7 @@
 #include <DearModdingUI/MCM/PropertyValueSource.h>
 #include <DearModdingUI/MCM/RexDiagnosticReporter.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
+#include <DearModdingUI/MCM/Standalone.h>
 
 #include <DearModdingUI/MCM/ImageRendering.h>
 #include <DearModdingUI/MCM/TextRendering.h>
@@ -85,7 +86,6 @@ namespace DearModdingUI::MCM
 			std::vector<RegisteredPage> pages;
 		};
 
-		std::atomic_bool s_mcmInstalled{ false };
 		std::atomic_bool s_runtimeReady{ false };
 		std::atomic_bool s_configsRegistered{ false };
 		Support::Revision s_valueRevision;
@@ -241,10 +241,7 @@ namespace DearModdingUI::MCM
 
 		[[nodiscard]] McmState CurrentMcmState() noexcept
 		{
-			return {
-				s_mcmInstalled.load(std::memory_order_acquire),
-				s_runtimeReady.load(std::memory_order_acquire)
-			};
+			return { s_runtimeReady.load(std::memory_order_acquire) };
 		}
 
 		void LogErrors(const LoadResult& a_result)
@@ -353,6 +350,7 @@ namespace DearModdingUI::MCM
 					Support::PathFromUtf8(configuration.modName + ".ini")).declarations);
 				const auto definitions =
 					LoadKeybindDefinitions(a_config.parent_path() / "keybinds.json");
+				Standalone::AddHotkeys(definitions, *mod->actions);
 				for (size_t index = 0; index < result.pages.size(); ++index)
 				{
 					auto page =
@@ -538,14 +536,8 @@ namespace DearModdingUI::MCM
 
 		void DetectMcmInstallation() noexcept
 		{
-			const auto installed =
-				::GetModuleHandleW(L"mcm.dll") != nullptr;
-			s_mcmInstalled.store(installed, std::memory_order_release);
-			REX::INFO(
-				"DearModdingUI-MCM: Mod Configuration Menu installation: {} "
-				"(mcm.dll is {})"sv,
-				installed ? "installed" : "not installed",
-				installed ? "loaded" : "not loaded");
+			REX::INFO("DearModdingUI-MCM: settings and hotkeys belong to {}"sv,
+				Standalone::Active() ? "this bridge" : "mcm.dll");
 			REX::INFO(
 				"DearModdingUI-MCM: Papyrus runtime: not ready "
 				"(load a save to change mod settings and properties)"sv);
@@ -587,7 +579,9 @@ namespace DearModdingUI::MCM
 				context.pluginLoaded = [data](std::string_view name) {
 					return data->LookupLoadedModByName(name) || data->LookupLoadedLightModByName(name);
 				};
-				if (const auto* mcm = F4SE::GetPluginInfo("F4MCM"))
+				if (Standalone::Active())
+					context.mcmVersion = Standalone::kMcmVersion;
+				else if (const auto* mcm = F4SE::GetPluginInfo("F4MCM"))
 					context.mcmVersion = mcm->version;
 				for (const auto& entry : entries)
 				{
@@ -612,6 +606,11 @@ namespace DearModdingUI::MCM
 							keybinds);
 					}
 					error.clear();
+				}
+				if (Standalone::Active())
+				{
+					Standalone::UseBindings(std::move(keybinds));
+					Standalone::ListenForHotkeys();
 				}
 			}
 			catch (const std::exception& error)
@@ -665,8 +664,7 @@ namespace DearModdingUI::MCM
 						"DearModdingUI-MCM: Papyrus runtime: ready"sv);
 				if (a_message->type == F4SE::MessagingInterface::kGameLoaded)
 				{
-					if (s_mcmInstalled.load(std::memory_order_acquire))
-						ObserveMenuRefresh(s_menuRevision);
+					ObserveMenuRefresh(s_menuRevision);
 					RegisterConfigsOnce();
 				}
 				s_valueRevision.Advance();
@@ -683,6 +681,7 @@ namespace DearModdingUI::MCM
 				auto* scaleform = F4SE::GetScaleformInterface();
 				if (!scaleform || !scaleform->Register("dmui_mcm", ObserveMcmMovie))
 					REX::WARN("DearModdingUI-MCM: native MCM controls unavailable"sv);
+				Standalone::RegisterScripts();
 				auto* messaging = F4SE::GetMessagingInterface();
 				if (!messaging || !messaging->RegisterListener(MessageListener))
 				{

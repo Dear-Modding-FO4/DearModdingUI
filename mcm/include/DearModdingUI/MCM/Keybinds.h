@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -24,6 +25,7 @@ namespace DearModdingUI::MCM
 		KeybindFileState state{ KeybindFileState::kMissing };
 		std::string modName;
 		std::vector<std::string> ids;
+		std::map<std::string, Action> actions;
 
 		[[nodiscard]] bool Contains(std::string_view a_id) const noexcept;
 	};
@@ -34,6 +36,9 @@ namespace DearModdingUI::MCM
 		uint32_t modifiers{};
 		std::string modName;
 		std::string id;
+
+		// MCM saves names in whatever case the game first saw them.
+		[[nodiscard]] bool Is(std::string_view a_modName, std::string_view a_id) const noexcept;
 	};
 
 	struct UserKeybinds
@@ -66,6 +71,9 @@ namespace DearModdingUI::MCM
 	// Preserve saved bindings for mods outside MCM's current in-memory registry.
 	bool CommitUserKeybind(MoveBindingFile& moveFile, const std::filesystem::path& path, std::string_view mod,
 		std::string_view id, const UserKeybind& requested, const std::function<bool()>& commit);
+
+	// Leaves only this binding; CommitUserKeybind restores the others.
+	bool WriteUserKeybind(const std::filesystem::path& path, const UserKeybind& requested);
 
 	// Names a key from the code the engine reports for it.
 	using KeyLabeler = std::string_view (*)(uint32_t) noexcept;

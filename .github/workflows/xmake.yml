@@ -89,6 +89,8 @@ jobs:
                   'data/F4SE/Plugins/*/OFL.txt' 'data/F4SE/Plugins/*/LICENSE' 'data/Interface/Translations/*.txt'
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 $expected += $assets -replace '^data/', ''
+              } else {
+                $expected += (git ls-files 'data/Scripts') -replace '^data/', ''
               }
               if (Compare-Object $expected $names -CaseSensitive) {
                 throw "$component archive does not match the expected files."

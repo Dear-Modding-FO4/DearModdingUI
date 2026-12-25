@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCM pages show their Flash artwork, including animated comparisons.
 - MCM hotkeys can be assigned and cleared from the menu.
 - MCM menus support number boxes and shared dropdown lists.
+- MCM mods work without the original MCM installed, including their saved settings, hotkeys and scripts. If MCM is installed, it still handles them.
 - An open MCM page updates when a script calls `MCM.RefreshMenu`.
 
 ### Changed

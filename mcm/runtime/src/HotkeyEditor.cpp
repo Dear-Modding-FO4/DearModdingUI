@@ -1,5 +1,6 @@
 #include <DearModdingUI/MCM/HotkeyEditor.h>
 #include <DearModdingUI/MCM/NativeMCM.h>
+#include <DearModdingUI/MCM/Standalone.h>
 #include <DearModdingUI/MCM/PageLookup.h>
 #include <DearModdingUI/MCM/BridgeText.h>
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
@@ -57,7 +58,7 @@ namespace DearModdingUI::MCM
 		Support::Message Update(const Editor& editor, std::optional<Chord> requested, Chord& current)
 		{
 			std::array<Value, 2> id{Value{editor.mod.c_str()}, Value{editor.id.c_str()}};
-			const auto before = Query(id);
+			const auto before = Standalone::Active() ? Chord{} : Query(id);
 			if (!before)
 				return Support::Message{ BridgeText::kHotkeyReadFailed };
 			current = *before;
@@ -82,15 +83,19 @@ namespace DearModdingUI::MCM
 				return {};
 			for (const auto& slot : saved.bindings)
 			{
-				if ((slot.modName != editor.mod || slot.id != editor.id) &&
+				if (!slot.Is(editor.mod, editor.id) &&
 					slot.keycode == requested->code &&
 					slot.modifiers == static_cast<unsigned>(requested->modifiers))
 					return Support::Message{ BridgeText::kHotkeyConflict };
 			}
 
+			const UserKeybind binding{ requested->code, static_cast<uint32_t>(requested->modifiers), editor.mod, editor.id };
 			bool changed = false;
 			auto apply = [&]() -> Support::Message
 			{
+				if (Standalone::Active())
+					return WriteUserKeybind(path, binding) ?
+						Support::Message{} : Support::Message{ BridgeText::kHotkeySaveFailed };
 				Value accepted{true};
 				bool ok = true;
 				if (!requested->code)
@@ -139,10 +144,7 @@ namespace DearModdingUI::MCM
 			const bool committed = CommitUserKeybind(Files::MoveWithWriteThrough, path,
 				editor.mod,
 				editor.id,
-				{requested->code,
-					static_cast<uint32_t>(requested->modifiers),
-					editor.mod,
-					editor.id},
+				binding,
 				[&]
 				{
 					error = apply();
@@ -150,6 +152,8 @@ namespace DearModdingUI::MCM
 				});
 			if (committed)
 			{
+				if (Standalone::Active())
+					Standalone::UseBindings(LoadUserKeybinds(path));
 				current = *requested;
 				return {};
 			}

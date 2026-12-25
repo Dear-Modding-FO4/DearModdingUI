@@ -71,11 +71,9 @@ Clips open with a copy of the game's image loader, which creates no bitmaps outs
 |---|---|
 | `kGlobal` | assign `TESGlobal::value` |
 | `kProperty` | write the Papyrus property slot |
-| `kModSetting` | `root.mcm.SetModSetting*` with native readback |
+| `kModSetting` | `root.mcm.SetModSetting*` with native readback, or `MCM.SetModSetting*` without MCM |
 
 Every accepted write to a control with an `id` raises `OnMCMSettingChange`.
-
-If the main menu movie has no MCM API, the bridge uses the Papyrus dispatcher for mod settings.
 
 Buttons are `SettingsActionRow`s with no value, dirty state, or reset. The runtime executes
 `CallFunction`, `CallGlobalFunction`, and `CallExternalFunction`; console-command and event actions
@@ -86,7 +84,8 @@ MCM's live registry so a mod that is currently disabled keeps its shortcuts.
 
 ## Runtime plugin
 
-`DearModdingUI-MCM` detects MCM at `kPostPostLoad` by checking whether `mcm.dll` is loaded. At
+When `mcm.dll` is absent, `Standalone` provides the `MCM` script functions, reads and writes the same
+`Settings\<mod>.ini` and `Keybinds.json` files, and runs hotkeys. When it is loaded, MCM owns all three. At
 `kGameLoaded` it registers each valid `Data\MCM\Config\*\config.json` as an independent client,
 resolving any keys missing from the menu through the host's `resolveText` and then the game's
 translation table. The bridge asks the game to load the config folder's matching
@@ -103,6 +102,4 @@ The bridge checks `minMcmVersion` against the version code when F4SE reports one
 Offline scans leave these runtime requirements unevaluated.
 
 Health receives parser diagnostics plus the actionable faults found afterward: unsupported
-runtime actions and undeclared persisted settings. The preview accepts
-`DMUI_PREVIEW_MCM_INSTALLED=0` and `DMUI_PREVIEW_GAME_LOADED=0` for the missing-MCM and main-menu
-states.
+runtime actions and undeclared persisted settings.

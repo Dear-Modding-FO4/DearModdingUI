@@ -46,7 +46,7 @@ Package versions come from `plugin_version` in `xmake.lua`.
 CI publishes each push to `main` as an `X.Y.Z-dev.N` prerelease and keeps only the newest;
 a stable release is published by running the workflow with `release_version`.
 Release notes are the matching `CHANGELOG.md` section.
-Packaging reads runtime assets from the working tree under `data\F4SE\Plugins` and `data\Interface\Translations`.
+Packaging reads runtime assets from the working tree under `data\F4SE\Plugins`, `data\Interface\Translations`, and `data\Scripts`.
 
 ## Local fixtures
 

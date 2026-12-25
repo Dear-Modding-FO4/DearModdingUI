@@ -23,7 +23,7 @@ namespace vmm_tests
 					{"id":"sMode:Main","type":"dropdown","valueOptions":{
 					 "sourceType":"ModSettingString","default":"$OPTION","options":["$OPTION"]}},
 					{"id":"action","type":"button",
-					 "action":{"type":"SendEvent","event":"$EVENT","params":["$ARG"]}}
+					 "action":{"type":"CallGlobalFunction","script":"Fixture","function":"$EVENT","params":["$ARG"]}}
 				]
 			})json", "localized.json", resolver);
 			require(result.diagnostics.empty(), "localized fixture did not map cleanly");
@@ -34,8 +34,8 @@ namespace vmm_tests
 					std::get<std::string>(choice.defaultValue) == "$OPTION",
 				"choice localization changed its stored value or default");
 
-			const auto& action = std::get<SendEventAction>(RowNamed(page, "action").action.value());
-			require(action.event == "$EVENT" &&
+			const auto& action = std::get<CallGlobalFunctionAction>(RowNamed(page, "action").action.value());
+			require(action.function == "$EVENT" &&
 					std::get<std::string>(action.arguments.at(0)) == "$ARG",
 				"localization changed raw action arguments");
 		});

@@ -706,6 +706,9 @@ task("package-release", function()
                     end
                 end
             end
+            if component ~= plugin_name or variant == "test" then
+                os.cp(path.join(data_root, "Scripts"), folder)
+            end
             local previous = os.cd(folder)
             local files = os.files("**")
             os.cd(previous)

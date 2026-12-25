@@ -192,13 +192,7 @@ namespace DearModdingUI::MCM::detail
 		}
 		if (*type == "SendEvent")
 		{
-			auto event = readString("event");
-			if (!event)
-				event = readString("eventName", true);
-			return Action{ SendEventAction{
-				event.value_or(std::string{}),
-				std::move(*arguments)
-			} };
+			return Action{ SendEventAction{ readString("form", true).value_or(std::string{}) } };
 		}
 		a_diagnostics.Add(
 			DiagnosticSeverity::kWarning,

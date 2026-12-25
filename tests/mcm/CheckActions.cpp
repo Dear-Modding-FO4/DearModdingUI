@@ -143,16 +143,10 @@ namespace vmm_tests
 			return std::visit(
 				[](const auto& a_typed)
 					-> const std::vector<ActionArgument>& {
-					using T = std::remove_cvref_t<decltype(a_typed)>;
-					if constexpr (std::same_as<T, RunConsoleCommandAction>)
-					{
-						static const std::vector<ActionArgument> empty;
-						return empty;
-					}
-					else
-					{
+					if constexpr (requires { a_typed.arguments; })
 						return a_typed.arguments;
-					}
+					static const std::vector<ActionArgument> empty;
+					return empty;
 				},
 				a_action);
 		}
@@ -400,7 +394,7 @@ namespace vmm_tests
 				"a superseded write fired or displaced the latest action");
 
 			(void)setting.binding.set(dmui::SettingValue{ true });
-			values.RefreshPage(page, { true, true });
+			values.RefreshPage(page);
 			values.Release(2, true);
 			require(executor.invocations.size() == 2,
 				"a page refresh canceled a pending value action callback");
