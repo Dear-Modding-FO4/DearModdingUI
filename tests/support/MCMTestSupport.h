@@ -34,14 +34,9 @@ namespace vmm_tests::support::mcm
 	[[nodiscard]] const Control& ControlNamed(
 		const Page& a_page,
 		std::string_view a_id);
-	[[nodiscard]] size_t DescriptorCount(const MappedPage& a_page);
 	[[nodiscard]] bool HasDiagnostic(
 		const LoadResult& a_result,
 		std::string_view a_message,
 		std::string_view a_location = {});
 	[[nodiscard]] size_t ErrorCount(const LoadResult& a_result);
-	[[nodiscard]] size_t DiagnosticCount(
-		const LoadResult& a_result,
-		std::string_view a_message);
-	[[nodiscard]] std::string ErrorMessages(const LoadResult& a_result);
 }

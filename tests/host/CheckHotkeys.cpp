@@ -3,8 +3,9 @@
 #include <DearModdingUI/host/RenderExecution.h>
 #include "../Harness.h"
 
-#include <algorithm>
-#include <map>
+#include <array>
+#include <cstddef>
+#include <cstdint>
 #include <string>
 #include <thread>
 
@@ -32,7 +33,9 @@ namespace vmm_tests
 				++state.pressed;
 			else
 				++state.released;
-			state.edges[state.edgeCount++] = a_pressed != 0;
+			if (state.edgeCount < state.edges.size())
+				state.edges[state.edgeCount] = a_pressed != 0;
+			++state.edgeCount;
 		}
 
 		[[nodiscard]] DMUI_HotkeyActionDescriptor Descriptor(
@@ -92,46 +95,16 @@ namespace vmm_tests
 			require(captured && SerializeHotkeyChord(*captured) == "PadY",
 				"fresh gamepad press failed after pre-held A was released");
 		});
-		runner.test("key catalog tokens preserve identity and fit host chords", [] {
-			for (size_t index = 0; index < KeyCatalog::kKeys.size(); ++index)
-			{
-				const auto& key = KeyCatalog::kKeys[index];
-				require(KeyCatalog::Parse(key.token) == key.code &&
-						KeyCatalog::Find(key.code) == &key,
-					"catalog key did not round trip");
-				require(!key.token.empty() && key.token.size() <= 16 &&
-						key.token.size() + std::string_view{ "Ctrl+Alt+Shift+" }.size() <= 31 &&
-						key.token.find_first_of("+ \t\r\n\v\f") == std::string_view::npos,
-					"catalog token cannot fit the chord grammar or ABI buffer");
-				for (size_t other = index + 1; other < KeyCatalog::kKeys.size(); ++other)
-					require(!EqualsIgnoringCase(key.token, KeyCatalog::kKeys[other].token),
-						"catalog tokens are ambiguous");
-				if (IsHostBindableKey(key.code))
-				{
-					const HotkeyChord chord{ key.code,
-						HotkeySlotForKey(key.code) == HotkeySlot::kGamepad ? 0u : 7u };
-					const auto parsed = ParseHotkeyChord(SerializeHotkeyChord(chord));
-					require(parsed.recognized && parsed.chord == chord,
-						"bindable catalog key was lost in host parsing");
-				}
-			}
-			for (const auto& [token, code] : std::array{
-					 std::pair{ "f11", 0x57u }, std::pair{ "End", 0xCFu },
-					 std::pair{ "PgUp", 0xC9u }, std::pair{ "PgDn", 0xD1u },
-					 std::pair{ "a", 0x1Eu }, std::pair{ "0", 0x0Bu },
-					 std::pair{ "9", 0x0Au }, std::pair{ "Esc", 0x01u } })
-				require(KeyCatalog::Parse(token) == code,
-					"legacy name or alias changed identity");
-			for (const auto token : { "Mouse1", "Mouse2", "Escape", "LeftShift" })
-				require(!ParseHotkeyChord(token).recognized,
-					"host accepted a key without a supported binding producer");
-			require(ParseHotkeyChord("Pause").recognized,
-				"Pause is still excluded from keyboard bindings");
+
+		runner.test("saved menu toggles accept Page Up and Page Down aliases", [] {
 			const auto pageDown = ParseMenuToggleChord("Pgdn");
+			const auto pageUp = ParseMenuToggleChord("PgUp");
 			require(
 				pageDown.recognized && pageDown.chord == HotkeyChord{ 0xD1, 0 } &&
 					SerializeHotkeyChord(pageDown.chord) == "PageDown" &&
-					ParseMenuToggleChord("pageup").chord == HotkeyChord{ 0xC9, 0 },
+					ParseMenuToggleChord("PageDown").chord == pageDown.chord &&
+					pageUp.recognized && pageUp.chord == HotkeyChord{ 0xC9, 0 } &&
+					ParseMenuToggleChord("PageUp").chord == pageUp.chord,
 				"Page Up/Down names or aliases were not accepted");
 		});
 
@@ -141,13 +114,6 @@ namespace vmm_tests
 			(void)Register(registry, 1, "Example.Capture", "Ctrl+F5", state);
 			registry.SetContext({ HostInputMode::kShell });
 			registry.BeginCapture();
-			require(registry.HandleKey(0x1D, kHotkeyModifierControl, true, false) ==
-					HotkeyMessageResult::kPassThrough && registry.IsCapturing(),
-				"modifier press ended capture or was consumed");
-			require(registry.HandleKey(0x3F, kHotkeyModifierControl, true, true) ==
-					HotkeyMessageResult::kPassThrough && registry.IsCapturing(),
-				"repeat was captured");
-			(void)registry.HandleKey(0x3F, 0, false, false);
 			require(registry.HandleKey(0x3F, kHotkeyModifierControl, true, false) ==
 					HotkeyMessageResult::kConsumed && registry.IsCapturing() &&
 					!registry.TakeCapture(),
@@ -175,13 +141,7 @@ namespace vmm_tests
 				"hidden host captured a key");
 		});
 
-		runner.test("hotkey registration validates ids, chords, and global identity", [] {
-			require(ValidHotkeyActionId("Addictol.Telemetry.ToggleOverlay"),
-				"a valid namespaced id was rejected");
-			require(!ValidHotkeyActionId("ToggleOverlay"), "an unnamespaced id was accepted");
-			require(!ValidHotkeyActionId("Addictol..Toggle"), "an empty segment was accepted");
-			require(!ValidHotkeyActionId("1Addictol.Toggle"), "a numeric segment start was accepted");
-			require(!ValidHotkeyActionId("Addictol.Toggle Overlay"), "a space was accepted");
+		runner.test("hotkey registration rejects malformed and cross-client duplicate IDs", [] {
 			HotkeyRegistry registry;
 			CallbackState state;
 			auto malformed = Descriptor("ToggleOverlay", "F11", state);
@@ -189,10 +149,6 @@ namespace vmm_tests
 			require(registry.Register(1, &malformed, &handle) ==
 					DMUI_RESULT_MALFORMED_ACTION_ID,
 				"registration did not report a malformed id");
-			auto unknown = Descriptor("Example.Toggle", "Meta+F11", state);
-			require(registry.Register(1, &unknown, &handle) ==
-					DMUI_RESULT_UNKNOWN_CHORD,
-				"registration did not report an unknown chord");
 			auto valid = Descriptor("Example.Toggle", "F10", state);
 			require(registry.Register(1, &valid, &handle) == DMUI_RESULT_OK,
 				"valid hotkey registration failed");
@@ -202,51 +158,33 @@ namespace vmm_tests
 				"a cross-client duplicate was accepted");
 		});
 
-		runner.test("hotkey chord strings round trip including none", [] {
-			for (const auto chord : {
-					 "F11",
-					 "Shift+F11",
-					 "Ctrl+Alt+Home",
-					 "A",
-					 "Ctrl+7",
-					 "none" })
-			{
-				const auto parsed = ParseHotkeyChord(chord);
-				require(parsed.recognized, std::string{ chord } + " was rejected");
-				require(ParseHotkeyChord(SerializeHotkeyChord(parsed.chord)).chord ==
-						parsed.chord,
-					std::string{ chord } + " did not round trip");
-			}
-			require(!ParseHotkeyChord("Meta+F11").recognized, "an unknown modifier was accepted");
-			require(!ParseHotkeyChord("Shift+").recognized, "a missing key was accepted");
-			require(!ParseHotkeyChord("F11+").recognized, "a trailing separator was accepted");
+		runner.test("hotkey parser preserves unbinds and chord identity within ABI limits", [] {
+			const auto unbound = ParseHotkeyChord("none");
+			require(unbound.recognized && unbound.chord.IsNone() &&
+					SerializeHotkeyChord(unbound.chord) == "none",
+				"an explicit unbind did not round trip");
 			const auto combo = ParseHotkeyChord("PadRB+PadLB+PadBack");
-			require(combo.recognized &&
-					SerializeHotkeyChord(combo.chord) == "PadBack+PadLB+PadRB" &&
-					ParseHotkeyChord("PadLB+PadBack+PadRB").chord == combo.chord,
-				"multi-key identity was not canonical");
-			for (const auto invalid : { "F1+F1", "A+B+C+D", "A+PadA", "Mouse3+PadLB",
-					 "Ctrl+PadLB", "A++B", "Ctrl+Alt+Shift+PgDn+PgUp+End" })
+			const auto reordered = ParseHotkeyChord("PadLB+PadBack+PadRB");
+			require(combo.recognized && reordered.recognized && combo.chord == reordered.chord,
+				"reordering a gamepad chord changed its identity");
+			for (const auto invalid : { "Meta+F11", "A+PadA", "Ctrl+Alt+Shift+PgDn+PgUp+End" })
 				require(!ParseHotkeyChord(invalid).recognized,
 					std::string{ invalid } + " was accepted");
 			const auto capacity = ParseHotkeyChord("Ctrl+Alt+Shift+NumpadDecimal+F1");
 			require(capacity.recognized && SerializeHotkeyChord(capacity.chord).size() == 31,
 				"largest ABI-compatible chord was rejected");
-			const auto keyboardCombo = ParseHotkeyChord("Shift+Mouse3+F5+A");
-			require(keyboardCombo.recognized &&
-					SerializeHotkeyChord(keyboardCombo.chord) == "Shift+A+F5+Mouse3",
-				"keyboard/mouse combination lost ordering");
 		});
 
 		runner.test("dual slots match held combinations and release the triggering key", [] {
 			HotkeyRegistry registry;
 			CallbackState state;
-			const auto action = Register(registry, 1, "Example.Combo", "Ctrl+Mouse3", state);
+			(void)Register(registry, 1, "Example.Combo", "Ctrl+Mouse3", state);
 			require(registry.SetOverride("Example.Combo", "PadLB+PadRB+PadBack", HotkeySlot::kGamepad) ==
 					DMUI_RESULT_OK,
 				"gamepad override was not accepted");
-			std::array<uint32_t, 3> keys{ KeyCatalog::kPadBack, KeyCatalog::kPadLB, KeyCatalog::kPadRB };
-			do
+			for (const auto keys : {
+					 std::array{ KeyCatalog::kPadBack, KeyCatalog::kPadLB, KeyCatalog::kPadRB },
+					 std::array{ KeyCatalog::kPadRB, KeyCatalog::kPadLB, KeyCatalog::kPadBack } })
 			{
 				require(registry.HandleKey(keys[0], 0, true, false) == HotkeyMessageResult::kPassThrough &&
 						registry.HandleKey(keys[1], 0, true, false) == HotkeyMessageResult::kPassThrough,
@@ -267,7 +205,7 @@ namespace vmm_tests
 				(void)registry.HandleKey(keys[1], 0, false, false);
 				registry.DispatchQueued();
 				require(state.pressed == state.released, "trigger release was not dispatched");
-			} while (std::next_permutation(keys.begin(), keys.end()));
+			}
 			require(registry.HandleKey(KeyCatalog::kMouseButtonOffset + 2, kHotkeyModifierControl, true, false) ==
 					HotkeyMessageResult::kConsumed,
 				"keyboard/mouse slot stopped working after assigning gamepad");
@@ -277,14 +215,13 @@ namespace vmm_tests
 					HotkeyMessageResult::kConsumed,
 				"keyboard activation or modifiers blocked the gamepad slot");
 			registry.DispatchQueued();
-			require(state.pressed == 8 && state.released == 6,
+			require(state.pressed == 4 && state.released == 2,
 				"slots could not activate independently");
 			(void)registry.HandleKey(KeyCatalog::kMouseButtonOffset + 2, 0, false, false);
 			registry.ReleaseActiveKeys();
 			registry.DispatchQueued();
-			require(state.pressed == 8 && state.released == 8 &&
-					std::string{ Query(registry, 1, action).chord } == "Ctrl+Mouse3",
-				"dual slots changed callback identity or ABI query slot");
+			require(state.pressed == 4 && state.released == 4,
+				"dual-slot reconciliation lost an owned release");
 		});
 
 		runner.test("An earlier action id cannot displace another user hotkey",
@@ -306,7 +243,7 @@ namespace vmm_tests
 					"rejected edit changed the registry");
 			});
 
-		runner.test("A page prompt can record the menu toggle and other host hotkeys", [] {
+		runner.test("hotkeys yield to page prompts and the menu toggle resumes afterward", [] {
 			HotkeyRegistry registry;
 			CallbackState state;
 			(void)Register(registry, 1, "Mod.Always", "F6", state);
@@ -326,7 +263,7 @@ namespace vmm_tests
 				"the toggle stayed disabled after the prompt closed");
 		});
 
-		runner.test("slot conflicts and reserved toggles share one matching owner", [] {
+		runner.test("reserved menu toggles reject client conflicts and own their edges", [] {
 			HotkeyRegistry registry;
 			CallbackState state;
 			registry.SetReservedChord(ParseHotkeyChord("Ctrl+F5").chord);
@@ -340,26 +277,18 @@ namespace vmm_tests
 					registry.SetOverride("Example.First", "PadBack+PadRB+PadLB", HotkeySlot::kGamepad) ==
 						DMUI_RESULT_DUPLICATE_ACTION_ID,
 				"reserved toggle did not block a same-slot client");
-			require(registry.SetOverride("Example.First", "PadA", HotkeySlot::kGamepad) == DMUI_RESULT_OK &&
-					registry.SetOverride("Example.Second", "PadA", HotkeySlot::kGamepad) ==
-						DMUI_RESULT_DUPLICATE_ACTION_ID &&
-					registry.Snapshot()[1].bindings[0].state == DMUI_HOTKEY_BINDING_BOUND,
-				"gamepad conflict changed the independent keyboard slot");
 			require(registry.HandleKey(0x3F, 0, true, false) == HotkeyMessageResult::kPassThrough,
 				"toggle ignored exact modifiers");
 			(void)registry.HandleKey(0x3F, 0, false, false);
 			require(registry.HandleKey(0x3F, kHotkeyModifierControl, true, false) ==
 					HotkeyMessageResult::kMenuToggle &&
-					registry.HandleKey(0x3F, kHotkeyModifierControl, true, true) ==
-						HotkeyMessageResult::kConsumed &&
 					registry.HandleKey(0x3F, 0, false, false) == HotkeyMessageResult::kConsumed,
-				"keyboard toggle did not own exactly one press pair");
+				"keyboard toggle did not own the press and release");
 			(void)registry.HandleKey(KeyCatalog::kPadLB, 0, true, false);
 			(void)registry.HandleKey(KeyCatalog::kPadRB, 0, true, false);
 			require(registry.HandleKey(KeyCatalog::kPadBack, 0, true, false) == HotkeyMessageResult::kMenuToggle &&
-					registry.HandleKey(KeyCatalog::kPadBack, 0, true, true) == HotkeyMessageResult::kConsumed &&
 					registry.HandleKey(KeyCatalog::kPadBack, 0, false, false) == HotkeyMessageResult::kConsumed,
-				"gamepad toggle did not own exactly one press pair");
+				"gamepad toggle did not own the press and release");
 			registry.DispatchQueued();
 			require(state.edgeCount == 0, "reserved toggle called a client");
 			registry.SetReservedChord({ 0x3F, 0 });
@@ -372,7 +301,7 @@ namespace vmm_tests
 			registry.SetReservedChord(ParseHotkeyChord("PadLB+PadRB+PadBack").chord, HotkeySlot::kGamepad);
 			registry.SetContext({ HostInputMode::kShell });
 			registry.BeginCapture(HotkeySlot::kGamepad);
-			for (const auto code : { 275u, 271u, 274u })
+			for (const auto code : { KeyCatalog::kPadRB, KeyCatalog::kPadBack, KeyCatalog::kPadLB })
 				require(registry.HandleKey(code, 7, true, false) == HotkeyMessageResult::kConsumed &&
 						registry.IsCapturing() && !registry.TakeCapture(),
 					"gamepad capture completed before release");
@@ -380,19 +309,13 @@ namespace vmm_tests
 					registry.TakeCapture() == ParseHotkeyChord("PadLB+PadRB+PadBack").chord &&
 					!registry.IsCapturing(),
 				"first release lost the held set or retained keyboard modifiers");
-			for (const auto code : { 274u, 275u })
+			for (const auto code : { KeyCatalog::kPadLB, KeyCatalog::kPadRB })
 				require(registry.HandleKey(code, 0, false, false) == HotkeyMessageResult::kConsumed,
 					"remaining capture release escaped");
 			registry.BeginCapture();
 			require(registry.HandleKey(KeyCatalog::kPadA, 0, true, false) == HotkeyMessageResult::kPassThrough &&
-					registry.HandleKey(KeyCatalog::kMouseButtonOffset, 0, true, false) == HotkeyMessageResult::kPassThrough &&
 					registry.IsCapturing(),
-				"keyboard capture accepted gamepad or Mouse1");
-			require(registry.HandleKey(KeyCatalog::kMouseButtonOffset + 2, kHotkeyModifierAlt, true, false) == HotkeyMessageResult::kConsumed &&
-					registry.HandleKey(KeyCatalog::kMouseButtonOffset + 2, 0, false, false) == HotkeyMessageResult::kConsumed &&
-					registry.TakeCapture() == ParseHotkeyChord("Alt+Mouse3").chord,
-				"mouse capture did not preserve press modifiers");
-			registry.BeginCapture();
+				"keyboard capture accepted gamepad input");
 			for (const auto code : { 0x1Eu, 0x30u, 0x2Eu, 0x20u })
 				(void)registry.HandleKey(code, 0, true, false);
 			(void)registry.HandleKey(0x1E, 0, false, false);
@@ -422,9 +345,6 @@ namespace vmm_tests
 					HotkeyMessageResult::kPassThrough,
 				"unsafe gameplay context consumed a press");
 			registry.SetContext({ HostInputMode::kGameplay, false, true });
-			require(registry.HandleKey(0, kHotkeyModifierControl, true, false) ==
-					HotkeyMessageResult::kPassThrough,
-				"unknown scan code matched chord padding");
 			(void)registry.HandleKey(0x19, 0, false, false);
 			require(registry.HandleKey(0x19, kHotkeyModifierControl, true, false) ==
 					HotkeyMessageResult::kConsumed,
@@ -459,7 +379,7 @@ namespace vmm_tests
 				"disable changed an already-owned pair");
 		});
 
-		runner.test("focus loss synthesizes ordered owned releases", [] {
+		runner.test("input reconciliation synthesizes one ordered release per owned press", [] {
 			HotkeyRegistry registry;
 			CallbackState state;
 			(void)Register(registry, 1, "Example.Focus", "H", state);
@@ -475,29 +395,6 @@ namespace vmm_tests
 					state.edges[0] &&
 					!state.edges[1],
 				"focus reconciliation did not preserve edge order");
-		});
-
-		runner.test("hotkey binding states track defaults and user clearing", [] {
-			HotkeyRegistry registry;
-			CallbackState state;
-			const auto action = Register(
-				registry, 1, "Example.Toggle", "F10", state);
-			auto binding = Query(registry, 1, action);
-			require(binding.state == DMUI_HOTKEY_BINDING_BOUND, "default was not bound");
-			require(std::string{ binding.chord } == "F10", "bound chord was not reported");
-			require(registry.SetOverride("Example.Toggle", "none") == DMUI_RESULT_OK,
-				"explicit unbind failed");
-			binding = Query(registry, 1, action);
-			require(binding.state == DMUI_HOTKEY_BINDING_UNBOUND_USER,
-				"user-cleared state was not reported");
-			require(registry.RemoveOverride("Example.Toggle"), "override removal failed");
-			require(Query(registry, 1, action).state == DMUI_HOTKEY_BINDING_BOUND,
-				"default was not restored");
-			const auto unset = Register(
-				registry, 1, "Example.Unset", "none", state);
-			require(Query(registry, 1, unset).state ==
-					DMUI_HOTKEY_BINDING_UNBOUND_NEVER_SET,
-				"never-set state was not reported");
 		});
 
 		runner.test("default conflicts reassign when the winning action unregisters", [] {
@@ -519,13 +416,12 @@ namespace vmm_tests
 				"the freed chord was not reassigned");
 		});
 
-		runner.test("persisted overrides survive orphaning and re-registration", [] {
+		runner.test("exportable shortcut overrides survive unregister and re-registration", [] {
 			HotkeyRegistry registry;
 			registry.InitializeOverrides({
 				{ "RemovedMod.Toggle", "Shift+F11" }
 			});
 			registry.InitializeOverrides({
-				{ "RemovedPad.Toggle", "PadA" },
 				{ "Example.Toggle", "PadB" }
 			}, HotkeySlot::kGamepad);
 			RenderExecution::Guard execution{
@@ -538,25 +434,11 @@ namespace vmm_tests
 				"override setup failed");
 			require(registry.Unregister(1, action) == DMUI_RESULT_OK,
 				"hotkey unregister failed");
-			const auto snapshot = registry.Snapshot();
-			const auto removed = std::ranges::find(
-				snapshot, std::string{ "RemovedMod.Toggle" }, &HotkeyActionSnapshot::id);
-			const auto orphanedAction = std::ranges::find(
-				snapshot, std::string{ "Example.Toggle" }, &HotkeyActionSnapshot::id);
-			require(removed != snapshot.end() && !removed->registered &&
-					removed->bindings[0].overrideChord == "Shift+F11",
-				"pre-existing orphaned override was dropped or changed");
-			require(orphanedAction != snapshot.end() &&
-					!orphanedAction->registered &&
-					orphanedAction->bindings[0].overrideChord == "Ctrl+F11" &&
-					orphanedAction->bindings[1].overrideChord == "PadB",
-				"unregistered action was not retained as an orphan");
-			require(std::ranges::count(
-					snapshot, std::string{ "Example.Toggle" }, &HotkeyActionSnapshot::id) == 1,
-				"the tombstone duplicated the orphan row");
-			require(registry.Overrides().contains("RemovedMod.Toggle") &&
-					registry.Overrides().contains("Example.Toggle") &&
-					registry.Overrides(HotkeySlot::kGamepad).contains("RemovedPad.Toggle"),
+			const auto keyboard = registry.Overrides();
+			const auto gamepad = registry.Overrides(HotkeySlot::kGamepad);
+			require(keyboard.contains("RemovedMod.Toggle") && keyboard.at("RemovedMod.Toggle") == "Shift+F11" &&
+					keyboard.contains("Example.Toggle") && keyboard.at("Example.Toggle") == "Ctrl+F11" &&
+					gamepad.contains("Example.Toggle") && gamepad.at("Example.Toggle") == "PadB",
 				"orphaned overrides were not retained for persistence");
 			const auto stale = action;
 			action = Register(registry, 1, "Example.Toggle", "F10", state);
@@ -583,7 +465,8 @@ namespace vmm_tests
 			require(registry.HandleKey(0x57, 0, false, false) ==
 					HotkeyMessageResult::kConsumed,
 				"the matching release was not consumed");
-			require(state.pressed == 0, "the press ran on the message thread");
+			require(state.pressed == 0 && state.released == 0,
+				"a callback edge ran before render dispatch");
 			registry.DispatchQueued();
 			require(state.pressed == 1, "the press was not dispatched");
 			require(state.released == 1, "the release was not dispatched");

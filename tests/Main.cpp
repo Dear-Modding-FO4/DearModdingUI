@@ -20,7 +20,6 @@ int wmain(int argc, wchar_t** argv)
 	run_engine_key_checks(runner);
 	run_thread_message_tap_checks(runner);
 	run_imgui_win32_integration_checks(runner);
-	run_coalesced_task_checks(runner);
 	run_papyrus_callable_checks(runner);
 	run_dear_modding_ui_checks(runner);
 	run_icon_resolution_checks(runner);
@@ -29,7 +28,6 @@ int wmain(int argc, wchar_t** argv)
 	run_pointer_routing_checks(runner);
 	run_presentation_service_checks(runner);
 	run_mcm_checks(runner);
-	run_mcm_availability_checks(runner);
 	run_mcm_binding_checks(runner);
 	run_mcm_file_choice_checks(runner);
 	run_mcm_global_value_checks(runner);

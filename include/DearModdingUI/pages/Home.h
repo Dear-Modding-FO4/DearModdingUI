@@ -31,10 +31,8 @@ namespace DearModdingUI
 		std::string_view a_toggleKeyName);
 	[[nodiscard]] std::string BuildHomeHealthSummary(
 		std::span<const HealthSnapshot> a_subsystems,
-		size_t a_clientsNeedingAttention,
-		HealthClock::time_point a_now = HealthClock::now());
+		size_t a_clientsNeedingAttention);
 	[[nodiscard]] HealthSeverity HomeHealthSeverity(
 		std::span<const HealthSnapshot> a_subsystems,
-		size_t a_clientsNeedingAttention,
-		HealthClock::time_point a_now = HealthClock::now()) noexcept;
+		size_t a_clientsNeedingAttention) noexcept;
 }

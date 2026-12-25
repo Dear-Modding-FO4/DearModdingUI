@@ -45,22 +45,6 @@ namespace DearModdingUI
 				std::string{ Localization::Text(a_snapshot.name) };
 		}
 
-		[[nodiscard]] std::string SubsystemStateLabel(
-			const HealthSnapshot& a_snapshot,
-			HealthClock::time_point a_now,
-			bool a_localized)
-		{
-			std::string label = Localization::Text(StatePhrase(a_snapshot.state), a_localized);
-			if (HealthDeadlineExceeded(a_snapshot, a_now))
-			{
-				label.push_back(' ');
-				label.append(Localization::Text(
-					{ "$DMUI_Health_DeadlineExceeded", "(deadline exceeded)" },
-					a_localized));
-			}
-			return label;
-		}
-
 		[[nodiscard]] uint32_t DiagnosticSeverityRank(
 			DMUI_StatusSeverity a_severity) noexcept
 		{
@@ -236,10 +220,10 @@ namespace DearModdingUI
 				std::string{ snapshot.identity },
 				SubsystemDisplayName(snapshot),
 				snapshot.state,
-				SubsystemStateLabel(snapshot, a_now, true),
+				Localization::Text(StatePhrase(snapshot.state)),
 				FormatHealthDuration(a_now - snapshot.enteredAt),
 				Localization::Render(snapshot.reason),
-				HealthSnapshotSeverity(snapshot, a_now)
+				HealthStateSeverity(snapshot.state)
 			});
 		}
 		std::ranges::sort(
@@ -371,8 +355,7 @@ namespace DearModdingUI
 		std::span<const HealthSnapshot> a_subsystems,
 		const std::vector<RegisteredClient>& a_clients,
 		std::span<const ClientStatus> a_statuses,
-		std::span<const ClientDiagnosticSnapshot> a_diagnostics,
-		HealthClock::time_point a_now)
+		std::span<const ClientDiagnosticSnapshot> a_diagnostics)
 	{
 		std::string report;
 		report.append("DearModdingUI diagnostics report\n\nHost: ");
@@ -402,7 +385,7 @@ namespace DearModdingUI
 				report.append("- ");
 				report.append(subsystem->identity);
 				report.append(": ");
-				report.append(SubsystemStateLabel(*subsystem, a_now, false));
+				report.append(Localization::Text(StatePhrase(subsystem->state), false));
 				if (!subsystem->reason.empty())
 				{
 					report.append(" - ");

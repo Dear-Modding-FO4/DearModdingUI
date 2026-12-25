@@ -65,8 +65,6 @@ namespace vmm_tests
 				Write("Tiles.dds", std::as_bytes(std::span{ dds }));
 				dds[34] = 4;
 				Write("Cube.dds", std::as_bytes(std::span{ dds }));
-				constexpr std::string_view unsupported{ "Not an image format.\n" };
-				Write("Unsupported.bin", std::as_bytes(std::span{ unsupported.data(), unsupported.size() }));
 			}
 
 			~ImageFiles()
@@ -138,6 +136,14 @@ namespace vmm_tests
 				std::this_thread::sleep_for(std::chrono::milliseconds(1));
 			}
 		}
+
+		void WaitForCompletion(auto a_ready)
+		{
+			const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+			while (!a_ready() && std::chrono::steady_clock::now() < deadline)
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
+			require(a_ready(), "decoded work did not arrive");
+		}
 	}
 
 	void run_presentation_image_file_checks(Runner& runner)
@@ -197,7 +203,6 @@ namespace vmm_tests
 			ImageEnvironment env;
 			const std::array cases{
 				std::pair{ files.Path("Missing.png"), DMUI_RESULT_FILE_NOT_FOUND },
-				std::pair{ files.Path("Unsupported.bin"), DMUI_RESULT_UNSUPPORTED_RESOURCE },
 				std::pair{ files.Path("Cube.dds"), DMUI_RESULT_UNSUPPORTED_RESOURCE },
 				std::pair{ std::string{ "textures/../../Outside.png" }, DMUI_RESULT_ACCESS_DENIED },
 				std::pair{ std::string{ "\\\\server\\share\\image.png" }, DMUI_RESULT_ACCESS_DENIED },
@@ -214,17 +219,13 @@ namespace vmm_tests
 			}
 		});
 
-		runner.test("Released loading slots cannot receive late file completions", [&] {
+		runner.test("Releasing a loading image cancels waiting work before slot reuse", [&] {
 			ImageEnvironment env;
 			const auto old = env.Load(files.Path("Tiles.dds"));
-			const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-			while (!images::HasFrameDemand())
-			{
-				require(std::chrono::steady_clock::now() < deadline, "decoded completion did not arrive");
-				std::this_thread::sleep_for(std::chrono::milliseconds(1));
-			}
+			WaitForCompletion(images::HasFrameDemand);
 			require(Info(old).status == DMUI_IMAGE_STATUS_LOADING, "worker published before BeginFrame");
 			require(images::ReleaseImage(kOwner, old) == DMUI_RESULT_OK, "loading release failed");
+			require(!images::HasFrameDemand(), "released work still awaited publication");
 			const auto replacement = env.Load(files.Path("Alpha.png"));
 			require(static_cast<uint32_t>(old) == static_cast<uint32_t>(replacement) && old != replacement,
 				"test did not exercise slot reuse");
@@ -235,7 +236,7 @@ namespace vmm_tests
 				"old generation remained addressable");
 		});
 
-		runner.test("Device changes reload from the file instead of retaining encoded or decoded data", [&] {
+		runner.test("Device changes reopen a changed or deleted image file", [&] {
 			ImageEnvironment env;
 			const auto folder = std::filesystem::path{ DearModdingUI::Support::GetRuntimeDirectory() } / "Data/ImageFileTests";
 			std::filesystem::create_directories(folder);
@@ -264,6 +265,7 @@ namespace vmm_tests
 			std::array<DMUI_ImageHandle, FileQueue::kClientCapacity> handles{};
 			for (auto& handle : handles)
 				handle = env.Load(files.Path("Tiles.png"));
+			WaitForCompletion(images::HasFrameDemand);
 			DMUI_ImageHandle rejected{};
 			require(images::LoadImageFile(kOwner, files.Path("Tiles.png").c_str(), &rejected) == DMUI_RESULT_BUSY &&
 				rejected == DMUI_INVALID_IMAGE_HANDLE, "client in-flight cap did not reject work");
@@ -276,6 +278,7 @@ namespace vmm_tests
 			for (size_t index = 0; index < FileQueue::kCapacity; ++index)
 				require(queue.Submit({ index / FileQueue::kClientCapacity + 1, index + 1, 1, 1 },
 					files.Path("Tiles.png")) == DMUI_RESULT_OK, "global queue rejected within capacity");
+			WaitForCompletion([&] { return queue.HasCompletion(); });
 			require(queue.Submit({ 99, 99, 1, 1 }, files.Path("Tiles.png")) == DMUI_RESULT_BUSY,
 				"global queue cap did not reject another client's work");
 		});

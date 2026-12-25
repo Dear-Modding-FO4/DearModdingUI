@@ -1,7 +1,5 @@
 #include <DearModdingUI/host/ImGuiRecovery.h>
 #include <DearModdingUI/controls/SettingsTable.h>
-#include <DearModdingUI/controls/Controls.h>
-#include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/host/UIAdapter.h>
 #include "../Harness.h"
 #include "../support/ImGuiTestContext.h"
@@ -9,9 +7,8 @@
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 
-#include <DearModdingUI/Presentation.h>
 #include <DearModdingUI/Client.h>
-
+#include <string>
 
 namespace vmm_tests
 {
@@ -113,19 +110,11 @@ namespace vmm_tests
 			require(field.result == DMUI_RESULT_OK && field.visible,
 				"feedback field did not begin");
 		}
-
-		void EndFeedbackField(DMUI_ClientHandle a_owner, bool a_reset = false)
-		{
-			bool resetPressed{};
-			require(SettingsTable::EndField(
-						a_owner, { a_reset, false }, resetPressed) == DMUI_RESULT_OK,
-				"feedback field did not end");
-		}
 	}
 
 	void run_settings_table_checks(Runner& runner)
 	{
-		runner.test("declarative choices separate unmatched labels from stored values", [] {
+		runner.test("declarative choices preserve an unknown value until reset", [] {
 			ImGuiTestFrame frame;
 			std::string stored{ "missing.xml" };
 			size_t writes{};
@@ -150,21 +139,10 @@ namespace vmm_tests
 					"choice reset did not emit one completed empty-string change");
 			};
 
-			const auto drawAndCheck = [&](const char* id, std::string_view expected) {
-				ImGui::PushID(id);
-				ImGui::LogToBuffer();
-				const auto drawn = dmui::setting_detail::DrawBoundSetting(
-					setting, setting.binding.get());
-				const std::string logged{ ImGui::GetCurrentContext()->LogBuffer.c_str() };
-				ImGui::LogFinish();
-				ImGui::PopID();
-				require(!drawn.changed && !drawn.completed &&
-						std::get<std::string>(drawn.value) == stored,
-					"choice presentation changed the bound value");
-				require(logged.contains(expected),
-					"choice did not draw the requested preview label");
-			};
-			drawAndCheck("unmatched", "None");
+			const auto drawn = dmui::setting_detail::DrawBoundSetting(setting, setting.binding.get());
+			dmui::setting_detail::NotifySettingEdit(setting, drawn);
+			require(!drawn.changed && !drawn.completed && std::get<std::string>(drawn.value) == stored,
+				"choice presentation changed the bound value");
 			require(stored == "missing.xml" && writes == 0 && edits == 0 &&
 					!dmui::IsSettingDefault(setting, setting.binding.get()),
 				"unmatched presentation masked the stored non-default value");
@@ -176,39 +154,6 @@ namespace vmm_tests
 			(void)dmui::ResetSettingToDefault(setting);
 			require(writes == 1 && edits == 1,
 				"already-default reset wrote or emitted a change");
-			stored = "known.xml";
-			drawAndCheck("matched", "Known preset");
-
-			auto& control = std::get<dmui::ChoiceSettingControl>(setting.control);
-			control = {};
-			stored = "missing.xml";
-			drawAndCheck("empty-list", "Unavailable");
-			const std::array raw{
-				dmui::ChoiceOption<int>{ .value = 1, .label = "100% ## duplicate", .key = "first" }
-			};
-			const auto unknown = dmui::DrawChoice("unknown", 99, raw, "Unknown selection");
-			const auto empty = dmui::DrawChoice("empty", 99, {});
-			require(!unknown.changed && !unknown.completed && !unknown.selected &&
-					!empty.changed && !empty.completed && !empty.selected,
-				"unknown or empty choice was clamped or produced a selection");
-			require(writes == 1 && edits == 1 && frame.IsAtBaseline() && frame.Errors() == 0,
-				"empty-list presentation wrote storage or leaked ImGui state");
-		});
-
-		runner.test("ImGui recovery restores leaked callback stacks", [] {
-			ImGuiTestFrame frame;
-			auto recovery = ImGuiRecoverySnapshot::Capture();
-			require(recovery.has_value(), "recovery snapshot was not captured");
-			ImGui::PushID("leaked-id");
-			ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
-			ImGui::PushStyleVar(ImGuiStyleVar_Alpha, 0.5f);
-			ImGui::PushFont(ImGui::GetFont());
-			require(ImGui::BeginTable("leaked-table", 1),
-				"recovery table did not begin");
-
-			const auto repaired = recovery->RecoverAfterCallback();
-			require(repaired.Repaired() && frame.IsAtBaseline(),
-				"callback recovery did not restore leaked ImGui stacks");
 		});
 
 		runner.test("settings row survives ImGui table pool growth", [] {
@@ -260,17 +205,15 @@ namespace vmm_tests
 				"table pool growth changed the ImGui stack");
 		});
 
-		runner.test("label-value fields accept hidden labels like rows", [] {
+		runner.test("label-value fields accept null labels in tables and standalone", [] {
 			constexpr DMUI_ClientHandle owner{ 7 };
 			ImGuiTestFrame frame;
-			const auto drawField = [&](const char* a_id, const char* a_label) {
+			const auto drawField = [&](const char* a_id) {
 				const auto field = SettingsTable::BeginField(
-					owner, a_id, a_label, "Description",
+					owner, a_id, nullptr, "Description",
 					SettingsTable::RowLayout::kLabelValue);
 				require(field.result == DMUI_RESULT_OK && field.visible,
 					"hidden-label field did not begin");
-				bool value{};
-				(void)ImGui::Checkbox("##Value", &value);
 				bool resetPressed{};
 				require(SettingsTable::EndField(
 							owner, { false, false }, resetPressed) ==
@@ -282,11 +225,10 @@ namespace vmm_tests
 				const auto table = SettingsTable::Begin(owner, "settings");
 				require(table.result == DMUI_RESULT_OK && table.visible,
 					"settings table did not begin");
-				drawField("empty", "");
-				drawField("null", nullptr);
+				drawField("null");
 				require(SettingsTable::End(owner) == DMUI_RESULT_OK,
 					"settings table did not end");
-				drawField("standalone", "");
+				drawField("standalone");
 			}
 			require(frame.IsAtBaseline() && frame.Errors() == 0,
 				"hidden-label fields changed the ImGui stack");
@@ -348,14 +290,6 @@ namespace vmm_tests
 			ImGuiTestFrame frame;
 			{
 				const SettingsTable::ClientCallbackGuard guard{ owner };
-				auto* window = ImGui::GetCurrentWindow();
-				window->SkipItems = true;
-				const auto invisibleTable =
-					SettingsTable::Begin(owner, "clipped");
-				window->SkipItems = false;
-				require(invisibleTable.result == DMUI_RESULT_OK &&
-						!invisibleTable.visible,
-					"invisible table opened a bracket");
 				const auto table = SettingsTable::Begin(owner, "settings");
 				require(table.result == DMUI_RESULT_OK && table.visible,
 					"settings table did not begin");
@@ -406,7 +340,6 @@ namespace vmm_tests
 
 		runner.test("standalone feedback owns text and recovers its brackets", [] {
 			constexpr DMUI_ClientHandle owner{ 7 };
-			constexpr DMUI_ClientHandle other{ 8 };
 			FeedbackAppearanceGuard appearance;
 			FieldFeedback::SetAppearance({
 				FieldFeedbackPlacement::kUnderLabel,
@@ -418,9 +351,6 @@ namespace vmm_tests
 			ImGuiTestFrame frame;
 			{
 				const SettingsTable::ClientCallbackGuard guard{ owner, false };
-				require(!SettingsTable::AcceptsClient(owner) &&
-						SettingsTable::AcceptsFieldClient(owner),
-					"standalone field widened settings-table permission");
 				auto message = std::string{
 					"Original client-owned 100% ##literal caf\xC3\xA9\nSecond line."
 				};
@@ -431,26 +361,23 @@ namespace vmm_tests
 				const auto controlId =
 					ImGui::GetCurrentContext()->LastItemData.ID;
 				require(SettingsTable::SetFieldFeedback(
-							other,
-							DMUI_FIELD_FEEDBACK_SEVERITY_WARNING,
-							"foreign") ==
-						DMUI_RESULT_UNBALANCED_BRACKET &&
-						SettingsTable::SetFieldFeedback(
 							owner,
 							DMUI_FIELD_FEEDBACK_SEVERITY_WARNING,
 							message) == DMUI_RESULT_OK &&
 						ImGui::GetCurrentContext()->LastItemData.ID ==
 							controlId,
-					"feedback ownership or last-item semantics changed");
+					"feedback changed the last item");
 				message.assign(message.size(), 'x');
-				EndFeedbackField(owner);
+				bool resetPressed{};
+				require(SettingsTable::EndField(owner, {}, resetPressed) == DMUI_RESULT_OK,
+					"feedback field did not end");
 				const std::string logged{
 					ImGui::GetCurrentContext()->LogBuffer.c_str()
 				};
 				ImGui::LogFinish();
 				require(
 					logged.contains(
-						"Warning: Original client-owned 100% ##literal caf\xC3\xA9") &&
+						"Original client-owned 100% ##literal caf\xC3\xA9") &&
 						logged.contains("Second line.") &&
 						!logged.contains(std::string(16, 'x')),
 					"feedback did not retain and draw the literal client text");

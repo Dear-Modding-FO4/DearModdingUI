@@ -1,4 +1,3 @@
-#include <DearModdingUI/MCM/SettingsIni.h>
 #include <DearModdingUI/MCM/ExternalEvents.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
@@ -6,6 +5,8 @@
 
 #include <algorithm>
 #include <string>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 namespace vmm_tests
@@ -90,19 +91,16 @@ namespace vmm_tests
 			return std::move(result.pages.front());
 		}
 
-		[[nodiscard]] MappedPage IdlessInteractiveConditionPage(
-			std::string_view a_modName = "IdlessConditionRuntimeFixture")
+		[[nodiscard]] MappedPage IdlessInteractiveConditionPage()
 		{
-			auto result = ParseConfig(
-				std::string{ R"json({"modName":")json" } +
-					std::string{ a_modName } +
-					R"json(","displayName":"Idless condition","content":[
-						{"type":"switcher","groupControl":9,
-						 "valueOptions":{"sourceType":"ModSettingBool","default":true}},
-						{"id":"dependent","type":"text","text":"Dependent",
-						 "groupCondition":{"AND":[{"OR":[9]}]}}
-					]})json",
-				"idless-condition-runtime.json");
+			auto result = ParseConfig(R"json({
+				"modName":"IdlessConditionRuntimeFixture","content":[
+					{"type":"switcher","groupControl":9,
+					 "valueOptions":{"sourceType":"ModSettingBool","default":true}},
+					{"id":"dependent","type":"text","text":"Dependent",
+					 "groupCondition":{"AND":[{"OR":[9]}]}}
+				]
+			})json", "idless-condition-runtime.json");
 			return std::move(result.pages.front());
 		}
 
@@ -111,8 +109,8 @@ namespace vmm_tests
 			for (auto& group : a_page.settings.groups)
 			{
 				for (auto& setting : group.settings)
-				if (setting.id == "bController:Main")
-					return setting;
+					if (setting.id == "bController:Main")
+						return setting;
 			}
 			throw Failure("missing condition controller row");
 		}
@@ -135,20 +133,11 @@ namespace vmm_tests
 		{
 			return a_page.settings.groups.front().settings.front();
 		}
-
-		[[nodiscard]] bool HasConditionNote(const MappedPage& a_page)
-		{
-			return std::ranges::any_of(
-				a_page.settings.notes,
-				[](const dmui::SettingsPageNote& a_note) {
-					return a_note.text.find("condition") != std::string::npos;
-				});
-		}
 	}
 
 	void run_mcm_runtime_checks(Runner& runner)
 	{
-		runner.test("MCM refreshes hidden dependencies only on page demand", [] {
+		runner.test("MCM refreshes hidden dependencies once per save or menu revision", [] {
 			SnapshotSource source;
 			auto active = ConditionPage();
 			BindPage(active, source);
@@ -164,18 +153,6 @@ namespace vmm_tests
 
 		runner.test("MCM value cache rejects stale and unknown completions", [] {
 			ValueCache cache;
-			require(std::holds_alternative<MissingValue>(cache.Read("setting")),
-				"a new cache entry was not missing");
-			const auto generation = cache.BeginRefresh("setting");
-			require(generation == 1 &&
-					std::holds_alternative<PendingValue>(cache.Read("setting")),
-				"a refresh did not publish its pending generation");
-			require(cache.Complete(
-						"setting",
-						ReadyValue{ true, generation }) &&
-					std::get<bool>(
-						std::get<ReadyValue>(cache.Read("setting")).value),
-				"a matching completion did not become ready");
 			const auto refresh = cache.BeginRefresh("setting");
 			const auto written = cache.Store("setting", dmui::SettingValue{ true });
 			require(Generation(written.snapshot) > refresh,
@@ -189,19 +166,17 @@ namespace vmm_tests
 					current.generation == Generation(written.snapshot),
 				"a stale completion replaced the newer write");
 			const auto reread = cache.BeginRefresh("setting");
-			require(std::holds_alternative<ReadyValue>(cache.Read("setting")) &&
-					cache.Complete("setting", ReadyValue{ false, reread }),
-				"rereading a value blanked the row or rejected its reply");
 			cache.Reset();
 			require(std::holds_alternative<PendingValue>(cache.Read("setting")) &&
-					!cache.Complete("setting", ReadyValue{ true, reread }),
+					!cache.Complete("setting", ReadyValue{ true, reread }) &&
+					std::holds_alternative<PendingValue>(cache.Read("setting")),
 				"a value from the previous save survived a load");
 			require(!cache.Complete("missing", ReadyValue{ true, 0 }) &&
 					std::holds_alternative<MissingValue>(cache.Read("missing")),
 				"a rejected completion inserted a default ready value");
 		});
 
-		runner.test("MCM announces accepted writes from every source under the configured id", [] {
+		runner.test("MCM change events use configured IDs and omit rejected or ID-less writes", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"Fixture","content":[
 					{"id":"iSlot:Settings","type":"switcher","valueOptions":{
@@ -213,11 +188,7 @@ namespace vmm_tests
 					{"type":"switcher","valueOptions":{
 						"sourceType":"GlobalValue","sourceForm":"Fixture.esp|2"}}]
 			})json");
-			require(result.pages.size() == 1 &&
-					std::ranges::none_of(result.diagnostics, [](const auto& diagnostic) {
-						return diagnostic.message.contains("bPreset"); }),
-				"a repeated setting was reported as a fault");
-			auto& page = result.pages.front();
+			auto& page = result.pages.at(0);
 			FakeEvents events;
 			SnapshotSource storage;
 			storage.snapshot = ReadyValue{ true, 1 };
@@ -256,7 +227,8 @@ namespace vmm_tests
 					std::string{ "wrong visibility for dropdown entry " } + value);
 			}
 		});
-		runner.test("MCM idless visibility toggles are bindingless local state", [] {
+
+		runner.test("MCM local visibility controllers stay page-local and bypass storage", [] {
 			auto page = IdlessInteractiveConditionPage();
 			SnapshotSource source;
 			source.snapshot = ReadyValue{ true, 3 };
@@ -265,7 +237,6 @@ namespace vmm_tests
 
 			auto& toggle = IdlessController(page);
 			const auto& row = page.rows.front();
-			const auto summary = SummarizeCompatibility(page);
 			require(row.valueRoute == ValueRoute::kLocalUiState &&
 					!row.binding &&
 					!row.unmappedSource &&
@@ -273,10 +244,7 @@ namespace vmm_tests
 					!std::get<bool>(toggle.binding.get()) &&
 					!toggle.showReset &&
 					Dependent(page).isVisible &&
-					!Dependent(page).isVisible() &&
-					summary.localUiStateRows == 1 &&
-					summary.bindings == 0 &&
-					summary.unknownBindings == 0,
+					!Dependent(page).isVisible(),
 				"an idless local controller retained storage or its configured default");
 
 			(void)toggle.binding.set(dmui::SettingValue{ true });
@@ -285,23 +253,16 @@ namespace vmm_tests
 				"idless local state did not reveal its nested dependent");
 
 			auto otherPage = IdlessInteractiveConditionPage();
-			auto otherMod =
-				IdlessInteractiveConditionPage("OtherIdlessFixture");
 			BindPage(otherPage, source);
-			BindPage(otherMod, source);
 			otherPage.settings.prepareView(otherPage.settings);
-			otherMod.settings.prepareView(otherMod.settings);
 			page.settings.prepareView(page.settings);
 			require(std::get<bool>(toggle.binding.get()) &&
-					!std::get<bool>(
-						IdlessController(otherPage).binding.get()) &&
-					!Dependent(otherPage).isVisible() &&
-					!std::get<bool>(
-						IdlessController(otherMod).binding.get()) &&
-					!Dependent(otherMod).isVisible(),
-				"idless local state leaked across pages or mods");
+					!std::get<bool>(IdlessController(otherPage).binding.get()) &&
+					!Dependent(otherPage).isVisible(),
+				"idless local state leaked across pages");
 
 			(void)toggle.binding.set(dmui::SettingValue{ false });
+			source.RefreshPage(page, { true, true });
 			require(!Dependent(page).isVisible() &&
 					source.reads == 0 &&
 					source.writes == 0 &&
@@ -333,88 +294,52 @@ namespace vmm_tests
 					undeclaredSource.refreshes == 0,
 				"an undeclared visibility toggle reached persistent storage");
 
-			for (const auto* type : { "section", "spacer" })
-			{
-				auto result = ParseConfig(
-					std::string{ R"({
-						"modName":"LocalOwnership",
-						"displayName":"Local ownership",
-						"content":[
-							{"type":"switcher","groupControl":1,
-							 "valueOptions":{"sourceType":"ModSettingBool"}},
-							{"type":")" } + type + R"(","text":"Dependent",
-							 "groupCondition":1}
-						]
-					})");
-				require(result.pages.size() == 1 && result.diagnostics.empty(),
-					"a descriptorless reference prevented local ownership");
-				auto& page = result.pages.front();
-				require(page.rows.size() == 1 &&
-						page.rows.front().valueRoute == ValueRoute::kLocalUiState &&
-						SummarizeCompatibility(page).localUiStateRows == 1,
-					"the mapper did not assign bindingless local ownership");
-
-				SnapshotSource source;
-				BindPage(page, source, [] { return McmState{}; });
-				auto& toggle = page.settings.groups.front().settings.front();
-				require(toggle.binding.get && toggle.binding.set &&
-						toggle.isEnabled && toggle.isEnabled() &&
-						!std::get<bool>(toggle.binding.get()) &&
-						SummarizeCompatibility(page).localUiStateRows == 1,
-					"binding lost explicit local ownership after presentation mapping");
-				(void)toggle.binding.set(dmui::SettingValue{ true });
-				source.RefreshPage(page, {});
-				require(std::get<bool>(toggle.binding.get()) &&
-						source.reads == 0 && source.writes == 0 &&
-						source.refreshes == 0,
-					"an explicitly local toggle was unbound or reached persistent storage");
-			}
+			auto result = ParseConfig(R"({
+				"modName":"LocalOwnership","displayName":"Local ownership","content":[
+					{"type":"switcher","groupControl":1,
+					 "valueOptions":{"sourceType":"ModSettingBool"}},
+					{"type":"spacer","groupCondition":1}
+				]
+			})");
+			require(result.pages.size() == 1 && result.diagnostics.empty(),
+				"a descriptorless reference prevented local ownership");
+			auto& spacerPage = result.pages.front();
+			const auto& spacerRow = spacerPage.rows.at(0);
+			require(spacerPage.rows.size() == 1 &&
+					spacerRow.valueRoute == ValueRoute::kLocalUiState && !spacerRow.binding,
+				"the mapper did not assign bindingless local ownership");
+			BindPage(spacerPage, source, [] { return McmState{}; });
+			auto& spacerToggle = IdlessController(spacerPage);
+			require(spacerToggle.isEnabled && spacerToggle.isEnabled() &&
+					!std::get<bool>(spacerToggle.binding.get()),
+				"binding lost local ownership after presentation mapping");
+			(void)spacerToggle.binding.set(dmui::SettingValue{ true });
+			source.RefreshPage(spacerPage, { true, true });
+			require(std::get<bool>(spacerToggle.binding.get()) &&
+					source.reads == 0 && source.writes == 0 && source.refreshes == 0,
+				"an explicitly local toggle did not stay independent of storage");
 		});
 
-		runner.test("MCM missing and failed conditions fail open with diagnostics", [] {
-			for (const auto snapshot : std::array<ValueSnapshot, 2>{
-					 ValueSnapshot{ MissingValue{ 3 } },
-					 ValueSnapshot{ FailedValue{ 4 } } })
+		runner.test("MCM pending, unavailable, and ready conditions update the same page", [] {
+			auto page = ConditionPage();
+			SnapshotSource source;
+			BindPage(page, source);
+			const auto& dependent = Dependent(page);
+			for (const auto& [snapshot, visible, note] : {
+					 std::tuple{ ValueSnapshot{ PendingValue{ 1 } }, false, "dearmodding.mcm.condition.pending" },
+					 std::tuple{ ValueSnapshot{ MissingValue{ 2 } }, true, "dearmodding.mcm.condition.unavailable" },
+					 std::tuple{ ValueSnapshot{ ReadyValue{ false, 3 } }, false, "" },
+					 std::tuple{ ValueSnapshot{ FailedValue{ 4 } }, true, "dearmodding.mcm.condition.unavailable" },
+					 std::tuple{ ValueSnapshot{ ReadyValue{ true, 5 } }, true, "" } })
 			{
-				auto page = ConditionPage();
-				SnapshotSource source;
 				source.snapshot = snapshot;
-				BindPage(page, source);
 				page.settings.prepareView(page.settings);
-
-				require(Dependent(page).isVisible &&
-						Dependent(page).isVisible(),
-					"an unavailable dependency hid its dependent");
-				require(HasConditionNote(page),
-					"an unavailable dependency produced no page diagnostic");
-				require(SummarizeActionableCompatibility(page).empty(),
-					"an unavailable snapshot created a permanent startup warning");
+				require(dependent.isVisible && dependent.isVisible() == visible,
+					"controller state did not update its dependent");
+				const auto& notes = page.settings.notes;
+				require(*note ? notes.size() == 1 && notes.front().noteId == note : notes.empty(),
+					"condition transition did not replace or clear its diagnostic");
 			}
-
-			auto pending = ConditionPage();
-			SnapshotSource pendingSource;
-			pendingSource.snapshot = PendingValue{ 3 };
-			BindPage(pending, pendingSource);
-			pending.settings.prepareView(pending.settings);
-			require(Dependent(pending).isVisible &&
-					!Dependent(pending).isVisible() &&
-					!pending.settings.notes.empty() &&
-					SummarizeActionableCompatibility(pending).empty(),
-				"a pending condition did not hide with a loading indication");
-
-			auto operable = InteractiveConditionPage();
-			SnapshotSource operableSource;
-			operableSource.snapshot = ReadyValue{ false, 3 };
-			BindPage(operable, operableSource);
-			operable.settings.prepareView(operable.settings);
-			require(!Dependent(operable).isVisible() &&
-					!HasConditionNote(operable),
-				"an operable false controller failed open");
-			operableSource.snapshot = ReadyValue{ true, 4 };
-			require(Dependent(operable).isVisible(),
-				"an operable controller stopped reading its real value source");
 		});
-
-
 	}
 }

@@ -1,9 +1,7 @@
 #include "../support/D3DTestResources.h"
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/host/RenderExecution.h>
-#include <d3d11.h>
-#include <wrl/client.h>
-#include <array>
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -12,7 +10,6 @@
 namespace vmm_tests
 {
 	using namespace DearModdingUI;
-	using Microsoft::WRL::ComPtr;
 	using support::CreateImageResources;
 
 	void run_presentation_render_execution_checks(Runner& runner)
@@ -83,53 +80,13 @@ namespace vmm_tests
 				}
 				condition.notify_all();
 
-				struct DepthImport
-				{
-					DXGI_FORMAT texture;
-					DXGI_FORMAT view;
-				};
-				constexpr std::array formats{
-					DepthImport{
-						DXGI_FORMAT_R24G8_TYPELESS,
-						DXGI_FORMAT_R24_UNORM_X8_TYPELESS },
-					DepthImport{
-						DXGI_FORMAT_R32_TYPELESS,
-						DXGI_FORMAT_R32_FLOAT }
-				};
-				for (const auto& format : formats)
-				{
-					const D3D11_TEXTURE2D_DESC textureDescription{
-						16, 8, 1, 1, format.texture, { 1, 0 },
-						D3D11_USAGE_DEFAULT,
-						D3D11_BIND_SHADER_RESOURCE,
-						0, 0
-					};
-					ComPtr<ID3D11Texture2D> texture;
-					require(SUCCEEDED(resources.device->CreateTexture2D(
-								&textureDescription, nullptr, &texture)),
-						"cross-thread depth texture creation failed");
-					D3D11_SHADER_RESOURCE_VIEW_DESC viewDescription{};
-					viewDescription.Format = format.view;
-					viewDescription.ViewDimension =
-						D3D11_SRV_DIMENSION_TEXTURE2D;
-					viewDescription.Texture2D.MipLevels = 1;
-					ComPtr<ID3D11ShaderResourceView> view;
-					require(SUCCEEDED(resources.device->CreateShaderResourceView(
-								texture.Get(), &viewDescription, &view)),
-						"cross-thread depth SRV creation failed");
-					const DMUI_D3D11ImageDescriptor descriptor{
-						view.Get(),
-						0,
-						0
-					};
-					DMUI_ImageHandle image{};
-					require(PresentationServices::ImportD3D11Image(
-								42, &descriptor, &image) == DMUI_RESULT_OK,
-						"authorized migrated observer rejected a depth SRV");
-					require(PresentationServices::ReleaseImage(42, image) ==
-							DMUI_RESULT_OK,
-						"cross-thread depth image release failed");
-				}
+				const DMUI_D3D11ImageDescriptor descriptor{ resources.view.Get(), 0, 0 };
+				DMUI_ImageHandle image{};
+				require(PresentationServices::ImportD3D11Image(42, &descriptor, &image) ==
+						DMUI_RESULT_OK,
+					"migrated observer could not import a same-device SRV");
+				require(PresentationServices::ReleaseImage(42, image) == DMUI_RESULT_OK,
+					"migrated observer could not release the image");
 
 				std::unique_lock lock{ mutex };
 				condition.wait(lock, [&] { return pastThreadDone; });

@@ -2,7 +2,6 @@
 
 #include <DearModdingUI/MCM/Compatibility.h>
 #include <DearModdingUI/MCM/DiagnosticReporter.h>
-#include <Support/KeyCatalog.h>
 
 #include <cstdint>
 #include <filesystem>
@@ -13,15 +12,6 @@
 
 namespace DearModdingUI::MCM
 {
-	using KeyCatalog::kKeyboardKeyCount;
-	using KeyCatalog::kMouseButtonOffset;
-	using KeyCatalog::kMouseButtonCount;
-	using KeyCatalog::kMouseWheelOffset;
-	using KeyCatalog::kMouseWheelDirectionCount;
-	using KeyCatalog::kGamepadButtonOffset;
-	using KeyCatalog::kGamepadButtonCount;
-	using KeyCatalog::kMaximumMacroCode;
-
 	enum class KeybindFileState : uint8_t
 	{
 		kMissing,

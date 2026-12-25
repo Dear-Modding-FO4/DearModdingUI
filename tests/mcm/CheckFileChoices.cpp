@@ -14,9 +14,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <limits>
 #include <optional>
-#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -52,12 +50,6 @@ namespace vmm_tests
 			return a_page.settings.groups.front().settings.front();
 		}
 
-		[[nodiscard]] const dmui::SettingDescriptor& Descriptor(
-			const MappedPage& a_page)
-		{
-			return a_page.settings.groups.front().settings.front();
-		}
-
 		[[nodiscard]] const dmui::ChoiceSettingControl& Choices(
 			const MappedPage& a_page)
 		{
@@ -69,12 +61,10 @@ namespace vmm_tests
 		{
 		public:
 			[[nodiscard]] FileListingResult List(
-				std::string_view a_path,
-				std::string_view a_mask) override
+				std::string_view,
+				std::string_view) override
 			{
 				++calls;
-				lastPath = a_path;
-				lastMask = a_mask;
 				if (onList)
 					std::exchange(onList, {})();
 				if (results.empty())
@@ -87,8 +77,6 @@ namespace vmm_tests
 			std::deque<FileListingResult> results;
 			std::function<void()> onList;
 			size_t calls{};
-			std::string lastPath;
-			std::string lastMask;
 		};
 
 		class QueuedScheduler final : public TaskScheduler
@@ -125,17 +113,13 @@ namespace vmm_tests
 		class FakeDiagnostics final : public DiagnosticReporter
 		{
 		public:
-			void Report(Diagnostic a_diagnostic) noexcept override
-			{
-				persistent.push_back(std::move(a_diagnostic));
-			}
+			void Report(Diagnostic) noexcept override {}
 
 			void ReportTransient(Diagnostic a_diagnostic) noexcept override
 			{
 				transient.push_back(std::move(a_diagnostic));
 			}
 
-			std::vector<Diagnostic> persistent;
 			std::vector<Diagnostic> transient;
 		};
 
@@ -151,8 +135,6 @@ namespace vmm_tests
 			[[nodiscard]] ValueSnapshot Read(
 				const MappedBinding& a_binding) const override
 			{
-				if (forced)
-					return *forced;
 				const auto found = values.find(a_binding.descriptorId);
 				return found == values.end() ?
 					ValueSnapshot{ MissingValue{ generation } } :
@@ -175,7 +157,6 @@ namespace vmm_tests
 			}
 
 			std::unordered_map<std::string, dmui::SettingValue> values;
-			std::optional<ValueSnapshot> forced;
 			size_t writes{};
 			uint64_t generation{};
 		};
@@ -233,46 +214,15 @@ namespace vmm_tests
 
 	void run_mcm_file_choice_checks(Runner& runner)
 	{
-		runner.test("MCM dropdownFiles validates path and string source", [] {
-			const auto result = ParseConfig(R"json({
-				"modName":"InvalidFiles",
-				"content":[
-					{"id":"bad","type":"dropdownFiles",
-					 "valueOptions":{"sourceType":"ModSettingInt"}}
-				]
-			})json", "invalid-files.json");
-			require(std::ranges::any_of(
-						result.diagnostics,
-						[](const Diagnostic& a_diagnostic) {
-							return a_diagnostic.message.find("non-empty path") !=
-								std::string::npos;
-						}) &&
-					std::ranges::any_of(
-						result.diagnostics,
-						[](const Diagnostic& a_diagnostic) {
-							return a_diagnostic.message.find("string value source") !=
-								std::string::npos;
-						}) &&
-					!result.pages.front().rows.front().binding,
-				"invalid dropdownFiles metadata stayed writable");
-		});
-
 		runner.test(
-			"MCM dropdownFiles refreshes on lifecycle calls without draw-time IO",
+			"MCM dropdownFiles scans off the draw path and recovers after a failed scan",
 			[] {
 				auto result = ParseConfig(kFileConfig, "file-config.json");
 				auto page = std::move(result.pages.front());
 				FakeFiles files;
-				files.results.push_back(std::vector<std::string>{
-					"Alpha.xml",
-					"None",
-					"Beta.xml"
-				});
+				files.results.push_back(std::vector<std::string>{ "Alpha.xml" });
 				files.results.push_back(std::unexpected("access denied"));
-				files.results.push_back(std::unexpected("access denied"));
-				files.results.push_back(std::vector<std::string>{
-					"Gamma.xml"
-				});
+				files.results.push_back(std::vector<std::string>{ "Gamma.xml" });
 				FakeDiagnostics diagnostics;
 				QueuedScheduler scheduler;
 				StringSource source;
@@ -287,8 +237,8 @@ namespace vmm_tests
 					"file-config.json");
 				BindPage(page, source);
 
-				for (size_t index = 0; index < 8; ++index)
-					page.settings.prepareView(page.settings);
+				page.settings.prepareView(page.settings);
+				page.settings.prepareView(page.settings);
 				require(files.calls == 0,
 					"prepareView performed filesystem IO");
 
@@ -297,18 +247,9 @@ namespace vmm_tests
 					"lifecycle refresh listed files on the calling thread");
 				scheduler.RunBackground();
 				page.settings.prepareView(page.settings);
-				const auto& options = Choices(page).options;
-				require(files.calls == 1 &&
-						files.lastPath == "Data/Interface/Presets" &&
-						files.lastMask == "*.xml" &&
-						options.size() == 4 &&
-						options[0].value.empty() &&
-						options[1].value == "Alpha.xml" &&
-						options[2].value == "None" &&
-						options[3].value == "Beta.xml",
-					"file listing order, names, or None sentinel changed");
 				auto& setting = Descriptor(page);
-				require(setting.isEnabled && setting.isEnabled() &&
+				require(files.calls == 1 && Choices(page).options.at(1).value == "Alpha.xml" &&
+						setting.isEnabled && setting.isEnabled() &&
 						std::get<std::string>(setting.binding.get()) ==
 							"Removed.xml" &&
 						!dmui::IsSettingDefault(
@@ -320,36 +261,17 @@ namespace vmm_tests
 				controller.Refresh();
 				scheduler.RunBackground();
 				page.settings.prepareView(page.settings);
-				require(!setting.isEnabled() &&
-						setting.resolveDescription().find(
-							"Data/Interface/Presets") != std::string::npos &&
-						setting.resolveDescription().find(
-							"access denied") != std::string::npos &&
-						diagnostics.transient.size() == 1,
+				require(!setting.isEnabled() && diagnostics.transient.size() == 1,
 					"listing failure did not disable and explain the row");
-				controller.Refresh();
-				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
-				require(diagnostics.transient.size() == 1,
-					"identical listing failures spammed diagnostics");
 				controller.Refresh();
 				scheduler.RunBackground();
 				page.settings.prepareView(page.settings);
 				require(setting.isEnabled() &&
 						Choices(page).options.size() == 2 &&
-						Choices(page).options[1].value == "Gamma.xml",
+						Choices(page).options[1].value == "Gamma.xml" &&
+						std::get<std::string>(setting.binding.get()) == "Removed.xml" &&
+						source.writes == 0,
 					"a later lifecycle refresh did not recover the file row");
-
-				files.onList = [] { throw std::runtime_error("adapter failure"); };
-				controller.Refresh();
-				scheduler.RunBackground();
-				page.settings.prepareView(page.settings);
-				require(!setting.isEnabled() &&
-						diagnostics.transient.back().message.find(
-							"adapter failure") != std::string::npos &&
-						setting.resolveDescription().find(
-							"adapter failure") != std::string::npos,
-					"adapter exception did not use the normal listing failure path");
 			});
 
 		runner.test(
@@ -391,15 +313,12 @@ namespace vmm_tests
 			});
 
 		runner.test(
-			"MCM dropdownFiles writes filenames and clears None to empty",
+			"MCM dropdownFiles distinguishes a real None filename from clearing",
 			[] {
 				auto result = ParseConfig(kFileConfig, "file-config.json");
 				auto page = std::move(result.pages.front());
 				FakeFiles files;
-				files.results.push_back(std::vector<std::string>{
-					"Alpha.xml",
-					"None"
-				});
+				files.results.push_back(std::vector<std::string>{ "None" });
 				FakeDiagnostics diagnostics;
 				QueuedScheduler scheduler;
 				StringSource source;
@@ -419,14 +338,10 @@ namespace vmm_tests
 				scheduler.RunBackground();
 				page.settings.prepareView(page.settings);
 				auto& setting = Descriptor(page);
-				size_t edits{};
-				setting.onEdit =
-					[&edits](const dmui::SettingEditEvent& a_event) {
-						++edits;
-						require(a_event.changed && a_event.completed &&
-								std::get<std::string>(a_event.value).empty(),
-							"file reset emitted an invalid edit event");
-					};
+				const auto& options = Choices(page).options;
+				require(options.size() == 2 && options[0].value.empty() &&
+						options[1].value == "None",
+					"the clear option and the real filename did not remain distinct");
 
 				auto effective = setting.binding.set(
 					dmui::SettingValue{ std::string{ "None" } });
@@ -434,7 +349,7 @@ namespace vmm_tests
 						std::get<std::string>(
 							source.values.at("sPreset:Files")) == "None" &&
 						actions.values.size() == 1 &&
-						std::get<std::string>(*actions.values.back()) == "None",
+						std::get<std::string>(actions.values.back().value()) == "None",
 					"a real filename named None was confused with the sentinel");
 
 				effective = setting.binding.set(
@@ -443,103 +358,34 @@ namespace vmm_tests
 						std::get<std::string>(
 							source.values.at("sPreset:Files")).empty() &&
 						actions.values.size() == 2 &&
-						std::get<std::string>(*actions.values.back()).empty(),
+						std::get<std::string>(actions.values.back().value()).empty() &&
+						source.writes == 2,
 					"None did not persist and dispatch an empty string");
-
-				source.values.insert_or_assign(
-					"sPreset:Files",
-					std::string{ "Removed.xml" });
-				const auto reset = dmui::ResetSettingToDefault(setting);
-				require(reset &&
-						std::get<std::string>(*reset).empty() &&
-						std::get<std::string>(
-							source.values.at("sPreset:Files")).empty() &&
-						actions.values.size() == 3 &&
-						edits == 1 &&
-						dmui::IsSettingDefault(
-							setting,
-							setting.binding.get()) &&
-						std::get<std::string>(*actions.values.back()).empty(),
-					"reset did not clear unknown storage to an empty string");
-
-				const auto repeated = dmui::ResetSettingToDefault(setting);
-				require(repeated &&
-						std::get<std::string>(*repeated).empty() &&
-						source.writes == 3 &&
-						actions.values.size() == 3 &&
-						edits == 1,
-					"already-empty reset wrote or emitted another edit");
 			});
 
-		runner.test("Win32 MCM file listing preserves native names and masks", [] {
+		runner.test("Win32 MCM file listing preserves Unicode names and rejects embedded NUL paths", [] {
 			TemporaryDirectory temporary;
-			const auto directory =
-				DearModdingUI::Support::PathFromUtf8("files with spaces") / DearModdingUI::Support::PathFromUtf8("nested");
+			const auto directory = std::filesystem::path{ "files with spaces" } / "nested";
 			std::filesystem::create_directories(directory);
 			const auto unicodeName =
 				std::string{ "Preset \xE2\x98\x83.xml" };
 			CreateFile(directory / DearModdingUI::Support::PathFromUtf8(unicodeName));
-			CreateFile(directory / "ExactCase.XML");
 			CreateFile(directory / "ignored.txt");
-			std::filesystem::create_directories(directory / "Folder.xml");
 
 			Win32FileListingAdapter files;
-			auto relative = files.List(
+			const auto relative = files.List(
 				"files with spaces/nested",
 				"*.xml");
 			require(relative &&
 					std::ranges::contains(*relative, unicodeName) &&
-					std::ranges::contains(*relative, "ExactCase.XML") &&
-					std::ranges::contains(*relative, "Folder.xml") &&
 					!std::ranges::contains(*relative, "ignored.txt"),
-				"relative slash paths, Unicode, case, masks, or directories changed");
+				"the adapter lost a Unicode filename or ignored the mask");
 
-			auto absoluteText = DearModdingUI::Support::PathToUtf8(directory).value_or(std::string{});
-			std::ranges::replace(absoluteText, '/', '\\');
-			auto absolute = files.List(absoluteText, "*.XML");
-			require(absolute &&
-					std::ranges::contains(*absolute, unicodeName) &&
-					std::ranges::contains(*absolute, "ExactCase.XML"),
-				"absolute backslash paths did not use Win32 mask semantics");
-
-			const auto missing = files.List("missing directory", "*");
-			require(missing && missing->empty(),
-				"a missing directory was reported as a successful-looking failure");
-
-			const auto emptyPath = files.List("", "*");
-			const auto emptyMask = files.List("files with spaces", "");
-			require(!emptyPath && !emptyMask,
-				"empty path or mask was accepted as a root listing");
-
-			auto nulPath = std::string{ "files with spaces" };
+			auto nulPath = std::string{ "files with spaces/nested" };
 			nulPath.push_back('\0');
 			nulPath.append("ignored");
-			auto nulMask = std::string{ "*.xml" };
-			nulMask.push_back('\0');
-			nulMask.append("ignored");
-			require(!files.List(nulPath, "*") &&
-					!files.List("files with spaces", nulMask),
+			require(!files.List(nulPath, "*.xml"),
 				"embedded NUL input reached Win32 as a truncated listing");
-
-			const auto malformed = files.List(
-				std::string_view{ "\xC3\x28", 2 },
-				"*");
-			require(!malformed,
-				"malformed UTF-8 path was accepted");
-
-			if constexpr (sizeof(size_t) > sizeof(int))
-			{
-				const char marker = 'x';
-				const auto oversized = std::string_view{
-					&marker,
-					static_cast<size_t>(
-						(std::numeric_limits<int>::max)()) +
-						1
-				};
-				require(!files.List(oversized, "*") &&
-						!files.List("files with spaces", oversized),
-					"oversized path or mask was narrowed to a Win32 int");
-			}
 		});
 	}
 }

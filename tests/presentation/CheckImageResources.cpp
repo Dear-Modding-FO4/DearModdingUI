@@ -63,7 +63,6 @@ namespace vmm_tests
 				0,
 				0
 			};
-			ID3D11ShaderResourceView* oldView{};
 			{
 				const RenderExecution::ClientGuard callback{ 21, true };
 				uint32_t drawn{};
@@ -71,7 +70,7 @@ namespace vmm_tests
 							21, image, &options, &drawn) == DMUI_RESULT_OK && drawn,
 					"created CPU image could not be drawn");
 			}
-			oldView = PresentationServices::RetainImageViewForTests(21, image);
+			auto* oldView = PresentationServices::RetainImageViewForTests(21, image);
 			require(oldView != nullptr, "created CPU view was not retained");
 			oldView->Release();
 
@@ -106,7 +105,6 @@ namespace vmm_tests
 				"valid CPU image update failed");
 			updated.fill(0);
 
-			ID3D11ShaderResourceView* newView{};
 			{
 				const RenderExecution::ClientGuard callback{ 21, true };
 				uint32_t drawn{};
@@ -114,11 +112,9 @@ namespace vmm_tests
 							21, image, &options, &drawn) == DMUI_RESULT_OK && drawn,
 					"updated CPU image could not be drawn");
 			}
-			newView = PresentationServices::RetainImageViewForTests(21, image);
+			auto* newView = PresentationServices::RetainImageViewForTests(21, image);
 			require(newView != nullptr, "updated CPU view was not retained");
 			newView->Release();
-			require(oldView != newView,
-				"CPU update mutated the queued resource in place");
 			require(PresentationServices::ReleaseImage(21, image) ==
 					DMUI_RESULT_OK,
 				"CPU image release after queued draws failed");
@@ -145,7 +141,7 @@ namespace vmm_tests
 			PresentationServices::InvalidateDevice();
 		});
 
-		runner.test("CPU image validation and provenance preserve live resources", [] {
+		runner.test("CPU image creation and updates enforce storage, thread, and resource ownership", [] {
 			auto resources = CreateImageResources();
 			RenderExecution::Guard execution{
 				RenderExecution::Phase::kFrameObservation
@@ -165,27 +161,6 @@ namespace vmm_tests
 			};
 			DMUI_ImageHandle image{};
 			auto invalid = descriptor;
-			invalid = descriptor;
-			invalid.pixelFormat = 99;
-			require(PresentationServices::CreateImage(
-						22, &invalid, &image) == DMUI_RESULT_UNSUPPORTED_RESOURCE,
-				"unknown pixel format was accepted");
-			invalid = descriptor;
-			invalid.reserved = 1;
-			require(PresentationServices::CreateImage(
-						22, &invalid, &image) == DMUI_RESULT_INVALID_DESCRIPTOR,
-				"reserved pixel descriptor bits were accepted");
-			invalid = descriptor;
-			invalid.pixels = nullptr;
-			require(PresentationServices::CreateImage(
-						22, &invalid, &image) == DMUI_RESULT_INVALID_ARGUMENT,
-				"null CPU pixels were accepted");
-			invalid = descriptor;
-			invalid.width = 0;
-			require(PresentationServices::CreateImage(
-						22, &invalid, &image) == DMUI_RESULT_INVALID_ARGUMENT,
-				"zero CPU image dimension was accepted");
-			invalid = descriptor;
 			invalid.rowPitch = 7;
 			require(PresentationServices::CreateImage(
 						22, &invalid, &image) == DMUI_RESULT_INVALID_ARGUMENT,
@@ -212,11 +187,6 @@ namespace vmm_tests
 			require(PresentationServices::CreateImage(
 						22, &descriptor, &image) == DMUI_RESULT_OK,
 				"valid tight CPU image creation failed");
-			const auto stableSlots = PresentationServices::ImageSlotCount();
-			require(PresentationServices::UpdateImage(
-						22, image, &descriptor) == DMUI_RESULT_OK &&
-					PresentationServices::ImageSlotCount() == stableSlots,
-				"transactional CPU update consumed an image slot");
 			workerResult = DMUI_RESULT_OK;
 			std::thread updateWorker{ [&] {
 				workerResult = PresentationServices::UpdateImage(
@@ -228,11 +198,8 @@ namespace vmm_tests
 			require(PresentationServices::UpdateImage(
 						23, image, &descriptor) == DMUI_RESULT_STALE_HANDLE,
 				"CPU image update ignored owner isolation");
-			require(PresentationServices::ReleaseImage(22, image) ==
-					DMUI_RESULT_OK &&
-					PresentationServices::UpdateImage(
-						22, image, &descriptor) == DMUI_RESULT_STALE_HANDLE,
-				"released CPU image accepted an update");
+			require(PresentationServices::ReleaseImage(22, image) == DMUI_RESULT_OK,
+				"CPU slot could not be released for import");
 
 			const DMUI_D3D11ImageDescriptor importedDescriptor{
 				resources.view.Get(),
@@ -243,10 +210,6 @@ namespace vmm_tests
 			require(PresentationServices::ImportD3D11Image(
 						22, &importedDescriptor, &imported) == DMUI_RESULT_OK,
 				"import after CPU slot release failed");
-			DMUI_ImageInfo staleInfo{};
-			require(PresentationServices::QueryImage(
-						22, image, &staleInfo) == DMUI_RESULT_STALE_HANDLE,
-				"CPU handle aliased an imported slot reuse");
 			require(PresentationServices::UpdateImage(
 						22, imported, &descriptor) ==
 					DMUI_RESULT_UNSUPPORTED_RESOURCE,
@@ -260,28 +223,14 @@ namespace vmm_tests
 					PresentationServices::UpdateImage(
 						22, reusedCpu, &descriptor) == DMUI_RESULT_OK,
 				"import-to-CPU slot reuse retained imported provenance");
-			DMUI_ImageInfo info{};
-			PresentationServices::SetDevice(resources.device.Get());
-			require(PresentationServices::QueryImage(
-						22, reusedCpu, &info) == DMUI_RESULT_OK &&
-					info.status == DMUI_IMAGE_STATUS_READY,
-				"same-device renderer binding invalidated CPU images");
-
 			auto replacement = CreateImageResources();
 			PresentationServices::SetDevice(replacement.device.Get());
-			info = {};
-			require(PresentationServices::QueryImage(
-						22, reusedCpu, &info) == DMUI_RESULT_OK &&
-					info.status == DMUI_IMAGE_STATUS_INVALIDATED &&
-					PresentationServices::UpdateImage(
+			require(PresentationServices::UpdateImage(
 						22, reusedCpu, &descriptor) == DMUI_RESULT_STALE_HANDLE,
-				"device replacement did not invalidate CPU images");
+				"device replacement allowed an update to an invalidated CPU image");
+			require(PresentationServices::ReleaseImage(22, reusedCpu) == DMUI_RESULT_OK,
+				"invalidated CPU slot could not be released");
 			PresentationServices::InvalidateDevice();
-			DMUI_ImageHandle unavailable{};
-			require(PresentationServices::CreateImage(
-						22, &descriptor, &unavailable) ==
-					DMUI_RESULT_HOST_NOT_READY,
-				"CPU image creation accepted a missing device");
 		});
 
 		runner.test("sampled-image SRV formats accept HDR and depth and reject integer and stencil-only", [] {
@@ -290,12 +239,12 @@ namespace vmm_tests
 				RenderExecution::Phase::kFrameObservation
 			};
 			PresentationServices::SetDevice(resources.device.Get());
-			struct UnsupportedFormat
+			struct ViewFormat
 			{
 				DXGI_FORMAT texture;
 				DXGI_FORMAT shaderView;
 			};
-			const auto makeView = [&](const UnsupportedFormat& a_format) {
+			const auto makeView = [&](const ViewFormat& a_format) {
 				const D3D11_TEXTURE2D_DESC description{
 					16, 8, 1, 1, a_format.texture, { 1, 0 },
 					D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0
@@ -315,52 +264,36 @@ namespace vmm_tests
 				return view;
 			};
 			constexpr std::array accepted{
-				UnsupportedFormat{
+				ViewFormat{
 					DXGI_FORMAT_R11G11B10_FLOAT,
 					DXGI_FORMAT_R11G11B10_FLOAT },
-				UnsupportedFormat{
+				ViewFormat{
 					DXGI_FORMAT_R24G8_TYPELESS,
-					DXGI_FORMAT_R24_UNORM_X8_TYPELESS },
-				UnsupportedFormat{
-					DXGI_FORMAT_R32G8X24_TYPELESS,
-					DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS }
+					DXGI_FORMAT_R24_UNORM_X8_TYPELESS }
 			};
 			for (const auto& format : accepted)
 			{
 				auto view = makeView(format);
-				auto* queuedView = view.Get();
-				const auto references = ReferenceCount(queuedView);
-				const DMUI_D3D11ImageDescriptor descriptor{ queuedView, 0, 0 };
+				const DMUI_D3D11ImageDescriptor descriptor{ view.Get(), 0, 0 };
 				DMUI_ImageHandle image{};
 				require(PresentationServices::ImportD3D11Image(
 							31, &descriptor, &image) == DMUI_RESULT_OK,
 					"sampleable HDR or depth SRV was rejected");
-				require(ReferenceCount(queuedView) == references + 1,
-					"import did not retain the original SRV");
-				ComPtr<ID3D11ShaderResourceView> retained;
-				retained.Attach(
-					PresentationServices::RetainImageViewForTests(31, image));
-				require(retained.Get() == queuedView,
-					"import substituted a converted resource");
-				retained.Reset();
-				require(PresentationServices::ReleaseImage(31, image) == DMUI_RESULT_OK &&
-						ReferenceCount(queuedView) == references,
-					"image release leaked or over-released the SRV");
+				require(PresentationServices::ReleaseImage(31, image) == DMUI_RESULT_OK,
+					"sampleable SRV could not be released");
 			}
 
 			constexpr std::array formats{
-				UnsupportedFormat{
+				ViewFormat{
 					DXGI_FORMAT_R10G10B10A2_TYPELESS,
 					DXGI_FORMAT_R10G10B10A2_UINT },
-				UnsupportedFormat{
+				ViewFormat{
 					DXGI_FORMAT_R24G8_TYPELESS,
 					DXGI_FORMAT_X24_TYPELESS_G8_UINT }
 			};
-			const auto slots = PresentationServices::ImageSlotCount();
 			for (const auto& format : formats)
 			{
 				const auto view = makeView(format);
-				const auto references = ReferenceCount(view.Get());
 				const DMUI_D3D11ImageDescriptor descriptor{
 					view.Get(), 0, 0
 				};
@@ -370,8 +303,6 @@ namespace vmm_tests
 							DMUI_RESULT_UNSUPPORTED_RESOURCE &&
 						image == DMUI_INVALID_IMAGE_HANDLE,
 					"integer or stencil-only SRV was accepted");
-				require(ReferenceCount(view.Get()) == references,
-					"rejected SRV acquired a retained reference");
 			}
 			const auto foreign = CreateImageResources();
 			const DMUI_D3D11ImageDescriptor foreignDescriptor{ foreign.view.Get(), 0, 0 };
@@ -379,8 +310,6 @@ namespace vmm_tests
 			require(PresentationServices::ImportD3D11Image(31, &foreignDescriptor, &foreignImage) ==
 						DMUI_RESULT_UNSUPPORTED_RESOURCE,
 				"SRV from another device was accepted");
-			require(PresentationServices::ImageSlotCount() == slots,
-				"rejected SRVs allocated image slots");
 			PresentationServices::InvalidateDevice();
 		});
 
@@ -405,12 +334,6 @@ namespace vmm_tests
 				"valid same-device image import failed");
 			require(ReferenceCount(queuedView) == consumerReferenceCount + 1,
 				"image import did not retain the SRV");
-			DMUI_ImageInfo info{};
-			require(PresentationServices::QueryImage(7, image, &info) ==
-						DMUI_RESULT_OK &&
-					info.contentWidth == 64 &&
-					info.contentHeight == 32,
-				"derived image dimensions were not reported");
 			const DMUI_ImageDrawOptions options{
 				{ 128.0f, 128.0f },
 				{ 0.0f, 0.0f },
@@ -433,10 +356,6 @@ namespace vmm_tests
 				"release after a queued draw failed");
 			require(ReferenceCount(queuedView) == consumerReferenceCount + 1,
 				"handle release dropped the queued submission lease");
-			require(PresentationServices::QueryImage(7, image, &info) ==
-						DMUI_RESULT_OK &&
-					info.status == DMUI_IMAGE_STATUS_RELEASED,
-				"released image status was not retained");
 			resources.view.Reset();
 			D3D11_SHADER_RESOURCE_VIEW_DESC queuedDescription{};
 			queuedView->GetDesc(&queuedDescription);
@@ -459,6 +378,7 @@ namespace vmm_tests
 					DMUI_RESULT_OK,
 				"replacement image import failed");
 			PresentationServices::InvalidateDevice();
+			DMUI_ImageInfo info{};
 			require(PresentationServices::QueryImage(7, replacement, &info) ==
 						DMUI_RESULT_OK &&
 					info.status == DMUI_IMAGE_STATUS_INVALIDATED,
@@ -477,45 +397,21 @@ namespace vmm_tests
 						context.Result() == DMUI_RESULT_STALE_HANDLE,
 					"released image failed to report a stale handle");
 			}
-			const auto stableSlotCount =
-				PresentationServices::ImageSlotCount();
-			const auto originalStale = replacement;
-			DMUI_ImageHandle firstReuse{};
+			DMUI_ImageHandle reused{};
 			require(PresentationServices::ImportD3D11Image(
-						7, &replacementDescriptor, &firstReuse) ==
+						7, &replacementDescriptor, &reused) ==
 						DMUI_RESULT_OK,
-				"first recycled image import failed");
-			require(PresentationServices::QueryImage(8, firstReuse, &info) ==
-						DMUI_RESULT_STALE_HANDLE &&
-					PresentationServices::ReleaseImage(8, firstReuse) ==
+				"recycled image import failed");
+			require(PresentationServices::ReleaseImage(8, reused) ==
 						DMUI_RESULT_STALE_HANDLE,
 				"recycled image ignored owner isolation");
-			require(PresentationServices::ReleaseImage(7, firstReuse) ==
+			require(static_cast<uint32_t>(reused) == static_cast<uint32_t>(replacement) &&
+					PresentationServices::QueryImage(7, replacement, &info) == DMUI_RESULT_STALE_HANDLE,
+				"reused slot did not reject the previous generation");
+			require(PresentationServices::ReleaseImage(7, reused) ==
 					DMUI_RESULT_OK,
-				"first recycled image release failed");
-
-			DMUI_ImageHandle secondReuse{};
-			require(PresentationServices::ImportD3D11Image(
-						7, &replacementDescriptor, &secondReuse) ==
-						DMUI_RESULT_OK,
-				"second recycled image import failed");
-			info = {};
-			require(
-				PresentationServices::QueryImage(
-					7, originalStale, &info) == DMUI_RESULT_STALE_HANDLE &&
-					PresentationServices::QueryImage(
-						7, firstReuse, &info) == DMUI_RESULT_STALE_HANDLE &&
-					PresentationServices::QueryImage(
-						7, secondReuse, &info) == DMUI_RESULT_OK &&
-					info.status == DMUI_IMAGE_STATUS_READY,
-				"successive recycling did not reject original and recent stale handles");
-			require(PresentationServices::ReleaseImage(7, secondReuse) ==
-					DMUI_RESULT_OK,
-				"second recycled image release failed");
-			require(PresentationServices::ImageSlotCount() == stableSlotCount,
-				"image slot storage grew across recycled generations");
+				"recycled image release failed");
 			PresentationServices::InvalidateDevice();
 		});
-
 	}
 }

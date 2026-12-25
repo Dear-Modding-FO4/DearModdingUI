@@ -86,8 +86,7 @@ namespace DearModdingUI
 
 	std::string BuildHomeHealthSummary(
 		std::span<const HealthSnapshot> a_subsystems,
-		size_t a_clientsNeedingAttention,
-		HealthClock::time_point a_now)
+		size_t a_clientsNeedingAttention)
 	{
 		if (a_subsystems.empty() && a_clientsNeedingAttention == 0)
 			return Localization::Text(
@@ -98,7 +97,7 @@ namespace DearModdingUI
 		size_t subsystemsStarting{};
 		for (const auto& subsystem : a_subsystems)
 		{
-			if (HealthNeedsAttention(subsystem, a_now))
+			if (HealthStateNeedsAttention(subsystem.state))
 				++subsystemsNeedingAttention;
 			else if (HealthStateIsStarting(subsystem.state))
 				++subsystemsStarting;
@@ -150,15 +149,14 @@ namespace DearModdingUI
 
 	HealthSeverity HomeHealthSeverity(
 		std::span<const HealthSnapshot> a_subsystems,
-		size_t a_clientsNeedingAttention,
-		HealthClock::time_point a_now) noexcept
+		size_t a_clientsNeedingAttention) noexcept
 	{
 		auto severity = a_subsystems.empty() ?
 			HealthSeverity::kNeutral :
 			HealthSeverity::kSuccess;
 		for (const auto& subsystem : a_subsystems)
 		{
-			switch (HealthSnapshotSeverity(subsystem, a_now))
+			switch (HealthStateSeverity(subsystem.state))
 			{
 			case HealthSeverity::kError:
 				return HealthSeverity::kError;

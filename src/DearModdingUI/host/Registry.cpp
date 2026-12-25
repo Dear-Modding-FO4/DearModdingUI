@@ -166,12 +166,6 @@ namespace DearModdingUI
 		return m_clients;
 	}
 
-	const std::vector<RegisteredCategory>&
-		Registry::RegisteredCategories() const noexcept
-	{
-		return m_categories;
-	}
-
 	const std::vector<RegisteredPage>& Registry::OrderedPages() const noexcept
 	{
 		return m_pages;

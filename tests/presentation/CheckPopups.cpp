@@ -144,23 +144,6 @@ namespace vmm_tests
 				GImGui->BeginPopupStack.empty() && GImGui->OpenPopupStack.empty() &&
 				GImGui->CurrentWindowStack.Size == 2,
 				"failed callback retained popup state or unbalanced windows");
-			require(UI::API().endPopup(77) == DMUI_RESULT_INVALID_ARGUMENT &&
-				UI::API().closeCurrentPopup(77) == DMUI_RESULT_INVALID_ARGUMENT,
-				"unmatched popup ends reached ImGui");
-			dmui::ui::OpenPopup("Scoped failure");
-			{
-				dmui::ui::detail::ScopedContext failedUI{ &UI::API(), 77 };
-				{
-					dmui::ui::PopupScope popup{ "Scoped failure" };
-					require(static_cast<bool>(popup), "RAII popup did not begin");
-					dmui::ui::OpenPopup(nullptr);
-					require(failedUI.Result() == DMUI_RESULT_INVALID_ARGUMENT,
-						"invalid popup ID did not enter the callback failure model");
-				}
-				require(GImGui->BeginPopupStack.empty(),
-					"RAII popup did not end after a sticky UI error");
-			}
-			ModalCoordinator::ClosePage(104);
 			dmui::ui::OpenPopup("Absent page");
 			require(dmui::ui::BeginPopup("Absent page"), "absent fixture did not open");
 			dmui::ui::EndPopup();

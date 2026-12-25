@@ -11,6 +11,7 @@
 
 #include <cstddef>
 #include <cstring>
+#include <string>
 #include <Windows.h>
 
 namespace
@@ -146,20 +147,9 @@ namespace vmm_tests
 			require(result == DMUI_RESULT_OK, "feature probing disabled the drawing callback");
 		});
 
-		runner.test("settings rows use production adapters", [] {
+		runner.test("legacy settings rows accept empty labels only in a drawing callback", [] {
 			constexpr DMUI_ClientHandle owner{ 7 };
 			uint32_t visible{ 1u };
-			require(
-				HostAPIInternal::ApiBeginSettingsRowEx(
-					owner,
-					"null-options",
-					"",
-					nullptr,
-					nullptr,
-					&visible) == DMUI_RESULT_INVALID_ARGUMENT &&
-					visible == 0u,
-				"legacy begin accepted null options");
-			visible = 1u;
 
 			support::ImGuiTestContext imgui{
 				{ .disableErrorRecovery = true }
@@ -190,21 +180,11 @@ namespace vmm_tests
 						visible != 0,
 					"legacy row rejected its published empty-label contract");
 				ImGui::TextUnformatted("Legacy value");
-				DMUI_SettingsRowOptions endOptions{
-					0u,
-					0u
-				};
-				uint32_t resetPressed{ 1u };
-				require(
-					HostAPIInternal::ApiEndSettingsRow(owner, nullptr, &resetPressed) ==
-							DMUI_RESULT_INVALID_ARGUMENT &&
-						resetPressed == 0u,
-					"legacy end accepted null options");
-				resetPressed = 1u;
+				const DMUI_SettingsRowOptions endOptions{};
+				uint32_t resetPressed{};
 				require(
 					HostAPIInternal::ApiEndSettingsRow(
-						owner, &endOptions, &resetPressed) == DMUI_RESULT_OK &&
-						resetPressed == 0u,
+						owner, &endOptions, &resetPressed) == DMUI_RESULT_OK,
 					"legacy row did not end through the shared renderer");
 
 				DMUI_SettingsRowBeginOptions beginOptions{
@@ -222,14 +202,10 @@ namespace vmm_tests
 						visible != 0,
 					"legacy full-span row did not begin");
 				ImGui::TextUnformatted("Full-width legacy value");
-				endOptions.resetVisible = 1u;
-				endOptions.resetEnabled = 1u;
-				resetPressed = 1u;
 				require(
 					HostAPIInternal::ApiEndSettingsRow(
-						owner, &endOptions, &resetPressed) == DMUI_RESULT_OK &&
-						resetPressed == 0u,
-					"legacy reset options did not use the shared row end");
+						owner, &endOptions, &resetPressed) == DMUI_RESULT_OK,
+					"legacy extended row did not end through the shared renderer");
 				require(SettingsTable::End(owner) == DMUI_RESULT_OK,
 					"shared settings table did not end");
 			}

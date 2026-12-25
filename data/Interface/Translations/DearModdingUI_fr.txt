@@ -92,7 +92,6 @@ $DMUI_Health_StateReady	Prêt
 $DMUI_Health_StateDegraded	Dégradé
 $DMUI_Health_StateFailed	Échec
 $DMUI_Health_StateUnknown	Inconnu
-$DMUI_Health_DeadlineExceeded	(délai dépassé)
 $DMUI_Health_ErrorCountOne	{} erreur
 $DMUI_Health_ErrorCountOther	{} erreurs
 $DMUI_Health_WarningCountOne	{} avertissement

@@ -22,8 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - MCM settings no longer stay stuck waiting for a value.
-- FallSouls mode keeps the game and scripts running while the menu is open. It still froze both.
-- Mods are told about every changed MCM setting. Changes stored in globals and script properties never reached them.
+- FallSouls mode keeps the game and scripts running while the menu is open.
+- Mods are told when MCM settings stored in globals and script properties change.
 - MCM actions pass form IDs, switches and dropdown values in the types their scripts expect. Buttons with an unreadable value are disabled.
 - Rows controlled by an MCM dropdown show and hide as they do in MCM.
 - MCM hotkeys show the right key names.

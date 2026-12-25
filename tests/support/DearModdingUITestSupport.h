@@ -39,14 +39,7 @@ namespace vmm_tests::support::host
 	};
 
 	extern uint32_t s_externalOpenCalls;
-	extern uint32_t s_externalNativeError;
-	extern DMUI_Result s_externalResult;
 	extern ExternalOpenRequest s_externalRequest;
-	extern uint32_t s_externalResolveCalls;
-	extern uint32_t s_externalResolveError;
-	extern DMUI_Result s_externalResolveResult;
-	extern std::string s_externalVirtualFile;
-	extern std::string s_externalPhysicalFile;
 
 	struct SettingsMoveProbe
 	{
@@ -63,11 +56,6 @@ namespace vmm_tests::support::host
 		const std::filesystem::path& a_destination,
 		uint32_t a_flags,
 		uint32_t& a_nativeError) noexcept;
-
-	DMUI_Result FakeExternalFileResolver(
-		std::string_view a_virtualFile,
-		std::string& a_physicalFile,
-		uint32_t* a_nativeError) noexcept;
 
 	struct ExternalFileFixture
 	{
@@ -100,9 +88,6 @@ namespace vmm_tests::support::host
 	void DMUI_CALL ThrowUnavailable(
 		DMUI_UnavailableReason a_reason,
 		void* a_userData);
-	void DMUI_CALL ThrowDraw(void* a_userData);
-	DMUI_Result DMUI_CALL ThrowDrawPage(void* a_userData);
-	DMUI_Result DMUI_CALL UnsupportedDrawPage(void* a_userData) noexcept;
 
 	[[nodiscard]] DMUI_ClientDescriptor Client(
 		const char* a_id,
@@ -149,12 +134,4 @@ namespace vmm_tests::support::host
 		const char* a_displayName,
 		int32_t a_sortKey = 0,
 		const char* a_iconName = nullptr);
-	[[nodiscard]] DMUI_ActionHandle AddAction(
-		Registry& a_registry,
-		DMUI_ClientHandle a_client,
-		const char* a_id,
-		const char* a_label,
-		const char* a_icon,
-		int32_t a_sort,
-		CallbackState& a_state);
 }

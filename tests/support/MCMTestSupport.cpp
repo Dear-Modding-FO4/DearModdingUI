@@ -67,14 +67,6 @@ TemporaryFileCleanup::~TemporaryFileCleanup()
 	return *control;
 }
 
-[[nodiscard]] size_t DescriptorCount(const MappedPage& a_page)
-{
-	auto count = size_t{};
-	for (const auto& group : a_page.settings.groups)
-		count += group.settings.size();
-	return count;
-}
-
 [[nodiscard]] bool HasDiagnostic(
 	const LoadResult& a_result,
 	std::string_view a_message,
@@ -97,31 +89,5 @@ TemporaryFileCleanup::~TemporaryFileCleanup()
 		a_result.diagnostics,
 		DiagnosticSeverity::kError,
 		&Diagnostic::severity));
-}
-
-[[nodiscard]] size_t DiagnosticCount(
-	const LoadResult& a_result,
-	std::string_view a_message)
-{
-	return static_cast<size_t>(std::ranges::count_if(
-		a_result.diagnostics,
-		[&](const Diagnostic& a_diagnostic) {
-			return a_diagnostic.message.find(a_message) !=
-				std::string::npos;
-		}));
-}
-
-[[nodiscard]] std::string ErrorMessages(const LoadResult& a_result)
-{
-	std::string result;
-	for (const auto& diagnostic : a_result.diagnostics)
-	{
-		if (diagnostic.severity != DiagnosticSeverity::kError)
-			continue;
-		if (!result.empty())
-			result += "; ";
-		result += diagnostic.location + ": " + diagnostic.message;
-	}
-	return result;
 }
 }

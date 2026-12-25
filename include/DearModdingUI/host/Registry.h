@@ -156,8 +156,6 @@ namespace DearModdingUI
 		[[nodiscard]] uint64_t Revision() const noexcept;
 		[[nodiscard]] bool HasSettingsPages() const noexcept;
 		[[nodiscard]] const std::vector<RegisteredClient>& RegisteredClients() const noexcept;
-		[[nodiscard]] const std::vector<RegisteredCategory>&
-			RegisteredCategories() const noexcept;
 		[[nodiscard]] const std::vector<RegisteredPage>& OrderedPages() const noexcept;
 		[[nodiscard]] const std::vector<RegisteredAction>& OrderedActions() const noexcept;
 		[[nodiscard]] const std::vector<RegisteredFrameObserver>&

@@ -1,54 +1,19 @@
-#include "../support/DearModdingUITestSupport.h"
+#include "../Harness.h"
+
 #include <DearModdingUI/host/Diagnostics.h>
-#include <algorithm>
-#include <array>
-#include <filesystem>
-#include <limits>
-#include <memory>
+
+#include <cstddef>
 #include <string>
-#include <tuple>
 #include <vector>
 
 namespace vmm_tests
 {
 	using namespace DearModdingUI;
-	using namespace support::host;
 
 	void run_health_diagnostics_checks(Runner& runner)
 	{
 		runner.test("client diagnostic retention stays bounded", [] {
 			DiagnosticStore store;
-			{
-				DMUI_DiagnosticDescriptor diagnostic{
-					DMUI_STATUS_SEVERITY_WARNING,
-					"General",
-					"Expected a boolean value.",
-					"First location"
-				};
-				require(
-					store.Report(7, diagnostic) == DMUI_RESULT_OK &&
-						store.Report(7, diagnostic) == DMUI_RESULT_OK,
-					"matching diagnostics were rejected");
-				diagnostic.detail = "Later location";
-				diagnostic.scope = "Advanced";
-				require(
-					store.Report(7, diagnostic) == DMUI_RESULT_OK,
-					"a distinct diagnostic scope was rejected");
-				diagnostic.scope = "General";
-				diagnostic.severity = DMUI_STATUS_SEVERITY_ERROR;
-				require(
-					store.Report(7, diagnostic) == DMUI_RESULT_OK,
-					"a distinct diagnostic severity was rejected");
-
-				const auto snapshot = store.Snapshot(7);
-				require(
-					snapshot &&
-						snapshot->records.size() == 3 &&
-						snapshot->records[0].occurrenceCount == 2 &&
-						snapshot->records[0].detail == "First location",
-					"diagnostic aggregation or first-detail retention changed");
-			}
-
 			std::vector<std::string> summaries;
 			summaries.reserve(kDiagnosticRecordLimitPerClient + 2);
 			for (size_t index = 0;

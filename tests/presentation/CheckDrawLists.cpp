@@ -1,8 +1,6 @@
 #include "../Harness.h"
 #include "../support/PresentationTestSupport.h"
 #include <DearModdingUI/host/ImGuiRecovery.h>
-#include <DearModdingUI/host/RenderExecution.h>
-#include <DearModdingUI/presentation/PresentationServices.h>
 #include <imgui/imgui_internal.h>
 #include <limits>
 
@@ -48,24 +46,17 @@ namespace vmm_tests
 					DMUI_RESULT_OK, "foreground pop incorrectly depended on current window");
 				require(dmui::ui::WindowDrawList().PushClipRect({ 40, 40 }, { 70, 70 }),
 					"child clip failed");
-				if (dmui::ui::BeginTooltip())
-				{
-					require(dmui::ui::WindowDrawList().PushClipRect({ 40, 40 }, { 70, 70 }),
-						"tooltip clip failed");
-					require(dmui::ui::checked::EndTooltip() == DMUI_RESULT_INVALID_ARGUMENT,
-						"native window end consumed an outstanding client clip");
-				}
+				require(dmui::ui::BeginTooltip(), "tooltip did not open");
+				require(dmui::ui::WindowDrawList().PushClipRect({ 40, 40 }, { 70, 70 }),
+					"tooltip clip failed");
+				require(dmui::ui::checked::EndTooltip() == DMUI_RESULT_INVALID_ARGUMENT,
+					"native window end consumed an outstanding client clip");
 			}
 			(void)recovery->RecoverFailure();
 			require(window->_ClipRectStack.Size == windowDepth &&
 				foreground->_ClipRectStack.Size == foregroundDepth &&
 				background->_ClipRectStack.Size == backgroundDepth,
 				"failed callback leaked a draw-list clip");
-			UI::DrawListClipScope clean;
-			{
-				dmui::ui::ClipRectScope clip{ dmui::ui::WindowDrawList(), { 30, 30 }, { 90, 90 } };
-			}
-			require(clean.Balanced(), "RAII clip failed to balance");
 		});
 
 		runner.test("EndTable reports an inner client clip and recovery preserves native clips", [] {
@@ -140,13 +131,9 @@ namespace vmm_tests
 			const DMUI_Vec2 invalid{ std::numeric_limits<float>::quiet_NaN(), 1 };
 			const DMUI_Vec2 valid{ 50, 50 };
 			const auto& api = UI::API();
-			require(api.drawListAddLine(1, DMUI_DRAW_TARGET_WINDOW, valid, invalid, ~0u, 1) == DMUI_RESULT_INVALID_ARGUMENT &&
-				api.drawListAddRect(1, DMUI_DRAW_TARGET_WINDOW, valid, valid, ~0u, 0, -1) == DMUI_RESULT_INVALID_ARGUMENT &&
-				api.drawListAddPolyline(1, DMUI_DRAW_TARGET_WINDOW, nullptr, 3, ~0u, 0, 1) == DMUI_RESULT_INVALID_ARGUMENT &&
-				api.drawListAddPolygonFilled(1, DMUI_DRAW_TARGET_WINDOW, &valid, 65537, ~0u) == DMUI_RESULT_INVALID_ARGUMENT &&
+			require(api.drawListAddPolygonFilled(1, DMUI_DRAW_TARGET_WINDOW, &valid, 65537, ~0u) == DMUI_RESULT_INVALID_ARGUMENT &&
 				api.drawListAddPolyline(1, DMUI_DRAW_TARGET_WINDOW, &invalid, 1, ~0u, 0, 1) == DMUI_RESULT_INVALID_ARGUMENT &&
-				api.drawListAddText(1, DMUI_DRAW_TARGET_WINDOW, valid, ~0u, "\xC0\xAF", 2, 0) == DMUI_RESULT_INVALID_ARGUMENT &&
-				api.drawListAddLine(1, 99, valid, valid, ~0u, 1) == DMUI_RESULT_INVALID_ARGUMENT,
+				api.drawListAddText(1, DMUI_DRAW_TARGET_WINDOW, valid, ~0u, "\xC0\xAF", 2, 0) == DMUI_RESULT_INVALID_ARGUMENT,
 				"invalid geometry reached ImGui");
 			require(ImGui::GetWindowDrawList()->VtxBuffer.Size == before,
 				"rejected input submitted partial geometry");

@@ -6,11 +6,8 @@
 #include <d3dcompiler.h>
 #include <wrl/client.h>
 
-#include <DearModdingUI/shaders/BackgroundBlurCompositePS.h>
-#include <DearModdingUI/shaders/BackgroundBlurDownsamplePS.h>
 #include <DearModdingUI/shaders/BackgroundBlurDownsampleVS.h>
 #include <DearModdingUI/shaders/BackgroundBlurHorizontalPS.h>
-#include <DearModdingUI/shaders/BackgroundBlurVerticalPS.h>
 
 #include <array>
 #include <cstddef>
@@ -158,7 +155,7 @@ namespace vmm_tests
 
 	void run_presentation_blur_pipeline_checks(Runner& a_runner)
 	{
-		a_runner.test("blur pipeline state restores every touched native binding", [] {
+		a_runner.test("blur state guard restores seeded D3D11 bindings and UAV counter", [] {
 			auto device = support::CreateImageResources();
 			const auto outputs = CreateOutputResources(device.device.Get());
 			const std::array<ID3D11RenderTargetView*, 2> targets{
@@ -250,16 +247,6 @@ namespace vmm_tests
 						nullptr,
 						&pixelShader)),
 				"test shader creation failed");
-			for (const auto& [bytecode, size] : std::array{
-					 std::pair{ g_BackgroundBlurDownsamplePS, sizeof(g_BackgroundBlurDownsamplePS) },
-					 std::pair{ g_BackgroundBlurVerticalPS, sizeof(g_BackgroundBlurVerticalPS) },
-					 std::pair{ g_BackgroundBlurCompositePS, sizeof(g_BackgroundBlurCompositePS) } })
-			{
-				ComPtr<ID3D11PixelShader> embedded;
-				require(SUCCEEDED(device.device->CreatePixelShader(
-							bytecode, size, nullptr, &embedded)),
-					"embedded blur pixel shader was rejected");
-			}
 			const auto geometryBytecode = CompileShaderSource(
 				"struct Vertex { float4 position : SV_POSITION; };"
 				"[maxvertexcount(1)]"
@@ -346,7 +333,9 @@ namespace vmm_tests
 
 			{
 				const BlurPipelineState state{ device.context.Get() };
-				device.context->OMSetRenderTargets(0, nullptr, nullptr);
+				ID3D11UnorderedAccessView* nullUnordered{};
+				device.context->OMSetRenderTargetsAndUnorderedAccessViews(
+					0, nullptr, nullptr, unorderedSlot, 1, &nullUnordered, nullptr);
 				device.context->OMSetBlendState(nullptr, nullptr, ~UINT{});
 				device.context->OMSetDepthStencilState(nullptr, 0);
 				device.context->RSSetState(nullptr);

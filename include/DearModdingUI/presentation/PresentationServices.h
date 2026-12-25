@@ -50,7 +50,6 @@ namespace DearModdingUI::PresentationServices
 		DMUI_ImageHandle a_image,
 		DMUI_ImageInfo* a_info) noexcept;
 #if defined(DMUI_UI_TESTING)
-	[[nodiscard]] size_t ImageSlotCount() noexcept;
 	[[nodiscard]] ID3D11ShaderResourceView* RetainImageViewForTests(
 		DMUI_ClientHandle a_client,
 		DMUI_ImageHandle a_image) noexcept;

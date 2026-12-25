@@ -723,13 +723,6 @@ namespace DearModdingUI::PresentationServices
 	}
 
 #if defined(DMUI_UI_TESTING)
-	size_t ImageSlotCount() noexcept
-	{
-		auto& service = GetImageService();
-		const std::scoped_lock lock{ service.mutex };
-		return service.images.size();
-	}
-
 	ID3D11ShaderResourceView* RetainImageViewForTests(
 		DMUI_ClientHandle a_client,
 		DMUI_ImageHandle a_image) noexcept

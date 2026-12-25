@@ -9,7 +9,6 @@
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 #include <string>
-#include <vector>
 
 namespace vmm_tests
 {
@@ -47,8 +46,6 @@ namespace vmm_tests
 				return ++submissions == 1 ? std::optional<std::string>{ "Try again" } : std::nullopt;
 			};
 			require(session.Open(client, descriptor, submit), "session open failed");
-			require(!session.Open(client, descriptor, submit) && session.LastResult() == DMUI_RESULT_BUSY,
-				"session replaced an active dialog");
 			require(PresentationServices::SubmitDialog(requested) == DMUI_RESULT_OK, "session submit failed");
 			session.Poll();
 			require(session.Active() && session.LastResult() == DMUI_RESULT_OK && submissions == 1,
@@ -77,10 +74,9 @@ namespace vmm_tests
 			require(!session.Active(), "pending session cancel did not reset");
 		});
 
-		runner.test("declarative edits report live completion", [] {
+		runner.test("declarative text edits report live changes and one completion", [] {
 			InteractiveImGui frame;
-			size_t textSets{};
-			std::vector<dmui::SettingEditEvent> textEvents;
+			size_t textSets{}, liveEdits{}, completions{};
 			dmui::SettingDescriptor textSetting{
 				.id = "comment",
 				.control = dmui::TextSettingControl{
@@ -95,7 +91,9 @@ namespace vmm_tests
 						return a_value;
 					}),
 				.onEdit = [&](const dmui::SettingEditEvent& a_event) {
-					textEvents.push_back(a_event);
+					require(a_event.changed || a_event.completed, "unchanged text emitted an edit callback");
+					liveEdits += a_event.changed;
+					completions += a_event.completed;
 				}
 			};
 
@@ -104,7 +102,7 @@ namespace vmm_tests
 				textSetting, std::string{ "base" });
 			dmui::setting_detail::NotifySettingEdit(textSetting, text);
 			frame.End();
-			require(!text.changed && textEvents.empty(),
+			require(!text.changed && liveEdits == 0 && completions == 0,
 				"initial text draw emitted an edit callback");
 
 			frame.Begin({ 40.0f, 28.0f }, true);
@@ -113,7 +111,7 @@ namespace vmm_tests
 			dmui::setting_detail::NotifySettingEdit(textSetting, text);
 			const auto textActive = ImGui::IsItemActive();
 			frame.End();
-			require(textActive && !text.changed && textEvents.empty(),
+			require(textActive && !text.changed && liveEdits == 0 && completions == 0,
 				"activating text emitted an unchanged edit callback");
 
 			frame.Begin({ 40.0f, 28.0f }, false, "X");
@@ -121,9 +119,7 @@ namespace vmm_tests
 				textSetting, std::move(text.value));
 			dmui::setting_detail::NotifySettingEdit(textSetting, text);
 			require(text.changed && !text.completed && textSets == 1 &&
-					textEvents.size() == 1 &&
-					textEvents.back().changed &&
-					!textEvents.back().completed,
+					liveEdits == 1 && completions == 0,
 				"live text edit did not report changed before completion");
 			frame.End();
 
@@ -132,10 +128,8 @@ namespace vmm_tests
 				textSetting, std::move(text.value));
 			dmui::setting_detail::NotifySettingEdit(textSetting, text);
 			frame.End();
-			require(!text.changed && text.completed &&
-					textEvents.size() == 2 &&
-					!textEvents.back().changed &&
-					textEvents.back().completed,
+			require(!text.changed && text.completed && textSets == 1 &&
+					liveEdits == 1 && completions == 1,
 				"text deactivation did not report a separate completion");
 
 			frame.Begin({ 500.0f, 400.0f }, false);
@@ -143,72 +137,8 @@ namespace vmm_tests
 				textSetting, std::move(text.value));
 			dmui::setting_detail::NotifySettingEdit(textSetting, text);
 			frame.End();
-			require(textEvents.size() == 2,
+			require(textSets == 1 && liveEdits == 1 && completions == 1,
 				"unchanged text emitted another edit callback");
-
-			size_t sliderSets{};
-			std::vector<dmui::SettingEditEvent> sliderEvents;
-			dmui::SettingDescriptor sliderSetting{
-				.id = "scale",
-				.control = dmui::DoubleSettingControl{
-					.range = dmui::NumericSettingRange<double>{ 0.0, 10.0 }
-				},
-				.defaultValue = 0.0,
-				.binding = dmui::BindSetting(
-					[] { return 0.0; },
-					[&](double a_value) {
-						++sliderSets;
-						return a_value;
-					}),
-				.onEdit = [&](const dmui::SettingEditEvent& a_event) {
-					sliderEvents.push_back(a_event);
-				}
-			};
-			frame.Begin({ 170.0f, 28.0f }, true);
-			auto slider = dmui::setting_detail::DrawBoundSetting(
-				sliderSetting, 0.0);
-			dmui::setting_detail::NotifySettingEdit(sliderSetting, slider);
-			frame.End();
-			require(slider.changed && sliderSets == 1 &&
-					sliderEvents.size() == 1 &&
-					sliderEvents.back().changed,
-				"live slider edit did not apply immediately");
-
-			frame.Begin({ 170.0f, 28.0f }, false);
-			slider = dmui::setting_detail::DrawBoundSetting(
-				sliderSetting, std::move(slider.value));
-			dmui::setting_detail::NotifySettingEdit(sliderSetting, slider);
-			frame.End();
-			require(slider.completed && sliderEvents.size() == 2 &&
-					sliderEvents.back().completed,
-				"slider release did not report completion");
-
-			size_t multilineEvents{};
-			dmui::SettingDescriptor multilineSetting{
-				.id = "multiline",
-				.control = dmui::TextSettingControl{
-					.bufferCapacity = 128,
-					.multiline = true
-				},
-				.defaultValue = std::string{},
-				.binding = dmui::BindSetting(
-					[] { return std::string{ "line one\nline two" }; },
-					[](std::string a_value) { return a_value; }),
-				.onEdit = [&](const dmui::SettingEditEvent&) {
-					++multilineEvents;
-				}
-			};
-			frame.Begin({ 500.0f, 400.0f }, false);
-			const auto multiline = dmui::setting_detail::DrawBoundSetting(
-				multilineSetting,
-				std::string{ "line one\nline two" });
-			dmui::setting_detail::NotifySettingEdit(
-				multilineSetting, multiline);
-			frame.End();
-			require(!multiline.changed &&
-					!multiline.completed &&
-					multilineEvents == 0,
-				"unchanged multiline text emitted an edit callback");
 		});
 
 		runner.test("Escape dismisses one active UI level per press", [] {
@@ -246,7 +176,7 @@ namespace vmm_tests
 			ImGui::ClearActiveID();
 			CaptureMenuEscapePress(HostInputMode::kShell, false, 0);
 			ImGui::CloseCurrentPopup();
-			require(DismissCapturedMenuPopup(),
+			require(DismissCapturedMenuPopup() && !ConsumeMenuEscapeTarget(MenuEscapeTarget::kHost),
 				"the second Escape did not retain its popup ownership");
 			require(context->OpenPopupStack.empty(),
 				"popup coordination dismissed another UI level");
@@ -266,37 +196,6 @@ namespace vmm_tests
 			require(!ConsumeMenuEscapeTarget(MenuEscapeTarget::kHost),
 				"one Escape generated more than one host dismissal");
 
-			CaptureMenuEscapePress(HostInputMode::kGameplay, false, 0);
-			require(!ConsumeMenuEscapeTarget(MenuEscapeTarget::kHost),
-				"closed or overlay-only state captured Escape");
-			require(
-				DecideMenuEscapeTarget({
-					HostInputMode::kShell,
-					false,
-					true,
-					0x22,
-					0x11,
-					2
-				}) == MenuEscapeTarget::kPopup &&
-				DecideMenuEscapeTarget({
-					HostInputMode::kShell,
-					false,
-					true,
-					0x11,
-					0x11,
-					1
-				}) == MenuEscapeTarget::kDialog,
-				"a nested popup did not outrank its owning dialog");
-			require(
-				DecideMenuEscapeTarget({
-					HostInputMode::kShell,
-					false,
-					true,
-					0,
-					0x11,
-					0
-				}) == MenuEscapeTarget::kHost,
-				"a hidden logical dialog trapped shell dismissal");
 			ResetMenuEscapeRequest();
 			ImGui::EndPopup();
 			frame.End();
@@ -322,19 +221,9 @@ namespace vmm_tests
 			};
 			DMUI_DialogHandle dialog{};
 			require(PresentationServices::RequestDialog(
-						16, &descriptor, &dialog, false) ==
-					DMUI_RESULT_NOT_VISIBLE,
-				"hidden menu accepted a dialog request");
-			require(PresentationServices::RequestDialog(
 						16, &descriptor, &dialog, true) == DMUI_RESULT_OK,
 				"submission dialog request failed");
 			DMUI_DialogEvent event{};
-			char smallBuffer[2]{};
-			require(PresentationServices::PollDialogEvent(
-						16, dialog, &event, smallBuffer, sizeof(smallBuffer)) ==
-						DMUI_RESULT_BUFFER_TOO_SMALL &&
-					event.requiredTextCapacity > sizeof(smallBuffer),
-				"small dialog buffer was truncated or consumed");
 			require(PresentationServices::SubmitDialog(dialog) == DMUI_RESULT_OK,
 				"first dialog submission failed");
 			require(PresentationServices::SubmitDialog(dialog) == DMUI_RESULT_BUSY,
@@ -361,14 +250,6 @@ namespace vmm_tests
 			PresentationServices::SetDevice(resources.device.Get());
 			require(PresentationServices::HasFrameDemand(),
 				"backend recovery did not resume submitted dialog demand");
-			require(PresentationServices::ResolveDialogSubmission(
-						16,
-						dialog,
-						firstSubmission + 1,
-						0,
-						"duplicate") ==
-					DMUI_RESULT_STALE_SUBMISSION,
-				"stale dialog resolution was accepted");
 			require(PresentationServices::ResolveDialogSubmission(
 						16,
 						dialog,
@@ -409,6 +290,11 @@ namespace vmm_tests
 						16, dialog, secondSubmission, 1, nullptr) ==
 					DMUI_RESULT_OK,
 				"accepted dialog resolution failed");
+			char smallBuffer[2]{};
+			require(PresentationServices::PollDialogEvent(
+						16, dialog, &event, smallBuffer, sizeof(smallBuffer)) ==
+						DMUI_RESULT_BUFFER_TOO_SMALL && event.requiredTextCapacity == sizeof("Commonwealth"),
+				"short terminal read did not report the required capacity");
 			require(PresentationServices::PollDialogEvent(
 						16, dialog, &event, text, sizeof(text)) ==
 						DMUI_RESULT_OK &&

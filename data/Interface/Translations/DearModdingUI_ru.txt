@@ -92,7 +92,6 @@ $DMUI_Health_StateReady	Готово
 $DMUI_Health_StateDegraded	Ухудшено
 $DMUI_Health_StateFailed	Сбой
 $DMUI_Health_StateUnknown	Неизвестно
-$DMUI_Health_DeadlineExceeded	(превышено время ожидания)
 $DMUI_Health_ErrorCountOne	{} ошибка
 $DMUI_Health_ErrorCountFew	{} ошибки
 $DMUI_Health_ErrorCountMany	{} ошибок

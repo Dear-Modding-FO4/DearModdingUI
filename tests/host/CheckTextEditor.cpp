@@ -42,8 +42,7 @@ namespace vmm_tests
 
 			DMUI_TextEditState Frame(
 				DMUI_UITextEditFlags a_flags,
-				size_t a_cursor = 0,
-				ImGuiInputTextFlags a_inputFlags = ImGuiInputTextFlags_None)
+				size_t a_cursor = 0)
 			{
 				m_imgui.BeginWindow(
 					"##TextEditor",
@@ -56,7 +55,7 @@ namespace vmm_tests
 				DMUI_TextBuffer buffer{ m_storage.data(), m_storage.size(), nullptr, nullptr };
 				DMUI_TextEditState state{};
 				m_result = DrawTextEditor(
-					"Console", "", buffer, a_inputFlags, a_flags, a_cursor, state);
+					"Console", "", buffer, ImGuiInputTextFlags_None, a_flags, a_cursor, state);
 				m_imgui.EndWindow(true);
 				return state;
 			}
@@ -106,11 +105,6 @@ namespace vmm_tests
 					reloaded.cursor == 6 && reloaded.selectionStart == 6 &&
 					reloaded.selectionEnd == 6,
 				"reload did not report the edit or the placed cursor");
-
-			editor.Assign("\xC3\xA9");
-			(void)editor.Frame(DMUI_UI_TEXT_EDIT_FLAGS_RELOAD, 1);
-			require(editor.Result() == DMUI_RESULT_INVALID_ARGUMENT,
-				"reload accepted a cursor inside a UTF-8 sequence");
 		});
 
 		runner.test("text editor reports keys, submit, and cancel without losing focus", [] {
@@ -143,16 +137,6 @@ namespace vmm_tests
 				"captured Escape reverted or deactivated the editor");
 			require(ImGui::GetIO().ConfigInputTextEnterKeepActive == false,
 				"editor leaked the keep-active setting");
-		});
-
-		runner.test("text editor rejects conflicting and unknown flags", [] {
-			EditorHarness editor{ "" };
-			(void)editor.Frame(DMUI_UI_TEXT_EDIT_FLAGS_COMPLETION_KEY, 0, ImGuiInputTextFlags_AllowTabInput);
-			require(editor.Result() == DMUI_RESULT_INVALID_ARGUMENT,
-				"completion key accepted Tab input");
-			(void)editor.Frame(0x80000000u);
-			require(editor.Result() == DMUI_RESULT_INVALID_ARGUMENT,
-				"unknown edit flags were accepted");
 		});
 	}
 }

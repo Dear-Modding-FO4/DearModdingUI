@@ -87,6 +87,5 @@ namespace DearModdingUI
 		std::span<const HealthSnapshot> a_subsystems,
 		const std::vector<RegisteredClient>& a_clients,
 		std::span<const ClientStatus> a_statuses,
-		std::span<const ClientDiagnosticSnapshot> a_diagnostics,
-		HealthClock::time_point a_now = HealthClock::now());
+		std::span<const ClientDiagnosticSnapshot> a_diagnostics);
 }

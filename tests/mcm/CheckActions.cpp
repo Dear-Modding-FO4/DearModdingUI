@@ -5,6 +5,7 @@
 #include "../Harness.h"
 #include "../FakeDiagnosticReporter.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -251,23 +252,11 @@ namespace vmm_tests
 			throw Failure("missing action setting");
 		}
 
-		[[nodiscard]] bool HasActionFailure(const MappedPage& a_page)
+		[[nodiscard]] std::string_view ActionFailureText(const MappedPage& a_page)
 		{
-			return std::ranges::any_of(
-				a_page.settings.notes,
-				[](const dmui::SettingsPageNote& a_note) {
-					return a_note.text.find("Action '") != std::string::npos;
-				});
-		}
-
-		[[nodiscard]] std::string_view ActionFailureText(
-			const MappedPage& a_page)
-		{
-			const auto found = std::ranges::find_if(
-				a_page.settings.notes,
-				[](const dmui::SettingsPageNote& a_note) {
-					return a_note.text.find("Action '") != std::string::npos;
-				});
+			const auto found = std::ranges::find_if(a_page.settings.notes, [](const auto& a_note) {
+				return a_note.text.contains("Action '");
+			});
 			return found == a_page.settings.notes.end() ?
 				std::string_view{} :
 				found->text;
@@ -284,19 +273,17 @@ namespace vmm_tests
 				diagnostics.diagnostics.size() == 1 &&
 					diagnostics.diagnostics.front().severity ==
 						DiagnosticSeverity::kError &&
-					diagnostics.diagnostics.front().source ==
-						"async value completion" &&
 					diagnostics.diagnostics.front().location == "throwing",
 				"a dropped async completion remained silent");
 		});
 
-		runner.test("MCM action executor receives member and global actions", [] {
+		runner.test("MCM routes member and global actions and passes the effective edit", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"Actions",
 				"content":[
 					{"id":"member","type":"button","text":"Member","action":{
 						"type":"CallFunction","form":"Fixture.esp|1",
-						"function":"Apply","params":[true,4,1.5,"text"]}},
+						"function":"Apply"}},
 					{"id":"global","type":"button","text":"Global","action":{
 						"type":"CallGlobalFunction","script":"Fixture",
 						"function":"Apply"}},
@@ -321,15 +308,6 @@ namespace vmm_tests
 					std::holds_alternative<CallGlobalFunctionAction>(
 						executor.invocations[1].action),
 				"implemented action forms did not reach the executor");
-			require(executor.bound[0] ==
-					std::vector<BoundActionArgument>{
-						true,
-						uint64_t{ 4 },
-						1.5,
-						std::string{ "text" }
-					},
-				"typed action arguments changed while binding");
-
 			const auto effective = SettingNamed(page, "setting").binding.set(
 				dmui::SettingValue{ int64_t{ 12 } });
 			require(std::get<int64_t>(effective) == 1 &&
@@ -345,7 +323,7 @@ namespace vmm_tests
 				"content":[
 					{"id":"typed","type":"button","text":"Typed","action":{
 						"type":"CallFunction","form":"Fixture.esp|1","function":"Apply",
-						"params":["{i}0x002F1F","{i}2.9","{b}1","{b}0","{f}1.0"]}},
+						"params":[true,4,1.5,"text","{i}0x002F1F","{i}2.9","{b}1","{b}0","{f}1.0"]}},
 					{"id":"unreadable","type":"button","text":"Unreadable","action":{
 						"type":"CallFunction","form":"Fixture.esp|1","function":"Apply",
 						"params":["{f}1.0","{i}oops"]}}
@@ -360,6 +338,7 @@ namespace vmm_tests
 			ActionNamed(page, "typed").activate();
 			require(executor.bound.size() == 1 && executor.bound.front() ==
 					std::vector<BoundActionArgument>{
+						true, uint64_t{ 4 }, 1.5, std::string{ "text" },
 						int64_t{ 0x2F1F }, int64_t{ 2 }, true, false, 1.0 },
 				"a typed argument was dropped or changed");
 			const auto& unreadable = ActionNamed(page, "unreadable");
@@ -430,7 +409,8 @@ namespace vmm_tests
 			values.Release(3, false);
 			page.settings.prepareView(page.settings);
 			require(executor.invocations.size() == 2 &&
-					ActionFailureText(page).find("Papyrus write was rejected") !=
+					ActionFailureText(page).find(
+						"Papyrus write was rejected") !=
 						std::string_view::npos,
 				"a failed write fired its action or lost its specific reason");
 		});
@@ -464,7 +444,7 @@ namespace vmm_tests
 				"Scaleform parameter substitution lost MCM value semantics");
 		});
 
-		runner.test("MCM action executor exceptions stay inside the page", [] {
+		runner.test("MCM reports direct and scheduled action exceptions as failures", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"Actions",
 				"content":[{"id":"throwing","type":"button","action":{
@@ -480,7 +460,7 @@ namespace vmm_tests
 
 			ActionNamed(page, "throwing").activate();
 			page.settings.prepareView(page.settings);
-			require(HasActionFailure(page),
+			require(!ActionFailureText(page).empty(),
 				"an executor exception escaped or was silently discarded");
 
 			ImmediateTaskScheduler scheduler;
@@ -498,7 +478,5 @@ namespace vmm_tests
 					scheduled->status == ActionExecutionStatus::kFailed,
 				"a scheduled executor exception lost its completion");
 		});
-
-
 	}
 }

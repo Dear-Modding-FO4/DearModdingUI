@@ -5,7 +5,6 @@
 #include "../support/TypedText.h"
 
 #include <format>
-#include <limits>
 #include <memory>
 #include <mutex>
 #include <type_traits>

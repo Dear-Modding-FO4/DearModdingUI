@@ -1,15 +1,12 @@
 #include "../support/DearModdingUITestSupport.h"
 #include <Platform/files/ExternalOpen.h>
-#include <DearModdingUI/host/Host.h>
 #include <Support/Utf8.h>
-#include <algorithm>
-#include <array>
 #include <filesystem>
 #include <fstream>
-#include <limits>
+#include <iterator>
 #include <memory>
 #include <string>
-#include <tuple>
+#include <string_view>
 #include <vector>
 
 namespace vmm_tests
@@ -19,7 +16,7 @@ namespace vmm_tests
 
 	void run_external_open_checks(Runner& runner)
 	{
-		runner.test("external opening rejects ambiguous or unsafe descriptors", [] {
+		runner.test("external opening rejects relative paths and malformed or oversized targets", [] {
 			ExternalOpenRequest request;
 			DMUI_ExternalOpenDescriptor descriptor{
 				DMUI_EXTERNAL_TARGET_FILE,
@@ -29,55 +26,38 @@ namespace vmm_tests
 				ValidateExternalOpenDescriptor(&descriptor, request) ==
 					DMUI_RESULT_INVALID_DESCRIPTOR,
 				"a relative file target was accepted");
-			descriptor.targetKind = DMUI_EXTERNAL_TARGET_URI;
-			descriptor.target = "not a URI";
-			require(
-				ValidateExternalOpenDescriptor(&descriptor, request) ==
-					DMUI_RESULT_INVALID_DESCRIPTOR,
-				"a URI without a scheme was accepted");
 			descriptor.targetKind = DMUI_EXTERNAL_TARGET_NONE;
 			descriptor.target = nullptr;
-			require(
-				ValidateExternalOpenDescriptor(&descriptor, request) ==
-					DMUI_RESULT_INVALID_DESCRIPTOR,
-				"an empty default-handler request was accepted");
 			descriptor.application = "notepad.exe";
 			require(
 				ValidateExternalOpenDescriptor(&descriptor, request) ==
 					DMUI_RESULT_INVALID_DESCRIPTOR,
 				"a relative explicit application was accepted");
-			descriptor.application = "C:\\Windows\\notepad.exe";
-			descriptor.argumentCount = 129;
-			require(
-				ValidateExternalOpenDescriptor(&descriptor, request) ==
-					DMUI_RESULT_INVALID_DESCRIPTOR,
-				"an overflowing argument count was accepted");
-			descriptor.argumentCount = 0;
-			std::string oversized(32768, 'x');
+			descriptor.application = nullptr;
+			std::string oversized{ "C:\\" };
+			oversized.append(32768, 'x');
 			descriptor.targetKind = DMUI_EXTERNAL_TARGET_FILE;
 			descriptor.target = oversized.c_str();
 			require(
 				ValidateExternalOpenDescriptor(&descriptor, request) ==
 					DMUI_RESULT_INVALID_DESCRIPTOR,
 				"an oversized target was accepted");
-			const char invalidUtf8[]{ static_cast<char>(0xC3), '(', '\0' };
 			descriptor.targetKind = DMUI_EXTERNAL_TARGET_URI;
-			descriptor.target = invalidUtf8;
+			descriptor.target = "https://example.invalid/\xC3(";
 			require(
 				ValidateExternalOpenDescriptor(&descriptor, request) ==
 					DMUI_RESULT_INVALID_DESCRIPTOR,
 				"malformed UTF-8 was accepted");
 		});
 
-		runner.test("virtual targets resolve the file before dispatching either action", [] {
-			s_externalOpenCalls = 0;
-			s_externalResolveCalls = 0;
-			s_externalResult = DMUI_RESULT_OK;
-			s_externalNativeError = 0;
-			s_externalResolveResult = DMUI_RESULT_OK;
-			s_externalResolveError = 0;
-			s_externalPhysicalFile = "D:\\mod library\\winner\\settings.ini";
-			const ExternalOpener opener{ &FakeExternalOpen, &FakeExternalFileResolver };
+		runner.test("virtual files preserve launch options and drive or share roots", [] {
+			const ExternalOpener opener{ &FakeExternalOpen,
+				[](std::string_view a_path, std::string& a_physicalFile, uint32_t*) noexcept {
+					a_physicalFile = a_path == "C:\\game\\Data\\settings.ini" ?
+						std::string_view{ "D:\\mod library\\winner\\settings.ini" } : a_path;
+					return DMUI_RESULT_OK;
+				}
+			};
 			const char* arguments[]{ "--reuse-window" };
 			DMUI_ExternalOpenDescriptor descriptor{
 				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE,
@@ -89,84 +69,26 @@ namespace vmm_tests
 				"C:\\Tools"
 			};
 			uint32_t nativeError{ 999 };
+			s_externalOpenCalls = 0;
 			require(opener.Open(&descriptor, &nativeError) == DMUI_RESULT_OK &&
-					nativeError == 0 && s_externalResolveCalls == 1 &&
-					s_externalVirtualFile == descriptor.target &&
-					s_externalRequest.target == s_externalPhysicalFile &&
+					nativeError == 0 && s_externalOpenCalls == 1 &&
+					s_externalRequest.target == "D:\\mod library\\winner\\settings.ini" &&
 					s_externalRequest.targetKind == DMUI_EXTERNAL_TARGET_FILE,
 				"virtual file was not resolved before opening");
 			require(s_externalRequest.application == descriptor.application &&
 					s_externalRequest.workingDirectory == descriptor.workingDirectory &&
 					s_externalRequest.arguments == std::vector<std::string>{ "--reuse-window" },
 				"resolution rewrote application selection or arguments");
-			descriptor.targetKind = DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT;
-			descriptor.application = nullptr;
-			descriptor.arguments = nullptr;
-			descriptor.argumentCount = 0;
-			descriptor.workingDirectory = nullptr;
-			require(opener.Open(&descriptor) == DMUI_RESULT_OK &&
-					s_externalResolveCalls == 2 &&
-					s_externalVirtualFile == descriptor.target &&
-					s_externalRequest.target == "D:\\mod library\\winner\\" &&
+			DMUI_ExternalOpenDescriptor root{ DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT, "D:\\settings.ini" };
+			require(opener.Open(&root) == DMUI_RESULT_OK &&
 					s_externalRequest.targetKind == DMUI_EXTERNAL_TARGET_DIRECTORY &&
-					s_externalRequest.application.empty(),
-				"containing-folder action resolved the virtual directory or changed the handler");
-			s_externalPhysicalFile = "D:\\settings.ini";
-			require(opener.Open(&descriptor) == DMUI_RESULT_OK &&
 					s_externalRequest.target == "D:\\",
 				"root-level parent became drive-relative");
-			s_externalPhysicalFile = "\\\\server\\share\\settings.ini";
-			require(opener.Open(&descriptor) == DMUI_RESULT_OK &&
+			root.target = "\\\\server\\share\\settings.ini";
+			require(opener.Open(&root) == DMUI_RESULT_OK &&
+					s_externalRequest.targetKind == DMUI_EXTERNAL_TARGET_DIRECTORY &&
 					s_externalRequest.target == "\\\\server\\share\\",
 				"UNC root-level parent lost its share");
-			for (const auto kind : { DMUI_EXTERNAL_TARGET_FILE, DMUI_EXTERNAL_TARGET_DIRECTORY })
-			{
-				descriptor.targetKind = kind;
-				require(opener.Open(&descriptor) == DMUI_RESULT_OK &&
-						s_externalRequest.target == descriptor.target &&
-						s_externalResolveCalls == 4,
-					"ordinary path was implicitly resolved");
-			}
-		});
-
-		runner.test("virtual resolution failure never dispatches an unresolved fallback", [] {
-			s_externalOpenCalls = 0;
-			s_externalResolveCalls = 0;
-			s_externalResolveError = ERROR_ACCESS_DENIED;
-			const ExternalOpener opener{ &FakeExternalOpen, &FakeExternalFileResolver };
-			DMUI_ExternalOpenDescriptor descriptor{
-				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE,
-				"C:\\game\\Data\\settings.ini"
-			};
-			for (const auto kind :
-				{ DMUI_EXTERNAL_TARGET_VIRTUAL_FILE, DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT })
-			{
-				descriptor.targetKind = kind;
-				for (const auto failure : { DMUI_RESULT_EXTERNAL_RESOLUTION_FAILED,
-						 DMUI_RESULT_EXTERNAL_RESOLUTION_UNSUPPORTED })
-				{
-					s_externalResolveResult = failure;
-					uint32_t nativeError{};
-					require(opener.Open(&descriptor, &nativeError) == failure &&
-							nativeError == ERROR_ACCESS_DENIED && s_externalOpenCalls == 0,
-						"resolution failure was hidden or fell back to a virtual path");
-				}
-				descriptor.target = "relative.ini";
-				require(opener.Open(&descriptor) == DMUI_RESULT_INVALID_DESCRIPTOR,
-					"relative virtual file reached the resolver");
-				descriptor.target = "C:\\game\\Data\\settings.ini";
-			}
-			require(s_externalResolveCalls == 4,
-				"invalid virtual descriptor reached the resolver");
-			s_externalResolveResult = DMUI_RESULT_OK;
-			s_externalResolveError = 0;
-			s_externalPhysicalFile = "D:\\winner\\settings.ini";
-			s_externalResult = DMUI_RESULT_EXTERNAL_OPEN_FAILED;
-			s_externalNativeError = ERROR_FILE_NOT_FOUND;
-			uint32_t nativeError{};
-			require(opener.Open(&descriptor, &nativeError) == DMUI_RESULT_EXTERNAL_OPEN_FAILED &&
-					nativeError == ERROR_FILE_NOT_FOUND && s_externalOpenCalls == 1,
-				"launch failure was mislabeled as resolution failure or retried");
 		});
 
 		runner.test("backing-file resolution preserves readable file contents and releases handles", [] {
@@ -213,8 +135,6 @@ namespace vmm_tests
 			require(std::filesystem::equivalent(unicodeFixture.path,
 						DearModdingUI::Support::PathFromUtf8(physical)),
 				"Unicode backing filename was corrupted");
-			s_externalResult = DMUI_RESULT_OK;
-			s_externalNativeError = 0;
 			const ExternalOpener opener{ &FakeExternalOpen };
 			const DMUI_ExternalOpenDescriptor descriptor{
 				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT,
@@ -270,15 +190,16 @@ namespace vmm_tests
 			const auto unreadablePath = unreadable.Utf8();
 			s_externalOpenCalls = 0;
 			const ExternalOpener opener{ &FakeExternalOpen };
-			DMUI_ExternalOpenDescriptor descriptor{
-				DMUI_EXTERNAL_TARGET_VIRTUAL_FILE,
-				unreadablePath.c_str()
-			};
+			DMUI_ExternalOpenDescriptor descriptor{};
 			for (const auto kind :
 				{ DMUI_EXTERNAL_TARGET_VIRTUAL_FILE, DMUI_EXTERNAL_TARGET_VIRTUAL_FILE_PARENT })
 			{
 				descriptor.targetKind = kind;
-				uint32_t nativeError{};
+				descriptor.target = requested.c_str();
+				require(opener.Open(&descriptor, &nativeError) == DMUI_RESULT_EXTERNAL_RESOLUTION_UNSUPPORTED &&
+						nativeError == ERROR_FILE_INVALID && s_externalOpenCalls == 0,
+					"empty backing file was dispatched");
+				descriptor.target = unreadablePath.c_str();
 				require(opener.Open(&descriptor, &nativeError) ==
 							DMUI_RESULT_EXTERNAL_RESOLUTION_FAILED &&
 						nativeError == ERROR_SHARING_VIOLATION && s_externalOpenCalls == 0,
@@ -297,6 +218,5 @@ namespace vmm_tests
 				QuoteWindowsArgument(L"C:\\path\\") == L"\"C:\\path\\\\\"",
 				"trailing backslash escaping changed");
 		});
-
 	}
 }

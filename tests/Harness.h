@@ -69,7 +69,6 @@ namespace vmm_tests
 	void run_engine_key_checks(Runner& runner);
 	void run_thread_message_tap_checks(Runner& runner);
 	void run_imgui_win32_integration_checks(Runner& runner);
-	void run_coalesced_task_checks(Runner& runner);
 	void run_papyrus_callable_checks(Runner& runner);
 	void run_subsystem_health_checks(Runner& runner);
 	void run_dear_modding_ui_checks(Runner& runner);
@@ -79,7 +78,6 @@ namespace vmm_tests
 	void run_pointer_routing_checks(Runner& runner);
 	void run_presentation_service_checks(Runner& runner);
 	void run_mcm_checks(Runner& runner);
-	void run_mcm_availability_checks(Runner& runner);
 	void run_mcm_binding_checks(Runner& runner);
 	void run_mcm_file_choice_checks(Runner& runner);
 	void run_mcm_global_value_checks(Runner& runner);

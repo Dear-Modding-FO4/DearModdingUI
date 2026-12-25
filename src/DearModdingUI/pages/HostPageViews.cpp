@@ -82,7 +82,7 @@ namespace DearModdingUI
 				}));
 		}
 
-		// Durations, deadlines, and transient statuses advance by the second.
+		// Durations and transient statuses advance by the second.
 		struct HostPageInputs
 		{
 			HostStateRevision host;
@@ -120,7 +120,6 @@ namespace DearModdingUI
 			const auto statuses =
 				RollupClientStatuses(CurrentClientStatuses());
 			const auto health = HostSubsystemHealthRegistry().Snapshots();
-			const auto now = HealthClock::now();
 			const auto attention =
 				CountClientsNeedingAttention(clients, statuses);
 			a_model.registry = Localization::Render(Support::Message::Join(
@@ -128,9 +127,9 @@ namespace DearModdingUI
 					PageCount(OrderedPages().size()),
 					ActionCount(OrderedActions().size()) },
 				" | "));
-			a_model.summary = BuildHomeHealthSummary(health, attention, now);
+			a_model.summary = BuildHomeHealthSummary(health, attention);
 			a_model.severity = HealthStatusSeverity(
-				HomeHealthSeverity(health, attention, now));
+				HomeHealthSeverity(health, attention));
 			a_model.faq = BuildHomeFaq(
 				FormatHotkeyChord(HostSettings::Current().menuToggleKey));
 			a_model.faqRows.clear();
@@ -307,8 +306,7 @@ namespace DearModdingUI
 				HostSubsystemHealthRegistry().Snapshots(),
 				RegisteredClients(),
 				RollupClientStatuses(CurrentClientStatuses()),
-				CurrentClientDiagnostics(),
-				HealthClock::now());
+				CurrentClientDiagnostics());
 			ImGui::SetClipboardText(report.c_str());
 		}
 
