@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCM menus and pages now explain missing plugin or version requirements, or stay hidden when the mod author requests it.
 - MCM pages show their Flash artwork, including animated comparisons.
 - MCM hotkeys can be assigned and cleared from the menu.
+- MCM menus support number boxes and shared dropdown lists.
+- An open MCM page updates when a script calls `MCM.RefreshMenu`.
 
 ### Changed
 - The MCM bridge loads setting values on demand instead of reading every mod's settings when a save loads.
@@ -20,6 +22,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - MCM settings no longer stay stuck waiting for a value.
+- Mods are told about every changed MCM setting. Changes stored in globals and script properties never reached them.
+- MCM actions pass form IDs, switches and dropdown values in the types their scripts expect. Buttons with an unreadable value are disabled.
+- Rows controlled by an MCM dropdown show and hide as they do in MCM.
+- MCM hotkeys show the right key names.
+- MCM settings that exist only in a mod's saved settings file are no longer disabled.
+- Health no longer reports valid MCM menus that have only named pages, repeat a setting, or write their minimum version as text.
 - Assigning a hotkey you already gave to another action no longer takes it away from that action.
 - MCM menus load even when their folder names use characters outside the Windows system code page.
 - Rejected dialog submissions now reopen with the original text after the menu was hidden.

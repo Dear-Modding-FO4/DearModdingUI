@@ -520,6 +520,19 @@ namespace DearModdingUI::MCM::detail
 				descriptor.defaultValue = std::move(defaultValue);
 				break;
 			}
+			case ControlType::kIntegerInput:
+			case ControlType::kDecimalInput:
+			{
+				// The stored type wins; a global or untyped source follows the control.
+				const auto kind = a_control.valueOptions && a_control.valueOptions->sourceType ?
+					a_control.valueOptions->sourceType->value : SourceValueKind::kNone;
+				if (kind == SourceValueKind::kInt ||
+					(kind != SourceValueKind::kFloat && a_control.type == ControlType::kIntegerInput))
+					MapSignedControl(a_control, descriptor, a_diag, nullptr);
+				else
+					MapDoubleControl(a_control, descriptor, a_diag, nullptr);
+				break;
+			}
 			case ControlType::kImage:
 				descriptor.control = dmui::ReadOnlySettingControl{};
 				descriptor.label.clear();
@@ -828,11 +841,8 @@ namespace DearModdingUI::MCM::detail
 				auto id = control.id.empty() ?
 					"control-" + std::to_string(control.sourceIndex + 1) :
 					control.id;
-				id = a_diag.UniqueId(
-					std::move(id),
-					descriptorIds,
-					"setting",
-					control.location);
+				// A menu may show the same setting twice.
+				id = detail::MakeUnique(id, descriptorIds);
 				MappedRow row;
 				row.id = id;
 				row.unsupported = control.type == ControlType::kImage &&
@@ -927,6 +937,8 @@ namespace DearModdingUI::MCM::detail
 						id,
 						descriptor.defaultValue,
 						a_diag);
+					if (row.binding)
+						row.binding->controlId = control.id;
 				}
 				if (!row.binding && control.valueOptions &&
 					control.valueOptions->sourceType &&

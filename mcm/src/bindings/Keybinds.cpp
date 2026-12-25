@@ -174,17 +174,10 @@ namespace DearModdingUI::MCM
 		return LoadJson<UserKeybinds>(a_path, ParseUserKeybinds);
 	}
 
-	std::string KeyName(int32_t a_keycode, const Support::TextCatalog& a_catalog)
-	{
-		const auto label = KeyCatalog::Label(static_cast<uint32_t>(a_keycode));
-		if (!label.empty())
-			return std::string{ label };
-		return Support::Message{ BridgeText::kKeycode, a_keycode }.Render(a_catalog);
-	}
-
 	std::string FormatKeybind(
 		int32_t a_keycode,
 		uint32_t a_modifiers,
+		KeyLabeler a_label,
 		const Support::TextCatalog& a_catalog)
 	{
 		std::string result;
@@ -201,7 +194,10 @@ namespace DearModdingUI::MCM
 			append("Alt");
 		if (const auto other = a_modifiers & ~7u)
 			append(Support::Message{ BridgeText::kModifier, other }.Render(a_catalog));
-		append(KeyName(a_keycode, a_catalog));
+		const auto label = a_label(static_cast<uint32_t>(a_keycode));
+		append(label.empty() ?
+			Support::Message{ BridgeText::kKeycode, a_keycode }.Render(a_catalog) :
+			std::string{ label });
 		return result;
 	}
 
@@ -210,6 +206,7 @@ namespace DearModdingUI::MCM
 		const KeybindDefinitions& a_definitions,
 		const UserKeybinds& a_bindings,
 		DiagnosticReporter& a_diagnostics,
+		KeyLabeler a_label,
 		const Support::TextCatalog& a_catalog) noexcept
 	{
 		try
@@ -277,7 +274,7 @@ namespace DearModdingUI::MCM
 				SetKeybindState(
 					a_page,
 					row,
-					FormatKeybind(binding->keycode, binding->modifiers, a_catalog),
+					FormatKeybind(binding->keycode, binding->modifiers, a_label, a_catalog),
 					{});
 			}
 		}

@@ -4,18 +4,6 @@
 
 namespace DearModdingUI::MCM
 {
-	void NotifyAcceptedModSettingWrite(
-		McmEventDispatcher& a_dispatcher,
-		std::string_view a_modName,
-		const MappedBinding& a_binding) noexcept
-	{
-		const auto* setting = std::get_if<ModSettingBinding>(&a_binding.source);
-		if (setting &&
-			setting->declaration != DeclarationState::kUndeclared &&
-			!a_binding.descriptorId.empty())
-			a_dispatcher.SettingChanged(a_modName, a_binding.descriptorId);
-	}
-
 	ValueSnapshot ValueSource::Write(
 		const MappedBinding& a_binding,
 		const dmui::SettingValue& a_value,
@@ -33,13 +21,18 @@ namespace DearModdingUI::MCM
 		return result;
 	}
 
-	void ValueSource::PreparePage(MappedPage& a_page, uint64_t a_revision, McmState a_state)
+	void ValueSource::PreparePage(MappedPage& a_page,
+		uint64_t a_saveRevision, uint64_t a_menuRevision, McmState a_state)
 	{
-		if (a_page.valueRevision != a_revision)
+		const auto newSave = a_page.valueRevision != a_saveRevision;
+		if (newSave)
+			Reset();
+		if (newSave || a_page.menuRevision != a_menuRevision)
 		{
 			// Advance read generations before draining replies from the previous save.
 			RefreshPage(a_page, a_state);
-			a_page.valueRevision = a_revision;
+			a_page.valueRevision = a_saveRevision;
+			a_page.menuRevision = a_menuRevision;
 		}
 		Pump();
 	}
@@ -60,6 +53,12 @@ namespace DearModdingUI::MCM
 				(void)Refresh(*row.binding);
 		}
 	}
+
+	CompositeValueSource::CompositeValueSource(
+		std::string a_modName, McmEventDispatcher& a_events) :
+		modName_(std::move(a_modName)),
+		events_(a_events)
+	{}
 
 	void CompositeValueSource::Add(ValueSource& a_source)
 	{
@@ -88,10 +87,7 @@ namespace DearModdingUI::MCM
 		const MappedBinding& a_binding,
 		const dmui::SettingValue& a_value)
 	{
-		auto* source = Find(a_binding.Family());
-		return source ?
-			source->Write(a_binding, a_value) :
-			ValueSnapshot{ MissingValue{} };
+		return Write(a_binding, a_value, {});
 	}
 
 	ValueSnapshot CompositeValueSource::Write(
@@ -101,7 +97,17 @@ namespace DearModdingUI::MCM
 	{
 		auto* source = Find(a_binding.Family());
 		if (source)
-			return source->Write(a_binding, a_value, std::move(a_completion));
+			return source->Write(
+				a_binding,
+				a_value,
+				[this, id = a_binding.controlId, completion = std::move(a_completion)](
+					ValueWriteResult a_result) {
+					const auto accepted = a_result.has_value();
+					if (completion)
+						completion(std::move(a_result));
+					if (accepted && !id.empty())
+						events_.SettingChanged(modName_, id);
+				});
 		if (a_completion)
 			a_completion(std::unexpected(
 				"no value source supports this setting"));
@@ -112,6 +118,12 @@ namespace DearModdingUI::MCM
 	{
 		for (const auto source : sources_)
 			source.get().Pump();
+	}
+
+	void CompositeValueSource::Reset()
+	{
+		for (const auto source : sources_)
+			source.get().Reset();
 	}
 
 	ValueSource* CompositeValueSource::Find(

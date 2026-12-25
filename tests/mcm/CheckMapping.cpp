@@ -186,5 +186,26 @@ namespace vmm_tests
 				"malformed slider diagnostics were incomplete");
 		});
 
+		runner.test("MCM number boxes, shared lists and page-only menus map without faults", [] {
+			const auto result = ParseConfig(R"json({
+				"modName":"Shared","displayName":"Shared","minMcmVersion":"6",
+				"sharedLists":{"weather":["Random","Clear","Rain"]},
+				"pages":[{"pageDisplayName":"Main","content":[
+					{"id":"fX:Main","type":"textinputFloat","valueOptions":{"sourceType":"ModSettingFloat"}},
+					{"id":"iCount:Main","type":"textinputInt","valueOptions":{"sourceType":"ModSettingInt"}},
+					{"id":"iWeather:Main","type":"dropdown","valueOptions":{
+						"sourceType":"ModSettingInt","sharedOptions":"weather"}}]}]
+			})json");
+			require(result.diagnostics.empty() && result.pages.size() == 1 &&
+					result.configuration->requirements.minimumMcmVersion == 6.0,
+				"a valid menu was reported as faulty" + ErrorMessages(result));
+			const auto& page = result.pages.front();
+			require(std::holds_alternative<dmui::DoubleSettingControl>(SettingNamed(page, "fX:Main").control) &&
+					std::holds_alternative<dmui::SignedSettingControl>(SettingNamed(page, "iCount:Main").control),
+				"a number box lost its stored type");
+			const auto& choice = std::get<dmui::ChoiceSettingControl>(SettingNamed(page, "iWeather:Main").control);
+			require(choice.options.size() == 3 && choice.options[2].label == "Rain" && choice.options[2].value == "2",
+				"a shared list did not fill its dropdown");
+		});
 	}
 }

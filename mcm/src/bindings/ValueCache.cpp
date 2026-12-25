@@ -60,8 +60,18 @@ namespace DearModdingUI::MCM
 		const std::scoped_lock lock{ mutex_ };
 		auto& entry = values_[std::string{ a_key }];
 		const auto generation = Generation(entry.snapshot) + 1;
-		entry.snapshot = PendingValue{ generation };
+		if (auto* ready = std::get_if<ReadyValue>(&entry.snapshot))
+			ready->generation = generation;
+		else
+			entry.snapshot = PendingValue{ generation };
 		return generation;
+	}
+
+	void ValueCache::Reset()
+	{
+		const std::scoped_lock lock{ mutex_ };
+		for (auto& [key, entry] : values_)
+			entry.snapshot = PendingValue{ Generation(entry.snapshot) + 1 };
 	}
 
 	StoredWrite ValueCache::Store(

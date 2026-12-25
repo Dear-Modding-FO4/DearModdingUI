@@ -49,6 +49,8 @@ namespace DearModdingUI::MCM
 		kMenu,
 		kFileMenu,
 		kInput,
+		kIntegerInput,
+		kDecimalInput,
 		kText,
 		kGroup,
 		kSpacing,
@@ -268,6 +270,8 @@ namespace DearModdingUI::MCM
 		std::string rawSourceType;
 		std::variant<GlobalBinding, PropertyBinding, ModSettingBinding> source;
 		std::string cacheKey;
+		// The configured id. Pages rename the descriptor when a control repeats.
+		std::string controlId;
 
 		[[nodiscard]] SourceFamily Family() const noexcept
 		{
@@ -517,6 +521,7 @@ namespace DearModdingUI::MCM
 		std::vector<MappedRow> rows;
 		size_t localUiStateRows{};
 		uint64_t valueRevision{};
+		uint64_t menuRevision{};
 	};
 
 	struct PageCompatibilitySummary

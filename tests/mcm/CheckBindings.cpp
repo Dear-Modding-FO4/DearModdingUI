@@ -45,6 +45,11 @@ namespace vmm_tests
 			}]
 		})json";
 
+		class IgnoredEvents final : public McmEventDispatcher
+		{
+			void SettingChanged(std::string_view, std::string_view) noexcept override {}
+		};
+
 		class FakeValueSource final : public ValueSource
 		{
 		public:
@@ -211,7 +216,8 @@ namespace vmm_tests
 				FakeValueSource settings{ SourceFamily::kModSetting };
 				globals.Seed("fGlobalRange", 4.0);
 				settings.Seed("bStoredOption:Main", true);
-				CompositeValueSource source;
+				IgnoredEvents events;
+				CompositeValueSource source{ "MixedSources", events };
 				source.Add(globals);
 				source.Add(settings);
 				BindPage(page, source);

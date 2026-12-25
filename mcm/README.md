@@ -67,17 +67,20 @@ Clips open with a copy of the game's image loader, which creates no bitmaps outs
 
 ## Writing values
 
-| Family | Path | Raises `OnMCMSettingChange` |
-|---|---|---|
-| `kGlobal` | assign `TESGlobal::value` | no |
-| `kProperty` | write the Papyrus property slot | no |
-| `kModSetting` | `root.mcm.SetModSetting*` with native readback | yes |
+| Family | Path |
+|---|---|
+| `kGlobal` | assign `TESGlobal::value` |
+| `kProperty` | write the Papyrus property slot |
+| `kModSetting` | `root.mcm.SetModSetting*` with native readback |
+
+Every accepted write to a control with an `id` raises `OnMCMSettingChange`.
 
 If the main menu movie has no MCM API, the bridge uses the Papyrus dispatcher for mod settings.
 
 Buttons are `SettingsActionRow`s with no value, dirty state, or reset. The runtime executes
 `CallFunction`, `CallGlobalFunction`, and `CallExternalFunction`; console-command and event actions
-are disabled. Select a hotkey to record a new combination. Tab clears the binding
+are disabled. An action with an unreadable argument is dropped rather than called without it.
+`{value}` keeps its source's type. Select a hotkey to record a new combination. Tab clears the binding
 and Escape cancels the edit. The bridge checks the saved bindings as well as
 MCM's live registry so a mod that is currently disabled keeps its shortcuts.
 
@@ -89,6 +92,7 @@ resolving any keys missing from the menu through the host's `resolveText` and th
 translation table. The bridge asks the game to load the config folder's matching
 `Interface/Translations` file before resolving its keys. The bridge reads a page's values,
 including hidden condition controls, on the first draw after activation or a save load.
+It replaces MCM's native `RefreshMenu` to reread the open page, and still refreshes MCM's own menu.
 Menu open and close events follow mod boundaries, not individual page changes.
 
 At registration, `pluginRequirements` checks the active regular and light plugins, not files

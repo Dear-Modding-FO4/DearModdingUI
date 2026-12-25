@@ -1,5 +1,6 @@
 #include <DearModdingUI/MCM/Keybinds.h>
 #include <Platform/files/FileMove.h>
+#include <Platform/input/EngineKeys.h>
 
 #include "../Harness.h"
 #include "../support/MCMTestSupport.h"
@@ -226,7 +227,8 @@ namespace vmm_tests
 				invalidDefinitions.pages.front(),
 				definitions,
 				{},
-				diagnostics);
+				diagnostics,
+				DearModdingUI::EngineKeys::Label);
 			require(DisplayedValue(
 						invalidDefinitions.pages.front(),
 						"keyPlain") == "Can't be bound" &&
@@ -243,7 +245,8 @@ namespace vmm_tests
 					"keybinds":[{"id":"keyPlain"},{"id":"keyModified"},{"id":"keyMissing"}]
 				})"),
 				bindings,
-				diagnostics);
+				diagnostics,
+				DearModdingUI::EngineKeys::Label);
 			require(DisplayedValue(
 						invalidBindings.pages.front(),
 						"keyPlain") == "Binding unavailable" &&
@@ -268,7 +271,8 @@ namespace vmm_tests
 					"keybinds":[{"id":"keyPlain"},{"id":"keyModified"},{"id":"keyMissing"}]
 				})"),
 				absent,
-				diagnostics);
+				diagnostics,
+				DearModdingUI::EngineKeys::Label);
 			require(RowNamed(unbound.pages.front(), "keyPlain")
 							.keybindInertState->governingReason ==
 						InertReason::kKeybindUnbound,

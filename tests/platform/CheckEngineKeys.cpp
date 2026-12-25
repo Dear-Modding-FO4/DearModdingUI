@@ -49,15 +49,17 @@ namespace vmm_tests
 
 	void run_engine_key_checks(Runner& runner)
 	{
-		runner.test("Binding capture ignores held buttons and uses the engine key codes", [] {
+		runner.test("Binding capture reports the codes the engine sends for each press", [] {
 			BindingKeys previous;
 			previous.down.set(VK_LBUTTON);
 			auto current = previous;
 			current.down.set(VK_SHIFT).set(VK_LSHIFT).set(VK_CONTROL).set(VK_RCONTROL);
 			require(!current.PressedSince(previous), "held mouse button or modifier became a binding");
-			current.down.set(VK_SNAPSHOT);
+			current.down.set(VK_F9);
 			const auto key = current.PressedSince(previous);
-			require(key && key->code == 0xB7 && key->modifiers == 3, "wrong scan code or modifiers");
+			require(key && key->code == VK_F9 && key->modifiers == 3, "wrong key code or modifiers");
+			require(Label(key->code) == "F9" && Label(KeyCatalog::kMouseButtonOffset + 3) == "Mouse 4",
+				"a binding is named after another key");
 			previous = {};
 			current = {};
 			current.down.set(VK_LBUTTON).set(VK_RBUTTON);

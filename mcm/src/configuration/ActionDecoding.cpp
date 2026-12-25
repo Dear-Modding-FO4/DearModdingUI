@@ -1,18 +1,31 @@
 #include "ActionDecoding.h"
 
 #include "JsonReading.h"
+#include "../support/TypedText.h"
 
 #include <nlohmann/json.hpp>
 
-#include <charconv>
 #include <utility>
 
 namespace DearModdingUI::MCM::detail
 {
 	namespace
 	{
+		// MCM passes {value} in the type its source stores. Globals are floats.
+		[[nodiscard]] SourceValueKind ValueKind(
+			const std::optional<SourceType>& a_source) noexcept
+		{
+			if (!a_source)
+				return SourceValueKind::kNone;
+			return a_source->family == SourceFamily::kGlobal &&
+					a_source->value == SourceValueKind::kNone ?
+				SourceValueKind::kFloat :
+				a_source->value;
+		}
+
 		[[nodiscard]] std::optional<ActionArgument> DecodeActionArgument(
 			const nlohmann::json& a_value,
+			SourceValueKind a_valueKind,
 			std::string a_location,
 			Diagnostics& a_diagnostics)
 		{
@@ -57,49 +70,18 @@ namespace DearModdingUI::MCM::detail
 					value.erase(0, 3);
 			}
 			if (value == "{value}")
-				return ActionArgument{ ValueArgument{ type } };
+				return ActionArgument{ ValueArgument{
+					type == SourceValueKind::kNone ? a_valueKind : type } };
 			if (value.find("{value}") != std::string::npos)
 			{
 				return ActionArgument{
 					ValueTemplateArgument{ std::move(value), type }
 				};
 			}
-			switch (type)
-			{
-			case SourceValueKind::kInt:
-			{
-				int64_t parsed{};
-				const auto converted = std::from_chars(
-					value.data(),
-					value.data() + value.size(),
-					parsed);
-				if (converted.ec == std::errc{} &&
-					converted.ptr == value.data() + value.size())
-					return ActionArgument{ parsed };
-				break;
-			}
-			case SourceValueKind::kFloat:
-			{
-				double parsed{};
-				const auto converted = std::from_chars(
-					value.data(),
-					value.data() + value.size(),
-					parsed);
-				if (converted.ec == std::errc{} &&
-					converted.ptr == value.data() + value.size())
-					return ActionArgument{ parsed };
-				break;
-			}
-			case SourceValueKind::kBool:
-				if (value == "true")
-					return ActionArgument{ true };
-				if (value == "false")
-					return ActionArgument{ false };
-				break;
-			case SourceValueKind::kString:
-			case SourceValueKind::kNone:
-				return ActionArgument{ std::move(value) };
-			}
+			if (auto parsed = ParseTypedText(type, value))
+				return std::visit(
+					[](auto a_scalar) -> ActionArgument { return a_scalar; },
+					std::move(*parsed));
 			a_diagnostics.Add(
 				DiagnosticSeverity::kWarning,
 				std::move(a_location),
@@ -107,8 +89,10 @@ namespace DearModdingUI::MCM::detail
 			return std::nullopt;
 		}
 
-		[[nodiscard]] std::vector<ActionArgument> DecodeActionArguments(
+		// Empty when an argument is unreadable; the function must not run without it.
+		[[nodiscard]] std::optional<std::vector<ActionArgument>> DecodeActionArguments(
 			const nlohmann::json& a_action,
+			SourceValueKind a_valueKind,
 			const std::string& a_location,
 			Diagnostics& a_diagnostics)
 		{
@@ -122,16 +106,18 @@ namespace DearModdingUI::MCM::detail
 					DiagnosticSeverity::kError,
 					a_location + ".params",
 					"expected an array");
-				return result;
+				return std::nullopt;
 			}
 			for (size_t index = 0; index < params->size(); ++index)
 			{
-				if (auto argument = DecodeActionArgument(
-						(*params)[index],
-						a_location + ".params[" +
-							std::to_string(index) + "]",
-						a_diagnostics))
-					result.push_back(std::move(*argument));
+				auto argument = DecodeActionArgument(
+					(*params)[index],
+					a_valueKind,
+					a_location + ".params[" + std::to_string(index) + "]",
+					a_diagnostics);
+				if (!argument)
+					return std::nullopt;
+				result.push_back(std::move(*argument));
 			}
 			return result;
 		}
@@ -139,6 +125,7 @@ namespace DearModdingUI::MCM::detail
 
 	std::optional<Action> DecodeAction(
 		const nlohmann::json& a_action,
+		const std::optional<SourceType>& a_source,
 		const std::string& a_location,
 		Diagnostics& a_diagnostics)
 	{
@@ -159,7 +146,9 @@ namespace DearModdingUI::MCM::detail
 		if (!type)
 			return std::nullopt;
 		auto arguments =
-			DecodeActionArguments(a_action, a_location, a_diagnostics);
+			DecodeActionArguments(a_action, ValueKind(a_source), a_location, a_diagnostics);
+		if (!arguments)
+			return std::nullopt;
 		const auto readString = [&](
 			std::string_view a_name,
 			bool a_required = false) {
@@ -176,7 +165,7 @@ namespace DearModdingUI::MCM::detail
 				readString("form", true).value_or(std::string{}),
 				readString("scriptName"),
 				readString("function", true).value_or(std::string{}),
-				std::move(arguments)
+				std::move(*arguments)
 			} };
 		}
 		if (*type == "CallGlobalFunction")
@@ -184,7 +173,7 @@ namespace DearModdingUI::MCM::detail
 			return Action{ CallGlobalFunctionAction{
 				readString("script", true).value_or(std::string{}),
 				readString("function", true).value_or(std::string{}),
-				std::move(arguments)
+				std::move(*arguments)
 			} };
 		}
 		if (*type == "CallExternalFunction")
@@ -192,7 +181,7 @@ namespace DearModdingUI::MCM::detail
 			return Action{ CallExternalFunctionAction{
 				readString("plugin", true).value_or(std::string{}),
 				readString("function", true).value_or(std::string{}),
-				std::move(arguments)
+				std::move(*arguments)
 			} };
 		}
 		if (*type == "RunConsoleCommand")
@@ -208,7 +197,7 @@ namespace DearModdingUI::MCM::detail
 				event = readString("eventName", true);
 			return Action{ SendEventAction{
 				event.value_or(std::string{}),
-				std::move(arguments)
+				std::move(*arguments)
 			} };
 		}
 		a_diagnostics.Add(

@@ -2,6 +2,7 @@
 
 #include <DearModdingUI/MCM/Keybinds.h>
 #include <DearModdingUI/MCM/SettingsIni.h>
+#include <Platform/input/EngineKeys.h>
 #include <Platform/localization/TranslationFiles.h>
 #include <Support/Utf8.h>
 
@@ -68,7 +69,7 @@ namespace vmm_tests
 			for (auto& page : result.pages)
 			{
 				ApplyDeclarations(page, settings);
-				ApplyKeybinds(page, definitions, keys, diagnostics);
+				ApplyKeybinds(page, definitions, keys, diagnostics, EngineKeys::Label);
 				const auto summary = SummarizeCompatibility(page);
 				++pages;
 				rows += summary.rows;

@@ -6,17 +6,16 @@ namespace DearModdingUI::MCM
 {
 	namespace
 	{
-		[[nodiscard]] bool Truthy(const dmui::SettingValue& a_value) noexcept
+		// MCM turns a group on only at 1, so later dropdown entries keep it off.
+		[[nodiscard]] bool IsOn(const dmui::SettingValue& a_value) noexcept
 		{
 			return std::visit(
 				[](const auto& a_item) {
 					using T = std::remove_cvref_t<decltype(a_item)>;
-					if constexpr (std::same_as<T, bool>)
-						return a_item;
-					else if constexpr (std::same_as<T, std::string>)
-						return !a_item.empty();
+					if constexpr (std::same_as<T, std::string>)
+						return a_item == "1";
 					else
-						return a_item != T{};
+						return a_item == T{ 1 };
 				},
 				a_value);
 		}
@@ -32,7 +31,7 @@ namespace DearModdingUI::MCM
 		{
 			const auto value = a_resolve(a_condition.control);
 			if (const auto* ready = std::get_if<ReadyValue>(&value))
-				return Truthy(ready->value) ?
+				return IsOn(ready->value) ?
 					ConditionResult::kVisible :
 					ConditionResult::kHidden;
 			return std::holds_alternative<PendingValue>(value) ?

@@ -9,9 +9,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 namespace DearModdingUI::EngineKeys
 {
+	inline constexpr uint32_t kVirtualKeyTab = 0x09;
 	inline constexpr uint32_t kVirtualKeyLeftShift = 0xA0;
 	inline constexpr uint32_t kVirtualKeyRightMenu = 0xA5;
 
@@ -33,6 +35,8 @@ namespace DearModdingUI::EngineKeys
 	// A null layout selects the calling thread's layout.
 	[[nodiscard]] HotkeyCodes ToHotkeyCode(uint32_t a_virtualKey, void* a_layout = nullptr) noexcept;
 	[[nodiscard]] ImGuiKey ToImGuiKey(uint32_t a_virtualKey, void* a_layout = nullptr) noexcept;
+	// Names an engine code: a virtual key, or a mouse or gamepad macro code.
+	[[nodiscard]] std::string_view Label(uint32_t a_engineCode) noexcept;
 
 	enum class Edge : uint8_t
 	{

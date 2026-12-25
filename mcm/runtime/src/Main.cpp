@@ -25,6 +25,7 @@
 
 #include <F4SE/F4SE.h>
 #include <Platform/files/FileMove.h>
+#include <Platform/input/EngineKeys.h>
 #include <Platform/localization/TranslationFiles.h>
 #include <RE/B/BSScaleformManager.h>
 #include <RE/B/BSScaleformTranslator.h>
@@ -88,6 +89,7 @@ namespace DearModdingUI::MCM
 		std::atomic_bool s_runtimeReady{ false };
 		std::atomic_bool s_configsRegistered{ false };
 		Support::Revision s_valueRevision;
+		Support::Revision s_menuRevision;
 		// Declared before s_mods because pages hold it by reference.
 		BridgeTextCatalog s_text;
 		GlobalValueSource s_globalValues;
@@ -288,7 +290,6 @@ namespace DearModdingUI::MCM
 					result.diagnostics);
 				mod->modSettings = std::make_unique<ModSettingValueSource>(
 					configuration.modName,
-					s_events,
 					s_scheduler,
 					s_dispatcher,
 					*mod->diagnostics);
@@ -296,7 +297,8 @@ namespace DearModdingUI::MCM
 					std::make_unique<PropertyValueSource>(
 						s_scheduler,
 						*mod->diagnostics);
-				mod->values = std::make_unique<CompositeValueSource>();
+				mod->values = std::make_unique<CompositeValueSource>(
+					configuration.modName, s_events);
 				mod->actions =
 					std::make_unique<PapyrusActionExecutor>(
 						s_scheduler,
@@ -343,8 +345,12 @@ namespace DearModdingUI::MCM
 				}
 
 				size_t descriptors{};
-				const auto declarations =
+				auto declarations =
 					LoadSettingsIni(a_config.parent_path() / "settings.ini");
+				// MCM also accepts settings that exist only in the saved file.
+				declarations.declarations.append_range(LoadSettingsIni(
+					a_config.parent_path().parent_path().parent_path() / "Settings" /
+					Support::PathFromUtf8(configuration.modName + ".ini")).declarations);
 				const auto definitions =
 					LoadKeybindDefinitions(a_config.parent_path() / "keybinds.json");
 				for (size_t index = 0; index < result.pages.size(); ++index)
@@ -357,6 +363,7 @@ namespace DearModdingUI::MCM
 						definitions,
 						a_keybinds,
 						*mod->diagnostics,
+						EngineKeys::Label,
 						s_text);
 					// Only valid, unassigned shortcuts need enabling.
 					for (auto& row : page->rows)
@@ -421,7 +428,8 @@ namespace DearModdingUI::MCM
 							try
 							{
 								const auto revision = s_valueRevision.Current();
-								values->PreparePage(*page, revision, CurrentMcmState());
+								values->PreparePage(
+									*page, revision, s_menuRevision.Current(), CurrentMcmState());
 								page->settings.Draw(*client);
 							}
 							catch (const std::exception& a_error)
@@ -656,7 +664,11 @@ namespace DearModdingUI::MCM
 					REX::INFO(
 						"DearModdingUI-MCM: Papyrus runtime: ready"sv);
 				if (a_message->type == F4SE::MessagingInterface::kGameLoaded)
+				{
+					if (s_mcmInstalled.load(std::memory_order_acquire))
+						ObserveMenuRefresh(s_menuRevision);
 					RegisterConfigsOnce();
+				}
 				s_valueRevision.Advance();
 			}
 		}

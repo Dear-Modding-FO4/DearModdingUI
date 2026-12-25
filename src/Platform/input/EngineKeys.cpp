@@ -163,6 +163,13 @@ namespace DearModdingUI::EngineKeys
 			ImGuiKey_None;
 	}
 
+	std::string_view Label(uint32_t a_engineCode) noexcept
+	{
+		if (a_engineCode < KeyCatalog::kKeyboardKeyCount)
+			a_engineCode = ToHotkeyCode(a_engineCode).values[0];
+		return KeyCatalog::Label(a_engineCode);
+	}
+
 	void ModifierShadow::Apply(uint32_t a_virtualKey, Edge a_edge) noexcept
 	{
 		if (IsModifier(a_virtualKey))

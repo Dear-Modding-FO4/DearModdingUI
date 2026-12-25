@@ -339,6 +339,59 @@ namespace vmm_tests
 				"a synchronous value action did not fire with the effective value");
 		});
 
+		runner.test("MCM typed arguments read form ids and numeric booleans or block the action", [] {
+			auto result = ParseConfig(R"json({
+				"modName":"Actions",
+				"content":[
+					{"id":"typed","type":"button","text":"Typed","action":{
+						"type":"CallFunction","form":"Fixture.esp|1","function":"Apply",
+						"params":["{i}0x002F1F","{i}2.9","{b}1","{b}0","{f}1.0"]}},
+					{"id":"unreadable","type":"button","text":"Unreadable","action":{
+						"type":"CallFunction","form":"Fixture.esp|1","function":"Apply",
+						"params":["{f}1.0","{i}oops"]}}
+				]
+			})json");
+			auto& page = result.pages.front();
+			ActionValueSource values;
+			FakeActionExecutor executor;
+			BindPage(page, values);
+			BindActions(page, executor, values, diagnostics);
+
+			ActionNamed(page, "typed").activate();
+			require(executor.bound.size() == 1 && executor.bound.front() ==
+					std::vector<BoundActionArgument>{
+						int64_t{ 0x2F1F }, int64_t{ 2 }, true, false, 1.0 },
+				"a typed argument was dropped or changed");
+			const auto& unreadable = ActionNamed(page, "unreadable");
+			require(!unreadable.activate && !unreadable.isEnabled(),
+				"a button would call its function with an argument missing");
+		});
+
+		runner.test("MCM {value} keeps the number type of its source", [] {
+			for (const auto& [source, expected] : {
+					 std::pair{ "PropertyValueInt", BoundActionArgument{ int64_t{ 2 } } },
+					 std::pair{ "GlobalValue", BoundActionArgument{ 2.0 } },
+					 std::pair{ "ModSettingInt", BoundActionArgument{ int64_t{ 2 } } } })
+			{
+				auto result = ParseConfig(std::string{ R"json({
+					"modName":"Actions","content":[{"id":"iChoice:Main","type":"dropdown",
+						"valueOptions":{"sourceType":")json" } + source + R"json(",
+							"sourceForm":"Fixture.esp|1","propertyName":"Choice",
+							"options":["A","B","C"]},
+						"action":{"type":"CallGlobalFunction","script":"Fixture",
+							"function":"Apply","params":["{value}"]}}]})json");
+				auto& page = result.pages.front();
+				ActionValueSource values;
+				FakeActionExecutor executor;
+				BindPage(page, values);
+				BindActions(page, executor, values, diagnostics);
+				(void)SettingNamed(page, "iChoice:Main").binding.set(
+					dmui::SettingValue{ std::string{ "2" } });
+				require(executor.bound.size() == 1 &&
+						executor.bound.front() == std::vector{ expected },
+					std::string{ "a dropdown sent the wrong type for " } + source);
+			}
+		});
 		runner.test("MCM superseded writes collapse to the latest action", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"Actions",

@@ -5,6 +5,7 @@
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
 #include <Platform/files/FileMove.h>
 #include <Platform/input/BindingCapture.h>
+#include <Platform/input/EngineKeys.h>
 
 #include <array>
 #include <mutex>
@@ -199,7 +200,8 @@ namespace DearModdingUI::MCM
 							if (result.empty() || current.code)
 								label =
 									current.code
-										? FormatKeybind(current.code, current.modifiers, catalog)
+										? FormatKeybind(current.code, current.modifiers,
+												EngineKeys::Label, catalog)
 										: BridgeText::Render(BridgeText::kUnbound, catalog);
 						}
 						catch (const std::exception& error)
@@ -266,10 +268,9 @@ namespace DearModdingUI::MCM
 					return;
 				if (press)
 				{
-					constexpr auto tab = 0x0F;
 					dmui::ui::CloseCurrentPopup();
 					capture.active = nullptr;
-					Queue(editor, press->code == tab ? Chord{} : Chord{press->code, press->modifiers}, catalog);
+					Queue(editor, press->code == EngineKeys::kVirtualKeyTab ? Chord{} : Chord{press->code, press->modifiers}, catalog);
 				}
 			}
 

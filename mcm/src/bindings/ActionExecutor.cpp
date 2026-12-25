@@ -2,7 +2,8 @@
 #include <DearModdingUI/MCM/PageLookup.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
-#include <charconv>
+#include "../support/TypedText.h"
+
 #include <format>
 #include <limits>
 #include <memory>
@@ -19,107 +20,40 @@ namespace DearModdingUI::MCM
 			SourceValueKind a_kind)
 		{
 			return std::visit(
-				[a_kind](const auto& a_current)
-					-> std::optional<BoundActionArgument> {
+				[a_kind](const auto& a_current) -> std::optional<BoundActionArgument> {
 					using T = std::remove_cvref_t<decltype(a_current)>;
-					switch (a_kind)
+					if constexpr (std::same_as<T, std::string>)
+						return detail::ParseTypedText(a_kind, a_current);
+					else
 					{
-					case SourceValueKind::kNone:
-						return BoundActionArgument{ a_current };
-					case SourceValueKind::kBool:
-						if constexpr (std::same_as<T, bool>)
-							return BoundActionArgument{ a_current };
-						else if constexpr (std::integral<T>)
-							return BoundActionArgument{ a_current != 0 };
-						else if constexpr (std::same_as<T, double>)
-							return BoundActionArgument{ a_current != 0.0 };
-						else
+						switch (a_kind)
 						{
-							int64_t parsed{};
-							const auto converted = std::from_chars(
-								a_current.data(),
-								a_current.data() + a_current.size(),
-								parsed);
-							if (converted.ec == std::errc{} &&
-								converted.ptr ==
-									a_current.data() + a_current.size())
-								return BoundActionArgument{ parsed != 0 };
+						case SourceValueKind::kNone:
+							break;
+						case SourceValueKind::kBool:
+							return a_current != T{};
+						case SourceValueKind::kInt:
+							if constexpr (std::same_as<T, bool>)
+								return static_cast<int64_t>(a_current);
+							else if constexpr (std::same_as<T, double>)
+							{
+								if (!(a_current >= -0x1p63 && a_current < 0x1p63))
+									return std::nullopt;
+								return static_cast<int64_t>(a_current);
+							}
+							break;
+						case SourceValueKind::kFloat:
+							return static_cast<double>(a_current);
+						case SourceValueKind::kString:
+							return std::format("{}", a_current);
 						}
-						break;
-					case SourceValueKind::kInt:
-						if constexpr (
-							std::same_as<T, int64_t> ||
-							std::same_as<T, uint64_t>)
-							return BoundActionArgument{ a_current };
-						else if constexpr (std::same_as<T, bool>)
-							return BoundActionArgument{
-								static_cast<int64_t>(a_current)
-							};
-						else if constexpr (std::same_as<T, double>)
-						{
-							if (a_current >=
-									static_cast<double>(
-										(std::numeric_limits<int64_t>::min)()) &&
-								a_current <=
-									static_cast<double>(
-										(std::numeric_limits<int64_t>::max)()))
-								return BoundActionArgument{
-									static_cast<int64_t>(a_current)
-								};
-						}
-						else
-						{
-							int64_t parsed{};
-							const auto converted = std::from_chars(
-								a_current.data(),
-								a_current.data() + a_current.size(),
-								parsed);
-							if (converted.ec == std::errc{} &&
-								converted.ptr ==
-									a_current.data() + a_current.size())
-								return BoundActionArgument{ parsed };
-						}
-						break;
-					case SourceValueKind::kFloat:
-						if constexpr (std::same_as<T, double>)
-							return BoundActionArgument{ a_current };
-						else if constexpr (std::same_as<T, bool> ||
-							std::same_as<T, int64_t> ||
-							std::same_as<T, uint64_t>)
-							return BoundActionArgument{
-								static_cast<double>(a_current)
-							};
-						else
-						{
-							double parsed{};
-							const auto converted = std::from_chars(
-								a_current.data(),
-								a_current.data() + a_current.size(),
-								parsed);
-							if (converted.ec == std::errc{} &&
-								converted.ptr ==
-									a_current.data() + a_current.size())
-								return BoundActionArgument{ parsed };
-						}
-						break;
-					case SourceValueKind::kString:
-						if constexpr (std::same_as<T, std::string>)
-							return BoundActionArgument{ a_current };
-						else if constexpr (std::same_as<T, bool>)
-							return BoundActionArgument{
-								std::string{ a_current ? "true" : "false" }
-							};
-						else
-							return BoundActionArgument{
-								std::format("{}", a_current)
-							};
-						break;
+						return a_current;
 					}
-					return std::nullopt;
 				},
 				a_value);
 		}
 
+		// Switchers are 0 or 1 inside a larger text argument.
 		[[nodiscard]] std::string ValueText(
 			const dmui::SettingValue& a_value)
 		{
@@ -127,7 +61,7 @@ namespace DearModdingUI::MCM
 				[](const auto& a_current) {
 					using T = std::remove_cvref_t<decltype(a_current)>;
 					if constexpr (std::same_as<T, bool>)
-						return std::string{ a_current ? "true" : "false" };
+						return std::string{ a_current ? "1" : "0" };
 					else if constexpr (std::same_as<T, std::string>)
 						return a_current;
 					else
@@ -145,48 +79,8 @@ namespace DearModdingUI::MCM
 			const auto position = value.find("{value}");
 			if (position != std::string::npos)
 				value.replace(position, 7, ValueText(a_value));
-			switch (a_argument.type)
-			{
-			case SourceValueKind::kNone:
-			case SourceValueKind::kString:
-				return BoundActionArgument{ std::move(value) };
-			case SourceValueKind::kInt:
-			{
-				int64_t parsed{};
-				const auto converted = std::from_chars(
-					value.data(),
-					value.data() + value.size(),
-					parsed);
-				if (converted.ec == std::errc{} &&
-					converted.ptr == value.data() + value.size())
-					return BoundActionArgument{ parsed };
-				break;
-			}
-			case SourceValueKind::kFloat:
-			{
-				double parsed{};
-				const auto converted = std::from_chars(
-					value.data(),
-					value.data() + value.size(),
-					parsed);
-				if (converted.ec == std::errc{} &&
-					converted.ptr == value.data() + value.size())
-					return BoundActionArgument{ parsed };
-				break;
-			}
-			case SourceValueKind::kBool:
-			{
-				int64_t parsed{};
-				const auto converted = std::from_chars(
-					value.data(),
-					value.data() + value.size(),
-					parsed);
-				if (converted.ec == std::errc{} &&
-					converted.ptr == value.data() + value.size())
-					return BoundActionArgument{ parsed != 0 };
-				break;
-			}
-			}
+			if (auto parsed = detail::ParseTypedText(a_argument.type, value))
+				return std::move(*parsed);
 			return std::unexpected("substituted value has the wrong type");
 		}
 

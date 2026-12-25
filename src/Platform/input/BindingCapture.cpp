@@ -25,8 +25,7 @@ namespace DearModdingUI::EngineKeys
 			if (IsModifier(key))
 				return 0;
 			const auto codes = ToHotkeyCode(key);
-			return codes.count && IsHostBindableKey(codes.values[0]) ?
-				static_cast<int>(codes.values[0]) : 0;
+			return codes.count && IsHostBindableKey(codes.values[0]) ? static_cast<int>(key) : 0;
 		}
 	}
 

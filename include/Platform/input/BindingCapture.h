@@ -5,6 +5,7 @@
 
 namespace DearModdingUI::EngineKeys
 {
+	// Codes match the engine's button events: virtual keys, then mouse buttons.
 	struct BindingPress
 	{
 		int code;

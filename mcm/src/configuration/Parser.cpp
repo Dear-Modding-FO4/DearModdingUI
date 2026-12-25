@@ -10,6 +10,7 @@
 #include "JsonReading.h"
 #include "MenuTranslations.h"
 #include "../support/TextFile.h"
+#include "../support/TypedText.h"
 
 #include <nlohmann/json.hpp>
 
@@ -69,6 +70,8 @@ namespace DearModdingUI::MCM
 					configuration.displayName = *value;
 
 				m_hasMenuTranslations = a_translations.enabled;
+				if (const auto lists = a_document.find("sharedLists"); lists != a_document.end())
+					m_sharedLists = &*lists;
 				ReadRequirements(a_document, "$", configuration.requirements);
 				ReadRootPage(a_document, configuration);
 				ReadPages(a_document, configuration);
@@ -273,7 +276,13 @@ namespace DearModdingUI::MCM
 				const std::string& a_location,
 				Requirements& a_result)
 			{
-				a_result.minimumMcmVersion = ReadNumber(a_document, "minMcmVersion", a_location);
+				// MCM converts the version, so authors also write it as text.
+				if (const auto version = a_document.find("minMcmVersion");
+					version != a_document.end() && version->is_string())
+					a_result.minimumMcmVersion =
+						detail::ParseNumber<double>(version->get_ref<const std::string&>());
+				if (!a_result.minimumMcmVersion)
+					a_result.minimumMcmVersion = ReadNumber(a_document, "minMcmVersion", a_location);
 				a_result.hideIfMissing = ReadTruthiness(a_document, "hideIfMissingReqs").value_or(false);
 				a_result.messageIfMissing = ReadString(a_document, "messageIfMissingReqs", a_location).value_or("");
 				const auto requirements = a_document.find("pluginRequirements");
@@ -308,13 +317,10 @@ namespace DearModdingUI::MCM
 				Configuration& a_configuration)
 			{
 				const auto content = a_document.find("content");
-				if (content == a_document.end())
-				{
-					return Diagnose(
-						DiagnosticSeverity::kError,
-						"$.content",
-						"missing required content array");
-				}
+				// Menus may use only named pages.
+				if (content == a_document.end() ||
+					(content->is_array() && content->empty() && a_document.contains("pages")))
+					return;
 
 				Page page;
 				page.id = UniquePageId("main", "$.content");
@@ -478,12 +484,6 @@ namespace DearModdingUI::MCM
 					ReadInteger(a_value, "groupControl", a_location);
 				control.html = ReadTruthiness(a_value, "html");
 				control.alignment = ReadString(a_value, "align", a_location);
-				if (const auto action = a_value.find("action");
-					action != a_value.end())
-					control.action = detail::DecodeAction(
-						*action,
-						a_location + ".action",
-						m_diagnostics);
 				if (control.type == ControlType::kImage)
 				{
 					const auto library =
@@ -534,8 +534,16 @@ namespace DearModdingUI::MCM
 						ReadValueOptions(*valueOptions, control);
 				}
 
+				if (const auto action = a_value.find("action");
+					action != a_value.end())
+					control.action = detail::DecodeAction(
+						*action,
+						control.valueOptions ? control.valueOptions->sourceType : std::nullopt,
+						a_location + ".action",
+						m_diagnostics);
+
 				if (control.type == ControlType::kSlider)
-				CheckSlider(control);
+					CheckSlider(control);
 				if (control.type == ControlType::kStepper ||
 					control.type == ControlType::kMenu)
 					CheckChoice(control);
@@ -593,8 +601,13 @@ namespace DearModdingUI::MCM
 						ReadScalar(*member, location + ".default");
 				}
 
-				if (const auto options = a_value.find("options");
-					options != a_value.end())
+				const auto member = [](const Json* a_object, std::string_view a_name) {
+					return a_object && a_object->is_object() && a_object->contains(a_name) ?
+						&a_object->at(std::string{ a_name }) : nullptr;
+				};
+				const auto shared = ReadString(a_value, "sharedOptions", location);
+				if (const auto* options = shared ?
+						member(m_sharedLists, *shared) : member(&a_value, "options"))
 				{
 					if (!options->is_array())
 					{
@@ -781,6 +794,7 @@ namespace DearModdingUI::MCM
 			const Support::TextCatalog& m_catalog;
 			detail::Diagnostics m_diagnostics;
 			bool m_hasMenuTranslations{};
+			const Json* m_sharedLists{};
 			std::unordered_set<std::string> m_pageIds;
 		};
 	}

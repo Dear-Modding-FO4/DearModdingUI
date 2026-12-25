@@ -52,7 +52,9 @@ namespace DearModdingUI::MCM
 	{
 	public:
 		[[nodiscard]] ValueSnapshot Read(std::string_view a_key) const;
+		// Keeps showing a ready value until its replacement arrives.
 		[[nodiscard]] uint64_t BeginRefresh(std::string_view a_key);
+		void Reset();
 		[[nodiscard]] StoredWrite Store(
 			std::string_view a_key,
 			dmui::SettingValue a_value);
@@ -68,7 +70,7 @@ namespace DearModdingUI::MCM
 		mutable std::mutex mutex_;
 		struct Entry
 		{
-			ValueSnapshot snapshot;
+			ValueSnapshot snapshot{ MissingValue{} };
 			uint64_t writeToken{};
 		};
 		Support::TextMap<Entry> values_;
@@ -107,11 +109,6 @@ namespace DearModdingUI::MCM
 			std::string_view a_controlId) noexcept = 0;
 	};
 
-	void NotifyAcceptedModSettingWrite(
-		McmEventDispatcher& a_dispatcher,
-		std::string_view a_modName,
-		const MappedBinding& a_binding) noexcept;
-
 	class ValueSource
 	{
 	public:
@@ -141,16 +138,22 @@ namespace DearModdingUI::MCM
 			const dmui::SettingValue& a_value,
 			ValueWriteCompletion a_completion);
 
-		void PreparePage(MappedPage& a_page, uint64_t a_revision, McmState a_state);
+		// A new save discards values; a menu refresh only rereads them.
+		void PreparePage(MappedPage& a_page,
+			uint64_t a_saveRevision, uint64_t a_menuRevision, McmState a_state);
 		void RefreshPage(
 			const MappedPage& a_page,
 			McmState a_state = { true, true });
 		virtual void Pump() noexcept {}
+		virtual void Reset() {}
 	};
 
+	// Routes one mod's values and announces each accepted write, as MCM does.
 	class CompositeValueSource final : public ValueSource
 	{
 	public:
+		CompositeValueSource(std::string a_modName, McmEventDispatcher& a_events);
+
 		void Add(ValueSource& a_source);
 
 		[[nodiscard]] bool Supports(
@@ -171,10 +174,13 @@ namespace DearModdingUI::MCM
 			ValueWriteCompletion a_completion) override;
 
 		void Pump() noexcept override;
+		void Reset() override;
 
 	private:
 		[[nodiscard]] ValueSource* Find(SourceFamily a_family) const noexcept;
 
+		std::string modName_;
+		McmEventDispatcher& events_;
 		std::vector<std::reference_wrapper<ValueSource>> sources_;
 	};
 

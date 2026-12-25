@@ -77,19 +77,19 @@ namespace DearModdingUI::MCM
 	bool CommitUserKeybind(MoveBindingFile& moveFile, const std::filesystem::path& path, std::string_view mod,
 		std::string_view id, const UserKeybind& requested, const std::function<bool()>& commit);
 
-	[[nodiscard]] std::string KeyName(
-		int32_t a_keycode,
-		const Support::TextCatalog& a_catalog = Support::EnglishCatalog());
+	// Names a key from the code the engine reports for it.
+	using KeyLabeler = std::string_view (*)(uint32_t) noexcept;
 
 	[[nodiscard]] std::string FormatKeybind(
 		int32_t a_keycode,
 		uint32_t a_modifiers,
+		KeyLabeler a_label,
 		const Support::TextCatalog& a_catalog = Support::EnglishCatalog());
-
 	void ApplyKeybinds(
 		MappedPage& a_page,
 		const KeybindDefinitions& a_definitions,
 		const UserKeybinds& a_bindings,
 		DiagnosticReporter& a_diagnostics,
+		KeyLabeler a_label,
 		const Support::TextCatalog& a_catalog = Support::EnglishCatalog()) noexcept;
 }

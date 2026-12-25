@@ -29,23 +29,6 @@ namespace vmm_tests
 			std::vector<std::string> changes;
 		};
 
-		[[nodiscard]] MappedBinding SettingBinding(
-			DeclarationState a_declaration,
-			std::string a_id = "bOption:Main")
-		{
-			return {
-				std::move(a_id),
-				false,
-				SourceValueKind::kBool,
-				"ModSettingBool",
-				ModSettingBinding{
-					"Main",
-					"bOption",
-					a_declaration
-				}
-			};
-		}
-
 		class SnapshotSource final : public ValueSource
 		{
 		public:
@@ -68,11 +51,10 @@ namespace vmm_tests
 			}
 
 			[[nodiscard]] ValueSnapshot Write(
-				const MappedBinding& a_binding,
+				const MappedBinding&,
 				const dmui::SettingValue&) override
 			{
 				++writes;
-				NotifyAcceptedModSettingWrite(events, "Fixture", a_binding);
 				return snapshot;
 			}
 
@@ -80,7 +62,6 @@ namespace vmm_tests
 			mutable size_t reads{};
 			size_t refreshes{};
 			size_t writes{};
-			FakeEvents events;
 		};
 
 		[[nodiscard]] MappedPage ConditionPage()
@@ -171,11 +152,14 @@ namespace vmm_tests
 			SnapshotSource source;
 			auto active = ConditionPage();
 			BindPage(active, source);
-			source.PreparePage(active, 1, { true, true });
-			source.PreparePage(active, 1, { true, true });
+			source.PreparePage(active, 1, 1, { true, true });
+			source.PreparePage(active, 1, 1, { true, true });
 			require(source.refreshes == 1, "a hidden controller was skipped or fetched every frame");
-			source.PreparePage(active, 2, { true, true });
+			source.PreparePage(active, 2, 1, { true, true });
 			require(source.refreshes == 2, "an open page missed the next save's values");
+			source.PreparePage(active, 2, 2, { true, true });
+			source.PreparePage(active, 2, 2, { true, true });
+			require(source.refreshes == 3, "MCM.RefreshMenu did not reread the open page once");
 		});
 
 		runner.test("MCM value cache rejects stale and unknown completions", [] {
@@ -204,36 +188,74 @@ namespace vmm_tests
 			require(std::get<bool>(current.value) &&
 					current.generation == Generation(written.snapshot),
 				"a stale completion replaced the newer write");
+			const auto reread = cache.BeginRefresh("setting");
+			require(std::holds_alternative<ReadyValue>(cache.Read("setting")) &&
+					cache.Complete("setting", ReadyValue{ false, reread }),
+				"rereading a value blanked the row or rejected its reply");
+			cache.Reset();
+			require(std::holds_alternative<PendingValue>(cache.Read("setting")) &&
+					!cache.Complete("setting", ReadyValue{ true, reread }),
+				"a value from the previous save survived a load");
 			require(!cache.Complete("missing", ReadyValue{ true, 0 }) &&
 					std::holds_alternative<MissingValue>(cache.Read("missing")),
 				"a rejected completion inserted a default ready value");
 		});
 
-		runner.test("MCM event decisions require accepted declared identified writes", [] {
+		runner.test("MCM announces accepted writes from every source under the configured id", [] {
+			auto result = ParseConfig(R"json({
+				"modName":"Fixture","content":[
+					{"id":"iSlot:Settings","type":"switcher","valueOptions":{
+						"sourceType":"GlobalValue","sourceForm":"Fixture.esp|1"}},
+					{"id":"iStyle","type":"switcher","valueOptions":{
+						"sourceType":"PropertyValueBool","sourceForm":"Fixture.esp|1","propertyName":"Style"}},
+					{"id":"bPreset:Main","type":"switcher","valueOptions":{"sourceType":"ModSettingBool"}},
+					{"id":"bPreset:Main","type":"switcher","valueOptions":{"sourceType":"ModSettingBool"}},
+					{"type":"switcher","valueOptions":{
+						"sourceType":"GlobalValue","sourceForm":"Fixture.esp|2"}}]
+			})json");
+			require(result.pages.size() == 1 &&
+					std::ranges::none_of(result.diagnostics, [](const auto& diagnostic) {
+						return diagnostic.message.contains("bPreset"); }),
+				"a repeated setting was reported as a fault");
+			auto& page = result.pages.front();
 			FakeEvents events;
-			NotifyAcceptedModSettingWrite(
-				events,
-				"Fixture",
-				SettingBinding(DeclarationState::kDeclared));
-			NotifyAcceptedModSettingWrite(
-				events,
-				"Fixture",
-				SettingBinding(DeclarationState::kUndeclared));
-			NotifyAcceptedModSettingWrite(
-				events,
-				"Fixture",
-				SettingBinding(DeclarationState::kUnknown, "iUnknown:Main"));
-			NotifyAcceptedModSettingWrite(
-				events,
-				"Fixture",
-				SettingBinding(DeclarationState::kDeclared, ""));
-			require(events.changes == std::vector<std::string>{
-						"Fixture/bOption:Main",
-						"Fixture/iUnknown:Main"
-					},
-				"setting change events ignored declaration or control id gating");
+			SnapshotSource storage;
+			storage.snapshot = ReadyValue{ true, 1 };
+			CompositeValueSource source{ "Fixture", events };
+			source.Add(storage);
+			BindPage(page, source);
+			for (auto& setting : page.settings.groups.front().settings)
+				(void)setting.binding.set(dmui::SettingValue{ true });
+			const std::vector<std::string> expected{
+				"Fixture/iSlot:Settings", "Fixture/iStyle",
+				"Fixture/bPreset:Main", "Fixture/bPreset:Main" };
+			require(events.changes == expected,
+				"a listening script missed a change or received a renamed id");
+
+			storage.snapshot = FailedValue{ 2 };
+			(void)page.settings.groups.front().settings.front().binding.set(
+				dmui::SettingValue{ true });
+			require(events.changes == expected, "a rejected write was announced");
 		});
 
+		runner.test("MCM dropdown groups open only at their first option past zero", [] {
+			auto result = ParseConfig(R"json({
+				"modName":"DropdownGroup","content":[
+					{"id":"iMode:Main","type":"dropdown","groupControl":1,"valueOptions":{
+						"sourceType":"ModSettingInt","options":["None","Custom","Colored"]}},
+					{"id":"dependent","type":"text","text":"Dependent","groupCondition":1}]
+			})json");
+			auto& page = result.pages.front();
+			SnapshotSource source;
+			BindPage(page, source);
+			for (const auto& [value, visible] : {
+					 std::pair{ "0", false }, std::pair{ "1", true }, std::pair{ "2", false } })
+			{
+				source.snapshot = ReadyValue{ std::string{ value }, 1 };
+				require(Dependent(page).isVisible() == visible,
+					std::string{ "wrong visibility for dropdown entry " } + value);
+			}
+		});
 		runner.test("MCM idless visibility toggles are bindingless local state", [] {
 			auto page = IdlessInteractiveConditionPage();
 			SnapshotSource source;
@@ -284,9 +306,8 @@ namespace vmm_tests
 					source.reads == 0 &&
 					source.writes == 0 &&
 					source.refreshes == 0 &&
-					!row.writeValue &&
-					source.events.changes.empty(),
-				"idless local state touched storage, emitted an event, or failed to collapse");
+					!row.writeValue,
+				"idless local state touched storage or failed to collapse");
 
 			auto undeclared = InteractiveConditionPage();
 			std::get<ModSettingBinding>(
@@ -309,8 +330,7 @@ namespace vmm_tests
 			require(Dependent(undeclared).isVisible() &&
 					undeclaredSource.reads == 0 &&
 					undeclaredSource.writes == 0 &&
-					undeclaredSource.refreshes == 0 &&
-					undeclaredSource.events.changes.empty(),
+					undeclaredSource.refreshes == 0,
 				"an undeclared visibility toggle reached persistent storage");
 
 			for (const auto* type : { "section", "spacer" })
@@ -346,7 +366,7 @@ namespace vmm_tests
 				source.RefreshPage(page, {});
 				require(std::get<bool>(toggle.binding.get()) &&
 						source.reads == 0 && source.writes == 0 &&
-						source.refreshes == 0 && source.events.changes.empty(),
+						source.refreshes == 0,
 					"an explicitly local toggle was unbound or reached persistent storage");
 			}
 		});

@@ -19,6 +19,7 @@ namespace DearModdingUI::MCM
 		[[nodiscard]] ValueSnapshot Read(
 			const MappedBinding& a_binding) const final;
 		void Pump() noexcept final;
+		void Reset() final { cache_.Reset(); }
 
 	protected:
 		[[nodiscard]] ValueCache& Cache() noexcept;

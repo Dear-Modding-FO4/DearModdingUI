@@ -636,8 +636,9 @@ namespace DearModdingUI::MCM
 			else if (auto* action = FindActionRow(a_page.settings, row.id))
 			{
 				auto resolve = row.resolveInertState;
-				action->isEnabled = [resolve] {
-					return resolve().governingReason == InertReason::kNone;
+				action->isEnabled = [resolve, usable = std::move(action->isEnabled)] {
+					return (!usable || usable()) &&
+						resolve().governingReason == InertReason::kNone;
 				};
 				actionExplanations->push_back({
 					row.id,

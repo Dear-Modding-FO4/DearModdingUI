@@ -1,7 +1,13 @@
 #include <DearModdingUI/MCM/NativeMCM.h>
 #include <DearModdingUI/MCM/PapyrusValue.h>
 #include <DearModdingUI/MCM/GamePapyrusDispatcher.h>
+#include <DearModdingUI/MCM/F4SETaskScheduler.h>
 #include <RE/B/BSScriptUtil.h>
+#include <RE/B/BSScript_IVirtualMachine.h>
+#include <RE/G/GameScript.h>
+#include <RE/I/IMenu.h>
+#include <RE/P/PauseMenu.h>
+#include <RE/U/UI.h>
 #include <Support/KeyCatalog.h>
 #include <Support/ProcessLifetime.h>
 
@@ -16,6 +22,23 @@ namespace DearModdingUI::MCM
 		std::mutex movieMutex;
 		// Releasing it during process exit would reach a dismantled Scaleform.
 		Support::ProcessLifetime<Scaleform::Ptr<Scaleform::GFx::Movie>> mainMovie;
+
+		Support::Revision* menuRevision{};
+
+		void RefreshMenu(std::monostate)
+		{
+			menuRevision->Advance();
+			// Replaces MCM's own function, so its open menu must refresh too.
+			F4SETaskScheduler{}.ScheduleUi([] {
+				auto* ui = RE::UI::GetSingleton();
+				const auto pause = ui ?
+					ui->GetMenu(RE::BSFixedString{ RE::PauseMenu::MENU_NAME }) : nullptr;
+				Value menu;
+				if (pause && pause->uiMovie &&
+					pause->uiMovie->GetVariable(&menu, "root.mcm_loader.content") && menu.IsObject())
+					menu.Invoke("RefreshMCM");
+			});
+		}
 
 		std::optional<Value> SettingArgument(const PapyrusArgument& arg)
 		{
@@ -72,6 +95,16 @@ namespace DearModdingUI::MCM
 	{
 		std::scoped_lock lock(movieMutex);
 		return mainMovie.value;
+	}
+
+	void ObserveMenuRefresh(Support::Revision& a_revision)
+	{
+		auto* game = RE::GameVM::GetSingleton();
+		const auto vm = game ? game->GetVM() : nullptr;
+		if (!vm)
+			return;
+		menuRevision = &a_revision;
+		vm->BindNativeMethod("MCM", "RefreshMenu", RefreshMenu);
 	}
 
 	bool InvokeMcm(const char* method, Value& result, std::span<const Value> args)
