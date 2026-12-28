@@ -105,7 +105,8 @@ namespace DearModdingUI
 		{
 			explicit FontScope(const TextRuns::Style& a_style) noexcept
 			{
-				ImGui::PushFont(a_style.font, a_style.size);
+				// PushFont takes the size before the style's scale.
+				ImGui::PushFont(a_style.font, a_style.size / ImGui::GetStyle().FontScaleMain);
 			}
 
 			~FontScope() noexcept
