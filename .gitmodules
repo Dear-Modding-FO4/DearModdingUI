@@ -14,3 +14,9 @@
 [submodule "Depends/nlohmann-json"]
 	path = Depends/nlohmann-json
 	url = https://github.com/nlohmann/json.git
+[submodule "compat/abi2/host"]
+	path = compat/abi2/host
+	url = https://github.com/Dear-Modding-FO4/DearModdingUI.git
+[submodule "compat/abi2/api"]
+	path = compat/abi2/api
+	url = https://github.com/Dear-Modding-FO4/DearModdingUI-API

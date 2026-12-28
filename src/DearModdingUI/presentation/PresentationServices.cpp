@@ -23,6 +23,11 @@ namespace DearModdingUI::PresentationServices
 		ImageResources::SetDevice(a_device);
 	}
 
+	ID3D11Device* Device() noexcept
+	{
+		return ImageResources::Device();
+	}
+
 	void InvalidateDevice() noexcept
 	{
 		SetDevice(nullptr);

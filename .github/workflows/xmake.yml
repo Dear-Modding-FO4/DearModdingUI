@@ -89,6 +89,7 @@ jobs:
                   'data/F4SE/Plugins/*/OFL.txt' 'data/F4SE/Plugins/*/LICENSE' 'data/Interface/Translations/*.txt'
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 $expected += $assets -replace '^data/', ''
+                $expected += 'F4SE/Plugins/DearModdingUI/DearModdingUI-ABI2.dll'
               } else {
                 $expected += (git ls-files 'data/Scripts') -replace '^data/', ''
               }

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace DearModdingUIPreview
 {
@@ -32,5 +33,6 @@ namespace DearModdingUIPreview
 		static void RegisterSyntheticHealth();
 
 		bool m_captureHotkey{};
+		std::vector<std::string> m_pressedActions;
 	};
 }

@@ -30,6 +30,9 @@ namespace DearModdingUIPreview
 			navigationOverride;
 		std::optional<DMUI_ClientOrigin> navigationOrigin;
 		bool syntheticHealth{};
+		// A mod DLL built for ABI 2, loaded in place of the example.
+		std::optional<std::filesystem::path> abi2Mod;
+		std::vector<std::string> pressedActions;
 		bool menuClosed{};
 		bool controllerNavigation{};
 		std::optional<std::string> hotkeyState;

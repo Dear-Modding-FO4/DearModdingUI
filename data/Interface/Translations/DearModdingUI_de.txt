@@ -360,3 +360,18 @@ $DMUI_ToggleHint_SettingsRow	Oder wähle {} im Einstellungsmenü des Spiels.
 $DMUI_ToggleHint_ChangeKey	Neu belegen in den Einstellungen.
 $DMUI_Page_SearchHint	Diese Seite durchsuchen...
 $DMUI_Page_ChangedOnly	Nur geänderte
+$DMUI_Controls_AlreadyDefaultTooltip	Diese Einstellung verwendet bereits ihren Standardwert.
+$DMUI_Controls_SettingColumn	Einstellung
+$DMUI_Controls_ValueColumn	Wert
+$DMUI_SettingsPage_AppliesNow	Wird sofort angewendet.
+$DMUI_SettingsPage_Apply	Anwenden ({})
+$DMUI_SettingsPage_ApplyTooltipOne	Anwenden speichert {} ausstehende Änderung.
+$DMUI_SettingsPage_ApplyTooltipOther	Anwenden speichert {} ausstehende Änderungen.
+$DMUI_SettingsPage_ModifiedOnly	Nur geänderte
+$DMUI_SettingsPage_ResetAll	Alle zurücksetzen
+$DMUI_SettingsPage_ResetAllTooltip	Zurücksetzen lädt die Standardwerte aller Einstellungen in den Entwurf. Mit Anwenden speichern.
+$DMUI_SettingsPage_Revert	Verwerfen
+$DMUI_SettingsPage_RevertTooltip	Verwerfen verwirft ausstehende Änderungen und stellt die gespeicherten Einstellungen wieder her.
+$DMUI_SettingsPage_SearchHint	Einstellungen durchsuchen...
+$DMUI_SettingsPage_Unavailable	Nicht verfügbar
+$DMUI_SettingsPage_UnsupportedControl	Nicht unterstütztes Einstellungssteuerelement.

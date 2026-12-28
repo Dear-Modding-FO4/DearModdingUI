@@ -360,3 +360,18 @@ $DMUI_ToggleHint_SettingsRow	Ou choisissez {} dans le menu Paramètres du jeu.
 $DMUI_ToggleHint_ChangeKey	Modifiable dans ses paramètres.
 $DMUI_Page_SearchHint	Rechercher dans cette page...
 $DMUI_Page_ChangedOnly	Modifiés uniquement
+$DMUI_Controls_AlreadyDefaultTooltip	Ce paramètre utilise déjà sa valeur par défaut.
+$DMUI_Controls_SettingColumn	Paramètre
+$DMUI_Controls_ValueColumn	Valeur
+$DMUI_SettingsPage_AppliesNow	S'applique immédiatement.
+$DMUI_SettingsPage_Apply	Appliquer ({})
+$DMUI_SettingsPage_ApplyTooltipOne	Appliquer enregistre {} modification en attente.
+$DMUI_SettingsPage_ApplyTooltipOther	Appliquer enregistre {} modifications en attente.
+$DMUI_SettingsPage_ModifiedOnly	Modifiés uniquement
+$DMUI_SettingsPage_ResetAll	Tout réinitialiser
+$DMUI_SettingsPage_ResetAllTooltip	Réinitialiser charge la valeur par défaut de chaque paramètre dans le brouillon. Utilisez Appliquer pour les enregistrer.
+$DMUI_SettingsPage_Revert	Annuler
+$DMUI_SettingsPage_RevertTooltip	Annuler supprime les modifications en attente et restaure les paramètres enregistrés.
+$DMUI_SettingsPage_SearchHint	Rechercher des paramètres...
+$DMUI_SettingsPage_Unavailable	Indisponible
+$DMUI_SettingsPage_UnsupportedControl	Contrôle de paramètre non pris en charge.

@@ -10,19 +10,17 @@
 
 ## Setting up
 
-Clone the repository recursively:
+Clone the repository, then initialize its submodules:
 
 ```powershell
-git clone --recurse-submodules https://github.com/Dear-Modding-FO4/DearModdingUI.git
+git clone https://github.com/Dear-Modding-FO4/DearModdingUI.git
 cd DearModdingUI
-```
-
-If you already cloned without submodules, initialize them:
-
-```powershell
 git submodule update --init
 git -C Depends/commonlibf4 submodule update --init --recursive
 ```
+
+Skip `--recurse-submodules`: `compat/abi2/host` is release 0.2.6 of this repository, and its own
+submodules are not used.
 
 ## Building
 

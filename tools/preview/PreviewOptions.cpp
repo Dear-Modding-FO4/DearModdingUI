@@ -113,6 +113,8 @@ namespace DearModdingUIPreview
 			<< L"  --navigation <grouped|destinations>  Enable a preview-only navigation comparison\n"
 			<< L"  --origin <native|bridged>  Select the destinations comparison tab\n"
 			<< L"  --menu-closed            Show only overlays and notifications\n"
+			<< L"  --abi2-mod <dll>         Load an ABI 2 mod in place of the example\n"
+			<< L"  --press-action <id>      Press an action on frame 5; repeat for more\n"
 			<< L"  --health-scenario <synthetic>  Add labeled synthetic Health states\n"
 			<< L"  --expand <client-id>      Expand a tree mod or enter a drill-down mod\n"
 			<< L"  --collapse-all            Collapse the tree or show the drill-down root\n"
@@ -337,6 +339,10 @@ namespace DearModdingUIPreview
 				}
 				a_options.mcmState = { value == L"ready" };
 			}
+			else if (argument == L"--abi2-mod")
+				a_options.abi2Mod = std::filesystem::absolute(value);
+			else if (argument == L"--press-action")
+				a_options.pressedActions.push_back(*WideToUtf8(value));
 			else if (argument == L"--health-scenario")
 			{
 				if (value != L"synthetic")

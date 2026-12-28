@@ -360,3 +360,18 @@ $DMUI_ToggleHint_SettingsRow	Or select {} in the game's Settings menu.
 $DMUI_ToggleHint_ChangeKey	Rebind it in its settings.
 $DMUI_Page_SearchHint	Search this page...
 $DMUI_Page_ChangedOnly	Changed only
+$DMUI_Controls_AlreadyDefaultTooltip	This setting already uses its default.
+$DMUI_Controls_SettingColumn	Setting
+$DMUI_Controls_ValueColumn	Value
+$DMUI_SettingsPage_AppliesNow	Applies now.
+$DMUI_SettingsPage_Apply	Apply ({})
+$DMUI_SettingsPage_ApplyTooltipOne	Apply saves {} pending change.
+$DMUI_SettingsPage_ApplyTooltipOther	Apply saves {} pending changes.
+$DMUI_SettingsPage_ModifiedOnly	Modified only
+$DMUI_SettingsPage_ResetAll	Reset all
+$DMUI_SettingsPage_ResetAllTooltip	Reset loads every setting's default into the draft. Use Apply to save them.
+$DMUI_SettingsPage_Revert	Revert
+$DMUI_SettingsPage_RevertTooltip	Revert discards pending edits and restores committed settings.
+$DMUI_SettingsPage_SearchHint	Search settings...
+$DMUI_SettingsPage_Unavailable	Unavailable
+$DMUI_SettingsPage_UnsupportedControl	Unsupported setting control.

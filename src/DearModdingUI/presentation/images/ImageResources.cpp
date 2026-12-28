@@ -759,6 +759,13 @@ namespace DearModdingUI::PresentationServices
 			return DMUI_RESULT_OK;
 		}
 
+		ID3D11Device* Device() noexcept
+		{
+			auto& service = GetImageService();
+			const auto lock = LockImages(service);
+			return service.device;
+		}
+
 		void SetDevice(ID3D11Device* a_device) noexcept
 		{
 			auto& service = GetImageService();

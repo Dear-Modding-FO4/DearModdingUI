@@ -13,6 +13,7 @@
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include "HostAPIEntries.h"
 #include "HostContext.h"
+#include "HostLegacyAbi.h"
 #include "ui/Scopes.h"
 
 #include <Support/Runtime.h>
@@ -683,6 +684,16 @@ DMUI_EXPORT const DMUI_HostAPI* DMUI_CALL DMUI_GetAPI(
 	{
 		// A mismatched client cannot describe itself, so name its module.
 		const auto plugin = DearModdingUI::Support::GetModuleNameAt(_ReturnAddress());
+		if (DMUI_ABI_VERSION_MAJOR(a_requestedAbiVersion) == 2)
+		{
+			if (const auto* legacy = DearModdingUI::LegacyHostAPI(a_requestedAbiVersion))
+			{
+				REX::INFO("DearModdingUI: {} uses ABI 2.{}, served by DearModdingUI-ABI2.dll",
+					plugin.empty() ? std::string_view{ "<unknown plugin>" } : plugin,
+					DMUI_ABI_VERSION_MINOR(a_requestedAbiVersion));
+				return legacy;
+			}
+		}
 		REX::WARN(
 			"DearModdingUI ABI mismatch: {} requires {}.{}, host provides {}.{}",
 			plugin.empty() ? std::string_view{ "<unknown plugin>" } : plugin,

@@ -20,6 +20,7 @@ namespace DearModdingUI::PresentationServices
 		DMUI_ClientHandle a_client, const char* a_utf8Path, DMUI_ImageHandle* a_image) noexcept;
 
 	void SetDevice(ID3D11Device* a_device) noexcept;
+	[[nodiscard]] ID3D11Device* Device() noexcept;
 	void InvalidateDevice() noexcept;
 	void BeginFrame() noexcept;
 	void CompleteRenderSubmission() noexcept;

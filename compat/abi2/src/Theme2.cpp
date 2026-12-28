@@ -1,0 +1,93 @@
+#include "Theme2.h"
+
+#include <DearModdingUI/presentation/Theme.h>
+#include <DearModdingUI/settings/HostSettings.h>
+
+#include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
+
+// Stands in for the 0.2 Theme.cpp: the ABI 3 host owns fonts, style and accent.
+namespace DearModdingUI::Theme
+{
+	namespace
+	{
+		Abi2::Host3::Theme s_theme{};
+
+		[[nodiscard]] const Abi2::Host3::RoleFont& Role(FontRole a_role) noexcept
+		{
+			return s_theme.roles[static_cast<size_t>(a_role)];
+		}
+	}
+
+	namespace colors
+	{
+		ImVec4 Accent() noexcept
+		{
+			constexpr float scale{ 1.0f / 255.0f };
+			return {
+				static_cast<float>(s_theme.accent >> 24u) * scale,
+				static_cast<float>((s_theme.accent >> 16u) & 0xFFu) * scale,
+				static_cast<float>((s_theme.accent >> 8u) & 0xFFu) * scale,
+				static_cast<float>(s_theme.accent & 0xFFu) * scale
+			};
+		}
+
+		ImVec4 AccentMuted() noexcept
+		{
+			auto accent = Accent();
+			accent.w = kMutedAccentOpacity;
+			return accent;
+		}
+	}
+
+	bool FontsReady() noexcept { return Role(FontRole::kBody).font != nullptr; }
+
+	float FontSize(FontRole a_role) noexcept
+	{
+		const auto size = Role(a_role).size;
+		return size > 0.0f ? size : kBaselineFontSize;
+	}
+
+	bool PushFont(FontRole a_role, float a_scale) noexcept
+	{
+		if (!Role(a_role).font)
+			return false;
+		ImGui::PushFont(Role(a_role).font, FontSize(a_role) * a_scale);
+		return true;
+	}
+
+	void PopFont() noexcept { ImGui::PopFont(); }
+	float Scale() noexcept { return FontSize(FontRole::kBody) / kBaselineFontSize; }
+	float SearchScale() noexcept { return FontSize(FontRole::kBody) / kSearchBaselineFontSize; }
+	ImVec4 IconTint() noexcept { return ImGui::GetStyleColorVec4(ImGuiCol_Text); }
+	DMUI_ThemeColors ColorSnapshot() noexcept { return MakeColorSnapshot(colors::Accent()); }
+
+	FontGuard::FontGuard(FontRole a_role, float a_scale) noexcept :
+		m_pushed(PushFont(a_role, a_scale))
+	{}
+
+	FontGuard::~FontGuard() noexcept
+	{
+		if (m_pushed)
+			PopFont();
+	}
+}
+
+namespace DearModdingUI::HostSettings
+{
+	// Settings and their live preview belong to the ABI 3 host.
+	void SetPageActive(bool) noexcept {}
+}
+
+namespace Abi2
+{
+	void AdoptTheme(const Host3::Theme& a_theme) noexcept
+	{
+		using namespace DearModdingUI::Theme;
+		s_theme = a_theme;
+		const auto scale = ResolveStyleScale(FontSize(FontRole::kBody));
+		const LayoutStyle defaults;
+		Layout() = { ImTrunc(FontSize(FontRole::kBody)),
+			{ ImTrunc(defaults.panelPadding.x * scale), ImTrunc(defaults.panelPadding.y * scale) } };
+	}
+}

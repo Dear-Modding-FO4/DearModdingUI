@@ -9,6 +9,9 @@
 
 #include <imgui/imgui.h>
 
+#include <Windows.h>
+
+#include <algorithm>
 
 // The kit's example plugin, registered the way a mod registers itself.
 void InitializeDearModdingUI();
@@ -23,13 +26,27 @@ namespace DearModdingUIPreview
 	{
 		try
 		{
-			InitializeDearModdingUI();
+			if (a_options.abi2Mod)
+			{
+				const auto mod = LoadLibraryW(a_options.abi2Mod->c_str());
+				const auto load = mod ?
+					reinterpret_cast<void (*)()>(GetProcAddress(mod, "LoadMod")) : nullptr;
+				if (!load)
+				{
+					a_error = L"The ABI 2 mod could not load.";
+					return false;
+				}
+				load();
+			}
+			else
+				InitializeDearModdingUI();
 			RegisterPreviewCatalog();
 			RegisterMCM(a_options);
 			if (a_options.navigationOverride)
 				RegisterNavigationStress();
 			if (a_options.syntheticHealth)
 				RegisterSyntheticHealth();
+			m_pressedActions = a_options.pressedActions;
 			m_captureHotkey = a_options.hotkeyState == "capture";
 			if (a_options.hotkeyState)
 			{
@@ -50,6 +67,10 @@ namespace DearModdingUIPreview
 
 	void Scenarios::PrepareInput(std::optional<uint32_t> a_frame) const
 	{
+		if (a_frame == 5u)
+			for (const auto& action : Actions::Registered())
+				if (std::ranges::contains(m_pressedActions, action.id))
+					Actions::Press(action.handle);
 		if (!m_captureHotkey)
 			return;
 		ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_HasGamepad;

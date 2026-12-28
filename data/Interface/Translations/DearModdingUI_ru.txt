@@ -380,3 +380,18 @@ $DMUI_ToggleHint_SettingsRow	Или выберите {} в меню настро
 $DMUI_ToggleHint_ChangeKey	Клавиша меняется в настройках.
 $DMUI_Page_SearchHint	Поиск по странице...
 $DMUI_Page_ChangedOnly	Только изменённые
+$DMUI_Controls_AlreadyDefaultTooltip	Эта настройка уже использует значение по умолчанию.
+$DMUI_Controls_SettingColumn	Настройка
+$DMUI_Controls_ValueColumn	Значение
+$DMUI_SettingsPage_AppliesNow	Применяется сразу.
+$DMUI_SettingsPage_Apply	Применить ({})
+$DMUI_SettingsPage_ApplyTooltipOne	Применить сохраняет ожидающие изменения: {}.
+$DMUI_SettingsPage_ApplyTooltipOther	Применить сохраняет ожидающие изменения: {}.
+$DMUI_SettingsPage_ModifiedOnly	Только изменённые
+$DMUI_SettingsPage_ResetAll	Сбросить все
+$DMUI_SettingsPage_ResetAllTooltip	Сброс загружает значения по умолчанию для всех настроек в черновик. Сохраните их кнопкой «Применить».
+$DMUI_SettingsPage_Revert	Вернуть
+$DMUI_SettingsPage_RevertTooltip	Вернуть отменяет ожидающие изменения и восстанавливает сохранённые настройки.
+$DMUI_SettingsPage_SearchHint	Поиск настроек...
+$DMUI_SettingsPage_Unavailable	Недоступно
+$DMUI_SettingsPage_UnsupportedControl	Неподдерживаемый элемент настройки.

@@ -467,6 +467,7 @@ target("dmui-preview", function()
     set_dependir(".LinkConf/xmake/dmui-preview/deps")
 
     add_deps("imgui", "dmui-mcm", "dmui-mcm-adapter")
+    add_deps("DearModdingUI-ABI2", { inherit = false })
     add_source_sets("core", "ui", "navigation_preview")
     add_shaders()
     add_files(
@@ -474,6 +475,7 @@ target("dmui-preview", function()
         "Depends/commonlibf4/lib/dearmoddingui-api/examples/plugin/PluginExample.cpp"
     )
     add_includedirs(
+        "compat/abi2/include",
         "tools/preview/include",
         "tools/preview",
         "tools/preview/navigation",
@@ -505,6 +507,10 @@ target("dmui-preview", function()
             path.join(project_dir("data/F4SE/Plugins"), "*"),
             plugins
         )
+        local legacy = target:dep("DearModdingUI-ABI2"):targetfile()
+        local legacy_dir = path.join(target:targetdir(), "DearModdingUI")
+        os.mkdir(legacy_dir)
+        os.cp(legacy, legacy_dir .. "/")
         if local_fixtures then
             copy_mcm_fixture_data(data_root, os)
         end
@@ -512,6 +518,90 @@ target("dmui-preview", function()
         copy_translations(data_root, os)
     end)
 end)
+
+-- Serves mods built for ABI 2: the 0.2.6 host's own code, with fonts, input,
+-- overlays and dialogs handed to the ABI 3 host.
+target("DearModdingUI-ABI2", function()
+    set_kind("shared")
+    configure_dmui_target()
+    set_symbols("debug")
+    set_exceptions("cxx")
+    set_targetdir(path.join(plugin_output_dir(), "DearModdingUI"))
+    set_objectdir(plugin_object_dir("DearModdingUI-ABI2"))
+    set_dependir(path.join(plugin_object_dir("DearModdingUI-ABI2"), "deps"))
+    add_deps("imgui")
+    -- DMUI_PREVIEW keeps the 0.2 host from reading or pausing the game itself.
+    add_defines('DMUI_VERSION="0.2.6"', "_CRT_SECURE_NO_WARNINGS", "DMUI_PREVIEW")
+    add_includedirs("compat/abi2/include", "Depends")
+
+    add_files("compat/abi2/src/Host3.cpp", {
+        includedirs = "Depends/commonlibf4/lib/dearmoddingui-api/include"
+    })
+    local old = {
+        includedirs = {
+            "compat/abi2/src",
+            "compat/abi2/host/src",
+            "compat/abi2/host/include",
+            "compat/abi2/api/include",
+            "Depends/toml11/single_include"
+        }
+    }
+    add_files(
+        "compat/abi2/src/Host2.cpp",
+        "compat/abi2/src/Platform2.cpp",
+        "compat/abi2/src/Theme2.cpp",
+        old)
+    for _, file in ipairs({
+        "DearModdingUI/host/Diagnostics.cpp",
+        "DearModdingUI/host/Host*.cpp",
+        "DearModdingUI/host/Hotkeys.cpp",
+        "DearModdingUI/host/IconResolution.cpp",
+        "DearModdingUI/host/ModalCoordinator.cpp",
+        "DearModdingUI/host/OverlayFocus.cpp",
+        "DearModdingUI/host/PointerRouting.cpp",
+        "DearModdingUI/host/Registry*.cpp",
+        "DearModdingUI/host/RenderExecution.cpp",
+        "DearModdingUI/host/Status.cpp",
+        "DearModdingUI/host/UIAdapter*.cpp",
+        "DearModdingUI/controls/*.cpp",
+        "DearModdingUI/navigation/Navigation.cpp",
+        "DearModdingUI/presentation/Presentation*.cpp",
+        "DearModdingUI/presentation/ThemeColors.cpp",
+        "DearModdingUI/presentation/ThemeLayout.cpp",
+        "DearModdingUI/presentation/images/*.cpp",
+        "DearModdingUI/localization/Localization.cpp",
+        "Platform/files/ExternalOpen.cpp",
+        "Platform/input/EngineKeys.cpp",
+        "Platform/localization/TranslationFiles.cpp",
+        "Support/Runtime.cpp"
+    }) do
+        add_files("compat/abi2/host/src/" .. file, old)
+    end
+    add_syslinks("d3d11", "dxgi", "windowscodecs", "ole32", "shell32", "user32")
+end)
+
+-- ABI 2 mods for the preview's --abi2-mod: the 2.2 kit's example and a probe.
+if local_fixtures then
+    for name, file in pairs({
+        ["dmui-abi2-example"] = "compat/abi2/api/examples/plugin/PluginExample.cpp",
+        ["dmui-abi2-probe"] = "fixtures/abi2/Probe.cpp"
+    }) do
+        target(name, function()
+            set_kind("shared")
+            set_default(false)
+            configure_dmui_target()
+            set_exceptions("cxx")
+            set_targetdir(project_dir(".Build/Preview"))
+            set_objectdir(".LinkConf/xmake/" .. name)
+            set_dependir(".LinkConf/xmake/" .. name .. "/deps")
+            add_files(file)
+            if name == "dmui-abi2-example" then
+                add_files("fixtures/abi2/Load.cpp")
+            end
+            add_includedirs("compat/abi2/host/tools/build-support/include", "compat/abi2/api/include")
+        end)
+    end
+end
 
 target(plugin_name, function()
     add_options("test-release")
@@ -544,6 +634,7 @@ target(plugin_name, function()
     add_headerfiles("include/**.h", "src/**.h")
     add_extrafiles("data/**", "README.md", "THIRD_PARTY_NOTICES.md")
     add_includedirs(
+        "compat/abi2/include",
         "include",
         "Depends",
         "Depends/toml11/single_include"
@@ -670,7 +761,7 @@ task("package-release", function()
         end
         os.execv(
             os.programfile(),
-            table.join({ "build", "-P", requested, "-y" }, targets)
+            table.join({ "build", "-P", requested, "-y", "DearModdingUI-ABI2" }, targets)
         )
 
         local output_root = project_dir(path.join(".Build", variant, "F4SE", "Plugins"))
@@ -715,6 +806,9 @@ task("package-release", function()
                 os.cp(path.join(output_root, name .. ".dll"), plugins)
             end
             if component == plugin_name then
+                os.mkdir(path.join(plugins, "DearModdingUI"))
+                os.cp(path.join(output_root, "DearModdingUI", "DearModdingUI-ABI2.dll"),
+                    path.join(plugins, "DearModdingUI") .. "/")
                 if variant == "test" then
                     copy_mcm_fixture_data(folder, os)
                     local image_data = path.join(plugins, "dmui-test-client/images")
