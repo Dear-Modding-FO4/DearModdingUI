@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Screen Archer Menu receives keyboard input again.
+
 ## [0.2.6] - 2026-12-27
 
 ### Added
