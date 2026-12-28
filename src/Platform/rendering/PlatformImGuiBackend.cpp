@@ -37,8 +37,8 @@
 #error "DearModdingUI requires Dear ImGui docking support"
 #endif
 
-static_assert(IMGUI_VERSION_NUM == 19300);
-static_assert(std::string_view{ IMGUI_VERSION } == "1.93.0");
+static_assert(IMGUI_VERSION_NUM == 19310);
+static_assert(std::string_view{ IMGUI_VERSION } == "1.93.1");
 
 namespace DearModdingUI::PlatformImGuiDetail
 {
