@@ -4,6 +4,7 @@
 #define DMUI_ResultToString Abi3ResultToString
 #include <DearModdingUI/API.h>
 #include <DearModdingUI/CUIAPI.h>
+#include <imgui_internal.h>
 
 #include <cstring>
 #include <deque>
@@ -103,6 +104,8 @@ namespace Abi2::Host3
 	{
 		s_api = static_cast<const DMUI_HostAPI*>(a_api);
 		s_callbacks = a_callbacks;
+		// Only a font atlas fills these, and the atlas lives in the host's copy.
+		ImTextInitClassifiers();
 	}
 
 	Result RegisterClient(const Client& a_client, uint64_t& a_handle) noexcept
