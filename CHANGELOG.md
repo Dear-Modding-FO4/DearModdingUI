@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-27
+
 ### Added
 - MCM menus and pages now explain missing plugin or version requirements, or stay hidden when the mod author requests it.
 - MCM pages show their Flash artwork, including animated comparisons.
@@ -28,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCM actions pass form IDs, switches and dropdown values in the types their scripts expect. Buttons with an unreadable value are disabled.
 - Rows controlled by an MCM dropdown show and hide as they do in MCM.
 - MCM hotkeys show the right key names.
+- FallUI menus show their translated text.
+- MCM menus resolve text markup, and long captions and hover text wrap.
 - MCM settings that exist only in a mod's saved settings file are no longer disabled.
 - Health no longer reports valid MCM menus that have only named pages, repeat a setting, or write their minimum version as text.
 - Assigning a hotkey you already gave to another action no longer takes it away from that action.
@@ -221,7 +225,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional `DearModdingUI-MCM` bridge translating legacy MCM JSON configurations.
 - In-game diagnostic test client and standalone desktop UI preview (`dmui-preview`).
 
-[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.2...v0.2.3
