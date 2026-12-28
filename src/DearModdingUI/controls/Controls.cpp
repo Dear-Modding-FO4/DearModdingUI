@@ -767,13 +767,6 @@ namespace DearModdingUI
 		return pressed;
 	}
 
-	float SettingsActionButtonExtent() noexcept
-	{
-		return TitleBarButtonExtent(
-			ImGui::GetFontSize(),
-			TitleBarButtonPadding());
-	}
-
 	namespace
 	{
 		// A std::string lent as a growable text buffer that stays within a limit.
@@ -913,50 +906,34 @@ namespace DearModdingUI
 		}
 	}
 
-	float SettingsActionButtonWidth(
-		SettingsAction a_action,
-		const char* a_fallbackLabel,
+	float ResetButtonWidth(
+		const char* a_label,
 		float a_buttonExtent) noexcept
 	{
-		const auto presentation = ResolveSettingsActionButtonPresentation(
-			a_action,
-			HasIconGlyph(SettingsActionGlyph(a_action)));
-		const auto labelWidth = a_fallbackLabel ?
-			ImGui::CalcTextSize(a_fallbackLabel).x :
-			0.0f;
 		return ActionButtonWidth(
-			!presentation.useTextFallback,
-			labelWidth,
+			HasIconGlyph(kResetGlyph),
+			ImGui::CalcTextSize(a_label).x,
 			a_buttonExtent,
 			ImGui::GetStyle().FramePadding.x);
 	}
 
-	bool DrawSettingsActionButton(
+	bool DrawResetButton(
 		const char* a_id,
 		const ImVec2& a_origin,
 		const ImVec2& a_size,
-		SettingsAction a_action,
-		const char* a_fallbackLabel,
-		const char* a_tooltip,
-		bool a_enabled) noexcept
+		const char* a_label,
+		const char* a_tooltip) noexcept
 	{
-		const auto presentation = ResolveSettingsActionButtonPresentation(
-			a_action,
-			HasIconGlyph(SettingsActionGlyph(a_action)));
-		return DrawEnabled(
-			a_enabled,
-			[&]() noexcept {
-				return DrawCompactChromeButton(
-					a_id,
-					a_origin,
-					a_size,
-					presentation.glyph,
-					presentation.useTextFallback ? a_fallbackLabel : nullptr,
-					a_tooltip,
-					presentation.useTextFallback ?
-						ImGui::GetColorU32(ImGuiCol_Text) :
-						IconColor(ImGui::GetColorU32(ImGuiCol_Text)));
-			});
+		const auto hasGlyph = HasIconGlyph(kResetGlyph);
+		const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+		return DrawCompactChromeButton(
+			a_id,
+			a_origin,
+			a_size,
+			hasGlyph ? kResetGlyph : char32_t{},
+			hasGlyph ? nullptr : a_label,
+			a_tooltip,
+			hasGlyph ? IconColor(color) : color);
 	}
 
 	void DrawBulletText(const char* a_text) noexcept

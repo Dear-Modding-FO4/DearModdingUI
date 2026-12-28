@@ -2,8 +2,10 @@
 
 #include <DearModdingUI/MCM/JsonNormalization.h>
 
+#include "../configuration/ActionDecoding.h"
 #include "../support/TextFile.h"
 
+#include <Support/KeyCatalog.h>
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
@@ -58,7 +60,12 @@ namespace DearModdingUI::MCM
 
 	bool KeybindDefinitions::Contains(std::string_view a_id) const noexcept
 	{
-		return std::ranges::find(ids, a_id) != ids.end();
+		return std::ranges::any_of(ids, [&](const auto& id) { return EqualsIgnoringCase(id, a_id); });
+	}
+
+	bool UserKeybind::Is(std::string_view a_modName, std::string_view a_id) const noexcept
+	{
+		return EqualsIgnoringCase(modName, a_modName) && EqualsIgnoringCase(id, a_id);
 	}
 
 	const UserKeybind* UserKeybinds::Find(
@@ -68,7 +75,7 @@ namespace DearModdingUI::MCM
 		const auto found = std::ranges::find_if(
 			bindings,
 			[&](const UserKeybind& a_binding) {
-				return a_binding.modName == a_modName && a_binding.id == a_id;
+				return a_binding.Is(a_modName, a_id);
 			});
 		return found == bindings.end() ? nullptr : &*found;
 	}
@@ -89,11 +96,16 @@ namespace DearModdingUI::MCM
 			const auto keybinds = root.find("keybinds");
 			if (keybinds == root.end() || !keybinds->is_array())
 				return result;
+			std::vector<Diagnostic> ignored;
+			detail::Diagnostics diagnostics{ {}, ignored };
 			for (const auto& value : *keybinds)
 			{
 				std::string id;
 				if (!value.is_object() || !ReadString(value, "id", id))
 					return result;
+				if (const auto action = value.find("action"); action != value.end())
+					if (auto decoded = detail::DecodeAction(*action, {}, {}, diagnostics))
+						result.actions.insert_or_assign(id, std::move(*decoded));
 				if (!std::ranges::contains(result.ids, id))
 					result.ids.push_back(std::move(id));
 			}
@@ -122,6 +134,12 @@ namespace DearModdingUI::MCM
 			const auto root = Json::parse(NormalizeJson(a_json), nullptr, false);
 			if (!root.is_object())
 				return result;
+			// MCM omits the keybinds member after clearing the last shortcut.
+			if (root.value("version", 0) == 1 && !root.contains("keybinds"))
+			{
+				result.state = KeybindFileState::kLoaded;
+				return result;
+			}
 			const auto keybinds = root.find("keybinds");
 			if (keybinds == root.end() || !keybinds->is_array())
 				return result;
@@ -163,17 +181,10 @@ namespace DearModdingUI::MCM
 		return LoadJson<UserKeybinds>(a_path, ParseUserKeybinds);
 	}
 
-	std::string KeyName(int32_t a_keycode, const Support::TextCatalog& a_catalog)
-	{
-		const auto label = KeyCatalog::Label(static_cast<uint32_t>(a_keycode));
-		if (!label.empty())
-			return std::string{ label };
-		return Support::Message{ BridgeText::kKeycode, a_keycode }.Render(a_catalog);
-	}
-
 	std::string FormatKeybind(
 		int32_t a_keycode,
 		uint32_t a_modifiers,
+		KeyLabeler a_label,
 		const Support::TextCatalog& a_catalog)
 	{
 		std::string result;
@@ -190,7 +201,10 @@ namespace DearModdingUI::MCM
 			append("Alt");
 		if (const auto other = a_modifiers & ~7u)
 			append(Support::Message{ BridgeText::kModifier, other }.Render(a_catalog));
-		append(KeyName(a_keycode, a_catalog));
+		const auto label = a_label(static_cast<uint32_t>(a_keycode));
+		append(label.empty() ?
+			Support::Message{ BridgeText::kKeycode, a_keycode }.Render(a_catalog) :
+			std::string{ label });
 		return result;
 	}
 
@@ -199,6 +213,7 @@ namespace DearModdingUI::MCM
 		const KeybindDefinitions& a_definitions,
 		const UserKeybinds& a_bindings,
 		DiagnosticReporter& a_diagnostics,
+		KeyLabeler a_label,
 		const Support::TextCatalog& a_catalog) noexcept
 	{
 		try
@@ -260,7 +275,7 @@ namespace DearModdingUI::MCM
 				}
 				SetKeybindState(
 					row,
-					FormatKeybind(binding->keycode, binding->modifiers, a_catalog),
+					FormatKeybind(binding->keycode, binding->modifiers, a_label, a_catalog),
 					{});
 			}
 		}
@@ -272,6 +287,27 @@ namespace DearModdingUI::MCM
 				a_page.displayName,
 				"keybind state could not be applied to the page"
 			});
+		}
+	}
+
+	void AttachKeybindEditors(
+		MappedPage& a_page,
+		const KeybindDefinitions& a_definitions,
+		const KeybindEditorFactory& a_create)
+	{
+		for (auto& row : a_page.rows)
+		{
+			if (!row.keybindId || !row.keybindInertState)
+				continue;
+			const auto reason = row.keybindInertState->governingReason;
+			const auto unbound = reason == InertReason::kKeybindUnbound;
+			if (reason != InertReason::kNone && !unbound)
+				continue;
+			row.keybindEditor = a_create(
+				a_definitions.modName,
+				*row.keybindId,
+				unbound ? std::string{} : std::get<ReadOnlyControl>(row.control).text.text);
+			row.keybindInertState = ResolvedInertState{};
 		}
 	}
 }

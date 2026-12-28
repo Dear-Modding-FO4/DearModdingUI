@@ -194,16 +194,10 @@ namespace DearModdingUI::MCM
 			const auto& declared = std::visit(
 				[](const auto& a_typed)
 					-> const std::vector<ActionArgument>& {
-					using T = std::remove_cvref_t<decltype(a_typed)>;
-					if constexpr (std::same_as<T, RunConsoleCommandAction>)
-					{
-						static const std::vector<ActionArgument> empty;
-						return empty;
-					}
-					else
-					{
+					if constexpr (requires { a_typed.arguments; })
 						return a_typed.arguments;
-					}
+					static const std::vector<ActionArgument> empty;
+					return empty;
 				},
 				a_action);
 			auto bound = BindActionArguments(declared, a_value);

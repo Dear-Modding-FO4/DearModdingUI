@@ -21,6 +21,10 @@ namespace DearModdingUI::MCM::detail
 			return ControlType::kFileMenu;
 		if (type == "input" || type == "textinput")
 			return ControlType::kInput;
+		if (type == "textinputint")
+			return ControlType::kIntegerInput;
+		if (type == "textinputfloat")
+			return ControlType::kDecimalInput;
 		if (type == "text")
 			return ControlType::kText;
 		if (type == "header" || type == "section")
@@ -74,6 +78,8 @@ namespace DearModdingUI::MCM::detail
 		case ControlType::kMenu:
 		case ControlType::kFileMenu:
 		case ControlType::kInput:
+		case ControlType::kIntegerInput:
+		case ControlType::kDecimalInput:
 			return true;
 		default:
 			return false;

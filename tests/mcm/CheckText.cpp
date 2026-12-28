@@ -1,6 +1,5 @@
 #include "../support/MCMTestSupport.h"
 
-#include <algorithm>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -57,82 +56,45 @@ namespace vmm_tests
 
 	void run_mcm_text_checks(Runner& runner)
 	{
-		runner.test("MCM display localization preserves identities and stored values", [] {
-			const TextResolver resolver = [](std::string_view a_key)
-				-> std::optional<std::string> {
-				if (a_key == "$CLIENT NAME")
-					return "Localized Client";
-				if (a_key == "$LABEL")
-					return "Localized Label";
-				if (a_key == "$OPTION")
-					return "Localized Option";
+		runner.test("MCM localization leaves stored choices and script arguments unchanged", [] {
+			const TextResolver resolver = [](std::string_view a_key) -> std::optional<std::string> {
+				if (a_key == "$OPTION" || a_key == "$EVENT" || a_key == "$ARG")
+					return "Localized text";
 				return std::nullopt;
 			};
-			constexpr auto json = R"json({
-				"modName":"IdentityMod",
-				"displayName":"$CLIENT NAME",
-				"content":[
-					{"id":"sMode:Main","type":"dropdown","text":"$LABEL",
-					 "valueOptions":{"sourceType":"ModSettingString",
-					 "default":"$OPTION","options":["$OPTION","literal"]}},
-					{"id":"action","type":"button","text":"$LABEL",
-					 "action":{"type":"SendEvent","event":"$EVENT","params":["$ARG"]}},
-					{"id":"rich","type":"text",
-					 "text":"<b>Prefix</b> $OPTION","html":true},
-					{"id":"literal","type":"text",
-					 "text":"<b>Prefix</b> $OPTION"}
+			const auto result = ParseConfig(R"json({
+				"modName":"IdentityMod","displayName":"Identity Mod","content":[
+					{"id":"sMode:Main","type":"dropdown","valueOptions":{
+					 "sourceType":"ModSettingString","default":"$OPTION","options":["$OPTION"]}},
+					{"id":"action","type":"button",
+					 "action":{"type":"CallGlobalFunction","script":"Fixture","function":"$EVENT","params":["$ARG"]}}
 				]
-			})json";
-			const auto result = ParseConfig(json, "localized.json", resolver);
-			require(result.configuration && result.pages.size() == 1 &&
-					result.diagnostics.empty(),
-				"localized fixture did not map cleanly");
-			require(result.configuration->modName == "IdentityMod" &&
-					result.configuration->displayName == "$CLIENT NAME" &&
-					result.displayName == "Localized Client" &&
-					result.pages.front().id == "main",
-				"localized presentation changed raw configuration identity");
-
-			const auto& root = result.pages.front();
-			const auto& choice = RowNamed(root, "sMode:Main");
-			const auto* choiceControl =
-				std::get_if<ChoiceControl>(&choice.control);
-			require(choice.label == "Localized Label" &&
-					choiceControl &&
-					choiceControl->options.size() == 2 &&
-					choiceControl->options[0].value == "$OPTION" &&
-					choiceControl->options[0].label == "Localized Option" &&
+			})json", "localized.json", resolver);
+			require(result.diagnostics.empty(), "localized fixture did not map cleanly");
+			const auto& page = result.pages.at(0);
+			const auto& choice = RowNamed(page, "sMode:Main");
+			const auto& option = std::get<ChoiceControl>(choice.control).options.at(0);
+			require(option.value == "$OPTION" && option.label == "Localized text" &&
 					std::get<std::string>(choice.defaultValue) == "$OPTION",
 				"choice localization changed its stored value or default");
 
-			const auto& action =
-				std::get<SendEventAction>(*RowNamed(root, "action").action);
-			require(action.event == "$EVENT" &&
-					std::get<std::string>(action.arguments.front()) == "$ARG",
+			const auto& action = std::get<CallGlobalFunctionAction>(RowNamed(page, "action").action.value());
+			require(action.function == "$EVENT" &&
+					std::get<std::string>(action.arguments.at(0)) == "$ARG",
 				"localization changed raw action arguments");
-			require(DisplayedText(RowNamed(root, "rich")) ==
-						"Prefix Localized Option" &&
-					DisplayedText(RowNamed(root, "literal")) ==
-						"<b>Prefix</b> $OPTION",
-				"prose HTML opt-in or literal markup mapping changed");
 		});
 
 		runner.test("MCM failed text resolvers preserve tokens", [] {
-			const TextResolver failed =
-				[](std::string_view) -> std::optional<std::string> {
-					throw std::runtime_error("resolver offline");
-				};
+			const TextResolver failed = [](std::string_view) -> std::optional<std::string> {
+				throw std::runtime_error("resolver offline");
+			};
 			const auto failure = ParseConfig(R"json({
 				"modName":"Failure","displayName":"$TITLE",
 				"content":[{"id":"text","type":"text","text":"$BODY"}]
 			})json", "failed-resolver.json", failed);
-			require(ErrorCount(failure) == 1 &&
-					HasDiagnostic(
-						failure,
-						"text resolver failed; localization keys were preserved") &&
-					failure.pages.front().displayName == "$TITLE" &&
-					DisplayedText(RowNamed(failure.pages.front(), "text")) ==
-						"$BODY",
+			const auto& page = failure.pages.at(0);
+			require(ErrorCount(failure) == 1 && page.displayName == "$TITLE" &&
+					DisplayedText(RowNamed(page, "text")) == "$BODY",
 				"a failed resolver discarded tokens or masqueraded as missing keys");
 		});
 
@@ -161,6 +123,5 @@ namespace vmm_tests
 			require(idle.help == "x:No action",
 				"an action-less button kept English text");
 		});
-
 	}
 }

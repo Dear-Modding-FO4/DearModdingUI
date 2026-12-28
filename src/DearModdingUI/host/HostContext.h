@@ -34,6 +34,6 @@ namespace DearModdingUI::HostInternal
 	void SetMenuVisibleState(Service& a_service, bool a_visible) noexcept;
 	[[nodiscard]] DMUI_Result StateResult(DMUI_HostState a_state) noexcept;
 	[[nodiscard]] DMUI_Result RegistrationResult(DMUI_HostState a_state) noexcept;
-	[[nodiscard]] DMUI_Result ValidateDrawingClient(
+	[[nodiscard]] DMUI_Result ValidateReadyClient(
 		DMUI_ClientHandle a_client) noexcept;
 }

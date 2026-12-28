@@ -1,7 +1,7 @@
 includes("Depends/commonlibf4")
 
 local plugin_name = "DearModdingUI"
-local plugin_version = "0.2.4"
+local plugin_version = "0.2.6"
 
 local function project_dir(relative)
     return path.join(os.projectdir(), relative)
@@ -197,6 +197,7 @@ local source_sets = {
         "src/DearModdingUI/presentation/ThemeColors.cpp",
         "src/DearModdingUI/presentation/ThemeLayout.cpp",
         "src/Platform/files/ExternalOpen.cpp",
+        "src/Platform/files/FileMove.cpp",
         "src/Platform/input/CursorLoader.cpp",
         "src/Platform/input/EngineFocus.cpp",
         "src/Platform/input/EngineKeys.cpp",
@@ -249,6 +250,9 @@ local shader_entries = {
     },
     ["BackgroundBlurComposite.hlsl"] = {
         { entry = "PS_Main", profile = "ps_5_0", name = "BackgroundBlurCompositePS" }
+    },
+    ["StraightAlpha.hlsl"] = {
+        { entry = "CS_Main", profile = "cs_5_0", name = "StraightAlphaCS" }
     }
 }
 
@@ -419,7 +423,6 @@ end)
 
 target("dmui-tests", function()
     set_kind("binary")
-    set_default(false)
     configure_dmui_target()
     set_targetdir(project_dir(".Build/Tests"))
     add_defines('DMUI_VERSION="' .. configured_product_version .. '"')
@@ -572,13 +575,21 @@ target("DearModdingUI-MCM", function()
     end)
 
     add_deps("dmui-mcm", "dmui-mcm-adapter")
-    add_files("mcm/runtime/src/**.cpp")
+    add_rules("dmui.shaders")
+    add_files(
+        "mcm/runtime/shaders/*.hlsl",
+        "mcm/runtime/src/**.cpp",
+        "src/Platform/files/FileMove.cpp",
+        "src/Platform/input/EngineKeys.cpp",
+        "src/Platform/localization/TranslationFiles.cpp"
+    )
     add_headerfiles("mcm/runtime/include/**.h")
     add_extrafiles("mcm/README.md")
     add_includedirs(
         "mcm/runtime/include",
         "Depends/commonlibf4/lib/dearmoddingui-api/include",
-        "include"
+        "include",
+        "Depends"
     )
     set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 end)
@@ -717,12 +728,16 @@ task("package-release", function()
                     local relative = path.relative(source, data_root)
                     local translation = extension == ".txt" and
                         path.filename(path.directory(source)) == "Translations"
-                    if extension == ".toml" or extension == ".ttf" or translation then
+                    local font_license = path.filename(source) == "OFL.txt" or path.filename(source) == "LICENSE"
+                    if extension == ".toml" or extension == ".ttf" or translation or font_license then
                         local destination = path.join(folder, relative)
                         os.mkdir(path.directory(destination))
                         os.cp(source, destination)
                     end
                 end
+            end
+            if component ~= plugin_name or variant == "test" then
+                os.cp(path.join(data_root, "Scripts"), folder)
             end
             local previous = os.cd(folder)
             local files = os.files("**")

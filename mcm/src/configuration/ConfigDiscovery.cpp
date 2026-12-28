@@ -17,8 +17,6 @@ namespace DearModdingUI::MCM
 		};
 		if (error)
 			return false;
-		const auto keybinds = LoadUserKeybinds(
-			a_root / "MCM" / "Settings" / "Keybinds.json");
 		for (const auto& entry : entries)
 		{
 			if (!entry.is_directory(error))
@@ -31,8 +29,7 @@ namespace DearModdingUI::MCM
 				a_visit(
 					{ config,
 						Support::PathToUtf8(entry.path().filename())
-							.value_or(std::string{}) },
-					keybinds);
+							.value_or(std::string{}) });
 			error.clear();
 		}
 		return true;

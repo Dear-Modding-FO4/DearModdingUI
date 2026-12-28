@@ -1,7 +1,5 @@
 #pragma once
 
-#include <DearModdingUI/MCM/Keybinds.h>
-
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -16,7 +14,7 @@ namespace DearModdingUI::MCM
 	};
 
 	using ConfigVisitor =
-		std::function<void(const ConfigFolder&, const UserKeybinds&)>;
+		std::function<void(const ConfigFolder&)>;
 
 	// Visits <root>\MCM\Config\*\config.json; false without that folder.
 	[[nodiscard]] bool DiscoverConfigs(

@@ -384,7 +384,7 @@ namespace DearModdingUI::MCM
 		BindPage(
 			a_page,
 			a_source,
-			[] { return McmState{ true, true }; });
+			[] { return McmState{ true }; });
 	}
 
 	void BindPage(

@@ -6,8 +6,10 @@
 #include <DearModdingUI/MCM/BridgedMod.h>
 #include <DearModdingUI/MCM/ConfigDiscovery.h>
 #include <DearModdingUI/MCM/ImmediateTaskScheduler.h>
+#include <DearModdingUI/MCM/Keybinds.h>
 #include <DearModdingUI/MCM/Win32FileListingAdapter.h>
 
+#include <Platform/input/EngineKeys.h>
 #include <Support/Runtime.h>
 
 #include <cstdio>
@@ -93,6 +95,8 @@ namespace DearModdingUIPreview
 
 		// Declared before the mods because their pages use it.
 		Mcm::BridgeTextCatalog s_text;
+		// The preview loads no saves and runs no scripts.
+		const DearModdingUI::Support::Revision s_unchanged;
 		std::vector<std::unique_ptr<PreviewMod>> s_mods;
 
 		void RegisterConfig(
@@ -121,11 +125,16 @@ namespace DearModdingUIPreview
 					mod->scheduler,
 					mod->files,
 					mod->diagnostics,
-					[a_state] { return a_state; }
+					[a_state] { return a_state; },
+					s_unchanged,
+					s_unchanged,
+					DearModdingUI::EngineKeys::Label
 				});
 			const auto opened = mod->bridge->Open(
 				std::move(result.pages),
 				a_folder.config,
+				Mcm::LoadKeybindDefinitions(
+					a_folder.config.parent_path() / "keybinds.json"),
 				a_keybinds);
 			if (!opened.connected)
 			{
@@ -145,10 +154,12 @@ namespace DearModdingUIPreview
 
 	void Scenarios::RegisterMCM(const PreviewOptions& a_options)
 	{
-		(void)Mcm::DiscoverConfigs(
-			std::filesystem::path{ DearModdingUI::Support::GetRuntimeDirectory() } / "Data",
-			[&](const Mcm::ConfigFolder& a_folder, const Mcm::UserKeybinds& a_keybinds) {
-				RegisterConfig(a_folder, a_keybinds, a_options.mcmState);
-			});
+		const auto data =
+			std::filesystem::path{ DearModdingUI::Support::GetRuntimeDirectory() } / "Data";
+		const auto keybinds =
+			Mcm::LoadUserKeybinds(data / "MCM" / "Settings" / "Keybinds.json");
+		(void)Mcm::DiscoverConfigs(data, [&](const Mcm::ConfigFolder& a_folder) {
+			RegisterConfig(a_folder, keybinds, a_options.mcmState);
+		});
 	}
 }

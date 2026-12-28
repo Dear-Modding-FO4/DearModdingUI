@@ -40,13 +40,6 @@
 static_assert(IMGUI_VERSION_NUM == 19300);
 static_assert(std::string_view{ IMGUI_VERSION } == "1.93.0");
 
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandlerEx(
-	HWND hWnd,
-	UINT msg,
-	WPARAM wParam,
-	LPARAM lParam,
-	ImGuiIO& io);
-
 namespace DearModdingUI::PlatformImGuiDetail
 {
 	using namespace std::literals;
@@ -328,16 +321,16 @@ namespace DearModdingUI::PlatformImGuiDetail
 			return target;
 		}
 
-		[[nodiscard]] std::optional<MousePosition> NativeCursorPositionLocked(
-			const FrameTarget& a_target) noexcept
+		// The engine bounds MenuCursor to its screen, the size of the UI target.
+		[[nodiscard]] std::optional<MousePosition> NativeCursorPositionLocked() noexcept
 		{
 			const auto* cursor = RE::MenuCursor::GetSingleton();
-			const auto client = ReadClientSize(GameWindow());
-			if (!cursor || !cursor->registeredCursors || !client.width || !client.height)
+			if (!cursor || !cursor->registeredCursors)
 				return std::nullopt;
-			return MapNativeCursorToTarget(
-				{ static_cast<float>(cursor->cursorPosX), static_cast<float>(cursor->cursorPosY) },
-				client.width, client.height, a_target.width, a_target.height);
+			return MousePosition{
+				static_cast<float>(cursor->cursorPosX),
+				static_cast<float>(cursor->cursorPosY)
+			};
 		}
 
 		void ApplyCoordinateSpaceLocked(
@@ -388,23 +381,16 @@ namespace DearModdingUI::PlatformImGuiDetail
 			if (!target)
 				return;
 			auto* cursor = RE::MenuCursor::GetSingleton();
-			const auto client = ReadClientSize(GameWindow());
-			if (!cursor || !client.width || !client.height)
+			if (!cursor)
 				return;
-			const auto native = MapNativeCursorToTarget(
-				{ target->x, target->y },
-				s_backendState.targetWidth, s_backendState.targetHeight,
-				client.width, client.height);
 			// The engine setter also dispatches the position to registered Scaleform cursors.
 			using SetCursorPos = void (*)(RE::MenuCursor*, int32_t, int32_t);
 			static const REL::Relocation<SetCursorPos> setCursorPos{ REL::VariantID{ 865628, 2287488 } };
-			setCursorPos(cursor, static_cast<int32_t>(std::lround(native.x)),
-				static_cast<int32_t>(std::lround(native.y)));
-			const auto position = MapNativeCursorToTarget(
-				{ static_cast<float>(cursor->cursorPosX), static_cast<float>(cursor->cursorPosY) },
-				client.width, client.height,
-				s_backendState.targetWidth, s_backendState.targetHeight);
-			DearModdingUI::CursorLoader::ApplyNativePosition(position.x, position.y);
+			setCursorPos(cursor, static_cast<int32_t>(std::lround(target->x)),
+				static_cast<int32_t>(std::lround(target->y)));
+			DearModdingUI::CursorLoader::ApplyNativePosition(
+				static_cast<float>(cursor->cursorPosX),
+				static_cast<float>(cursor->cursorPosY));
 		}
 
 		struct PipelineState
@@ -538,29 +524,15 @@ namespace DearModdingUI::PlatformImGuiDetail
 				REX::WARN("Platform Imgui: the game's UI pass has no bound render target; frames are skipped"sv);
 			return;
 		}
-		SubmitFrameLocked(*target, drawing ? NativeCursorPositionLocked(*target) : std::nullopt);
+		SubmitFrameLocked(*target, drawing ? NativeCursorPositionLocked() : std::nullopt);
 	}
 
 	MousePosition SamplePointerLocked() noexcept
 	{
-		const auto* cursor = RE::MenuCursor::GetSingleton();
-		const auto client = ReadClientSize(GameWindow());
-		if (cursor && cursor->registeredCursors && client.width && client.height &&
-			s_backendState.targetWidth && s_backendState.targetHeight)
-		{
-			return MapNativeCursorToTarget(
-				{ static_cast<float>(cursor->cursorPosX), static_cast<float>(cursor->cursorPosY) },
-				client.width, client.height,
-				s_backendState.targetWidth, s_backendState.targetHeight);
-		}
+		if (const auto native = NativeCursorPositionLocked())
+			return *native;
 		const auto& mouse = ImGui::GetIO().MousePos;
 		return { mouse.x, mouse.y };
-	}
-
-	void RefreshInputLanguageLocked(HWND a_window, ImGuiIO& a_io) noexcept
-	{
-		// The backend's code page serves the IME path of ANSI windows.
-		(void)ImGui_ImplWin32_WndProcHandlerEx(a_window, WM_INPUTLANGCHANGE, 0, 0, a_io);
 	}
 
 	bool QueryVideoMemoryLocked(uint64_t& a_used, uint64_t& a_budget) noexcept

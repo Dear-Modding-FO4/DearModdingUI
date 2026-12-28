@@ -1,15 +1,6 @@
 #include "../support/DearModdingUITestSupport.h"
 #include <DearModdingUI/host/Actions.h>
-#include <DearModdingUI/host/Registry.h>
 #include <Support/SizedStruct.h>
-#include <algorithm>
-#include <array>
-#include <filesystem>
-#include <limits>
-#include <memory>
-#include <string>
-#include <tuple>
-#include <vector>
 
 namespace vmm_tests
 {
@@ -122,7 +113,7 @@ namespace vmm_tests
 				"unavailable reason changed");
 		});
 
-		runner.test("throwing client callbacks are isolated by host guards", [] {
+		runner.test("ready, page and unavailable callback failures are isolated", [] {
 			CallbackState readyState;
 			Registry readyRegistry;
 			auto readyClient = Client("throw-ready.mod", "Throw Ready", readyState);
@@ -153,31 +144,40 @@ namespace vmm_tests
 			AddCategory(drawRegistry, drawClient, "general", "General");
 			auto drawPageDescriptor = Page(
 				"settings", "Settings", "general", 0, DMUI_PAGE_KIND_SETTINGS, drawState);
-			drawPageDescriptor.draw = &ThrowDrawPage;
+			unsigned invocations{};
+			drawPageDescriptor.userData = &invocations;
+			drawPageDescriptor.draw = [](void* a_data) -> DMUI_Result {
+				++*static_cast<unsigned*>(a_data);
+				throw 1;
+			};
 			DMUI_PageHandle drawPage{};
 			require(drawRegistry.RegisterPage(
 						drawClient, &drawPageDescriptor, &drawPage) == DMUI_RESULT_OK,
 				"throwing draw page was not registered");
 			require(drawRegistry.InvokePage(drawPage) == DMUI_RESULT_CALLBACK_FAILED,
 				"a throwing page escaped its host guard");
-			require(drawRegistry.InvokePage(drawPage) == DMUI_RESULT_CALLBACK_FAILED,
+			require(drawRegistry.InvokePage(drawPage) == DMUI_RESULT_CALLBACK_FAILED &&
+					invocations == 1,
 				"a faulted page was invoked again");
 			require(drawRegistry.PageFailed(drawPage) && drawRegistry.HasSettingsPages(),
 				"faulting a page removed the host's settings shell");
-			require(drawRegistry.InvokePage(drawPage + 1000) ==
-					DMUI_RESULT_PAGE_NOT_FOUND,
-				"an unknown handle was invoked");
 			auto uiErrorDescriptor = Page(
 				"ui-error", "UI error", "general", 1, DMUI_PAGE_KIND_SETTINGS, drawState);
-			uiErrorDescriptor.draw = &UnsupportedDrawPage;
+			unsigned errorInvocations{};
+			uiErrorDescriptor.userData = &errorInvocations;
+			uiErrorDescriptor.draw = [](void* a_data) -> DMUI_Result {
+				++*static_cast<unsigned*>(a_data);
+				return DMUI_RESULT_UNSUPPORTED_ABI;
+			};
 			DMUI_PageHandle uiErrorPage{};
 			require(
 				drawRegistry.RegisterPage(
 					drawClient, &uiErrorDescriptor, &uiErrorPage) == DMUI_RESULT_OK &&
 					drawRegistry.InvokePage(uiErrorPage) == DMUI_RESULT_UNSUPPORTED_ABI &&
 					drawRegistry.PageFailed(uiErrorPage) &&
-					drawRegistry.InvokePage(uiErrorPage) == DMUI_RESULT_CALLBACK_FAILED,
-				"UI error was not surfaced and isolated at the callback boundary");
+					drawRegistry.InvokePage(uiErrorPage) == DMUI_RESULT_CALLBACK_FAILED &&
+					errorInvocations == 1,
+				"a page callback error was swallowed or the callback retried");
 
 			CallbackState unavailableState;
 			CallbackState healthyState;

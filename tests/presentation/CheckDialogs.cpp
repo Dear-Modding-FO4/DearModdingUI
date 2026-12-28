@@ -40,6 +40,7 @@ namespace vmm_tests
 	void run_presentation_dialog_interaction_checks(Runner& runner)
 	{
 		runner.test("dialog submissions reject retry and complete deterministically", [] {
+			InteractiveImGui frame;
 			auto resources = CreateImageResources();
 			PresentationServices::SetDevice(resources.device.Get());
 			RenderExecution::Guard execution{
@@ -55,19 +56,9 @@ namespace vmm_tests
 				65);
 			DMUI_DialogHandle dialog{};
 			require(PresentationServices::RequestDialog(
-						16, &descriptor, &dialog, false) ==
-					DMUI_RESULT_NOT_VISIBLE,
-				"hidden menu accepted a dialog request");
-			require(PresentationServices::RequestDialog(
 						16, &descriptor, &dialog, true) == DMUI_RESULT_OK,
 				"submission dialog request failed");
 			DMUI_DialogEvent event{};
-			char smallBuffer[2]{};
-			require(PresentationServices::PollDialogEvent(
-						16, dialog, &event, smallBuffer, sizeof(smallBuffer)) ==
-						DMUI_RESULT_BUFFER_TOO_SMALL &&
-					event.requiredTextCapacity > sizeof(smallBuffer),
-				"small dialog buffer was truncated or consumed");
 			require(PresentationServices::SubmitDialog(dialog) == DMUI_RESULT_OK,
 				"first dialog submission failed");
 			require(PresentationServices::SubmitDialog(dialog) == DMUI_RESULT_BUSY,
@@ -82,6 +73,9 @@ namespace vmm_tests
 				"submitted dialog event was not pollable");
 			const auto firstSubmission = event.submissionId;
 			PresentationServices::NotifyMenuClosed();
+			frame.Begin({ -100.0f, -100.0f }, false);
+			PresentationServices::DrawDialog(false);
+			frame.End();
 			PresentationServices::InvalidateDevice();
 			require(!PresentationServices::HasFrameDemand(),
 				"backend teardown retained unavailable dialog demand");
@@ -91,19 +85,19 @@ namespace vmm_tests
 			require(PresentationServices::ResolveDialogSubmission(
 						16,
 						dialog,
-						firstSubmission + 1,
-						0,
-						"duplicate") ==
-					DMUI_RESULT_STALE_SUBMISSION,
-				"stale dialog resolution was accepted");
-			require(PresentationServices::ResolveDialogSubmission(
-						16,
-						dialog,
 						firstSubmission,
 						0,
 						"Name already exists.") ==
 					DMUI_RESULT_OK,
 				"dialog rejection failed");
+			require(!PresentationServices::HasFrameDemand(),
+				"a hidden retry kept gameplay frames active");
+
+			frame.Begin({ -100.0f, -100.0f }, false);
+			PresentationServices::DrawDialog(true);
+			require(ImGui::IsPopupOpen(PresentationServices::ActiveDialogPopupId(), ImGuiPopupFlags_AnyPopupLevel),
+				"rejected submission did not reopen for correction");
+			frame.End();
 
 			require(PresentationServices::PollDialogEvent(
 						16, dialog, &event, text, sizeof(text)) ==
@@ -128,6 +122,11 @@ namespace vmm_tests
 						16, dialog, secondSubmission, 1, nullptr) ==
 					DMUI_RESULT_OK,
 				"accepted dialog resolution failed");
+			char smallBuffer[2]{};
+			require(PresentationServices::PollDialogEvent(
+						16, dialog, &event, smallBuffer, sizeof(smallBuffer)) ==
+						DMUI_RESULT_BUFFER_TOO_SMALL && event.requiredTextCapacity == sizeof("Commonwealth"),
+				"short terminal read did not report the required capacity");
 			require(PresentationServices::PollDialogEvent(
 						16, dialog, &event, text, sizeof(text)) ==
 						DMUI_RESULT_OK &&

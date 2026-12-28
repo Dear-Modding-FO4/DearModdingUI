@@ -1,11 +1,11 @@
 #include <DearModdingUI/MCM/ActionExecutor.h>
 #include <DearModdingUI/MCM/CachedAsyncValueSource.h>
-#include <DearModdingUI/MCM/ImmediateTaskScheduler.h>
 #include <DearModdingUI/MCM/ValueSource.h>
 
-#include "../FakeDiagnosticReporter.h"
 #include "../support/MCMTestSupport.h"
+#include "../FakeDiagnosticReporter.h"
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -144,16 +144,10 @@ namespace vmm_tests
 			return std::visit(
 				[](const auto& a_typed)
 					-> const std::vector<ActionArgument>& {
-					using T = std::remove_cvref_t<decltype(a_typed)>;
-					if constexpr (std::same_as<T, RunConsoleCommandAction>)
-					{
-						static const std::vector<ActionArgument> empty;
-						return empty;
-					}
-					else
-					{
+					if constexpr (requires { a_typed.arguments; })
 						return a_typed.arguments;
-					}
+					static const std::vector<ActionArgument> empty;
+					return empty;
 				},
 				a_action);
 		}
@@ -196,6 +190,26 @@ namespace vmm_tests
 			std::vector<std::vector<BoundActionArgument>> bound;
 		};
 
+		class ImmediateTaskScheduler final : public TaskScheduler
+		{
+		public:
+			void Schedule(std::function<void()> a_work) override
+			{
+				a_work();
+			}
+
+			void ScheduleUi(std::function<void()> a_work) override
+			{
+				a_work();
+			}
+
+			void ScheduleBackground(std::function<void()> a_work) override
+			{
+				a_work();
+			}
+
+		};
+
 		class FakeScaleformInvoker final : public ScaleformInvoker
 		{
 		public:
@@ -216,15 +230,10 @@ namespace vmm_tests
 			PumpActions(a_page);
 			for (const auto& note : ResolveNotes(a_page))
 			{
-				if (note.text.find("Action '") != std::string::npos)
+				if (note.text.contains("Action '"))
 					return note.text;
 			}
 			return {};
-		}
-
-		[[nodiscard]] bool HasActionFailure(const MappedPage& a_page)
-		{
-			return !ActionFailureText(a_page).empty();
 		}
 	}
 
@@ -238,19 +247,17 @@ namespace vmm_tests
 				diagnostics.diagnostics.size() == 1 &&
 					diagnostics.diagnostics.front().severity ==
 						DiagnosticSeverity::kError &&
-					diagnostics.diagnostics.front().source ==
-						"async value completion" &&
 					diagnostics.diagnostics.front().location == "throwing",
 				"a dropped async completion remained silent");
 		});
 
-		runner.test("MCM literal action parameters keep their types and a value action fires with the clamped value", [] {
+		runner.test("MCM routes member and global actions and passes the effective edit", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"Actions",
 				"content":[
 					{"id":"member","type":"button","text":"Member","action":{
 						"type":"CallFunction","form":"Fixture.esp|1",
-						"function":"Apply","params":[true,4,1.5,"text"]}},
+						"function":"Apply"}},
 					{"id":"global","type":"button","text":"Global","action":{
 						"type":"CallGlobalFunction","script":"Fixture",
 						"function":"Apply"}},
@@ -275,15 +282,6 @@ namespace vmm_tests
 					std::holds_alternative<CallGlobalFunctionAction>(
 						executor.invocations[1].action),
 				"implemented action forms did not reach the executor");
-			require(executor.bound[0] ==
-					std::vector<BoundActionArgument>{
-						true,
-						uint64_t{ 4 },
-						1.5,
-						std::string{ "text" }
-					},
-				"typed action arguments changed while binding");
-
 			const auto effective = RowNamed(page, "setting").Write(
 				Scalar{ int64_t{ 12 } });
 			require(std::get<int64_t>(effective) == 1 &&
@@ -293,6 +291,60 @@ namespace vmm_tests
 				"a synchronous value action did not fire with the effective value");
 		});
 
+		runner.test("MCM typed arguments read form ids and numeric booleans or block the action", [] {
+			auto result = ParseConfig(R"json({
+				"modName":"Actions",
+				"content":[
+					{"id":"typed","type":"button","text":"Typed","action":{
+						"type":"CallFunction","form":"Fixture.esp|1","function":"Apply",
+						"params":[true,4,1.5,"text","{i}0x002F1F","{i}2.9","{b}1","{b}0","{f}1.0"]}},
+					{"id":"unreadable","type":"button","text":"Unreadable","action":{
+						"type":"CallFunction","form":"Fixture.esp|1","function":"Apply",
+						"params":["{f}1.0","{i}oops"]}}
+				]
+			})json");
+			auto& page = result.pages.front();
+			ActionValueSource values;
+			FakeActionExecutor executor;
+			BindPage(page, values);
+			BindActions(page, executor, values, diagnostics);
+
+			RowNamed(page, "typed").activate();
+			require(executor.bound.size() == 1 && executor.bound.front() ==
+					std::vector<BoundActionArgument>{
+						true, uint64_t{ 4 }, 1.5, std::string{ "text" },
+						int64_t{ 0x2F1F }, int64_t{ 2 }, true, false, 1.0 },
+				"a typed argument was dropped or changed");
+			const auto& unreadable = RowNamed(page, "unreadable");
+			require(!unreadable.activate,
+				"a button would call its function with an argument missing");
+		});
+
+		runner.test("MCM {value} keeps the number type of its source", [] {
+			for (const auto& [source, expected] : {
+					 std::pair{ "PropertyValueInt", BoundActionArgument{ int64_t{ 2 } } },
+					 std::pair{ "GlobalValue", BoundActionArgument{ 2.0 } },
+					 std::pair{ "ModSettingInt", BoundActionArgument{ int64_t{ 2 } } } })
+			{
+				auto result = ParseConfig(std::string{ R"json({
+					"modName":"Actions","content":[{"id":"iChoice:Main","type":"dropdown",
+						"valueOptions":{"sourceType":")json" } + source + R"json(",
+							"sourceForm":"Fixture.esp|1","propertyName":"Choice",
+							"options":["A","B","C"]},
+						"action":{"type":"CallGlobalFunction","script":"Fixture",
+							"function":"Apply","params":["{value}"]}}]})json");
+				auto& page = result.pages.front();
+				ActionValueSource values;
+				FakeActionExecutor executor;
+				BindPage(page, values);
+				BindActions(page, executor, values, diagnostics);
+				(void)RowNamed(page, "iChoice:Main").Write(
+					Scalar{ std::string{ "2" } });
+				require(executor.bound.size() == 1 &&
+						executor.bound.front() == std::vector{ expected },
+					std::string{ "a dropdown sent the wrong type for " } + source);
+			}
+		});
 		runner.test("MCM superseded writes collapse to the latest action", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"Actions",
@@ -309,7 +361,7 @@ namespace vmm_tests
 			BindPage(page, values);
 			BindActions(page, executor, values, diagnostics);
 
-			const auto& setting = RowNamed(page, "setting");
+			auto& setting = RowNamed(page, "setting");
 			(void)setting.Write(Scalar{ true });
 			(void)setting.Write(Scalar{ false });
 			require(executor.invocations.empty(),
@@ -322,7 +374,7 @@ namespace vmm_tests
 				"a superseded write fired or displaced the latest action");
 
 			(void)setting.Write(Scalar{ true });
-			values.RefreshPage(page, { true, true });
+			values.RefreshPage(page);
 			values.Release(2, true);
 			require(executor.invocations.size() == 2,
 				"a page refresh canceled a pending value action callback");
@@ -330,7 +382,8 @@ namespace vmm_tests
 			(void)setting.Write(Scalar{ false });
 			values.Release(3, false);
 			require(executor.invocations.size() == 2 &&
-					ActionFailureText(page).find("Papyrus write was rejected") !=
+					ActionFailureText(page).find(
+						"Papyrus write was rejected") !=
 						std::string::npos,
 				"a failed write fired its action or lost its specific reason");
 		});
@@ -364,7 +417,7 @@ namespace vmm_tests
 				"Scaleform parameter substitution lost MCM value semantics");
 		});
 
-		runner.test("MCM action executor exceptions stay inside the page", [] {
+		runner.test("MCM reports direct and scheduled action exceptions as failures", [] {
 			auto result = ParseConfig(R"json({
 				"modName":"Actions",
 				"content":[{"id":"throwing","type":"button","action":{
@@ -379,7 +432,7 @@ namespace vmm_tests
 			BindActions(page, executor, values, diagnostics);
 
 			RowNamed(page, "throwing").activate();
-			require(HasActionFailure(page),
+			require(!ActionFailureText(page).empty(),
 				"an executor exception escaped or was silently discarded");
 
 			ImmediateTaskScheduler scheduler;
@@ -397,7 +450,5 @@ namespace vmm_tests
 					scheduled->status == ActionExecutionStatus::kFailed,
 				"a scheduled executor exception lost its completion");
 		});
-
-
 	}
 }

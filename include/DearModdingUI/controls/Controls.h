@@ -3,7 +3,7 @@
 #include <DearModdingUI/API.h>
 #include <DearModdingUI/controls/ChromeGeometry.h>
 #include <DearModdingUI/host/Actions.h>
-#include <DearModdingUI/controls/SettingsActions.h>
+#include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/presentation/VisualDecisions.h>
 
@@ -149,19 +149,18 @@ namespace DearModdingUI
 	[[nodiscard]] std::optional<size_t> DrawTitleRow(
 		const TitleRowOptions& a_options) noexcept;
 
-	[[nodiscard]] float SettingsActionButtonExtent() noexcept;
-	[[nodiscard]] float SettingsActionButtonWidth(
-		SettingsAction a_action,
-		const char* a_fallbackLabel,
+	inline constexpr char32_t kResetGlyph{ PhosphorGlyph::kArrowsClockwise };
+
+	[[nodiscard]] float ResetButtonWidth(
+		const char* a_label,
 		float a_buttonExtent) noexcept;
-	[[nodiscard]] bool DrawSettingsActionButton(
+	// Shows the label when the icon font has no reset glyph.
+	[[nodiscard]] bool DrawResetButton(
 		const char* a_id,
 		const ImVec2& a_origin,
 		const ImVec2& a_size,
-		SettingsAction a_action,
-		const char* a_fallbackLabel,
-		const char* a_tooltip,
-		bool a_enabled) noexcept;
+		const char* a_label,
+		const char* a_tooltip) noexcept;
 	[[nodiscard]] bool DrawSearchInput(
 		const char* a_id,
 		const char* a_hint,

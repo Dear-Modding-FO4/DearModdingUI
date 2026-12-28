@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-27
+
+### Added
+- MCM menus and pages now explain missing plugin or version requirements, or stay hidden when the mod author requests it.
+- MCM pages show their Flash artwork, including animated comparisons.
+- MCM hotkeys can be assigned and cleared from the menu.
+- MCM menus support number boxes and shared dropdown lists.
+- MCM mods work without the original MCM installed, including their saved settings, hotkeys and scripts. If MCM is installed, it still handles them.
+- An open MCM page updates when a script calls `MCM.RefreshMenu`.
+
+### Changed
+- The MCM bridge loads setting values on demand instead of reading every mod's settings when a save loads.
+- Shared widgets, fonts, and settings rows now reject drawing from frame observers with `DMUI_RESULT_WRONG_THREAD`.
+- The Settings page saves each change as you finish it. Apply and Revert are gone, and Reset asks for confirmation.
+- DearModdingUI and MCM now accept extra tabs or spaces between translation keys and values. Both warn about malformed entries and duplicate keys, keeping the last valid translation for each key.
+
+### Fixed
+- MCM settings no longer stay stuck waiting for a value.
+- FallSouls mode keeps the game and scripts running while the menu is open.
+- Mods are told when MCM settings stored in globals and script properties change.
+- MCM actions pass form IDs, switches and dropdown values in the types their scripts expect. Buttons with an unreadable value are disabled.
+- Rows controlled by an MCM dropdown show and hide as they do in MCM.
+- MCM hotkeys show the right key names.
+- FallUI menus show their translated text.
+- MCM menus resolve text markup, and long captions and hover text wrap.
+- MCM settings that exist only in a mod's saved settings file are no longer disabled.
+- Health no longer reports valid MCM menus that have only named pages, repeat a setting, or write their minimum version as text.
+- Assigning a hotkey you already gave to another action no longer takes it away from that action.
+- MCM menus load even when their folder names use characters outside the Windows system code page.
+- Rejected dialog submissions now reopen with the original text after the menu was hidden.
+- Leaving Settings cancels hotkey capture so the next key press cannot change a binding on a hidden page.
+- The host archive now includes the bundled fonts' licenses.
+- Settings and hotkey changes no longer overwrite a `DearModdingUI.toml` that could not be read; the menu shows the error instead.
+- Numpad, arrow, and navigation keys work as hotkeys under Wine and Proton.
+
+## [0.2.5] - 2026-12-04
+
+### Fixed
+- Non-English characters (such as Cyrillic) work in text fields again.
+- On the 1.10.163 runtime, the menu key, hotkeys, and overlays work in gameplay again instead of only while a game menu shows the cursor.
+- On the 1.10.163 runtime, typing in text fields and the menu's cursor shapes work.
+- The mouse lines up with the menu when the game renders below the window size and is upscaled, such as High FPS Physics Fix's borderless upscale.
+- MCM menus show their translated text again when the translation file is named after the mod's plugin rather than its MCM folder.
+
 ## [0.2.4] - 2026-12-01
 
 ### Changed
@@ -181,7 +225,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional `DearModdingUI-MCM` bridge translating legacy MCM JSON configurations.
 - In-game diagnostic test client and standalone desktop UI preview (`dmui-preview`).
 
-[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.5...v0.2.6
+[0.2.5]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.1...v0.2.2

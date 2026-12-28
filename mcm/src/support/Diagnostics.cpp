@@ -61,16 +61,24 @@ namespace DearModdingUI::MCM::detail
 		std::string_view a_kind,
 		std::string_view a_location)
 	{
+		auto unique = MakeUnique(a_candidate, a_ids);
+		if (unique != a_candidate)
+			Add(DiagnosticSeverity::kWarning,
+				std::string{ a_location },
+				"duplicate " + std::string{ a_kind } + " id '" +
+					a_candidate + "' was renamed to '" + unique + "'");
+		return unique;
+	}
+
+	std::string MakeUnique(
+		const std::string& a_candidate, std::unordered_set<std::string>& a_ids)
+	{
 		if (a_ids.insert(a_candidate).second)
 			return a_candidate;
 		auto suffix = size_t{ 2 };
 		auto unique = a_candidate + "-" + std::to_string(suffix);
 		while (!a_ids.insert(unique).second)
 			unique = a_candidate + "-" + std::to_string(++suffix);
-		Add(DiagnosticSeverity::kWarning,
-			std::string{ a_location },
-			"duplicate " + std::string{ a_kind } + " id '" +
-				a_candidate + "' was renamed to '" + unique + "'");
 		return unique;
 	}
 }

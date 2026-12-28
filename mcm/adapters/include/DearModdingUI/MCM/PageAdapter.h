@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DearModdingUI/MCM/Compatibility.h>
+#include <DearModdingUI/MCM/ImageRendering.h>
 
 #include <DearModdingUI/Fields.h>
 
@@ -14,9 +15,10 @@ namespace DearModdingUI::MCM
 	{
 	public:
 		// Build after binding; the page, its rows, and the catalog stay put.
-		explicit PageAdapter(
+		PageAdapter(
 			MappedPage& a_page,
-			const Support::TextCatalog& a_catalog = Support::EnglishCatalog());
+			const Support::TextCatalog& a_catalog,
+			PageClips a_clips);
 
 		PageAdapter(const PageAdapter&) = delete;
 		PageAdapter& operator=(const PageAdapter&) = delete;
@@ -28,6 +30,8 @@ namespace DearModdingUI::MCM
 		}
 
 		void Draw();
+		// Releases what the page holds only while it is open.
+		void Close();
 
 	private:
 		enum class Slot : uint8_t
@@ -36,7 +40,9 @@ namespace DearModdingUI::MCM
 			kSection,
 			kDeclared,
 			kText,
+			kImage,
 			kReadOnly,
+			kKeybind,
 			kLocalToggle,
 			kUnsupported,
 			kAction
@@ -60,6 +66,7 @@ namespace DearModdingUI::MCM
 		void DrawReadOnly(
 			size_t a_index,
 			const RowView& a_view) const;
+		void DrawKeybind(size_t a_index, const RowView& a_view) const;
 		void DrawLocalToggle(
 			size_t a_index,
 			const RowView& a_view) const;
@@ -70,6 +77,7 @@ namespace DearModdingUI::MCM
 
 		MappedPage& page_;
 		const Support::TextCatalog& catalog_;
+		PageClips clips_;
 		std::vector<Entry> entries_;
 		dmui::Fields<MappedPage> fields_;
 	};

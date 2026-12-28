@@ -1,10 +1,29 @@
 #include "MCMTestSupport.h"
 
 #include <algorithm>
+#include <chrono>
+#include <system_error>
 
 namespace vmm_tests::support::mcm
 {
 	using namespace DearModdingUI::MCM;
+
+[[nodiscard]] std::filesystem::path TemporaryConfigPath(
+	std::string_view a_name)
+{
+	const auto nonce = std::chrono::steady_clock::now()
+		.time_since_epoch()
+		.count();
+	return std::filesystem::temp_directory_path() /
+		("dmui-mcm-" + std::string{ a_name } + "-" +
+			std::to_string(nonce) + ".json");
+}
+
+TemporaryFileCleanup::~TemporaryFileCleanup()
+{
+	std::error_code error;
+	std::filesystem::remove(path, error);
+}
 
 [[nodiscard]] RowView ViewOf(const MappedRow& a_row)
 {
@@ -70,15 +89,6 @@ namespace vmm_tests::support::mcm
 	return *control;
 }
 
-[[nodiscard]] size_t EmittedRowCount(const MappedPage& a_page)
-{
-	return static_cast<size_t>(std::ranges::count_if(
-		a_page.rows,
-		[](const MappedRow& a_row) {
-			return a_row.IsControl() && a_row.emitted;
-		}));
-}
-
 [[nodiscard]] bool HasDiagnostic(
 	const LoadResult& a_result,
 	std::string_view a_message,
@@ -101,31 +111,5 @@ namespace vmm_tests::support::mcm
 		a_result.diagnostics,
 		DiagnosticSeverity::kError,
 		&Diagnostic::severity));
-}
-
-[[nodiscard]] size_t DiagnosticCount(
-	const LoadResult& a_result,
-	std::string_view a_message)
-{
-	return static_cast<size_t>(std::ranges::count_if(
-		a_result.diagnostics,
-		[&](const Diagnostic& a_diagnostic) {
-			return a_diagnostic.message.find(a_message) !=
-				std::string::npos;
-		}));
-}
-
-[[nodiscard]] std::string ErrorMessages(const LoadResult& a_result)
-{
-	std::string result;
-	for (const auto& diagnostic : a_result.diagnostics)
-	{
-		if (diagnostic.severity != DiagnosticSeverity::kError)
-			continue;
-		if (!result.empty())
-			result += "; ";
-		result += diagnostic.location + ": " + diagnostic.message;
-	}
-	return result;
 }
 }

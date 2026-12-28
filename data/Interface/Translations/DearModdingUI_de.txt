@@ -91,7 +91,6 @@ $DMUI_Health_StateReady	Bereit
 $DMUI_Health_StateDegraded	Beeinträchtigt
 $DMUI_Health_StateFailed	Fehlgeschlagen
 $DMUI_Health_StateUnknown	Unbekannt
-$DMUI_Health_DeadlineExceeded	(Zeitlimit überschritten)
 $DMUI_Health_ErrorCountOne	{} Fehler
 $DMUI_Health_ErrorCountOther	{} Fehler
 $DMUI_Health_WarningCountOne	{} Warnung
@@ -124,9 +123,7 @@ $DMUI_Home_SubsystemsStartingModsAttention	Host-Subsysteme starten: {}; Mods, di
 $DMUI_Home_SubsystemsAttention	Host-Subsysteme, die Aufmerksamkeit erfordern: {}
 $DMUI_Home_SubsystemsStarting	Host-Subsysteme starten: {}
 $DMUI_Home_ModsAttention	Mods, die Aufmerksamkeit erfordern: {}
-$DMUI_Pages_SettingsApply	Anwenden
 $DMUI_Pages_SettingsReset	Zurücksetzen
-$DMUI_Pages_SettingsRevert	Verwerfen
 $DMUI_Home_AboutHeader	Über
 $DMUI_Home_OverviewHeader	Überblick
 $DMUI_Count_ModsOne	{} Mod
@@ -152,12 +149,12 @@ $DMUI_Health_SubsystemConfiguration	Konfiguration
 $DMUI_Health_SubsystemGameInput	Spieleingabe
 $DMUI_Health_SubsystemThreadTap	Texteingabe
 $DMUI_Health_SubsystemRenderer	Renderer
-$DMUI_Pages_SettingsResetTooltip	Zurücksetzen speichert das Standard-Seitenleistenlayout sofort und lädt andere mitgelieferte Schnittstellenstandards in den Entwurf. Verwenden Sie Anwenden, um diese zu speichern.
-$DMUI_Pages_SettingsRevertTooltip	Verwerfen verwirft ausstehende Schnittstellenbearbeitungen und stellt gespeicherte Einstellungen wieder her. Änderungen am Seitenleistenlayout wurden bereits gespeichert.
-$DMUI_Pages_SettingsApplyTooltip	Anwenden speichert die Host-Einstellungen in DearModdingUI.toml. Änderungen am Seitenleistenlayout werden sofort gespeichert; Vorschau der Darstellung wird live aktualisiert und die Typografie wird bei Bedarf einmal neu aufgebaut.
+$DMUI_Pages_SettingsResetTooltip	Alle Einstellungen auf dieser Seite auf ihre Standardwerte zurücksetzen.
 $DMUI_Dialog_Working	In Bearbeitung...
 $DMUI_Settings_SettingsSaved	Einstellungen gespeichert.
-$DMUI_Settings_SyncColorAvailable	Diese Spielfarbe in die Akzentvorschau kopieren. Verwenden Sie Anwenden zum Speichern.
+$DMUI_Settings_ResetConfirm	Alle Einstellungen auf dieser Seite zurücksetzen, einschließlich der Menütasten? Client-Hotkeys bleiben erhalten.
+$DMUI_Settings_ResetCancel	Abbrechen
+$DMUI_Settings_SyncColorAvailable	Diese Spielfarbe als Akzentfarbe übernehmen.
 $DMUI_Settings_SyncColorUnavailable	Farbe nicht verfügbar. Erfordert Fallout 4 mit gültigen Spielfarbeinstellungen.
 $DMUI_Settings_SyncFromHud	Vom HUD synchronisieren
 $DMUI_Settings_SyncFromPipboy	Vom Pip-Boy synchronisieren
@@ -178,11 +175,11 @@ $DMUI_Settings_FeedbackExampleWarning	Diese Option kann das Spieltempo beeinflus
 $DMUI_Settings_FeedbackExampleError	Minimum darf Maximum nicht überschreiten.
 $DMUI_Settings_FeedbackPreview	Vorschau des Feld-Feedbacks
 $DMUI_Settings_Appearance	Darstellung
-$DMUI_Settings_SidebarLayout	Seitenleistenlayout (sofort gespeichert)
+$DMUI_Settings_SidebarLayout	Seitenleistenlayout
 $DMUI_Settings_AccentColor	Akzentfarbe
 $DMUI_Settings_AccentColorHelp	Färbt Auswahlen, Steuerelemente, Links und jedes Phosphor-Menüsymbol im Farbmodus neu ein.
 $DMUI_Settings_SyncAccent	Akzent mit Spiel synchronisieren
-$DMUI_Settings_SyncAccentHelp	Kopiert einmalig die aktuelle HUD- oder Pip-Boy-Farbe. Verwenden Sie Anwenden zum Speichern oder Verwerfen zum Abbrechen.
+$DMUI_Settings_SyncAccentHelp	Kopiert einmalig die aktuelle HUD- oder Pip-Boy-Farbe.
 $DMUI_Settings_IconColorMode	Symbolfarbmodus
 $DMUI_Settings_IconColorModeHelp	Farbige Symbole verwenden den obigen Akzent; monochrome Symbole verwenden die aktive Textfarbe.
 $DMUI_Settings_IconModeColored	Farbig (Akzent)
@@ -209,10 +206,10 @@ $DMUI_Settings_FeedbackWarningHelp	Farbe nur für Warnungs-Feld-Feedback.
 $DMUI_Settings_FeedbackError	Feld-Feedback: Fehler
 $DMUI_Settings_FeedbackErrorHelp	Farbe nur für Fehler-Feld-Feedback.
 $DMUI_Settings_Readability	Lesbarkeit
-$DMUI_Settings_UiScale	UI-Skalierung (Anwenden erforderlich)
-$DMUI_Settings_UiScaleHelp	Multipliziert die auflösungsabhängige Größenbestimmung; Anwenden erstellt die Typografie einmal neu vor dem nächsten Frame.
-$DMUI_Settings_BodyFontFamily	Schriftfamilie (Anwenden erforderlich)
-$DMUI_Settings_BodyFontFamilyHelp	Listet Schriftfamilien-Ordner in Data/F4SE/Plugins/DearModdingUI/Fonts auf; Anwenden erstellt die ausgewählte Familie einmal neu.
+$DMUI_Settings_UiScale	UI-Skalierung
+$DMUI_Settings_UiScaleHelp	Multipliziert die auflösungsabhängige Größenbestimmung. Wird beim Loslassen des Schiebereglers wirksam.
+$DMUI_Settings_BodyFontFamily	Schriftfamilie
+$DMUI_Settings_BodyFontFamilyHelp	Listet Schriftfamilien-Ordner in Data/F4SE/Plugins/DearModdingUI/Fonts auf.
 $DMUI_Settings_AppliedThisFrame	Dieser Frame angewendet: {}
 $DMUI_Settings_HotkeyConflictDefault	Konflikt: vorgeschlagener Standard ist bereits zugewiesen.
 $DMUI_Settings_HotkeyConflictOverride	Konflikt: gespeicherte Belegung ist einer anderen Aktion oder dem Menü-Umschalter zugewiesen.
@@ -221,7 +218,7 @@ $DMUI_Settings_InputAndBehavior	Eingabe und Verhalten
 $DMUI_Settings_TypingNeedsKeyboard	Tippen erfordert eine Tastatur.
 $DMUI_Settings_MenuToggleController	Menü-Umschalter (Controller)
 $DMUI_Settings_MenuToggleKeyboard	Menü-Umschalter (Tastatur)
-$DMUI_Settings_MenuToggleHelp	Öffnet und schließt das gemeinsame Menü. Anwenden speichert die Belegung für diese Sitzung und zukünftige Starts.
+$DMUI_Settings_MenuToggleHelp	Öffnet und schließt das gemeinsame Menü.
 $DMUI_Settings_FallSoulsMode	FallSouls-Modus
 $DMUI_Settings_FallSoulsModeHelp	Spiel weiterlaufen lassen, während dieses Menü geöffnet ist. Wird beim nächsten Öffnen des Menüs angewendet.
 $DMUI_Settings_PauseMenuEntry	Pausenmenü-Eintrag
@@ -239,7 +236,7 @@ $DMUI_Settings_SettingsMenuEntry	Einstellungen-Eintrag
 $DMUI_Settings_SettingsMenuEntryHelp	Fügt dieses Menü im Einstellungen-Untermenü von Pausen- und Hauptmenü nach Audio hinzu.
 $DMUI_MenuEntry	DMUI
 $DMUI_Settings_ClientHotkeys	Client-Hotkeys
-$DMUI_Settings_ClientHotkeysHelp	Belegungen gehören zu DearModdingUI. Änderungen unten werden sofort gespeichert.
+$DMUI_Settings_ClientHotkeysHelp	Belegungen gehören zu DearModdingUI.
 $DMUI_Settings_NoClientActions	Keine Client-Aktionen oder gespeicherten Überschreibungen.
 $DMUI_Settings_HotkeyColumnAction	Aktion
 $DMUI_Settings_HotkeyColumnKeyboard	Tastatur / Maus
@@ -285,7 +282,7 @@ $DMUI_Config_CorrectionReplaced	{} {} wurde durch {} ersetzt
 $DMUI_Config_BindingIgnored	{}.{} wurde ignoriert, da es kein Text war
 $DMUI_Config_MoreCorrectionsOne	und {} weitere Korrektur
 $DMUI_Config_MoreCorrectionsOther	und {} weitere Korrekturen
-$DMUI_Config_CorrectedSummary	Korrigierte Einstellungen werden verwendet: {}. Verwenden Sie auf der Einstellungsseite {}, um die übernommenen Werte zu speichern.
+$DMUI_Config_CorrectedSummary	Korrigierte Einstellungen werden verwendet: {}. Beim Ändern einer Einstellung werden die übernommenen Werte gespeichert.
 $DMUI_Config_InspectFailed	{} konnte nicht geprüft werden: {}. Es werden die Standardwerte verwendet; prüfen Sie die Dateiberechtigungen und starten Sie neu.
 $DMUI_Config_Absent	Es werden die Standardwerte verwendet; die Konfigurationsdatei fehlt.
 $DMUI_Config_Loaded	Einstellungen aus {} geladen.
@@ -314,9 +311,20 @@ $DMUI_MCM_ButtonNoAction	Diese Schaltfläche hat keine Aktion.
 $DMUI_MCM_SwfOnlyPage	Diese Seite enthält nur nicht dargestellte SWF-Komponenten.
 $DMUI_MCM_None	Keine
 $DMUI_MCM_PageName	Seite {}
+$DMUI_MCM_MissingPlugins	Nicht geladene erforderliche Plugins: {}
+$DMUI_MCM_VersionRequired	Erforderlicher MCM-Versionscode: {}. Installiert: {}.
 $DMUI_MCM_Unbound	Nicht belegt
 $DMUI_MCM_CannotBind	Kann nicht belegt werden
 $DMUI_MCM_BindingUnavailable	Belegung nicht verfügbar
+$DMUI_MCM_HotkeyReadFailed	MCM konnte diese Belegung nicht lesen.
+$DMUI_MCM_HotkeyBackupFailed	Die Sicherung der MCM-Hotkeys konnte nicht wiederhergestellt werden.
+$DMUI_MCM_HotkeyConflict	Diese Kombination ist bereits belegt.
+$DMUI_MCM_HotkeyConflictUnknown	MCM konnte nicht auf Konflikte prüfen.
+$DMUI_MCM_HotkeyPreviousFailed	MCM konnte die vorherige Belegung nicht laden.
+$DMUI_MCM_HotkeyRejected	MCM hat diese Belegung abgelehnt.
+$DMUI_MCM_HotkeySaveFailed	MCM konnte diese Belegung nicht speichern.
+$DMUI_MCM_HotkeyUnconfirmed	MCM konnte die Änderung nicht bestätigen.
+$DMUI_MCM_HotkeyRestoreFailed	MCM konnte den vorherigen Hotkey nicht wiederherstellen.
 $DMUI_MCM_Modifier	Modifikator {}
 $DMUI_MCM_Keycode	Tastencode {}
 $DMUI_MCM_ReasonConditionFalse	Diese Zeile ist durch ihre Bedingung ausgeblendet.
@@ -328,8 +336,6 @@ $DMUI_MCM_ReasonKeybindDefinitionMissing	Dieser Hotkey ist in der MCM-Datei keyb
 $DMUI_MCM_ReasonKeybindDefinitionsMissing	Dieser Mod hat keine MCM-Datei keybinds.json, daher können seine Hotkeys nicht belegt werden.
 $DMUI_MCM_ReasonKeybindDefinitionsInvalid	Die MCM-Datei keybinds.json dieses Mods konnte nicht gelesen werden, daher können seine Hotkeys nicht belegt werden.
 $DMUI_MCM_ReasonKeybindBindingsInvalid	Die Tastenbelegungen des Benutzers in MCM konnten nicht gelesen werden.
-$DMUI_MCM_ReasonMcmNotInstalled	Mod Configuration Menu ist nicht installiert.
-$DMUI_MCM_ReasonMcmNotInstalledPage	Mod Configuration Menu ist nicht installiert, daher können Mod-Einstellungen nicht geändert werden.
 $DMUI_MCM_ReasonRuntimeNotReady	Laden Sie einen Spielstand, um diese Einstellungen zu ändern.
 $DMUI_MCM_ReasonValuePending	Warten auf den Wert dieser Einstellung.
 $DMUI_MCM_ReasonValueMissing	Der Wert dieser Einstellung ist nicht verfügbar.
@@ -348,18 +354,6 @@ $DMUI_MCM_UndeclaredSettings	nicht deklarierte gespeicherte Einstellungen: {}
 $DMUI_MCM_FileListFailed	Dateien aus dem Pfad '{}' mit der Maske '{}' konnten nicht aufgelistet werden.
 $DMUI_MCM_FileListFailedDetail	Dateien aus dem Pfad '{}' mit der Maske '{}' konnten nicht aufgelistet werden: {}.
 $DMUI_MCM_FilePathMissing	der konfigurierte Pfad fehlt oder ist leer
-$DMUI_SettingsPage_ResetAll	Alle zurücksetzen
-$DMUI_SettingsPage_ResetAllTooltip	Zurücksetzen lädt die Standardwerte aller Einstellungen in den Entwurf. Mit Anwenden speichern.
-$DMUI_SettingsPage_Revert	Verwerfen
-$DMUI_SettingsPage_RevertTooltip	Verwerfen verwirft ausstehende Änderungen und stellt die gespeicherten Einstellungen wieder her.
-$DMUI_SettingsPage_Apply	Anwenden ({})
-$DMUI_SettingsPage_ApplyTooltipOne	Anwenden speichert {} ausstehende Änderung.
-$DMUI_SettingsPage_ApplyTooltipOther	Anwenden speichert {} ausstehende Änderungen.
-$DMUI_SettingsPage_ModifiedOnly	Nur geänderte
-$DMUI_SettingsPage_SearchHint	Einstellungen durchsuchen...
-$DMUI_SettingsPage_UnsupportedControl	Nicht unterstütztes Einstellungssteuerelement.
-$DMUI_SettingsPage_AppliesNow	Wird sofort angewendet.
-$DMUI_SettingsPage_Unavailable	Nicht verfügbar
 $DMUI_ToggleHint_Title	Drücke {}, um das Menü zu öffnen
 $DMUI_ToggleHint_TitleGamepad	Drücke {} oder {}, um das Menü zu öffnen
 $DMUI_ToggleHint_SettingsRow	Oder wähle {} im Einstellungsmenü des Spiels.

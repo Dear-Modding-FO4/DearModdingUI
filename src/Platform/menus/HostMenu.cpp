@@ -53,7 +53,6 @@ namespace DearModdingUI::HostMenu
 			}
 		};
 
-		std::atomic<bool> s_registrationAttempted{ false };
 		std::atomic<bool> s_registered{ false };
 		Support::OnceFlag s_taskFailureLogged;
 		Support::OnceFlag s_queueFailureLogged;
@@ -99,11 +98,6 @@ namespace DearModdingUI::HostMenu
 
 	bool Register() noexcept
 	{
-		bool expected{ false };
-		if (!s_registrationAttempted.compare_exchange_strong(
-				expected, true, std::memory_order_acq_rel))
-			return s_registered.load(std::memory_order_acquire);
-
 		const auto registered = HiddenMenu::Register(kMenuName, &HiddenMenu::Create<HostGameMenu>);
 		s_registered.store(registered, std::memory_order_release);
 		return registered;

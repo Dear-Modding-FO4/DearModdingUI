@@ -5,10 +5,13 @@
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
 
+#include <algorithm>
 #include <cstddef>
-#include <limits>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace vmm_tests
@@ -18,28 +21,12 @@ namespace vmm_tests
 
 	namespace
 	{
-		constexpr float kHeight{ 140.0f };
-
-		[[nodiscard]] std::vector<size_t> LineOffsets(
-			const std::string& a_text)
-		{
-			std::vector<size_t> result{ 0 };
-			for (size_t offset = 0; offset < a_text.size(); ++offset)
-			{
-				if (a_text[offset] == '\n')
-					result.push_back(offset + 1);
-			}
-			return result;
-		}
-
-		[[nodiscard]] DMUI_TextViewDescriptor Descriptor(
+		[[nodiscard]] DMUI_TextViewDescriptor View(
 			const char* a_id,
-			const std::string& a_text,
-			const std::vector<size_t>& a_lines,
-			const std::vector<size_t>& a_matches = {},
-			size_t a_matchLength = 0,
-			uint64_t a_contentRevision = 1,
-			uint64_t a_matchRevision = 1)
+			std::string_view a_text,
+			std::span<const size_t> a_lines,
+			std::span<const size_t> a_matches = {},
+			size_t a_matchLength = 0)
 		{
 			auto descriptor = Support::MakeSized<DMUI_TextViewDescriptor>();
 			descriptor.id = a_id;
@@ -50,128 +37,133 @@ namespace vmm_tests
 			descriptor.matchByteOffsets = a_matches.data();
 			descriptor.matchCount = static_cast<uint32_t>(a_matches.size());
 			descriptor.matchByteLength = a_matchLength;
-			descriptor.contentRevision = a_contentRevision;
-			descriptor.matchRevision = a_matchRevision;
+			descriptor.contentRevision = 1;
+			descriptor.matchRevision = 1;
 			return descriptor;
 		}
 
-		[[nodiscard]] DMUI_TextViewState State(
-			uint64_t a_contentRevision = 1,
-			uint64_t a_matchRevision = 1)
+		[[nodiscard]] DMUI_TextViewState State()
 		{
 			auto state = Support::MakeSized<DMUI_TextViewState>();
-			state.contentRevision = a_contentRevision;
-			state.matchRevision = a_matchRevision;
+			state.contentRevision = 1;
+			state.matchRevision = 1;
 			state.activeMatch = DMUI_TEXT_VIEW_NO_OFFSET;
 			state.revealByteOffset = DMUI_TEXT_VIEW_NO_OFFSET;
 			state.spanIndex = DMUI_TEXT_VIEW_NO_OFFSET;
 			return state;
 		}
+
+		[[nodiscard]] const ImGuiWindow* FindChild(ImGuiID a_id)
+		{
+			const auto& windows = ImGui::GetCurrentContext()->Windows;
+			const auto found = std::ranges::find_if(windows, [a_id](const ImGuiWindow* a_window) {
+				return (a_window->Flags & ImGuiWindowFlags_ChildWindow) != 0 &&
+					a_window->ChildId == a_id;
+			});
+			return found != windows.end() ? *found : nullptr;
+		}
 	}
 
 	void run_text_viewer_checks(Runner& runner)
 	{
-		runner.test("a new match revision revalidates matches and an unrepresentable length is refused", [] {
-			const std::string text{
-				"head\r\n\r\n100% ## literal\r\ncaf\xC3\xA9 ababa\n"
-			};
-			const auto lines = LineOffsets(text);
-			std::vector<size_t> matches{ text.find("ababa") };
-			auto descriptor = Descriptor("CachedValidation", text, lines, matches, 1, 8, 9);
-			auto state = State(8, 9);
-			support::ImGuiTestContext imgui{
-				{ .disableErrorRecovery = true }
-			};
-			const auto draw = [&] {
-				imgui.BeginWindow("##CachedValidation");
-				const auto result = DrawTextView(7, descriptor, state, kHeight);
-				imgui.EndWindow(true);
-				return result;
-			};
-			require(draw() == DMUI_RESULT_OK,
-				"valid CRLF and UTF-8 text with one match failed to draw");
-
-			// Count and length stay the same, so only the revision says it moved.
-			matches[0] = text.find("\xC3\xA9") + 1;
-			descriptor.matchRevision = 10;
-			state.matchRevision = 10;
-			require(draw() == DMUI_RESULT_INVALID_ARGUMENT,
-				"a new match revision skipped cached match validation");
-
-			descriptor.matchByteOffsets = nullptr;
-			descriptor.matchCount = 0;
-			descriptor.matchRevision = 9;
-			state.matchRevision = 9;
-			descriptor.textLength =
-				static_cast<size_t>((std::numeric_limits<std::ptrdiff_t>::max)()) + 1;
-			require(draw() == DMUI_RESULT_INVALID_ARGUMENT,
-				"cached descriptor accepted an unrepresentable text length");
-		});
-
-		runner.test("text viewer rejects invalid byte indexes and stale state", [] {
+		runner.test("text viewer rejects bad line and revised match indexes and clears stale state", [] {
 			const std::string text{ "caf\xC3\xA9\nnext" };
-			auto lines = LineOffsets(text);
-			auto descriptor = Descriptor("InvalidOffsets", text, lines);
+			size_t lines[]{ 0, 2 };
+			size_t matches[]{ 3 };
+			auto descriptor = View("Offsets", text, lines, matches, 2);
 			auto state = State();
-			support::ImGuiTestContext imgui{
-				{ .disableErrorRecovery = true }
-			};
-
-			lines[1] = 2;
-			descriptor.lineOffsets = lines.data();
-			imgui.BeginWindow("##InvalidLineOffsets");
-			require(
-				DrawTextView(7, descriptor, state, kHeight) == DMUI_RESULT_INVALID_ARGUMENT,
+			support::ImGuiTestContext imgui{ { .disableErrorRecovery = true } };
+			imgui.BeginWindow("##TextOffsets");
+			require(DrawTextView(7, descriptor, state, 140.0f) == DMUI_RESULT_INVALID_ARGUMENT,
 				"invalid line start was accepted");
 			imgui.EndWindow();
 
-			lines = LineOffsets(text);
-			const auto accented = text.find("\xC3\xA9");
-			descriptor = Descriptor("InvalidReveal", text, lines, {}, 0, 2, 2);
-			state = State(2, 2);
-			state.revealByteOffset = accented + 1;
-			imgui.BeginWindow("##InvalidReveal");
-			require(
-				DrawTextView(7, descriptor, state, kHeight) == DMUI_RESULT_INVALID_ARGUMENT,
-				"a reveal inside a UTF-8 sequence was accepted");
+			lines[1] = 6;
+			imgui.BeginWindow("##TextOffsets");
+			require(DrawTextView(7, descriptor, state, 140.0f) == DMUI_RESULT_OK,
+				"valid indexes could not warm the cache");
+			imgui.EndWindow(true);
+
+			matches[0] = 4;
+			++descriptor.matchRevision;
+			imgui.BeginWindow("##TextOffsets");
+			require(DrawTextView(7, descriptor, state, 140.0f) == DMUI_RESULT_INVALID_ARGUMENT,
+				"a new match revision bypassed UTF-8 boundary validation on a warm cache");
 			imgui.EndWindow();
 
-			const std::vector<size_t> invalidMatch{ accented + 1 };
-			descriptor = Descriptor(
-				"InvalidMatchOffsets",
-				text,
-				lines,
-				invalidMatch,
-				1,
-				2,
-				2);
-			state = State(2, 2);
-			imgui.BeginWindow("##InvalidMatchOffsets");
-			require(
-				DrawTextView(7, descriptor, state, kHeight) == DMUI_RESULT_INVALID_ARGUMENT,
-				"match starting inside a UTF-8 sequence was accepted");
-			imgui.EndWindow();
-
-			descriptor = Descriptor(
-				"RevisionReset",
-				text,
-				lines,
-				{},
-				0,
-				3,
-				4);
-			state = State(1, 1);
+			matches[0] = 3;
+			++descriptor.contentRevision;
+			++descriptor.matchRevision;
 			state.activeMatch = 0;
 			state.revealByteOffset = 0;
-			imgui.BeginWindow("##RevisionReset");
-			require(
-				DrawTextView(7, descriptor, state, kHeight) == DMUI_RESULT_OK &&
-					state.contentRevision == 3 &&
-					state.matchRevision == 4 &&
+			imgui.BeginWindow("##TextOffsets");
+			require(DrawTextView(7, descriptor, state, 140.0f) == DMUI_RESULT_OK &&
+					state.contentRevision == descriptor.contentRevision &&
+					state.matchRevision == descriptor.matchRevision &&
 					state.activeMatch == DMUI_TEXT_VIEW_NO_OFFSET &&
 					state.revealByteOffset == DMUI_TEXT_VIEW_NO_OFFSET,
-				"revision change retained stale match or reveal state");
+				"a revision change retained a stale match or reveal request");
 			imgui.EndWindow();
+		});
+
+		runner.test("text viewer bounds vertex allocation for a densely matched long line", [] {
+			const std::string text(250000, 'W');
+			const size_t line{ 0 };
+			std::vector<size_t> matches;
+			matches.reserve(text.size() / 2);
+			for (size_t offset = 0; offset + 4 <= text.size(); offset += 2)
+				matches.push_back(offset);
+			const auto descriptor = View("LongClippedLine", text, { &line, 1 }, matches, 4);
+			auto state = State();
+			support::ImGuiTestContext imgui{ { .disableErrorRecovery = true } };
+			imgui.BeginWindow("##LongClippedParent", { 0.0f, 0.0f }, { 400.0f, 180.0f });
+			require(DrawTextView(7, descriptor, state, 140.0f) == DMUI_RESULT_OK,
+				"long matched line failed to draw");
+			const auto* child = FindChild(ImGui::GetItemID());
+			require(child && child->DrawList->VtxBuffer.Size > 40 &&
+					child->DrawList->VtxBuffer.Capacity < 2000,
+				"the long line did not emit visible text with bounded vertex allocation");
+			imgui.EndWindow();
+		});
+
+		runner.test("text viewer caches geometry separately by ImGui scope and client", [] {
+			const auto narrowText = std::string(100, 'i') + "\n" + std::string(99, 'i');
+			const auto wideText = std::string(199, 'W') + "\n";
+			const size_t narrowLines[]{ 0, 101 };
+			const size_t wideLines[]{ 0, 200 };
+			const auto narrow = View("ScopedText", narrowText, narrowLines);
+			auto wide = narrow;
+			wide.text = wideText.data();
+			wide.lineOffsets = wideLines;
+			auto narrowState = State();
+			auto wideState = narrowState;
+			auto otherClientState = narrowState;
+			support::ImGuiTestContext imgui{ { .disableErrorRecovery = true } };
+			ImGuiID narrowId{}, wideId{}, otherClientId{};
+			const auto draw = [](const char* a_scope, DMUI_ClientHandle a_client,
+								 const DMUI_TextViewDescriptor& a_view, DMUI_TextViewState& a_state) {
+				ImGui::PushID(a_scope);
+				require(DrawTextView(a_client, a_view, a_state, 55.0f) == DMUI_RESULT_OK,
+					"scoped text view failed to draw");
+				const auto id = ImGui::GetItemID();
+				ImGui::PopID();
+				return id;
+			};
+			for (int frame = 0; frame < 2; ++frame)
+			{
+				imgui.BeginWindow("##ScopedTextParent", { 0.0f, 0.0f }, { 420.0f, 260.0f });
+				narrowId = draw("NarrowScope", 11, narrow, narrowState);
+				wideId = draw("WideScope", 11, wide, wideState);
+				otherClientId = draw("NarrowScope", 12, wide, otherClientState);
+				imgui.EndWindow(true);
+			}
+			const auto* narrowChild = FindChild(narrowId);
+			const auto* wideChild = FindChild(wideId);
+			const auto* otherClientChild = FindChild(otherClientId);
+			require(narrowChild && wideChild && otherClientChild && wideChild != otherClientChild &&
+					wideChild->ScrollMax.x > narrowChild->ScrollMax.x + 100.0f &&
+					wideChild->ScrollMax.x == otherClientChild->ScrollMax.x,
+				"same-label views shared cached geometry across a scope or client boundary");
 		});
 	}
 }

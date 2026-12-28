@@ -1,4 +1,5 @@
 #include <DearModdingUI/settings/HostSettingsPersistence.h>
+#include <Platform/files/FileMove.h>
 
 #include <Windows.h>
 
@@ -78,7 +79,7 @@ namespace DearModdingUI
 		};
 		constexpr Support::Phrase kCorrectedSummary{
 			"$DMUI_Config_CorrectedSummary",
-			"Using corrected settings: {}. Use {} on the Settings page to persist the accepted values."
+			"Using corrected settings: {}. Changing any setting saves the accepted values."
 		};
 		constexpr Support::Phrase kInspectFailed{
 			"$DMUI_Config_InspectFailed",
@@ -95,10 +96,6 @@ namespace DearModdingUI
 		constexpr Support::Phrase kLoadFailed{
 			"$DMUI_Config_LoadFailed",
 			"Could not load {}: {}. Using defaults; correct or remove the file and restart."
-		};
-		constexpr Support::Phrase kLoadFailedUnknown{
-			"$DMUI_Config_LoadFailedUnknown",
-			"Could not load {}. Using defaults; correct or remove the file and restart."
 		};
 		constexpr Support::Phrase kSaved{
 			"$DMUI_Config_Saved",
@@ -228,16 +225,7 @@ namespace DearModdingUI
 			uint32_t a_flags,
 			uint32_t& a_nativeError) noexcept
 		{
-			if (MoveFileExW(
-					a_source.c_str(),
-					a_destination.c_str(),
-					a_flags))
-			{
-				a_nativeError = ERROR_SUCCESS;
-				return true;
-			}
-			a_nativeError = GetLastError();
-			return false;
+			return Files::Move(a_source, a_destination, a_flags, a_nativeError);
 		}
 
 		[[nodiscard]] TemporaryCleanupResult RemoveTemporary(
@@ -636,8 +624,7 @@ namespace DearModdingUI
 			}
 			return Support::Message{
 				kCorrectedSummary,
-				Support::Message::Join(std::move(listed), "; "),
-				Support::Message{ kSettingsApplyControl }
+				Support::Message::Join(std::move(listed), "; ")
 			};
 		}
 	}

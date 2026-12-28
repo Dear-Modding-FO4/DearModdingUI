@@ -14,6 +14,8 @@ namespace DearModdingUI
 {
 	namespace
 	{
+		constexpr float kTooltipWrapUnits{ 32.0f };
+
 		enum class PieceKind : uint8_t
 		{
 			kWord,
@@ -333,7 +335,10 @@ namespace DearModdingUI
 		const auto indent = bullet ?
 			ImGui::GetFontSize() + style.FramePadding.x * 2.0f : 0.0f;
 		const auto regionWidth = ImGui::GetContentRegionAvail().x;
-		const auto lineWidth = (std::max)(regionWidth - indent, 1.0f);
+		// A tooltip sizes itself to its text, so it has no width to wrap at.
+		const auto wrapWidth = (window->Flags & ImGuiWindowFlags_Tooltip) != 0 ?
+			ImGui::GetFontSize() * kTooltipWrapUnits : regionWidth;
+		const auto lineWidth = (std::max)(wrapWidth - indent, 1.0f);
 
 		// Spans and the default-styled gaps between them, in text order.
 		auto& segments = scratch.segments;

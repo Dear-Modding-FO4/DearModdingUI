@@ -26,7 +26,10 @@ namespace DearModdingUI::HostInternal
 		const auto previous =
 			a_service.activePage.exchange(a_page, std::memory_order_acq_rel);
 		if (previous != a_page)
+		{
+			(void)Actions::CancelCapture();
 			ModalCoordinator::ClosePage(previous);
+		}
 		a_service.registry.NotifyPageActivity(previous, a_page);
 	}
 
@@ -38,17 +41,18 @@ namespace DearModdingUI::HostInternal
 
 #if !defined(DMUI_PREVIEW)
 		auto main = RE::Main::GetSingleton();
-		if (main) main->freezeTime = a_visible;
+		if (main)
+			main->freezeTime = a_visible && !HostSettings::Current().fallSoulsMode;
 #endif
 
 		if (!a_visible)
 		{
 			(void)Actions::CancelCapture();
+			HostSettings::SetPageActive(false);
 			ResetMenuEscapeRequest();
 			PresentationServices::NotifyMenuClosed();
 			ModalCoordinator::NotifyMenuClosed();
 		}
-		HostSettings::NotifyMenuVisible(a_visible);
 	}
 
 	DMUI_Result StateResult(DMUI_HostState a_state) noexcept
@@ -69,7 +73,7 @@ namespace DearModdingUI::HostInternal
 		}
 	}
 
-	DMUI_Result ValidateDrawingClient(DMUI_ClientHandle a_client) noexcept
+	DMUI_Result ValidateReadyClient(DMUI_ClientHandle a_client) noexcept
 	{
 		if (a_client == DMUI_INVALID_CLIENT_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;

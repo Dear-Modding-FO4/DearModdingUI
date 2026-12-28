@@ -34,7 +34,7 @@ namespace DearModdingUIPreview
 		bool controllerNavigation{};
 		std::optional<std::string> hotkeyState;
 		std::string language;
-		DearModdingUI::MCM::McmState mcmState{ true, true };
+		DearModdingUI::MCM::McmState mcmState{ true };
 		bool help{};
 	};
 

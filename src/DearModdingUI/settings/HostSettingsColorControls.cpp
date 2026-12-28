@@ -7,7 +7,7 @@
 
 namespace DearModdingUI::HostSettingsViewDetail
 {
-	bool DrawGameColorSyncControls(
+	void DrawGameColorSyncControls(
 		HostAccentColor& a_color,
 		std::optional<HostAccentColor> a_hudColor,
 		std::optional<HostAccentColor> a_pipboyColor) noexcept
@@ -22,16 +22,14 @@ namespace DearModdingUI::HostSettingsViewDetail
 				.tooltip = a_source ?
 					Localization::Text(
 						"$DMUI_Settings_SyncColorAvailable",
-						"Copy this game color to the accent preview. Use Apply to save.") :
+						"Copy this game color to the accent.") :
 					Localization::Text(
 						"$DMUI_Settings_SyncColorUnavailable",
 						"Color unavailable. Requires Fallout 4 with valid game color preferences."),
 				.enabled = a_source.has_value()
 			});
-			if (!pressed || !a_source || a_color == *a_source)
-				return false;
-			a_color = *a_source;
-			return true;
+			if (pressed && a_source)
+				a_color = *a_source;
 		};
 
 		const auto* hudText = Localization::Text(
@@ -45,10 +43,9 @@ namespace DearModdingUI::HostSettingsViewDetail
 			ImGui::CalcTextSize(pipboyText).x +
 			style.FramePadding.x * 4.0f + style.ItemSpacing.x;
 		const auto fits = buttonWidth <= ImGui::GetContentRegionAvail().x;
-		auto changed = drawButton("SyncFromHud", hudText, a_hudColor);
+		drawButton("SyncFromHud", hudText, a_hudColor);
 		if (fits)
 			ImGui::SameLine();
-		changed |= drawButton("SyncFromPipboy", pipboyText, a_pipboyColor);
-		return changed;
+		drawButton("SyncFromPipboy", pipboyText, a_pipboyColor);
 	}
 }

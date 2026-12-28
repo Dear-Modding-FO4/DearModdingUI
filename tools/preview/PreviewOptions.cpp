@@ -118,7 +118,7 @@ namespace DearModdingUIPreview
 			<< L"  --collapse-all            Collapse the tree or show the drill-down root\n"
 			<< L"  --controller-navigation   Start with controller focus and hints\n"
 			<< L"  --hotkey-state <capture|conflict>  Exercise controller binding UI\n"
-			<< L"  --mcm-state <ready|no-save|not-installed>  Availability of bridged MCM mods\n"
+			<< L"  --mcm-state <ready|no-save>  Availability of bridged MCM mods\n"
 			<< L"  --language <code>        Load <code> translation files\n"
 			<< L"  --help                   Show this help\n";
 	}
@@ -330,17 +330,12 @@ namespace DearModdingUIPreview
 			}
 			else if (argument == L"--mcm-state")
 			{
-				if (value != L"ready" && value != L"no-save" &&
-					value != L"not-installed")
+				if (value != L"ready" && value != L"no-save")
 				{
-					a_error = L"MCM state must be ready, no-save, or not-installed.";
+					a_error = L"MCM state must be ready or no-save.";
 					return false;
 				}
-				a_options.mcmState = value == L"ready" ?
-					MCM::McmState{ true, true } :
-					value == L"no-save" ?
-					MCM::McmState{ true, false } :
-					MCM::McmState{ false, true };
+				a_options.mcmState = { value == L"ready" };
 			}
 			else if (argument == L"--health-scenario")
 			{

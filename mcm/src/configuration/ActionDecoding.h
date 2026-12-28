@@ -13,6 +13,7 @@ namespace DearModdingUI::MCM::detail
 {
 	[[nodiscard]] std::optional<Action> DecodeAction(
 		const nlohmann::json& a_action,
+		const std::optional<SourceType>& a_source,
 		const std::string& a_location,
 		Diagnostics& a_diagnostics);
 }

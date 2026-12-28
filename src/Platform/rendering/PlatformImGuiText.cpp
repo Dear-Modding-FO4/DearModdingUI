@@ -22,30 +22,24 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 	namespace
 	{
-		struct TextEvent
-		{
-			char16_t unit{ 0 };
-			bool languageChanged{ false };
-		};
-
 		constexpr size_t kTextCapacity = 64;
 
 		// The tap fills this on the window thread; the frame drains it.
 		struct TextQueue
 		{
 			std::mutex mutex;
-			std::array<TextEvent, kTextCapacity> events{};
+			std::array<char16_t, kTextCapacity> units{};
 			size_t count{ 0 };
 		};
 
 		TextQueue s_text;
 		std::atomic<bool> s_wantsText{ false };
 
-		void Enqueue(TextEvent a_event) noexcept
+		void Enqueue(char16_t a_unit) noexcept
 		{
 			const std::scoped_lock lock{ s_text.mutex };
-			if (s_text.count < s_text.events.size())
-				s_text.events[s_text.count++] = a_event;
+			if (s_text.count < s_text.units.size())
+				s_text.units[s_text.count++] = a_unit;
 		}
 
 		bool ClaimsKeyDown(uint32_t a_virtualKey) noexcept
@@ -69,13 +63,8 @@ namespace DearModdingUI::PlatformImGuiDetail
 				return true;
 			if (!Context().drawingEnabled.load(std::memory_order_acquire))
 				return false;
-			Enqueue({ a_unit, false });
+			Enqueue(a_unit);
 			return s_wantsText.load(std::memory_order_acquire);
-		}
-
-		void NoteInputLanguage() noexcept
-		{
-			Enqueue({ 0, true });
 		}
 
 		void ApplySetCursor(void* a_window, uint32_t a_hitTest) noexcept
@@ -87,23 +76,18 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 	void DrainTextInputLocked() noexcept
 	{
-		std::array<TextEvent, kTextCapacity> events;
+		std::array<char16_t, kTextCapacity> units;
 		size_t count;
 		{
 			const std::scoped_lock lock{ s_text.mutex };
-			events = s_text.events;
+			units = s_text.units;
 			count = std::exchange(s_text.count, size_t{ 0 });
 		}
 		if (!count || !ImGui::GetCurrentContext())
 			return;
 		auto& io = ImGui::GetIO();
 		for (size_t index = 0; index < count; ++index)
-		{
-			if (events[index].languageChanged)
-				RefreshInputLanguageLocked(Context().window.load(std::memory_order_acquire), io);
-			else
-				io.AddInputCharacterUTF16(events[index].unit);
-		}
+			io.AddInputCharacterUTF16(units[index]);
 	}
 
 	void ClearTextInput() noexcept
@@ -120,38 +104,21 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 namespace DearModdingUI::PlatformImGui
 {
-	bool InstallThreadTap() noexcept
+	void InstallThreadTap() noexcept
 	{
 		using namespace PlatformImGuiDetail;
-		if (ThreadMessageTap::Installed())
-			return true;
-		if (!ThreadMessageTap::Install(
-				{ &ClaimsKeyDown, &RouteText, &NoteInputLanguage, &ApplySetCursor }))
-		{
-			REX::ERROR(
-				"DearModdingUI: message tap unavailable on thread {}"sv,
-				GetCurrentThreadId());
-			return false;
-		}
-		REX::INFO("DearModdingUI: message tap installed on thread {}"sv, ThreadMessageTap::Thread());
-		return true;
-	}
+		static std::atomic<bool> s_attempted{ false };
+		if (s_attempted.load(std::memory_order_acquire) || !EngineFocus::OnUiThread() ||
+			s_attempted.exchange(true, std::memory_order_acq_rel))
+			return;
 
-	bool VerifyThreadTap() noexcept
-	{
-		using namespace std::literals;
-		const auto tapped = ThreadMessageTap::Thread();
-		const auto ui = EngineFocus::UiThread();
-		const auto valid = tapped != 0 && tapped == ui;
-		if (!valid)
-		{
-			REX::ERROR(
-				"DearModdingUI: message tap is on thread {} but the game window is on thread {}; "
-				"typed text and cursor ownership will not work"sv,
-				tapped,
-				ui);
-		}
-		GameInput::PublishThreadTapHealth(ui, valid);
-		return valid;
+		const auto thread = GetCurrentThreadId();
+		const auto installed = ThreadMessageTap::Install(
+			{ &ClaimsKeyDown, &RouteText, &ApplySetCursor });
+		if (installed)
+			REX::INFO("DearModdingUI: message tap installed on window thread {}"sv, thread);
+		else
+			REX::ERROR("DearModdingUI: message tap unavailable on window thread {}"sv, thread);
+		GameInput::PublishThreadTapHealth(thread, installed);
 	}
 }

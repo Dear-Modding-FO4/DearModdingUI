@@ -13,7 +13,6 @@ namespace DearModdingUI::MCM
 	public:
 		ModSettingValueSource(
 			std::string a_modName,
-			McmEventDispatcher& a_events,
 			TaskScheduler& a_scheduler,
 			PapyrusDispatcher& a_dispatcher,
 			DiagnosticReporter& a_diagnostics);
@@ -32,7 +31,6 @@ namespace DearModdingUI::MCM
 
 	private:
 		std::string modName_;
-		McmEventDispatcher& events_;
 		TaskScheduler& scheduler_;
 		PapyrusDispatcher& dispatcher_;
 	};

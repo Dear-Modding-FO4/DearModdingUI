@@ -3,7 +3,6 @@
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/FieldFeedback.h>
-#include <DearModdingUI/controls/SettingsActions.h>
 #include <DearModdingUI/controls/Tooltip.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -180,7 +179,7 @@ namespace DearModdingUI::FieldRow
 		{
 			return DrawButton({
 				.id = "Reset",
-				.glyph = SettingsActionGlyph(SettingsAction::kReset),
+				.glyph = kResetGlyph,
 				.tooltip = Localization::Text(
 					"$DMUI_Controls_ResetSettingTooltip",
 					"Reset this setting to its default.")
@@ -338,8 +337,7 @@ namespace DearModdingUI::FieldRow
 			(void)ImGui::TableSetColumnIndex(1);
 
 		s_row.buttonExtent = ImGui::GetFrameHeight();
-		s_row.resetWidth = SettingsActionButtonWidth(
-			SettingsAction::kReset, Localization::Text(kResetText), s_row.buttonExtent);
+		s_row.resetWidth = ResetButtonWidth(Localization::Text(kResetText), s_row.buttonExtent);
 		if (!ImGui::BeginTable(
 				"##DearModdingUI.FieldRowControls",
 				2,
@@ -423,7 +421,7 @@ namespace DearModdingUI::FieldRow
 		auto resetPressed = false;
 		if (s_row.changed)
 		{
-			resetPressed = DrawSettingsActionButton(
+			resetPressed = DrawResetButton(
 				"##DearModdingUI.FieldRowReset",
 				{
 					resetContentRect.Min.x,
@@ -436,12 +434,10 @@ namespace DearModdingUI::FieldRow
 							s_row.buttonExtent)
 				},
 				{ s_row.resetWidth, s_row.buttonExtent },
-				SettingsAction::kReset,
 				Localization::Text(kResetText),
 				Localization::Text(
 					"$DMUI_Controls_ResetSettingTooltip",
-					"Reset this setting to its default."),
-				true);
+					"Reset this setting to its default."));
 			resetPressed |= ControllerNavigation::ResetFocusedRow(
 				true,
 				{ s_row.labelRect.Min.x, resetContentRect.Min.y },

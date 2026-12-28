@@ -12,6 +12,8 @@
 
 #include <DearModdingUI/Client.h>
 
+#include <Support/Revision.h>
+
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -25,6 +27,8 @@ namespace DearModdingUI::MCM
 	{
 		std::string clientId;
 		std::string displayName;
+		// MCM's own name for the mod, which its saved files use.
+		std::string modName;
 	};
 
 	// a_folder is the config folder's name, which keeps ids stable per install.
@@ -42,6 +46,15 @@ namespace DearModdingUI::MCM
 		FileListingAdapter& files;
 		ClientDiagnosticReporter& diagnostics;
 		McmStateResolver state;
+		// Advances when a save loads, which replaces every value.
+		const Support::Revision& saves;
+		// Advances when a script asks open menus to read their values again.
+		const Support::Revision& menus;
+		KeyLabeler keyLabel;
+		// Empty leaves hotkeys read-only.
+		KeybindEditorFactory createKeybindEditor;
+		// Null leaves image rows out.
+		MovieClipOpener openClip{};
 	};
 
 	// One MCM config as a client: connected, with its pages and their activity.
@@ -78,12 +91,12 @@ namespace DearModdingUI::MCM
 		[[nodiscard]] Opened Open(
 			std::vector<MappedPage> a_pages,
 			const std::filesystem::path& a_config,
+			const KeybindDefinitions& a_definitions,
 			const UserKeybinds& a_keybinds,
 			ActivityHook a_onActivity = {});
 
 		// Valid to use once Open has connected.
 		[[nodiscard]] dmui::Client& Client() noexcept { return client_; }
-		void RefreshAll();
 
 	private:
 		struct Entry
@@ -97,9 +110,12 @@ namespace DearModdingUI::MCM
 		std::vector<PageRecord> AddPages(
 			std::vector<MappedPage> a_pages,
 			const std::filesystem::path& a_config,
+			const KeybindDefinitions& a_definitions,
 			const UserKeybinds& a_keybinds);
-		void PageActivated(dmui::Page a_page);
+		void PageChanged(const dmui::PageActivity& a_activity);
+		[[nodiscard]] Entry* Find(dmui::Page a_page) noexcept;
 
+		std::string modName_;
 		BridgeServices services_;
 		// Before the client: the host keeps pointers into the adapters' fields.
 		std::vector<Entry> pages_;

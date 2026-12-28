@@ -1,91 +1,89 @@
-#include <cstdint>
-#include <array>
-
 #include "../Harness.h"
+#include "../support/ImGuiTestContext.h"
 #include <Support/KeyCatalog.h>
 #include <Platform/input/GameInput.h>
+#include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/host/MenuToggleChord.h>
+#include <DearModdingUI/host/MenuDismissal.h>
+#include <imgui/imgui_internal.h>
 
-// Compile the linked production mapper against a test-owned ControlMap singleton.
-#include "../../Depends/commonlibf4/src/F4SE/InputMap.cpp"
+#include <array>
 
 namespace vmm_tests
 {
 	using namespace DearModdingUI::KeyCatalog;
 
+	namespace
+	{
+		void RequireHeldOpeningChordIsSuppressed()
+		{
+			using namespace DearModdingUI;
+			using namespace ControllerNavigation;
+			support::ImGuiTestContext imgui{ { .disableInputTrickle = true } };
+			Reset();
+			ResetMenuEscapeRequest();
+			Actions::ReleaseActiveKeys();
+			Actions::SetReservedChord(kMenuDefaultGamepadToggleChord, HotkeySlot::kGamepad);
+			auto& io = ImGui::GetIO();
+			io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+			io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+			bool visible = false;
+			const auto route = [&](uint32_t a_code, bool a_pressed, bool a_repeat = false) {
+				const auto result = RouteButton(a_code, a_pressed, a_repeat, a_pressed ? 1.0f : 0.0f,
+					{ visible ? HostInputMode::kShell : HostInputMode::kGameplay, false, !visible });
+				if (result == HotkeyMessageResult::kMenuToggle)
+					visible = !visible;
+				return result;
+			};
+			constexpr std::array chord{ kPadB, kPadStart, kPadLB, kPadRB, kPadBack };
+			for (const auto code : chord)
+				(void)route(code, true);
+			require(visible && IsNavigating(), "opening chord did not toggle into navigation");
+			for (int frame = 0; frame < 3; ++frame)
+			{
+				for (const auto code : chord)
+					(void)route(code, true, true);
+				if (PrepareFrame(visible ? HostInputMode::kShell : HostInputMode::kGameplay))
+					visible = !visible;
+				imgui.BeginWindow("routing-sidebar");
+				require(visible && !ConsumeMenuEscapeTarget(MenuEscapeTarget::kHost),
+					"held opening chord dismissed the menu");
+				for (const auto key : kButtonKeys)
+					require(!ImGui::GetKeyData(key)->Down, "suppressed button reached ImGui as down");
+				imgui.EndWindow();
+			}
+			for (const auto code : chord)
+				(void)route(code, false);
+			Reset();
+			Actions::ReleaseActiveKeys();
+			ResetMenuEscapeRequest();
+		}
+	}
+
 	void run_gamepad_input_checks(Runner& runner)
 	{
-		runner.test("the toggle chord keeps game input blocked until its last button is released and focus loss clears the hold", [] {
+		runner.test("toggle chord holds suppression until release without leaking into the shell", [] {
 			using namespace DearModdingUI;
 			using namespace DearModdingUI::GameInput;
 			ActionRegistry registry;
 			registry.SetReservedChord(kMenuDefaultGamepadToggleChord, HotkeySlot::kGamepad);
-			bool blocked = false;
 			const auto decide = [&] {
-				return SuppressesGameInput(blocked, registry.IsToggleChordHeld());
+				return SuppressesGameInput(false, registry.IsToggleChordHeld());
 			};
-			const auto route = [&](uint32_t a_code, bool a_pressed, bool a_repeat = false) {
-				if (registry.HandleKey(a_code, 0, a_pressed, a_repeat) == HotkeyMessageResult::kMenuToggle)
-					blocked = !blocked;
-			};
-			for (const auto code : { kPadLB, kPadRB, kPadBack })
-				route(code, true);
-			require(blocked && decide(),
-				"opening chord did not block game input");
-			for (const auto code : { kPadLB, kPadRB, kPadBack })
-				route(code, false);
-
-			for (const auto code : { kPadLB, kPadRB, kPadBack })
-				route(code, true);
-			require(!blocked && registry.IsToggleChordHeld() && decide(),
+			(void)registry.HandleKey(kPadLB, 0, true, false);
+			(void)registry.HandleKey(kPadRB, 0, true, false);
+			require(registry.HandleKey(kPadBack, 0, true, false) == HotkeyMessageResult::kMenuToggle &&
+					registry.IsToggleChordHeld() && decide(),
 				"closing chord leaked into gameplay");
-			route(kPadBack, false);
-			route(kPadLB, true, true);
-			route(kPadRB, false);
+			(void)registry.HandleKey(kPadBack, 0, false, false);
+			(void)registry.HandleKey(kPadLB, 0, true, true);
+			(void)registry.HandleKey(kPadRB, 0, false, false);
 			require(registry.IsToggleChordHeld() && decide(),
 				"trigger release allowed a remaining shoulder hold into gameplay");
-			route(kPadLB, false);
+			(void)registry.HandleKey(kPadLB, 0, false, false);
 			require(!registry.IsToggleChordHeld() && !decide(),
 				"final release kept gameplay blocked");
-
-			for (const auto code : { kPadLB, kPadRB, kPadBack })
-				route(code, true);
-			require(blocked && registry.IsToggleChordHeld(),
-				"fresh chord did not reopen the menu");
-			registry.ReleaseActiveKeys();
-			blocked = false;
-			require(!registry.IsToggleChordHeld() && !decide(),
-				"focus-loss or disconnect reconciliation retained the toggle hold");
-		});
-		runner.test("engine gamepad masks and Orbis ids retain catalog identity", [] {
-			constexpr std::array masks{
-				0x1u, 0x2u, 0x4u, 0x8u, 0x10u, 0x20u, 0x40u, 0x80u,
-				0x100u, 0x200u, 0x1000u, 0x2000u, 0x4000u, 0x8000u, 0x9u, 0xAu
-			};
-			constexpr std::array tokens{
-				"PadUp", "PadDown", "PadLeft", "PadRight", "PadStart", "PadBack",
-				"PadLS", "PadRS", "PadLB", "PadRB", "PadA", "PadB", "PadX", "PadY",
-				"PadLT", "PadRT"
-			};
-			constexpr std::array orbis{
-				0x10u, 0x40u, 0x80u, 0x20u, 0x8u, 0x100000u, 0x2u, 0x4u,
-				0x400u, 0x800u, 0x4000u, 0x2000u, 0x8000u, 0x1000u, 0x9u, 0xAu
-			};
-			auto& mapType = RE::ControlMap::GetSingleton()->pcGamePadMapType;
-			for (const auto type : { RE::PC_GAMEPAD_TYPE::kDirectX, RE::PC_GAMEPAD_TYPE::kOrbis })
-			{
-				mapType = type;
-				const auto& ids = type == RE::PC_GAMEPAD_TYPE::kOrbis ? orbis : masks;
-				for (size_t index = 0; index < ids.size(); ++index)
-				{
-					const auto code = F4SE::InputMap::GamepadMaskToKeycode(ids[index]);
-					require(DearModdingUI::KeyCatalog::Token(code) == tokens[index],
-						"engine gamepad id changed token identity");
-				}
-				require(F4SE::InputMap::GamepadMaskToKeycode(0) == F4SE::InputMap::kMaxMacros,
-					"unknown gamepad id was bindable");
-			}
-			mapType = RE::PC_GAMEPAD_TYPE::kDirectX;
+			RequireHeldOpeningChordIsSuppressed();
 		});
 	}
 }

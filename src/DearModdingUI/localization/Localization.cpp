@@ -1,7 +1,7 @@
 #include <DearModdingUI/localization/Localization.h>
 #include <Platform/localization/TranslationFiles.h>
 #include <Support/Runtime.h>
-#include <Support/TextMap.h>
+#include <Support/Translations.h>
 
 #include <REX/REX.h>
 
@@ -42,31 +42,6 @@ namespace DearModdingUI::Localization
 			return catalog;
 		}
 
-		[[nodiscard]] std::string_view TrimText(std::string_view a_text) noexcept
-		{
-			const auto begin = a_text.find_first_not_of(" \t\r");
-			if (begin == std::string_view::npos)
-				return {};
-			return a_text.substr(begin, a_text.find_last_not_of(" \t\r") - begin + 1);
-		}
-
-		// The MCM translation format: "$KEY<tab or space>Text" per line.
-		[[nodiscard]] TranslationTable ParseTranslations(std::string_view a_text)
-		{
-			TranslationTable table;
-			while (!a_text.empty())
-			{
-				const auto lineEnd = a_text.find('\n');
-				const auto line = TrimText(a_text.substr(0, lineEnd));
-				a_text.remove_prefix(lineEnd == std::string_view::npos ? a_text.size() : lineEnd + 1);
-				const auto split = line.find_first_of(" \t");
-				if (split == std::string_view::npos || !IsTextKey(line.substr(0, split)))
-					continue;
-				table.try_emplace(std::string{ line.substr(0, split) }, TrimText(line.substr(split)));
-			}
-			return table;
-		}
-
 		// Owners name files, so they must not leave the Translations directory.
 		[[nodiscard]] bool ValidOwner(std::string_view a_owner) noexcept
 		{
@@ -97,11 +72,13 @@ namespace DearModdingUI::Localization
 			const auto name = std::format("{}_{}", a_owner, a_language);
 			const auto path = std::filesystem::path{ Support::GetRuntimeDirectory() } /
 				"Data/Interface/Translations" / (name + ".txt");
-			auto table = std::make_unique<const TranslationTable>(
-				ParseTranslations(ReadTranslationFile(path).value_or(std::string{})));
-			if (!table->empty())
-				REX::INFO("DearModdingUI: loaded {} translations from {}.txt"sv, table->size(), name);
-			return a_catalog.tables.emplace_back(std::move(table)).get();
+			auto file = Support::ParseTranslations(ReadTranslationFile(path).value_or(std::string{}));
+			if (!file.firstIssue.empty())
+				REX::WARN("DearModdingUI: {}.txt: {}"sv, name, file.Summary());
+			else if (!file.strings.empty())
+				REX::INFO("DearModdingUI: loaded {} translations from {}.txt"sv, file.strings.size(), name);
+			return a_catalog.tables.emplace_back(
+				std::make_unique<const TranslationTable>(std::move(file.strings))).get();
 		}
 
 		[[nodiscard]] const TranslationTable* TableLocked(

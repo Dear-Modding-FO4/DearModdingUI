@@ -25,9 +25,7 @@ namespace DearModdingUI::ModalCoordinator
 			ImVec2 anchor{};
 		};
 		std::vector<Popup> s_popups;
-		DMUI_DialogHandle s_dialog{};
-		std::atomic<ImGuiID> s_dialogPopup{};
-		bool s_dialogOpened{};
+		ImGuiID s_dialogPopup{};
 		std::atomic_bool s_closePages{};
 		std::atomic_bool s_modalActive{};
 
@@ -61,9 +59,7 @@ namespace DearModdingUI::ModalCoordinator
 			for (auto& popup : s_popups)
 				if (popup.state == State::kOpen && !NativeOpen(popup.id))
 					popup.state = State::kClosed;
-			s_modalActive.store(
-				s_dialog && (!s_dialogOpened || NativeOpen(DialogPopupId())),
-				std::memory_order_release);
+			s_modalActive.store(s_dialogPopup != 0, std::memory_order_release);
 		}
 
 		void CloseToLevel(int a_level) noexcept
@@ -117,51 +113,43 @@ namespace DearModdingUI::ModalCoordinator
 
 	}
 
+	static ImGuiID DialogSeed(DMUI_DialogHandle a_dialog) noexcept
+	{
+		return ImHashData(&a_dialog, sizeof(a_dialog), ImHashStr("dmui.dialog"));
+	}
+
+	ImGuiID DialogPopupId(DMUI_DialogHandle a_dialog) noexcept
+	{
+		return ModalId(DialogSeed(a_dialog));
+	}
+
 	bool ReserveDialog(DMUI_DialogHandle a_dialog) noexcept
 	{
 		Refresh();
-		if (s_dialog || (ImGui::GetCurrentContext() && ImGui::GetTopMostPopupModal()))
+		if (s_dialogPopup || (ImGui::GetCurrentContext() && ImGui::GetTopMostPopupModal()))
 			return false;
 		s_modalActive.store(true, std::memory_order_release);
-		s_dialog = a_dialog;
-		s_dialogPopup = 0;
-		s_dialogOpened = false;
+		s_dialogPopup = DialogSeed(a_dialog);
 		return true;
 	}
 
-	void ReleaseDialog(DMUI_DialogHandle a_dialog) noexcept
+	void ReleaseDialog() noexcept
 	{
-		if (s_dialog != a_dialog)
+		if (!s_dialogPopup)
 			return;
-		CloseNative(DialogPopupId());
-		s_dialog = 0;
+		CloseNative(ModalId(s_dialogPopup));
 		s_dialogPopup = 0;
-		s_dialogOpened = false;
 		Refresh();
 	}
 
-	ImGuiID DialogPopupId() noexcept
+	bool BeginDialog(DMUI_DialogHandle a_dialog, const char* a_title, bool* a_open)
 	{
-		const auto id = s_dialogPopup.load(std::memory_order_acquire);
-		return id ? ModalId(id) : 0;
-	}
-
-	bool BeginDialog(const char* a_title, bool* a_open)
-	{
-		if (!s_dialog)
+		// Only an editable retry should reclaim a dismissed popup.
+		if (!s_dialogPopup && (!a_open || !ReserveDialog(a_dialog)))
 			return false;
-		if (!s_dialogOpened)
-		{
-			s_dialogPopup = ImHashData(&s_dialog, sizeof(s_dialog), ImHashStr("dmui.dialog"));
-			ImGui::OpenPopupEx(DialogPopupId());
-			s_dialogOpened = true;
-		}
-		if (!NativeOpen(DialogPopupId()))
-		{
-			if (a_open)
-				*a_open = false;
-			return false;
-		}
+		const auto id = ModalId(s_dialogPopup);
+		if (!NativeOpen(id))
+			ImGui::OpenPopupEx(id);
 		SetNextWrappedModalWidth();
 		return BeginModal(s_dialogPopup, a_title, a_open, ImGuiWindowFlags_AlwaysAutoResize);
 	}
@@ -212,7 +200,7 @@ namespace DearModdingUI::ModalCoordinator
 		if (popup->state == State::kPending)
 		{
 			// A popup waits for a dialog to leave.
-			if (s_dialog || ImGui::GetTopMostPopupModal())
+			if (s_dialogPopup || ImGui::GetTopMostPopupModal())
 				return false;
 			ImGui::OpenPopupEx(popup->id);
 			popup->state = State::kOpen;

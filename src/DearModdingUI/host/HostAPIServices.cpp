@@ -34,7 +34,7 @@ namespace DearModdingUI::HostAPIInternal
 		const auto descriptor = Support::ReadSized(a_descriptor);
 		if (!descriptor || !a_dialog)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PresentationServices::RequestDialog(
@@ -51,7 +51,7 @@ namespace DearModdingUI::HostAPIInternal
 		auto event = Support::ReadSized(a_event);
 		if (!event)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		const auto result = PresentationServices::PollDialogEvent(
@@ -97,7 +97,7 @@ namespace DearModdingUI::HostAPIInternal
 		// Drawn images need the device; loads only need a client to own them.
 		const auto drawing = a_kind == DMUI_IMAGE_KIND_PIXELS || a_kind == DMUI_IMAGE_KIND_D3D11_VIEW;
 		const auto validation = drawing ?
-			ValidateDrawingClient(a_client) : GetService().registry.ValidateClient(a_client);
+			ValidateReadyClient(a_client) : GetService().registry.ValidateClient(a_client);
 		switch (a_kind)
 		{
 		case DMUI_IMAGE_KIND_PIXELS:
@@ -149,7 +149,7 @@ namespace DearModdingUI::HostAPIInternal
 		const auto descriptor = Support::ReadSized(a_descriptor);
 		if (!descriptor)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		const auto validation = ValidateDrawingClient(a_client);
+		const auto validation = ValidateReadyClient(a_client);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PresentationServices::UpdateImage(a_client, a_image, &*descriptor);

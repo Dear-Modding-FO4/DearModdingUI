@@ -62,7 +62,8 @@ namespace DearModdingUI::MCM
 				std::string{ configuration.modName.empty() ?
 						a_folder :
 						std::string_view{ configuration.modName } } :
-				a_result.displayName
+				a_result.displayName,
+			configuration.modName
 		};
 	}
 
@@ -70,6 +71,7 @@ namespace DearModdingUI::MCM
 		ModIdentity a_identity,
 		dmui::Version a_version,
 		BridgeServices a_services) :
+		modName_(std::move(a_identity.modName)),
 		services_(std::move(a_services)),
 		client_(dmui::ClientInfo{
 			.id = a_identity.clientId,
@@ -84,6 +86,7 @@ namespace DearModdingUI::MCM
 	BridgedMod::Opened BridgedMod::Open(
 		std::vector<MappedPage> a_pages,
 		const std::filesystem::path& a_config,
+		const KeybindDefinitions& a_definitions,
 		const UserKeybinds& a_keybinds,
 		ActivityHook a_onActivity)
 	{
@@ -92,14 +95,14 @@ namespace DearModdingUI::MCM
 		if (!opened.connected)
 			return opened;
 		services_.diagnostics.Attach(client_);
-		opened.pages = AddPages(std::move(a_pages), a_config, a_keybinds);
+		opened.pages = AddPages(
+			std::move(a_pages), a_config, a_definitions, a_keybinds);
 		opened.observer = client_.AddPageActivityObserver(
 			[this, onActivity = std::move(a_onActivity)](
 				const dmui::PageActivity& a_activity) {
 				if (onActivity)
 					onActivity(a_activity);
-				if (a_activity.kind != dmui::PageActivityKind::kDeactivated)
-					PageActivated(a_activity.active);
+				PageChanged(a_activity);
 			});
 		return opened;
 	}
@@ -107,13 +110,16 @@ namespace DearModdingUI::MCM
 	std::vector<BridgedMod::PageRecord> BridgedMod::AddPages(
 		std::vector<MappedPage> a_pages,
 		const std::filesystem::path& a_config,
+		const KeybindDefinitions& a_definitions,
 		const UserKeybinds& a_keybinds)
 	{
 		std::vector<PageRecord> records;
-		const auto declarations =
-			LoadSettingsIni(a_config.parent_path() / "settings.ini");
-		const auto definitions =
-			LoadKeybindDefinitions(a_config.parent_path() / "keybinds.json");
+		const auto folder = a_config.parent_path();
+		auto declarations = LoadSettingsIni(folder / "settings.ini");
+		// MCM also accepts settings that exist only in the saved file.
+		declarations.declarations.append_range(LoadSettingsIni(
+			folder.parent_path().parent_path() / "Settings" /
+			Support::PathFromUtf8(modName_ + ".ini")).declarations);
 		const auto source =
 			Support::PathToUtf8(a_config).value_or(std::string{});
 		for (size_t index = 0; index < a_pages.size(); ++index)
@@ -122,10 +128,13 @@ namespace DearModdingUI::MCM
 			ApplyDeclarations(*page, declarations);
 			ApplyKeybinds(
 				*page,
-				definitions,
+				a_definitions,
 				a_keybinds,
 				services_.diagnostics,
+				services_.keyLabel,
 				services_.text);
+			if (services_.createKeybindEditor)
+				AttachKeybindEditors(*page, a_definitions, services_.createKeybindEditor);
 			ResolveActionAvailability(*page, services_.actions);
 			auto fileChoices = AttachFileChoices(
 				*page,
@@ -166,18 +175,22 @@ namespace DearModdingUI::MCM
 				services_.values,
 				services_.diagnostics,
 				services_.text);
-			auto adapter = std::make_unique<PageAdapter>(*page, services_.text);
+			auto adapter = std::make_unique<PageAdapter>(
+				*page, services_.text, PageClips{ client_, services_.openClip });
 			auto* drawn = adapter.get();
-			auto* values = &services_.values;
-			const auto* mapped = page.get();
+			auto* mapped = page.get();
 			const auto registered = client_.AddPage(
 				{
 					.id = page->id,
 					.name = page->displayName,
 					.sortKey = static_cast<int32_t>(index)
 				},
-				[values, mapped, drawn] {
-					values->Pump();
+				[this, mapped, drawn] {
+					services_.values.PreparePage(
+						*mapped,
+						services_.saves.Current(),
+						services_.menus.Current(),
+						services_.state());
 					PumpActions(*mapped);
 					drawn->Draw();
 				},
@@ -195,22 +208,20 @@ namespace DearModdingUI::MCM
 		return records;
 	}
 
-	void BridgedMod::PageActivated(dmui::Page a_page)
+	BridgedMod::Entry* BridgedMod::Find(dmui::Page a_page) noexcept
 	{
-		for (auto& entry : pages_)
-		{
-			if (entry.handle == a_page)
-			{
-				entry.fileChoices.Refresh();
-				services_.values.RefreshPage(*entry.page, services_.state());
-				return;
-			}
-		}
+		const auto found = std::ranges::find(pages_, a_page, &Entry::handle);
+		return found == pages_.end() ? nullptr : &*found;
 	}
 
-	void BridgedMod::RefreshAll()
+	void BridgedMod::PageChanged(const dmui::PageActivity& a_activity)
 	{
-		for (const auto& entry : pages_)
-			services_.values.RefreshPage(*entry.page, services_.state());
+		if (auto* closed = Find(a_activity.previous))
+			closed->adapter->Close();
+		if (auto* opened = Find(a_activity.active))
+		{
+			opened->fileChoices.Refresh();
+			opened->page->valueRevision = 0;
+		}
 	}
 }

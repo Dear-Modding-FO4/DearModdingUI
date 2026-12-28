@@ -29,6 +29,20 @@ namespace DearModdingUI::MCM
 	using TextResolver =
 		std::function<std::optional<std::string>(std::string_view)>;
 
+	struct RequirementContext
+	{
+		std::function<bool(std::string_view)> pluginLoaded;
+		std::optional<uint32_t> mcmVersion;
+	};
+
+	// The caller supplies the game's language and a reader that returns UTF-8.
+	struct MenuTranslationSource
+	{
+		using Reader = std::optional<std::string> (*)(const std::filesystem::path&) noexcept;
+		std::string_view language;
+		Reader read{};
+	};
+
 	enum class ControlType : uint8_t
 	{
 		kSwitch,
@@ -37,6 +51,8 @@ namespace DearModdingUI::MCM
 		kMenu,
 		kFileMenu,
 		kInput,
+		kIntegerInput,
+		kDecimalInput,
 		kText,
 		kGroup,
 		kSpacing,
@@ -161,10 +177,10 @@ namespace DearModdingUI::MCM
 		std::string command;
 	};
 
+	// Hotkeys only: calls OnControlDown and OnControlUp on the form's scripts.
 	struct SendEventAction
 	{
-		std::string event;
-		std::vector<ActionArgument> arguments;
+		std::string form;
 	};
 
 	using Action = std::variant<
@@ -178,6 +194,7 @@ namespace DearModdingUI::MCM
 	{
 		std::string library;
 		std::string symbol;
+		std::filesystem::path file;
 	};
 
 	struct ValueOptions
@@ -215,6 +232,16 @@ namespace DearModdingUI::MCM
 		std::optional<Action> action;
 		std::optional<Image> image;
 		size_t sourceIndex{};
+		std::string textKey;
+		std::string helpKey;
+	};
+
+	struct Requirements
+	{
+		std::vector<std::string> pluginRequirements;
+		std::optional<double> minimumMcmVersion;
+		bool hideIfMissing{};
+		std::string messageIfMissing;
 	};
 
 	struct Page
@@ -224,14 +251,14 @@ namespace DearModdingUI::MCM
 		std::string location;
 		std::vector<Control> controls;
 		bool root{};
+		Requirements requirements;
 	};
 
 	struct Configuration
 	{
-		std::optional<int64_t> minimumMcmVersion;
 		std::string modName;
 		std::string displayName;
-		std::vector<std::string> pluginRequirements;
+		Requirements requirements;
 		std::vector<Page> pages;
 	};
 
@@ -243,6 +270,8 @@ namespace DearModdingUI::MCM
 		std::string rawSourceType;
 		std::variant<GlobalBinding, PropertyBinding, ModSettingBinding> source;
 		std::string cacheKey;
+		// The configured id. Pages rename the row when a control repeats.
+		std::string controlId;
 
 		[[nodiscard]] SourceFamily Family() const noexcept
 		{
@@ -305,7 +334,6 @@ namespace DearModdingUI::MCM
 		kKeybindDefinitionsMissing,
 		kKeybindDefinitionsInvalid,
 		kKeybindBindingsInvalid,
-		kMcmNotInstalled,
 		kRuntimeNotReady,
 		kValuePending,
 		kValueMissing,
@@ -389,12 +417,6 @@ namespace DearModdingUI::MCM
 				InertReasonScope::kEnvironment,
 				std::nullopt,
 				Text::kReasonKeybindBindingsInvalid
-			};
-		case InertReason::kMcmNotInstalled:
-			return {
-				InertReasonScope::kEnvironment,
-				Text::kReasonMcmNotInstalled,
-				Text::kReasonMcmNotInstalledPage
 			};
 		case InertReason::kRuntimeNotReady:
 			return {
@@ -518,6 +540,8 @@ namespace DearModdingUI::MCM
 		ReadOnlyControl,
 		UnsupportedControl>;
 
+	class KeybindEditor;
+
 	struct MappedRow
 	{
 		std::string id;
@@ -526,6 +550,8 @@ namespace DearModdingUI::MCM
 		bool unsupported{};
 		std::string label;
 		std::string help;
+		// Image and text rows have no label cell, so theirs shows on hover.
+		std::string hoverHelp;
 		RowControl control{ UnsupportedControl{} };
 		Scalar defaultValue{ false };
 		std::optional<int64_t> groupControl;
@@ -540,6 +566,8 @@ namespace DearModdingUI::MCM
 		ValueRoute valueRoute{ ValueRoute::kSource };
 		std::optional<std::string> keybindId;
 		std::optional<ResolvedInertState> keybindInertState;
+		// Set where the hotkey can be changed; otherwise it is only shown.
+		std::shared_ptr<KeybindEditor> keybindEditor;
 		std::optional<InertReason> actionInertReason;
 
 		// Set by binding; a row that was never bound reads its default.
@@ -607,6 +635,8 @@ namespace DearModdingUI::MCM
 		std::vector<NoteSource> noteSources;
 		std::function<void()> pumpActions;
 		size_t localUiStateRows{};
+		uint64_t valueRevision{};
+		uint64_t menuRevision{};
 	};
 
 	[[nodiscard]] std::vector<PageNote> ResolveNotes(const MappedPage& a_page);
@@ -649,12 +679,15 @@ namespace DearModdingUI::MCM
 		std::string_view a_json,
 		std::string_view a_source = "<memory>",
 		const TextResolver& a_textResolver = {},
-		const Support::TextCatalog& a_catalog = Support::EnglishCatalog()) noexcept;
+		const Support::TextCatalog& a_catalog = Support::EnglishCatalog(),
+		const RequirementContext& a_context = {}) noexcept;
 
 	[[nodiscard]] LoadResult LoadConfig(
 		const std::filesystem::path& a_path,
 		const TextResolver& a_textResolver = {},
-		const Support::TextCatalog& a_catalog = Support::EnglishCatalog()) noexcept;
+		const Support::TextCatalog& a_catalog = Support::EnglishCatalog(),
+		MenuTranslationSource a_translations = {},
+		const RequirementContext& a_context = {}) noexcept;
 
 	[[nodiscard]] PageCompatibilitySummary SummarizeCompatibility(
 		const MappedPage& a_page) noexcept;

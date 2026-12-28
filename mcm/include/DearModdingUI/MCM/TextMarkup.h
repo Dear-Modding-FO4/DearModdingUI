@@ -20,6 +20,8 @@ namespace DearModdingUI::MCM
 		TextAlignment alignment{ TextAlignment::kLeft };
 	};
 
+	[[nodiscard]] std::string DecodeTextEntities(std::string_view a_text);
+
 	[[nodiscard]] TextPresentation ResolveTextPresentation(
 		std::string_view a_text,
 		bool a_html,

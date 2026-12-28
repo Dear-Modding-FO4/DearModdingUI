@@ -1,12 +1,16 @@
 #include <DearModdingUI/MCM/Compatibility.h>
 #include <DearModdingUI/MCM/JsonNormalization.h>
+#include <Support/Utf8.h>
 
 #include "../support/Diagnostics.h"
+#include "../support/PathComponent.h"
 #include "../mapping/Mapper.h"
 #include "ActionDecoding.h"
 #include "ControlDecoding.h"
 #include "JsonReading.h"
+#include "MenuTranslations.h"
 #include "../support/TextFile.h"
+#include "../support/TypedText.h"
 
 #include <nlohmann/json.hpp>
 
@@ -38,14 +42,16 @@ namespace DearModdingUI::MCM
 			ConfigReader(
 				std::string a_source,
 				LoadResult& a_result,
-				const Support::TextCatalog& a_catalog) :
+				const Support::TextCatalog& a_catalog,
+				const std::filesystem::path& a_folder) :
+				m_folder(a_folder),
 				m_source(std::move(a_source)),
 				m_result(a_result),
 				m_catalog(a_catalog),
 				m_diagnostics(m_source, a_result.diagnostics)
 			{}
 
-			void Read(const Json& a_document)
+			void Read(const Json& a_document, const detail::MenuTranslations& a_translations)
 			{
 				if (!a_document.is_object())
 				return Diagnose(
@@ -56,10 +62,6 @@ namespace DearModdingUI::MCM
 				m_result.configuration.emplace();
 				auto& configuration = *m_result.configuration;
 
-				// Configs write this as a marketing version as often as a version code.
-				if (const auto value = ReadNumber(
-						a_document, "minMcmVersion", "$"))
-					configuration.minimumMcmVersion = static_cast<int64_t>(*value);
 				if (const auto value = ReadString(
 						a_document, "modName", "$", true))
 					configuration.modName = *value;
@@ -67,7 +69,10 @@ namespace DearModdingUI::MCM
 						a_document, "displayName", "$", true))
 					configuration.displayName = *value;
 
-				ReadRequirements(a_document, configuration);
+				m_hasMenuTranslations = a_translations.enabled;
+				if (const auto lists = a_document.find("sharedLists"); lists != a_document.end())
+					m_sharedLists = &*lists;
+				ReadRequirements(a_document, "$", configuration.requirements);
 				ReadRootPage(a_document, configuration);
 				ReadPages(a_document, configuration);
 
@@ -268,16 +273,27 @@ namespace DearModdingUI::MCM
 
 			void ReadRequirements(
 				const Json& a_document,
-				Configuration& a_configuration)
+				const std::string& a_location,
+				Requirements& a_result)
 			{
+				// MCM converts the version, so authors also write it as text.
+				if (const auto version = a_document.find("minMcmVersion");
+					version != a_document.end() && version->is_string())
+					a_result.minimumMcmVersion =
+						detail::ParseNumber<double>(version->get_ref<const std::string&>());
+				if (!a_result.minimumMcmVersion)
+					a_result.minimumMcmVersion = ReadNumber(a_document, "minMcmVersion", a_location);
+				a_result.hideIfMissing = ReadTruthiness(a_document, "hideIfMissingReqs").value_or(false);
+				a_result.messageIfMissing = ReadString(a_document, "messageIfMissingReqs", a_location).value_or("");
 				const auto requirements = a_document.find("pluginRequirements");
 				if (requirements == a_document.end())
-				return;
+					return;
+				const auto location = a_location + ".pluginRequirements";
 				if (!requirements->is_array())
 				{
 					return Diagnose(
 						DiagnosticSeverity::kError,
-						"$.pluginRequirements",
+						location,
 						"expected an array");
 				}
 				for (size_t index = 0; index < requirements->size(); ++index)
@@ -287,11 +303,11 @@ namespace DearModdingUI::MCM
 					{
 						Diagnose(
 							DiagnosticSeverity::kError,
-							"$.pluginRequirements[" + std::to_string(index) + "]",
+							location + "[" + std::to_string(index) + "]",
 							"expected a plugin name string");
 						continue;
 					}
-					a_configuration.pluginRequirements.push_back(
+					a_result.pluginRequirements.push_back(
 						requirement.get<std::string>());
 				}
 			}
@@ -301,13 +317,10 @@ namespace DearModdingUI::MCM
 				Configuration& a_configuration)
 			{
 				const auto content = a_document.find("content");
-				if (content == a_document.end())
-				{
-					return Diagnose(
-						DiagnosticSeverity::kError,
-						"$.content",
-						"missing required content array");
-				}
+				// Menus may use only named pages.
+				if (content == a_document.end() ||
+					(content->is_array() && content->empty() && a_document.contains("pages")))
+					return;
 
 				Page page;
 				page.id = UniquePageId("main", "$.content");
@@ -352,6 +365,7 @@ namespace DearModdingUI::MCM
 
 					Page page;
 					page.location = location;
+					ReadRequirements(value, location, page.requirements);
 					auto authoredName =
 						ReadString(value, "pageDisplayName", location);
 					if (!authoredName)
@@ -446,6 +460,13 @@ namespace DearModdingUI::MCM
 					control.text = *text;
 				if (const auto help = ReadString(a_value, "help", a_location))
 					control.help = *help;
+				if (m_hasMenuTranslations)
+				{
+					if (const auto key = ReadString(a_value, "$text", a_location))
+						control.textKey = *key;
+					if (const auto key = ReadString(a_value, "$help", a_location))
+						control.helpKey = *key;
+				}
 				if (const auto type = ReadString(
 						a_value, "type", a_location, true))
 				{
@@ -463,12 +484,6 @@ namespace DearModdingUI::MCM
 					ReadInteger(a_value, "groupControl", a_location);
 				control.html = ReadTruthiness(a_value, "html");
 				control.alignment = ReadString(a_value, "align", a_location);
-				if (const auto action = a_value.find("action");
-					action != a_value.end())
-					control.action = detail::DecodeAction(
-						*action,
-						a_location + ".action",
-						m_diagnostics);
 				if (control.type == ControlType::kImage)
 				{
 					const auto library =
@@ -479,6 +494,16 @@ namespace DearModdingUI::MCM
 						library.value_or(""),
 						symbol.value_or("")
 					};
+					auto& image = *control.image;
+					if (!m_folder.empty() && !image.symbol.empty() &&
+						detail::IsPathComponent(image.library))
+					{
+						auto file = m_folder.parent_path() /
+							Support::PathFromUtf8(image.library) / "lib.swf";
+						std::error_code error;
+						if (std::filesystem::is_regular_file(file, error))
+							image.file = std::move(file);
+					}
 				}
 
 				const auto valueOptions = a_value.find("valueOptions");
@@ -509,14 +534,31 @@ namespace DearModdingUI::MCM
 						ReadValueOptions(*valueOptions, control);
 				}
 
+				if (const auto action = a_value.find("action");
+					action != a_value.end())
+					control.action = detail::DecodeAction(
+						*action,
+						control.valueOptions ? control.valueOptions->sourceType : std::nullopt,
+						a_location + ".action",
+						m_diagnostics);
+
 				if (control.type == ControlType::kSlider)
-				CheckSlider(control);
+					CheckSlider(control);
 				if (control.type == ControlType::kStepper ||
 					control.type == ControlType::kMenu)
 					CheckChoice(control);
 				if (control.type == ControlType::kFileMenu)
 					CheckFileChoice(control);
 
+				// Some menus use anonymous HTML buttons for explanatory copy and spacers.
+				if (control.type == ControlType::kButton && control.id.empty() &&
+					control.html.value_or(false) && !a_value.contains("action") &&
+					!control.valueOptions && !control.groupControl)
+				{
+					const auto body = ResolveTextPresentation(control.text, true).text;
+					const bool blank = body.find_first_not_of(" \t\r\n") == std::string::npos;
+					control.type = blank && control.help.empty() ? ControlType::kSpacing : ControlType::kText;
+				}
 				return control;
 			}
 
@@ -559,8 +601,13 @@ namespace DearModdingUI::MCM
 						ReadScalar(*member, location + ".default");
 				}
 
-				if (const auto options = a_value.find("options");
-					options != a_value.end())
+				const auto member = [](const Json* a_object, std::string_view a_name) {
+					return a_object && a_object->is_object() && a_object->contains(a_name) ?
+						&a_object->at(std::string{ a_name }) : nullptr;
+				};
+				const auto shared = ReadString(a_value, "sharedOptions", location);
+				if (const auto* options = shared ?
+						member(m_sharedLists, *shared) : member(&a_value, "options"))
 				{
 					if (!options->is_array())
 					{
@@ -741,19 +788,25 @@ namespace DearModdingUI::MCM
 					a_location);
 			}
 
+			std::filesystem::path m_folder;
 			std::string m_source;
 			LoadResult& m_result;
 			const Support::TextCatalog& m_catalog;
 			detail::Diagnostics m_diagnostics;
+			bool m_hasMenuTranslations{};
+			const Json* m_sharedLists{};
 			std::unordered_set<std::string> m_pageIds;
 		};
 	}
 
-	LoadResult ParseConfig(
+	static LoadResult ParseConfigInFolder(
+		const std::filesystem::path& a_folder,
+		MenuTranslationSource a_files,
 		std::string_view a_json,
 		std::string_view a_source,
 		const TextResolver& a_textResolver,
-		const Support::TextCatalog& a_catalog) noexcept
+		const Support::TextCatalog& a_catalog,
+		const RequirementContext& a_context) noexcept
 	{
 		LoadResult result;
 		auto source = std::string{ "<memory>" };
@@ -772,8 +825,10 @@ namespace DearModdingUI::MCM
 				nullptr,
 				true,
 				false);
-			ConfigReader reader{ source, result, a_catalog };
-			reader.Read(document);
+			const auto translations = detail::ReadMenuTranslations(
+				document, a_folder, a_files, detail::Diagnostics{ source, result.diagnostics });
+			ConfigReader reader{ source, result, a_catalog, a_folder };
+			reader.Read(document, translations);
 			if (result.configuration)
 			{
 				detail::MapConfiguration(
@@ -783,7 +838,9 @@ namespace DearModdingUI::MCM
 					result.pages,
 					result.diagnostics,
 					a_textResolver,
-					a_catalog);
+					translations,
+					a_catalog,
+					a_context);
 			}
 		}
 		catch (const Json::parse_error& a_error)
@@ -811,16 +868,28 @@ namespace DearModdingUI::MCM
 		return result;
 	}
 
+	LoadResult ParseConfig(
+		std::string_view a_json,
+		std::string_view a_source,
+		const TextResolver& a_textResolver,
+		const Support::TextCatalog& a_catalog,
+		const RequirementContext& a_context) noexcept
+	{
+		return ParseConfigInFolder({}, {}, a_json, a_source, a_textResolver, a_catalog, a_context);
+	}
+
 	LoadResult LoadConfig(
 		const std::filesystem::path& a_path,
 		const TextResolver& a_textResolver,
-		const Support::TextCatalog& a_catalog) noexcept
+		const Support::TextCatalog& a_catalog,
+		MenuTranslationSource a_translations,
+		const RequirementContext& a_context) noexcept
 	{
 		LoadResult result;
 		auto source = std::string{ "<path>" };
 		try
 		{
-			source = a_path.string();
+			source = Support::PathToUtf8(a_path).value_or("<path>");
 			auto file = detail::ReadTextFile(a_path);
 			if (file.status == detail::TextFileStatus::kMissing)
 			{
@@ -842,7 +911,8 @@ namespace DearModdingUI::MCM
 					std::move(message));
 				return result;
 			}
-			return ParseConfig(file.text, source, a_textResolver, a_catalog);
+			return ParseConfigInFolder(std::filesystem::absolute(a_path).parent_path(), a_translations,
+				file.text, source, a_textResolver, a_catalog, a_context);
 		}
 		catch (const std::exception& a_error)
 		{

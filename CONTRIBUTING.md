@@ -46,7 +46,7 @@ Package versions come from `plugin_version` in `xmake.lua`.
 CI publishes each push to `main` as an `X.Y.Z-dev.N` prerelease and keeps only the newest;
 a stable release is published by running the workflow with `release_version`.
 Release notes are the matching `CHANGELOG.md` section.
-Packaging reads runtime assets from the working tree under `data\F4SE\Plugins` and `data\Interface\Translations`.
+Packaging reads runtime assets from the working tree under `data\F4SE\Plugins`, `data\Interface\Translations`, and `data\Scripts`.
 
 ## Local fixtures
 
@@ -90,6 +90,14 @@ $projectRoot = (Resolve-Path -LiteralPath '.').Path
 xmake build -P "$projectRoot" -y dmui-tests
 .\.Build\Tests\dmui-tests.exe
 ```
+
+To check installed or extracted menus without launching Fallout 4, run
+`.\.Build\Tests\dmui-tests.exe --mcm-scan "D:\Fallout 4\Data\MCM\Config"`.
+This reads each `<mod>\config.json`, local English menu translations, setting declarations,
+and keybinds, including `MCM\Settings\Keybinds.json` if present. It does not check game
+translations, plugin or MCM version requirements, live values, or runtime actions. Exit codes: 0 for a completed
+scan without errors, 1 for diagnostic errors, 2 for invalid arguments or an inaccessible or
+empty config directory.
 
 ## Standalone preview
 

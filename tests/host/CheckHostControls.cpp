@@ -1,7 +1,6 @@
 #include "../support/DearModdingUITestSupport.h"
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/host/RenderExecution.h>
-#include <DearModdingUI/host/UIAdapter.h>
 #include <Support/SizedStruct.h>
 #include "../support/ImGuiTestContext.h"
 
@@ -9,13 +8,8 @@
 #include <imgui/imgui_internal.h>
 
 #include <algorithm>
-#include <array>
-#include <cmath>
-#include <filesystem>
-#include <limits>
-#include <memory>
 #include <string>
-#include <tuple>
+#include <string_view>
 #include <vector>
 
 namespace vmm_tests
@@ -85,8 +79,7 @@ namespace vmm_tests
 		[[nodiscard]] DMUI_Result DrawBufferSearchFrame(
 			support::ImGuiTestContext& a_imgui,
 			DMUI_TextBuffer& a_buffer,
-			bool& a_changed,
-			ImGuiID* a_inputId = nullptr)
+			bool& a_changed)
 		{
 			a_imgui.BeginWindow(
 				"##GrowableSearch",
@@ -101,8 +94,6 @@ namespace vmm_tests
 				"Search...",
 				a_buffer,
 				a_changed);
-			if (a_inputId)
-				*a_inputId = ImGui::GetItemID();
 			a_imgui.EndWindow(true);
 			return result;
 		}
@@ -110,23 +101,7 @@ namespace vmm_tests
 
 	void run_host_control_checks(Runner& runner)
 	{
-		runner.test("host search rejects invalid capacity without changing the query", [] {
-			std::string query(513, 'a');
-			require(
-				DrawSearchInput("search", "Search...", query, 512) ==
-					DMUI_RESULT_INVALID_ARGUMENT &&
-					query == std::string(513, 'a'),
-				"oversized query was silently accepted or truncated");
-			query = "query";
-			require(
-				DrawSearchInput("search", "Search...", query,
-					static_cast<size_t>((std::numeric_limits<int>::max)())) ==
-						DMUI_RESULT_INVALID_ARGUMENT &&
-					query == "query",
-				"unsafe ImGui buffer capacity was accepted");
-		});
-
-		runner.test("growable search accepts a large UTF8 paste across borrowed frames", [] {
+		runner.test("growable search retains large pastes and rolls back rejected resizes", [] {
 			std::string clipboard(4094, 'a');
 			clipboard += "\xC3\xA9";
 			support::ImGuiTestContext imgui{

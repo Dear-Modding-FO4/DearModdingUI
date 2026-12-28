@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <deque>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -17,6 +18,16 @@
 namespace vmm_tests::support::mcm
 {
 	using namespace DearModdingUI::MCM;
+
+	[[nodiscard]] std::filesystem::path TemporaryConfigPath(
+		std::string_view a_name);
+
+	struct TemporaryFileCleanup
+	{
+		std::filesystem::path path;
+
+		~TemporaryFileCleanup();
+	};
 
 	// Holds every scheduled task until the test runs them, oldest first.
 	class QueuedScheduler final : public TaskScheduler
@@ -61,14 +72,9 @@ namespace vmm_tests::support::mcm
 	[[nodiscard]] const Control& ControlNamed(
 		const Page& a_page,
 		std::string_view a_id);
-	[[nodiscard]] size_t EmittedRowCount(const MappedPage& a_page);
 	[[nodiscard]] bool HasDiagnostic(
 		const LoadResult& a_result,
 		std::string_view a_message,
 		std::string_view a_location = {});
 	[[nodiscard]] size_t ErrorCount(const LoadResult& a_result);
-	[[nodiscard]] size_t DiagnosticCount(
-		const LoadResult& a_result,
-		std::string_view a_message);
-	[[nodiscard]] std::string ErrorMessages(const LoadResult& a_result);
 }

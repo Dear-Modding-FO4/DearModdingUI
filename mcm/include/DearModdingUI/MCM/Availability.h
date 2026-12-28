@@ -8,7 +8,6 @@ namespace DearModdingUI::MCM
 {
 	struct McmState
 	{
-		bool installed{};
 		bool runtimeReady{};
 
 		bool operator==(const McmState&) const = default;
@@ -26,12 +25,7 @@ namespace DearModdingUI::MCM
 		case SourceFamily::kGlobal:
 			return InertReason::kNone;
 		case SourceFamily::kProperty:
-			return a_state.runtimeReady ?
-				InertReason::kNone :
-				InertReason::kRuntimeNotReady;
 		case SourceFamily::kModSetting:
-			if (!a_state.installed)
-				return InertReason::kMcmNotInstalled;
 			return a_state.runtimeReady ?
 				InertReason::kNone :
 				InertReason::kRuntimeNotReady;

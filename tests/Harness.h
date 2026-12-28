@@ -64,11 +64,11 @@ namespace vmm_tests
 		int _tests{};
 	};
 
+	int ScanMcmConfigs(const wchar_t* a_directory);
 	void run_gamepad_input_checks(Runner& runner);
 	void run_engine_key_checks(Runner& runner);
 	void run_thread_message_tap_checks(Runner& runner);
 	void run_imgui_win32_integration_checks(Runner& runner);
-	void run_coalesced_task_checks(Runner& runner);
 	void run_subsystem_health_checks(Runner& runner);
 	void run_dear_modding_ui_checks(Runner& runner);
 	void run_icon_resolution_checks(Runner& runner);

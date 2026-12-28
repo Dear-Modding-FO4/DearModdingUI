@@ -44,13 +44,11 @@ namespace DearModdingUI::MCM
 
 	ModSettingValueSource::ModSettingValueSource(
 		std::string a_modName,
-		McmEventDispatcher& a_events,
 		TaskScheduler& a_scheduler,
 		PapyrusDispatcher& a_dispatcher,
 		DiagnosticReporter& a_diagnostics) :
 		CachedAsyncValueSource(a_diagnostics),
 		modName_(std::move(a_modName)),
-		events_(a_events),
 		scheduler_(a_scheduler),
 		dispatcher_(a_dispatcher)
 	{}
@@ -78,7 +76,7 @@ namespace DearModdingUI::MCM
 		}
 		try
 		{
-			scheduler_.Schedule(
+			scheduler_.ScheduleUi(
 				[this,
 				 key,
 				 generation,
@@ -148,7 +146,7 @@ namespace DearModdingUI::MCM
 			std::make_shared<ValueWriteCompletion>(std::move(a_completion));
 		try
 		{
-			scheduler_.Schedule(
+			scheduler_.ScheduleUi(
 				[this,
 				 key,
 				 generation,
@@ -211,18 +209,16 @@ namespace DearModdingUI::MCM
 									settle(resultValue);
 								else
 									settle(std::unexpected(std::format(
-										"Papyrus canceled {} for mod setting '{}'",
+										"MCM canceled {} for mod setting '{}'",
 										function,
 										key)));
 							}))
 					{
 						settle(std::unexpected(std::format(
-							"Papyrus rejected {} dispatch for mod setting '{}'",
+							"MCM rejected {} dispatch for mod setting '{}'",
 							function,
 							key)));
-						return;
 					}
-					NotifyAcceptedModSettingWrite(events_, modName_, binding);
 				});
 		}
 		catch (const std::exception& a_error)

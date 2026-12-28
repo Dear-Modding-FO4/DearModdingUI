@@ -20,6 +20,7 @@
 
 #include <array>
 #include <atomic>
+#include <ranges>
 
 namespace DearModdingUI::PlatformImGuiDetail
 {
@@ -60,7 +61,9 @@ namespace DearModdingUI::PlatformImGuiDetail
 			bool consumed{ false };
 			bool toggle{ false };
 			bool dropped{ false };
-			for (const auto code : a_codes)
+			// Either Enter reports both codes; a capture must record one key.
+			const auto count = a_pressed && DearModdingUI::Actions::IsCapturing() ? 1 : a_codes.count;
+			for (const auto code : a_codes | std::views::take(count))
 			{
 				const auto result = DearModdingUI::Actions::HandleKey(code, a_modifiers, a_pressed, a_repeat);
 				consumed |= result != DearModdingUI::HotkeyMessageResult::kPassThrough;

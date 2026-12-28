@@ -42,10 +42,8 @@ namespace DearModdingUI
 		// Call from kGameDataReady; registration stays open until this thread exits.
 		void NoteGameDataThread() noexcept;
 
-		// Taps the calling thread's message loop; call on the game's main thread.
-		[[nodiscard]] bool InstallThreadTap() noexcept;
-		// Confirms the tapped thread owns the game window and reports health.
-		[[nodiscard]] bool VerifyThreadTap() noexcept;
+		// Taps the game window's message loop once, when first called on its thread.
+		void InstallThreadTap() noexcept;
 
 		// Logs the focus inputs so a wrong engine offset is visible.
 		void LogEngineFocus(std::string_view a_context) noexcept;

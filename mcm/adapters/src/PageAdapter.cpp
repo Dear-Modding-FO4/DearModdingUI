@@ -1,6 +1,7 @@
 #include <DearModdingUI/MCM/PageAdapter.h>
 
 #include <DearModdingUI/MCM/FileChoices.h>
+#include <DearModdingUI/MCM/Keybinds.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -109,6 +110,14 @@ namespace DearModdingUI::MCM
 			}
 		}
 
+		void DrawHoverHelp(const std::string& a_help)
+		{
+			if (a_help.empty())
+				return;
+			if (const ui::Tooltip tooltip; tooltip)
+				ui::Text(a_help, { .wrap = true });
+		}
+
 		void SetFeedback(const ui::Field& a_field, const RowView& a_view)
 		{
 			if (!a_view.explanation.empty())
@@ -118,9 +127,11 @@ namespace DearModdingUI::MCM
 
 	PageAdapter::PageAdapter(
 		MappedPage& a_page,
-		const Support::TextCatalog& a_catalog) :
+		const Support::TextCatalog& a_catalog,
+		PageClips a_clips) :
 		page_(a_page),
 		catalog_(a_catalog),
+		clips_(std::move(a_clips)),
 		entries_(a_page.rows.size())
 	{
 		for (size_t index = 0; index < page_.rows.size(); ++index)
@@ -147,6 +158,14 @@ namespace DearModdingUI::MCM
 			else if (!row.emitted)
 			{
 				continue;
+			}
+			else if (row.image)
+			{
+				entry.slot = clips_.Available() ? Slot::kImage : Slot::kNone;
+			}
+			else if (row.keybindEditor)
+			{
+				entry.slot = Slot::kKeybind;
 			}
 			else if (std::holds_alternative<ReadOnlyControl>(row.control))
 			{
@@ -294,6 +313,16 @@ namespace DearModdingUI::MCM
 		}
 	}
 
+	void PageAdapter::Close()
+	{
+		clips_.Close();
+		for (const auto& row : page_.rows)
+		{
+			if (row.keybindEditor)
+				row.keybindEditor->Reset();
+		}
+	}
+
 	void PageAdapter::DrawSection(
 		size_t a_begin,
 		size_t a_end,
@@ -362,6 +391,13 @@ namespace DearModdingUI::MCM
 		case Slot::kText:
 			DrawText(row, a_view);
 			break;
+		case Slot::kImage:
+			clips_.Draw(entries_[a_index].id, *row.image);
+			DrawHoverHelp(row.hoverHelp);
+			break;
+		case Slot::kKeybind:
+			DrawKeybind(a_index, a_view);
+			break;
 		case Slot::kReadOnly:
 			DrawReadOnly(a_index, a_view);
 			break;
@@ -394,10 +430,12 @@ namespace DearModdingUI::MCM
 	void PageAdapter::DrawText(const MappedRow& a_row, const RowView& a_view) const
 	{
 		const auto& text = std::get<ReadOnlyControl>(a_row.control).text;
+		// MCM centers text that breaks its own lines, whatever its align says.
+		const auto align = text.text.contains('\n') ?
+			ui::TextAlign::kCenter : AlignOf(text.alignment);
 		const ui::Disabled disabled{ !a_view.operable };
-		ui::Text(
-			text.text,
-			{ .align = AlignOf(text.alignment), .wrap = true });
+		ui::Text(text.text, { .align = align, .wrap = true });
+		DrawHoverHelp(a_row.hoverHelp);
 	}
 
 	void PageAdapter::DrawReadOnly(size_t a_index, const RowView& a_view) const
@@ -412,6 +450,28 @@ namespace DearModdingUI::MCM
 				ui::Text(std::get<ReadOnlyControl>(row.control).text.text);
 			}
 			SetFeedback(field, a_view);
+		}
+	}
+
+	void PageAdapter::DrawKeybind(size_t a_index, const RowView& a_view) const
+	{
+		const auto& row = page_.rows[a_index];
+		if (ui::Field field{
+				entries_[a_index].id,
+				{ .label = row.label, .help = row.help } })
+		{
+			const auto state = row.keybindEditor->Read();
+			// MCM's codes are not host chords, so only the text is shown.
+			std::string chord;
+			if (ui::KeyCapture("value", chord, {
+					.displayText = state.label,
+					.allowClear = true,
+					.readOnly = !a_view.operable || state.busy }).changed)
+				row.keybindEditor->Bind(chord);
+			if (!state.status.empty())
+				field.Feedback(dmui::Severity::kWarning, state.status);
+			else
+				SetFeedback(field, a_view);
 		}
 	}
 

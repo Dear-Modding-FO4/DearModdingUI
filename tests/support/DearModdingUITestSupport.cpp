@@ -14,14 +14,7 @@ namespace vmm_tests::support::host
 	using namespace DearModdingUI;
 
 uint32_t s_externalOpenCalls{};
-uint32_t s_externalNativeError{};
-DMUI_Result s_externalResult{ DMUI_RESULT_OK };
 ExternalOpenRequest s_externalRequest;
-uint32_t s_externalResolveCalls{};
-uint32_t s_externalResolveError{};
-DMUI_Result s_externalResolveResult{ DMUI_RESULT_OK };
-std::string s_externalVirtualFile;
-std::string s_externalPhysicalFile;
 
 bool ProbeSettingsMove(
 	void* a_context,
@@ -54,20 +47,6 @@ bool ProbeSettingsMove(
 	}
 	a_nativeError = probe.secondError;
 	return false;
-}
-
-DMUI_Result FakeExternalFileResolver(
-	std::string_view a_virtualFile,
-	std::string& a_physicalFile,
-	uint32_t* a_nativeError) noexcept
-{
-	++s_externalResolveCalls;
-	s_externalVirtualFile = a_virtualFile;
-	if (a_nativeError)
-		*a_nativeError = s_externalResolveError;
-	if (s_externalResolveResult == DMUI_RESULT_OK)
-		a_physicalFile = s_externalPhysicalFile;
-	return s_externalResolveResult;
 }
 
 	ExternalFileFixture::ExternalFileFixture(std::string_view a_contents)
@@ -116,8 +95,8 @@ DMUI_Result FakeExternalOpen(
 	++s_externalOpenCalls;
 	s_externalRequest = a_request;
 	if (a_nativeError)
-		*a_nativeError = s_externalNativeError;
-	return s_externalResult;
+		*a_nativeError = ERROR_SUCCESS;
+	return DMUI_RESULT_OK;
 }
 
 void DMUI_CALL Ready(const DMUI_HostReadyInfo* a_info, void* a_userData) noexcept
@@ -162,21 +141,6 @@ void DMUI_CALL ThrowReady(const DMUI_HostReadyInfo*, void*)
 void DMUI_CALL ThrowUnavailable(DMUI_UnavailableReason, void*)
 {
 	throw std::runtime_error("unavailable");
-}
-
-void DMUI_CALL ThrowDraw(void*)
-{
-	throw std::runtime_error("draw");
-}
-
-DMUI_Result DMUI_CALL ThrowDrawPage(void*)
-{
-	throw std::runtime_error("draw");
-}
-
-DMUI_Result DMUI_CALL UnsupportedDrawPage(void*) noexcept
-{
-	return DMUI_RESULT_UNSUPPORTED_ABI;
 }
 
 [[nodiscard]] DMUI_ClientDescriptor Client(

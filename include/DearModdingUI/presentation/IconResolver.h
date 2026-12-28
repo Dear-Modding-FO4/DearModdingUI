@@ -453,12 +453,6 @@ namespace DearModdingUI
 		return first != last ? kPhosphorIconGlyphs[first].glyph : char32_t{};
 	}
 
-	[[nodiscard]] inline char32_t FindPhosphorIconGlyphOrZero(
-		std::string_view a_name)
-	{
-		return FindPhosphorSlugGlyphOrZero(NormalizeIconName(a_name));
-	}
-
 	[[nodiscard]] inline IconSelection ResolveIconSelection(
 		std::string_view a_explicitName,
 		std::string_view a_primaryMetadata = {},

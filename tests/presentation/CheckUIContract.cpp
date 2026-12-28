@@ -1,3 +1,4 @@
+#include <DearModdingUI/controls/TextSpans.h>
 #include <DearModdingUI/host/FieldRegistry.h>
 #include <DearModdingUI/host/ImGuiRecovery.h>
 #include <DearModdingUI/host/UIAdapter.h>
@@ -178,6 +179,25 @@ namespace vmm_tests
 			}
 			std::string none;
 			(void)FieldRegistry::Declare(client, nullptr, 0, none);
+		});
+
+		runner.test("wrapped tooltip text keeps a readable width from its first frame", [] {
+			support::ImGuiTestContext imgui;
+			auto options = Support::MakeSized<DMUI_TextOptions>();
+			options.flags = DMUI_TEXT_OPTION_WRAP;
+			const std::string help(12, 'w');
+			const auto text = help + " " + help + " " + help;
+			for (int frame = 0; frame < 3; ++frame)
+			{
+				imgui.BeginWindow("##TooltipOwner");
+				require(ImGui::BeginTooltip(), "the tooltip did not open");
+				DrawTextSpans(text, {}, options);
+				const auto width = ImGui::GetItemRectSize().x;
+				ImGui::EndTooltip();
+				imgui.EndWindow();
+				require(width > ImGui::CalcTextSize(help.c_str()).x * 2.0f,
+					"tooltip text broke after every word");
+			}
 		});
 	}
 }

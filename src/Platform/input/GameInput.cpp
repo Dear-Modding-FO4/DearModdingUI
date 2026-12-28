@@ -314,6 +314,8 @@ namespace DearModdingUI::GameInput
 				return;
 			}
 
+			// Windows frees a hook with the thread that set it; OG's loader thread exits.
+			PlatformImGui::InstallThreadTap();
 			s_observer.ObserveNew(
 				a_queueHead,
 				SuppressesGameInput(

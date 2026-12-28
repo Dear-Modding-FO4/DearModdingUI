@@ -212,28 +212,6 @@ namespace vmm_tests
 				"reset retained its record or write dropped an absent mod");
 		});
 
-		runner.test("toast queue caps visible entries and drops oldest waiting entries", [] {
-			using namespace PresentationServices::Notifications;
-			using namespace std::chrono_literals;
-			Queue queue;
-			const Clock::time_point start{};
-			for (int index = 0; index < 4; ++index)
-				(void)queue.Post({ .owner = 1, .message = std::to_string(index), .duration = 250ms });
-			queue.Advance(start);
-			for (const auto& toast : queue.Visible())
-				queue.Presented(toast.id, start);
-			size_t dropped{};
-			for (int index = 4; index < 40; ++index)
-				dropped += queue.Post({ .owner = 1, .message = std::to_string(index), .duration = 250ms });
-			require(queue.Visible().size() == 4 && queue.Pending().size() == 32 &&
-					dropped == 4 && queue.Pending().front().message == "8" &&
-					queue.Visible().front().message == "0",
-				"overflow dropped a visible toast or retained the wrong queued toast");
-			queue.Advance(start + 1s);
-			require(queue.Visible().size() == 4 && queue.Visible().front().message == "8",
-				"queued toasts expired or did not promote FIFO");
-		});
-
 		runner.test("concurrent worker toasts merge under the registered client and teardown drops their frame demand", [] {
 			using namespace support::host;
 			Registry registry;

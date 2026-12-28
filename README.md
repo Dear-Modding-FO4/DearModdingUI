@@ -1,4 +1,4 @@
-﻿<div align="center">
+<div align="center">
 
 <img src="assets/Cover.jpg" alt="DearModdingUI" width="640">
 
@@ -24,7 +24,7 @@
 
 Install the core package from [Releases](https://github.com/Dear-Modding-FO4/DearModdingUI/releases/latest)
 with Mod Organizer 2 or Vortex, or extract it into Fallout 4's `Data` folder.
-Add the optional **DearModdingUI-MCM** companion package for legacy MCM menus.
+Add the optional **DearModdingUI-MCM** companion package for legacy MCM menus. The original MCM is optional.
 
 Press **End** to toggle the menu. **Escape** cancels an active edit, dismisses a
 dialog, or closes the menu. The built-in Settings page controls appearance and

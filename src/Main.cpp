@@ -19,6 +19,7 @@
 #include <F4SE/F4SE.h>
 #include <RE/B/BSInputDeviceManager.h>
 #include <RE/M/Main.h>
+#include <RE/U/UI.h>
 #include <REX/REX.h>
 
 #include <Windows.h>
@@ -105,6 +106,27 @@ namespace DearModdingUI::Plugin
 					static_cast<int>(result));
 		}
 
+		// OG's F4SE loader can send kPostPostLoad before the game creates its UI.
+		void RegisterGameMenus(bool a_lastChance) noexcept
+		{
+			static std::atomic<bool> s_registered{ false };
+			if (s_registered.load(std::memory_order_acquire))
+				return;
+			if (!RE::UI::GetSingleton())
+			{
+				if (a_lastChance)
+					REX::ERROR("DearModdingUI: game menus cannot register because the UI is unavailable"sv);
+				return;
+			}
+			s_registered.store(true, std::memory_order_release);
+			if (!DearModdingUI::StartMenuEntry::Register(&ToggleHost))
+				REX::ERROR("DearModdingUI: menu entry registration failed"sv);
+			if (!DearModdingUI::HostMenu::Register())
+				REX::ERROR("DearModdingUI: host menu registration failed"sv);
+			if (!DearModdingUI::FrameMenu::Register())
+				REX::ERROR("DearModdingUI: frame menu registration failed"sv);
+		}
+
 		void MessageListener(F4SE::MessagingInterface::Message* a_message) noexcept
 		{
 			if (!a_message)
@@ -119,13 +141,7 @@ namespace DearModdingUI::Plugin
 				break;
 			case F4SE::MessagingInterface::kPostPostLoad:
 				// The title menu shows its rows while game data still loads.
-				(void)DearModdingUI::StartMenuEntry::Register(&ToggleHost);
-				if (!DearModdingUI::HostMenu::Register())
-					REX::ERROR("DearModdingUI: host menu registration failed"sv);
-				if (!DearModdingUI::FrameMenu::Register())
-					REX::ERROR("DearModdingUI: frame menu registration failed"sv);
-				// Game data loads on a worker that exits; this is the main thread.
-				(void)PlatformImGui::InstallThreadTap();
+				RegisterGameMenus(false);
 				break;
 			case F4SE::MessagingInterface::kGameDataReady:
 				PlatformImGui::HandleGameTransition();
@@ -134,9 +150,7 @@ namespace DearModdingUI::Plugin
 					PlatformImGui::NoteGameDataThread();
 					Localization::EnableGameLanguage();
 					(void)GameInput::InstallHooks();
-					if (!DearModdingUI::StartMenuEntry::Register(&ToggleHost))
-						REX::ERROR("DearModdingUI: menu entry registration failed"sv);
-					(void)PlatformImGui::VerifyThreadTap();
+					RegisterGameMenus(true);
 					PlatformImGui::LogEngineFocus("game data ready");
 				}
 				break;

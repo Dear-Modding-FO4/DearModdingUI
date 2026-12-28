@@ -11,6 +11,9 @@ namespace DearModdingUI::MCM::detail
 {
 	[[nodiscard]] std::string ToLowerAscii(std::string_view a_value);
 
+	[[nodiscard]] std::string MakeUnique(
+		const std::string& a_candidate, std::unordered_set<std::string>& a_ids);
+
 	class Diagnostics
 	{
 	public:
