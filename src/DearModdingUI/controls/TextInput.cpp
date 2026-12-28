@@ -323,7 +323,9 @@ namespace DearModdingUI
 					context.AnyIdHasBeenEditedThisFrame,
 				.deactivatedItem = context.DeactivatedItemData
 			};
-			if (state && !CaptureState(call, *state))
+			// Read-only fields never resize, and ImGui leaves their edit buffer unfilled.
+			if (state && !(a_flags & ImGuiInputTextFlags_ReadOnly) &&
+				!CaptureState(call, *state))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 
 			auto flags = a_flags;

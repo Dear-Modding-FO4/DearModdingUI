@@ -31,6 +31,7 @@ namespace DearModdingUI::PresentationServices
 		{
 			DMUI_DialogHandle handle{ DMUI_INVALID_DIALOG_HANDLE };
 			DMUI_ClientHandle owner{ DMUI_INVALID_CLIENT_HANDLE };
+			DMUI_PageHandle page{ DMUI_INVALID_PAGE_HANDLE };
 			DMUI_DialogKind kind{ DMUI_DIALOG_KIND_CONFIRM };
 			std::string title;
 			std::string body;
@@ -150,6 +151,7 @@ namespace DearModdingUI::PresentationServices
 			dialog.text.assign(maximum, '\0');
 			std::copy(initial.begin(), initial.end(), dialog.text.begin());
 			dialog.owner = a_client;
+			dialog.page = RenderExecution::ActivePage();
 			dialog.kind = a_descriptor->kind;
 			auto& service = GetDialogService();
 			const auto lock = LockDialogs(service);
@@ -393,6 +395,19 @@ namespace DearModdingUI::PresentationServices
 		if (service.dialog.handle != DMUI_INVALID_DIALOG_HANDLE &&
 			service.dialog.event == DMUI_DIALOG_EVENT_PENDING)
 			service.dialog.event = DMUI_DIALOG_EVENT_CANCELLED;
+	}
+
+	void AbandonDialog(DMUI_ClientHandle a_client, DMUI_PageHandle a_page) noexcept
+	{
+		auto& service = GetDialogService();
+		const auto lock = LockDialogs(service);
+		if (service.dialog.handle == DMUI_INVALID_DIALOG_HANDLE ||
+			service.dialog.owner != a_client ||
+			// Actions and observers ask outside any page, so any page may be polling.
+			(service.dialog.page != DMUI_INVALID_PAGE_HANDLE && service.dialog.page != a_page))
+			return;
+		ModalCoordinator::ReleaseDialog();
+		service.dialog = {};
 	}
 
 	bool HasActiveDialog() noexcept

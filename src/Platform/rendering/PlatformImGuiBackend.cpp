@@ -21,6 +21,7 @@
 #include <Support/Runtime.h>
 #include <Support/ProcessLifetime.h>
 #include <Support/SubsystemHealth.h>
+#include <Support/Utf8.h>
 
 #include <imgui/imgui.h>
 #include <imgui/backends/imgui_impl_dx11.h>
@@ -148,7 +149,8 @@ namespace DearModdingUI::PlatformImGuiDetail
 				return;
 			}
 
-			s_backendState.iniPath = (directory / "imgui.ini").string();
+			// ImGui opens files by UTF-8 name.
+			s_backendState.iniPath = Support::PathToUtf8(directory / "imgui.ini").value_or("");
 			a_io.IniFilename = s_backendState.iniPath.c_str();
 			a_io.IniSavingRate = 10.0f;
 		}

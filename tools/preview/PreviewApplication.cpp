@@ -20,6 +20,7 @@
 #include <DearModdingUI/navigation/SidebarComparison.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Support/Runtime.h>
+#include <Support/Utf8.h>
 
 #include <Windows.h>
 
@@ -217,7 +218,7 @@ namespace DearModdingUIPreview
 				a_error = L"Could not create the ImGui settings directory.";
 				return false;
 			}
-			iniPath = (directory / L"imgui.ini").string();
+			iniPath = DearModdingUI::Support::PathToUtf8(directory / L"imgui.ini").value_or("");
 			a_io.IniFilename = iniPath.c_str();
 			a_io.IniSavingRate = 10.0f;
 			return true;

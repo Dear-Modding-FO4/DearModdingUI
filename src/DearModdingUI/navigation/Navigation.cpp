@@ -3,9 +3,10 @@
 #include <DearModdingUI/host/Registry.h>
 #include <DearModdingUI/localization/Localization.h>
 
+#include <Windows.h>
+
 #include <algorithm>
 #include <cassert>
-#include <cctype>
 #include <optional>
 #include <string_view>
 #include <tuple>
@@ -17,10 +18,16 @@ namespace DearModdingUI
 	{
 		[[nodiscard]] std::string Lower(std::string_view a_value)
 		{
-			std::string result{ a_value };
-			std::ranges::transform(result, result.begin(), [](unsigned char a_character) {
-				return static_cast<char>(std::tolower(a_character));
-			});
+			// tolower only folds ASCII; names and queries may be Cyrillic or accented.
+			const auto length = static_cast<int>(a_value.size());
+			std::wstring wide(a_value.size(), L'\0');
+			wide.resize(MultiByteToWideChar(CP_UTF8, 0, a_value.data(), length, wide.data(), length));
+			const auto units = static_cast<int>(wide.size());
+			(void)LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_LOWERCASE,
+				wide.data(), units, wide.data(), units, nullptr, nullptr, 0);
+			std::string result(wide.size() * 3, '\0');
+			result.resize(WideCharToMultiByte(CP_UTF8, 0, wide.data(), units,
+				result.data(), static_cast<int>(result.size()), nullptr, nullptr));
 			return result;
 		}
 

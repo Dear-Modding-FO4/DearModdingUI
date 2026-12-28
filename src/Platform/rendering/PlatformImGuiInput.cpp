@@ -60,8 +60,12 @@ namespace DearModdingUI::PlatformImGuiDetail
 			bool consumed{ false };
 			bool toggle{ false };
 			bool dropped{ false };
+			// Enter stands for both Enter keys, but a captured chord records one.
+			const auto capturing = a_pressed && DearModdingUI::Hotkeys::IsCapturing();
 			for (const auto code : a_codes)
 			{
+				if (capturing && code != a_codes.values[0])
+					break;
 				const auto result = DearModdingUI::Hotkeys::HandleKey(code, a_modifiers, a_pressed, a_repeat);
 				consumed |= result != DearModdingUI::HotkeyMessageResult::kPassThrough;
 				toggle |= result == DearModdingUI::HotkeyMessageResult::kMenuToggle;

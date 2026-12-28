@@ -36,13 +36,22 @@ namespace DearModdingUI::RegistryCallbackDispatch
 			}
 		}
 
+		// Clients return their last result; a link that did not open drew correctly.
+		[[nodiscard]] constexpr bool IsFailedExternalOpen(DMUI_Result a_result) noexcept
+		{
+			return a_result == DMUI_RESULT_EXTERNAL_OPEN_FAILED ||
+				a_result == DMUI_RESULT_EXTERNAL_RESOLUTION_FAILED ||
+				a_result == DMUI_RESULT_EXTERNAL_RESOLUTION_UNSUPPORTED;
+		}
+
 		[[nodiscard]] DMUI_Result InvokePageCpp(
 			DMUI_PageDrawCallback a_callback,
 			void* a_userData) noexcept
 		{
 			try
 			{
-				return a_callback(a_userData);
+				const auto result = a_callback(a_userData);
+				return IsFailedExternalOpen(result) ? DMUI_RESULT_OK : result;
 			}
 			catch (...)
 			{

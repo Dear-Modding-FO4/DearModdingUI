@@ -38,9 +38,20 @@ namespace DearModdingUI::HostInternal
 			a_service.overlayFocus.End(DMUI_OVERLAY_FOCUS_END_SHELL_OPENED);
 
 #if !defined(DMUI_PREVIEW)
-		auto main = RE::Main::GetSingleton();
-		if (main)
-			main->freezeTime = a_visible && !HostSettings::Current().fallSoulsMode;
+		// End only our own freeze; tfc 1 and other mods hold theirs across the menu.
+		if (auto* main = RE::Main::GetSingleton())
+		{
+			if (!a_visible)
+			{
+				if (a_service.frozeGame.exchange(false, std::memory_order_acq_rel))
+					main->freezeTime = false;
+			}
+			else if (!main->freezeTime && !HostSettings::Current().fallSoulsMode)
+			{
+				main->freezeTime = true;
+				a_service.frozeGame.store(true, std::memory_order_release);
+			}
+		}
 #endif
 
 		if (!a_visible)

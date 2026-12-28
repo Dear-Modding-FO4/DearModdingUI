@@ -136,6 +136,8 @@ namespace DearModdingUI::PresentationServices
 	void NotifyMenuClosed() noexcept;
 
 	[[nodiscard]] bool HasFrameDemand() noexcept;
+	// Frees the shared dialog when the page or observer that asked for it is disabled.
+	void AbandonDialog(DMUI_ClientHandle a_client, DMUI_PageHandle a_page) noexcept;
 	[[nodiscard]] bool HasActiveDialog() noexcept;
 	[[nodiscard]] uint32_t ActiveDialogPopupId() noexcept;
 }

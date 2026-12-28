@@ -447,17 +447,27 @@ namespace DearModdingUI::ControllerNavigation
 			io.MousePos = s_cursor;
 			io.AddMousePosEvent(s_cursor.x, s_cursor.y);
 		}
-		if (a_desktop && !IsNavigating())
+		if (!IsNavigating())
 		{
 			const auto stick = s_rightStick;
 			if (stick.x || stick.y)
 			{
+				if (s_cursorWarp)
+					s_cursor = *s_cursorWarp;
+				// The game rounds its cursor; keep the fraction slow movement adds up.
+				else if (!a_desktop && (std::abs(s_cursor.x - io.MousePos.x) > 0.5f ||
+						std::abs(s_cursor.y - io.MousePos.y) > 0.5f))
+					s_cursor = io.MousePos;
 				const auto delta = io.DeltaTime * ImGui::GetFontSize() * 24.0f;
 				if (s_cursor.x == -FLT_MAX)
 					s_cursor = { io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f };
 				s_cursor.x = std::clamp(s_cursor.x + stick.x * delta, 0.0f, io.DisplaySize.x);
 				s_cursor.y = std::clamp(s_cursor.y - stick.y * delta, 0.0f, io.DisplaySize.y);
-				io.AddMousePosEvent(s_cursor.x, s_cursor.y);
+				if (a_desktop)
+					io.AddMousePosEvent(s_cursor.x, s_cursor.y);
+				else
+					// The menu withholds the stick from the game, so its cursor is moved here.
+					s_cursorWarp = s_cursor;
 			}
 		}
 		s_lastEvent = g.InputEventsNextEventId - 1;

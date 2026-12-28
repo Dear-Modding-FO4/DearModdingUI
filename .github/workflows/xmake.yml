@@ -85,7 +85,7 @@ jobs:
               $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object FullName)
               $expected = @("F4SE/Plugins/$component.dll")
               if ($component -eq 'DearModdingUI') {
-                $assets = git ls-files 'data/F4SE/Plugins/*.toml' 'data/F4SE/Plugins/*.ttf' `
+                $assets = git ls-files 'data/F4SE/Plugins/*.ttf' `
                   'data/F4SE/Plugins/*/OFL.txt' 'data/F4SE/Plugins/*/LICENSE' 'data/Interface/Translations/*.txt'
                 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
                 $expected += $assets -replace '^data/', ''

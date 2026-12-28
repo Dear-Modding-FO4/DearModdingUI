@@ -425,13 +425,14 @@ namespace DearModdingUI
 			pages,
 			a_page,
 			&RegisteredPage::handle);
+		const auto client = page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE;
 		const SettingsTable::ClientCallbackGuard settingsTableGuard{
-			page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE,
+			client,
 			page != pages.end() &&
 				page->kind == DMUI_PAGE_KIND_SETTINGS
 		};
 		const RenderExecution::ClientGuard executionGuard{
-			page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE,
+			client,
 			true,
 			a_page
 		};
@@ -450,16 +451,18 @@ namespace DearModdingUI
 			identity,
 			[&]() noexcept {
 				const auto result = service.registry.InvokePage(a_page);
-				return ModalCoordinator::HasBracket({
-					page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE,
-					a_page }) ? DMUI_RESULT_INVALID_ARGUMENT : result;
+				return ModalCoordinator::HasBracket({ client, a_page }) ?
+					DMUI_RESULT_INVALID_ARGUMENT : result;
 			},
 			[&]() noexcept {
 				service.registry.MarkPageFailed(a_page);
 				service.overlayFocus.EndPage(a_page, DMUI_OVERLAY_FOCUS_END_CALLBACK_FAILED);
 			});
 		if (!drawn)
+		{
 			ModalCoordinator::ClosePage(a_page);
+			PresentationServices::AbandonDialog(client, a_page);
+		}
 		return drawn;
 	}
 
@@ -543,15 +546,16 @@ namespace DearModdingUI
 					"<unnamed>",
 					"Frame observer"
 				};
-			(void)InvokeNonDrawingClientCallback(
-				identity,
-				[&]() noexcept {
-					const RenderExecution::ClientGuard executionGuard{
-						observer.client,
-						false
-					};
-					return registry.InvokeFrameObserver(observer.handle);
-				});
+			if (!InvokeNonDrawingClientCallback(
+					identity,
+					[&]() noexcept {
+						const RenderExecution::ClientGuard executionGuard{
+							observer.client,
+							false
+						};
+						return registry.InvokeFrameObserver(observer.handle);
+					}))
+				PresentationServices::AbandonDialog(observer.client, DMUI_INVALID_PAGE_HANDLE);
 		}
 	}
 

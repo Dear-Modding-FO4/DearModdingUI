@@ -182,6 +182,18 @@ namespace vmm_tests
 					drawRegistry.InvokePage(uiErrorPage) == DMUI_RESULT_CALLBACK_FAILED &&
 					errorInvocations == 1,
 				"a page callback error was swallowed or the callback retried");
+			auto linkDescriptor = Page(
+				"failed-link", "Failed link", "general", 2, DMUI_PAGE_KIND_SETTINGS, drawState);
+			linkDescriptor.draw = [](void*) -> DMUI_Result {
+				return DMUI_RESULT_EXTERNAL_OPEN_FAILED;
+			};
+			DMUI_PageHandle linkPage{};
+			require(
+				drawRegistry.RegisterPage(
+					drawClient, &linkDescriptor, &linkPage) == DMUI_RESULT_OK &&
+					drawRegistry.InvokePage(linkPage) == DMUI_RESULT_OK &&
+					!drawRegistry.PageFailed(linkPage),
+				"a link that failed to open disabled its page");
 
 			CallbackState unavailableState;
 			CallbackState healthyState;

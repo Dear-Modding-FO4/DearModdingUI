@@ -541,6 +541,10 @@ namespace DearModdingUI
 		void SetPreview(
 			HostInterfacePreviewSettings a_settings,
 			uint64_t a_pageRevision) noexcept;
+		// Saved if the page closes before the edit finishes; empty when none is open.
+		void HoldEdit(
+			std::optional<HostInterfaceSettings> a_settings,
+			uint64_t a_pageRevision) noexcept;
 		void SetPageActive(bool a_active) noexcept;
 		[[nodiscard]] uint64_t PageRevision() noexcept;
 		// True once per install: the caller shows the toggle hint, now saved.
