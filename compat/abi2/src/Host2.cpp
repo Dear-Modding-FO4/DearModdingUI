@@ -52,6 +52,8 @@ namespace Abi2
 		// Presses arrive and run on the render thread, inside the ABI 3 host's gate.
 		std::vector<Press> s_presses;
 		uint64_t s_frame{};
+		// The last dialog asked for outside a page; the ABI 3 host shows one at a time.
+		uint64_t s_dialog{};
 
 		// The observer token that keeps this DLL in step; the others are clients.
 		constexpr uint64_t kHousekeeping{ 0 };
@@ -174,8 +176,10 @@ namespace Abi2
 				return true;
 			});
 			for (const auto& observer : registry.OrderedFrameObservers())
-				if (observer.client == a_client)
-					(void)registry.InvokeFrameObserver(observer.handle);
+				// The ABI 3 host never sees the failure, so its dialog is freed here.
+				if (observer.client == a_client && !observer.callbackFailed &&
+					registry.InvokeFrameObserver(observer.handle) != DMUI_RESULT_OK)
+					(void)Host3::CancelDialog(Client(a_client), s_dialog);
 		}
 
 		void PageActivity(uint64_t a_previous, uint64_t a_active) noexcept
@@ -405,11 +409,15 @@ namespace Abi2
 		DMUI_Result DMUI_CALL RequestDialog(DMUI_ClientHandle a_client,
 			const DMUI_DialogDescriptor* a_descriptor, DMUI_DialogHandle* a_dialog) noexcept
 		{
-			return a_descriptor && a_dialog ? Host3::RequestDialog(Client(a_client),
+			if (!a_descriptor || !a_dialog)
+				return DMUI_RESULT_INVALID_ARGUMENT;
+			const auto result = Host3::RequestDialog(Client(a_client),
 				{ a_descriptor->title, a_descriptor->body, a_descriptor->acceptLabel,
 					a_descriptor->cancelLabel, a_descriptor->hint, a_descriptor->initialText,
-					a_descriptor->kind, a_descriptor->maximumTextBytes }, *a_dialog) :
-				DMUI_RESULT_INVALID_ARGUMENT;
+					a_descriptor->kind, a_descriptor->maximumTextBytes }, *a_dialog);
+			if (result == DMUI_RESULT_OK && RenderExecution::ActivePage() == DMUI_INVALID_PAGE_HANDLE)
+				s_dialog = *a_dialog;
+			return result;
 		}
 
 		DMUI_Result DMUI_CALL PollDialog(DMUI_ClientHandle a_client, DMUI_DialogHandle a_dialog,
