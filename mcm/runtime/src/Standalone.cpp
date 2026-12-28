@@ -1,6 +1,7 @@
 #include <DearModdingUI/MCM/Standalone.h>
 
 #include <DearModdingUI/MCM/AttachedScriptResolver.h>
+#include <DearModdingUI/MCM/PapyrusValue.h>
 
 #include <F4SE/F4SE.h>
 #include <F4SE/InputMap.h>
@@ -54,14 +55,19 @@ namespace DearModdingUI::MCM::Standalone
 				return std::nullopt;
 			}
 
-			void Write(const std::string& a_value) const
+			// False when the setting does not exist or could not be saved.
+			bool Write(const std::string& a_value) const
 			{
 				const auto current = Read();
-				if (!current || *current == a_value)
-					return;
+				if (!current)
+					return false;
+				if (*current == a_value)
+					return true;
 				CreateDirectoryA("./Data/MCM/Settings", nullptr);
-				if (!WritePrivateProfileStringA(section.c_str(), key.c_str(), a_value.c_str(), saved.c_str()))
-					REX::ERROR("DearModdingUI-MCM: {} could not be saved to {} (Windows error {})", key, saved, GetLastError());
+				if (WritePrivateProfileStringA(section.c_str(), key.c_str(), a_value.c_str(), saved.c_str()))
+					return true;
+				REX::ERROR("DearModdingUI-MCM: {} could not be saved to {} (Windows error {})", key, saved, GetLastError());
+				return false;
 			}
 		};
 
@@ -84,21 +90,21 @@ namespace DearModdingUI::MCM::Standalone
 		{
 			return Setting{ a_mod, a_id }.Read().value_or("");
 		}
-		void SetInt(std::monostate, Text a_mod, Text a_id, int32_t a_value)
+		// The text MCM stores for a script value.
+		template <class T>
+		std::string Stored(const T& a_value)
 		{
-			Setting{ a_mod, a_id }.Write(std::to_string(a_value));
+			if constexpr (std::same_as<T, bool>)
+				return a_value ? "1" : "0";
+			else if constexpr (std::same_as<T, Text>)
+				return a_value.c_str();
+			else
+				return std::to_string(a_value);
 		}
-		void SetBool(std::monostate, Text a_mod, Text a_id, bool a_value)
+		template <class T>
+		void Set(std::monostate, Text a_mod, Text a_id, T a_value)
 		{
-			Setting{ a_mod, a_id }.Write(a_value ? "1" : "0");
-		}
-		void SetFloat(std::monostate, Text a_mod, Text a_id, float a_value)
-		{
-			Setting{ a_mod, a_id }.Write(std::to_string(a_value));
-		}
-		void SetString(std::monostate, Text a_mod, Text a_id, Text a_value)
-		{
-			Setting{ a_mod, a_id }.Write(a_value.c_str());
+			(void)Setting{ a_mod, a_id }.Write(Stored(a_value));
 		}
 
 		bool F4SEAPI BindScripts(RE::BSScript::IVirtualMachine* a_vm)
@@ -112,10 +118,10 @@ namespace DearModdingUI::MCM::Standalone
 			a_vm->BindNativeMethod("MCM", "GetModSettingBool", GetBool);
 			a_vm->BindNativeMethod("MCM", "GetModSettingFloat", GetFloat);
 			a_vm->BindNativeMethod("MCM", "GetModSettingString", GetString);
-			a_vm->BindNativeMethod("MCM", "SetModSettingInt", SetInt);
-			a_vm->BindNativeMethod("MCM", "SetModSettingBool", SetBool);
-			a_vm->BindNativeMethod("MCM", "SetModSettingFloat", SetFloat);
-			a_vm->BindNativeMethod("MCM", "SetModSettingString", SetString);
+			a_vm->BindNativeMethod("MCM", "SetModSettingInt", Set<int32_t>);
+			a_vm->BindNativeMethod("MCM", "SetModSettingBool", Set<bool>);
+			a_vm->BindNativeMethod("MCM", "SetModSettingFloat", Set<float>);
+			a_vm->BindNativeMethod("MCM", "SetModSettingString", Set<Text>);
 			return true;
 		}
 
@@ -203,6 +209,54 @@ namespace DearModdingUI::MCM::Standalone
 	{
 		if (const auto* papyrus = F4SE::GetPapyrusInterface(); !papyrus || !papyrus->Register(BindScripts))
 			REX::ERROR("DearModdingUI-MCM: MCM script functions are unavailable");
+	}
+
+	bool DispatchSetting(
+		std::string_view a_function,
+		std::span<const PapyrusArgument> a_arguments,
+		const std::optional<dmui::SettingValue>& a_target,
+		const PapyrusDispatchCompletion& a_completion)
+	{
+		const auto argument = [&](size_t a_index) {
+			const auto* text = std::get_if<std::string>(&a_arguments[a_index].value);
+			return Text{ text ? text->c_str() : "" };
+		};
+		const auto mod = argument(0);
+		const auto id = argument(1);
+		std::optional<dmui::SettingValue> result;
+		if (a_arguments.size() == 3)
+		{
+			const auto value = ToPapyrus(a_arguments[2].value, a_arguments[2].kind);
+			if (!value)
+				return false;
+			const auto text =
+				value->is<bool>() ? Stored(RE::BSScript::get<bool>(*value)) :
+				value->is<int32_t>() ? Stored(RE::BSScript::get<int32_t>(*value)) :
+				value->is<float>() ? Stored(RE::BSScript::get<float>(*value)) :
+				Stored(RE::BSScript::get<Text>(*value));
+			if (!Setting{ mod, id }.Write(text))
+				return false;
+		}
+		else
+		{
+			if (!a_target)
+				return false;
+			RE::BSScript::Variable value;
+			if (a_function.ends_with("Bool"))
+				value = GetBool({}, mod, id);
+			else if (a_function.ends_with("Int"))
+				value = GetInt({}, mod, id);
+			else if (a_function.ends_with("Float"))
+				value = GetFloat({}, mod, id);
+			else
+				value = GetString({}, mod, id);
+			result = FromPapyrus(value, *a_target);
+			if (!result)
+				return false;
+		}
+		if (a_completion)
+			a_completion(true, std::move(result));
+		return true;
 	}
 
 	void AddHotkeys(const KeybindDefinitions& a_definitions, ActionExecutor& a_executor)

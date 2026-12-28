@@ -2,6 +2,7 @@
 #include <DearModdingUI/MCM/PapyrusValue.h>
 #include <DearModdingUI/MCM/GamePapyrusDispatcher.h>
 #include <DearModdingUI/MCM/F4SETaskScheduler.h>
+#include <DearModdingUI/MCM/Standalone.h>
 #include <RE/B/BSScriptUtil.h>
 #include <RE/B/BSScript_IVirtualMachine.h>
 #include <RE/G/GameScript.h>
@@ -121,6 +122,8 @@ namespace DearModdingUI::MCM
 	{
 		if (script != "MCM" || args.size() < 2 || args.size() > 3)
 			return false;
+		if (Standalone::Active())
+			return Standalone::DispatchSetting(function, args, target, completion);
 		// Fall back only before dispatch; a retry could write twice.
 		auto movie = GetMcmMovie();
 		Value api;

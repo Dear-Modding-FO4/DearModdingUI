@@ -937,6 +937,9 @@ namespace DearModdingUI::MCM::detail
 						id,
 						descriptor.defaultValue,
 						a_diag);
+					// Without a declared default, a reset would write a made-up value.
+					descriptor.showReset = descriptor.showReset &&
+						control.valueOptions && control.valueOptions->defaultValue;
 					if (row.binding)
 						row.binding->controlId = control.id;
 				}

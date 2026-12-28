@@ -85,6 +85,12 @@ namespace DearModdingUI::MCM
 					const auto* value = matched(current, fallback);
 					return value ? *value : fallback;
 				};
+			// MCM stores 32-bit floats, so compare at that precision.
+			if (const auto* number = std::get_if<double>(&fallback))
+				a_descriptor.isModified =
+					[get = a_descriptor.binding.get, expected = static_cast<float>(*number)] {
+						return static_cast<float>(std::get<double>(get())) != expected;
+					};
 			a_row.writeValue =
 				[&a_source,
 				 a_binding,
@@ -131,7 +137,8 @@ namespace DearModdingUI::MCM
 				};
 		}
 
-		using Dependencies = std::unordered_map<int64_t, MappedBinding>;
+		// Empty when a row declares the group without a value that can drive it.
+		using Dependencies = std::unordered_map<int64_t, std::optional<MappedBinding>>;
 
 		[[nodiscard]] Dependencies BuildDependencies(
 			const std::vector<MappedRow>& a_rows)
@@ -140,7 +147,9 @@ namespace DearModdingUI::MCM
 			for (const auto& row : a_rows)
 			{
 				if (row.groupControl && row.binding)
-					result.insert_or_assign(*row.groupControl, *row.binding);
+					result.insert_or_assign(*row.groupControl, row.binding);
+				else if (row.groupControl)
+					result.try_emplace(*row.groupControl);
 			}
 			return result;
 		}
@@ -243,10 +252,12 @@ namespace DearModdingUI::MCM
 						local != a_localToggles.values.end())
 						return ReadyValue{ local->second };
 					const auto found = a_dependencies.find(a_control);
-					return found == a_dependencies.end() ||
-							!IsBindingOperable(found->second, a_source) ?
+					// Authors hide rows behind a group that nothing on the page turns on.
+					if (found == a_dependencies.end())
+						return ReadyValue{ false };
+					return !found->second || !IsBindingOperable(*found->second, a_source) ?
 						ValueSnapshot{ MissingValue{} } :
-						a_source.Read(found->second);
+						a_source.Read(*found->second);
 				});
 		}
 

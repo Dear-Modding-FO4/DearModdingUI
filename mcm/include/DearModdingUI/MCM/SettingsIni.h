@@ -21,10 +21,17 @@ namespace DearModdingUI::MCM
 
 	struct SettingsIni
 	{
-		bool available{};
-		std::vector<SettingIdentifier> declarations;
+		struct Setting
+		{
+			SettingIdentifier id;
+			std::string value;
+		};
 
-		[[nodiscard]] bool Contains(
+		bool available{};
+		std::vector<Setting> settings;
+
+		// Null when the file does not declare the setting.
+		[[nodiscard]] const std::string* Find(
 			const SettingIdentifier& a_setting) const noexcept;
 	};
 
@@ -37,7 +44,9 @@ namespace DearModdingUI::MCM
 	[[nodiscard]] SettingsIni LoadSettingsIni(
 		const std::filesystem::path& a_path) noexcept;
 
+	// Settings are declared by either file; reset values come from the mod's own.
 	void ApplyDeclarations(
 		MappedPage& a_page,
-		const SettingsIni& a_settings) noexcept;
+		const SettingsIni& a_defaults,
+		const SettingsIni& a_saved = {});
 }

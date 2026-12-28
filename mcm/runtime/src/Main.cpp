@@ -342,12 +342,12 @@ namespace DearModdingUI::MCM
 				}
 
 				size_t descriptors{};
-				auto declarations =
+				const auto defaults =
 					LoadSettingsIni(a_config.parent_path() / "settings.ini");
 				// MCM also accepts settings that exist only in the saved file.
-				declarations.declarations.append_range(LoadSettingsIni(
+				const auto saved = LoadSettingsIni(
 					a_config.parent_path().parent_path().parent_path() / "Settings" /
-					Support::PathFromUtf8(configuration.modName + ".ini")).declarations);
+					Support::PathFromUtf8(configuration.modName + ".ini"));
 				const auto definitions =
 					LoadKeybindDefinitions(a_config.parent_path() / "keybinds.json");
 				Standalone::AddHotkeys(definitions, *mod->actions);
@@ -355,7 +355,7 @@ namespace DearModdingUI::MCM
 				{
 					auto page =
 						std::make_unique<MappedPage>(std::move(result.pages[index]));
-					ApplyDeclarations(*page, declarations);
+					ApplyDeclarations(*page, defaults, saved);
 					ApplyKeybinds(
 						*page,
 						definitions,
