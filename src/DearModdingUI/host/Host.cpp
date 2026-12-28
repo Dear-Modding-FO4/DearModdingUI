@@ -27,6 +27,9 @@
 #include <algorithm>
 #include <format>
 #include <intrin.h>
+#include <mutex>
+#include <set>
+#include <string>
 #include <string_view>
 #include <tuple>
 #include <utility>
@@ -680,33 +683,57 @@ namespace DearModdingUI
 		};
 	}
 
+	namespace
+	{
+		// A client asks again for each lower minor, so one line per outcome is enough.
+		[[nodiscard]] bool FirstOutcome(const std::string& a_plugin, bool a_served)
+		{
+			static std::mutex s_mutex;
+			static std::set<std::pair<std::string, bool>> s_seen;
+			const std::scoped_lock lock{ s_mutex };
+			return s_seen.emplace(a_plugin, a_served).second;
+		}
+
+		[[nodiscard]] std::string_view RefusalReason(uint32_t a_requested) noexcept
+		{
+			const auto major = DMUI_ABI_VERSION_MAJOR(a_requested);
+			if (major == kLegacyAbiMajor && !LegacyHostLoaded())
+				return "DearModdingUI-ABI2.dll is missing or did not load, so reinstall DearModdingUI"sv;
+			if (major < kLegacyAbiMajor)
+				return "that ABI is no longer supported, so update the mod"sv;
+			return "the mod is newer than this host, so update DearModdingUI"sv;
+		}
+
+		const DMUI_HostAPI* ServeAbi(uint32_t a_requested, const void* a_caller) noexcept
+		{
+			const auto major = DMUI_ABI_VERSION_MAJOR(a_requested);
+			const auto minor = DMUI_ABI_VERSION_MINOR(a_requested);
+			const DMUI_HostAPI* api{};
+			if (ServesAbiVersion(a_requested))
+				api = &HostAPI();
+			else if (major == kLegacyAbiMajor)
+				api = LegacyHostAPI(a_requested);
+
+			// A refused client cannot describe itself, so name its module.
+			auto plugin = Support::GetModuleNameAt(a_caller);
+			if (plugin.empty())
+				plugin = "<unknown plugin>";
+			if (!FirstOutcome(plugin, api != nullptr))
+				return api;
+			if (api)
+				REX::INFO("DearModdingUI: {} uses ABI {}.{}{}"sv, plugin, major, minor,
+					major == kLegacyAbiMajor ? ", served by DearModdingUI-ABI2.dll"sv : ""sv);
+			else
+				REX::WARN("DearModdingUI: {} was refused ABI {}.{} ({}); this host has {}.{}: {}"sv,
+					plugin, major, minor, DMUI_ResultToString(DMUI_RESULT_UNSUPPORTED_ABI),
+					DMUI_ABI_MAJOR, DMUI_ABI_MINOR, RefusalReason(a_requested));
+			return api;
+		}
+	}
 }
 
 DMUI_EXPORT const DMUI_HostAPI* DMUI_CALL DMUI_GetAPI(
 	uint32_t a_requestedAbiVersion) noexcept
 {
-	if (!DearModdingUI::ServesAbiVersion(a_requestedAbiVersion))
-	{
-		// A mismatched client cannot describe itself, so name its module.
-		const auto plugin = DearModdingUI::Support::GetModuleNameAt(_ReturnAddress());
-		if (DMUI_ABI_VERSION_MAJOR(a_requestedAbiVersion) == 2)
-		{
-			if (const auto* legacy = DearModdingUI::LegacyHostAPI(a_requestedAbiVersion))
-			{
-				REX::INFO("DearModdingUI: {} uses ABI 2.{}, served by DearModdingUI-ABI2.dll",
-					plugin.empty() ? std::string_view{ "<unknown plugin>" } : plugin,
-					DMUI_ABI_VERSION_MINOR(a_requestedAbiVersion));
-				return legacy;
-			}
-		}
-		REX::WARN(
-			"DearModdingUI ABI mismatch: {} requires {}.{}, host provides {}.{}",
-			plugin.empty() ? std::string_view{ "<unknown plugin>" } : plugin,
-			DMUI_ABI_VERSION_MAJOR(a_requestedAbiVersion),
-			DMUI_ABI_VERSION_MINOR(a_requestedAbiVersion),
-			DMUI_ABI_MAJOR,
-			DMUI_ABI_MINOR);
-		return nullptr;
-	}
-	return &DearModdingUI::HostAPI();
+	return DearModdingUI::ServeAbi(a_requestedAbiVersion, _ReturnAddress());
 }

@@ -71,11 +71,19 @@ namespace DearModdingUI
 				return nullptr;
 			}
 		}
+
+		[[nodiscard]] Abi2::GetAPI Entry() noexcept
+		{
+			static const auto getAPI = Load();
+			return getAPI;
+		}
 	}
+
+	bool LegacyHostLoaded() noexcept { return Entry() != nullptr; }
 
 	const DMUI_HostAPI* LegacyHostAPI(uint32_t a_requested) noexcept
 	{
-		static const auto getAPI = Load();
+		const auto getAPI = Entry();
 		static const Abi2::HostServices services{
 			.api = &HostAPI(),
 			.device = &PresentationServices::Device,
