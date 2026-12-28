@@ -62,11 +62,11 @@ namespace DearModdingUI
 			std::string label{ a_entry.displayName };
 			if (a_entry.kind == NavigationItemKind::kClient)
 			{
-				label.append(" \xE2\x80\x94 ");
+				label.append(" | ");
 				label.append(Localization::Text("$DMUI_Palette_ModKind", "Mod"));
 				return label;
 			}
-			label.append(" \xE2\x80\x94 ");
+			label.append(" | ");
 			label.append(a_entry.clientDisplayName);
 			label.append(" \xE2\x80\xBA ");
 			label.append(

@@ -313,7 +313,7 @@ namespace DearModdingUI
 			section.disclosureLabel = section.clientDisplayName;
 			if (!section.severitySummary.empty())
 			{
-				section.disclosureLabel.append(" \xE2\x80\x94 ");
+				section.disclosureLabel.append(" | ");
 				section.disclosureLabel.append(
 					section.severitySummary);
 			}
