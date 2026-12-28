@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-28
+
 ### Fixed
 - Screen Archer Menu receives keyboard input again.
 - Updating no longer resets your settings. In Mod Organizer 2, update with Merge, because Replace deletes settings saved in the mod's folder.
@@ -244,7 +246,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional `DearModdingUI-MCM` bridge translating legacy MCM JSON configurations.
 - In-game diagnostic test client and standalone desktop UI preview (`dmui-preview`).
 
-[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.6...HEAD
+[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.7...HEAD
+[0.2.7]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.3...v0.2.4
