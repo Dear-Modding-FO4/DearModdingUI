@@ -1,6 +1,7 @@
 #include <DearModdingUI/pages/Health.h>
 
 #include <DearModdingUI/presentation/IconResolver.h>
+#include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/Registry.h>
 #include <DearModdingUI/localization/Localization.h>
 
@@ -244,14 +245,16 @@ namespace DearModdingUI
 			if (diagnostic.records.empty() &&
 				diagnostic.droppedReportCount == 0)
 				continue;
+			// A mod refused before it registered has no client, so the host lists it.
+			const auto refused = diagnostic.client == DMUI_INVALID_CLIENT_HANDLE;
 			const auto* client = FindClient(a_clients, diagnostic.client);
-			if (!client)
+			if (!client && !refused)
 				continue;
 
 			HealthDiagnosticSection section{
 				.client = diagnostic.client,
-				.clientId = client->id,
-				.clientDisplayName = client->displayName,
+				.clientId = refused ? "dearmoddingui" : client->id,
+				.clientDisplayName = refused ? std::string{ kHostDisplayName } : client->displayName,
 				.worstSeverity = DMUI_SEVERITY_INFO,
 				.droppedReportCount = diagnostic.droppedReportCount,
 				.droppedReportLabel = diagnostic.droppedReportCount == 0 ?

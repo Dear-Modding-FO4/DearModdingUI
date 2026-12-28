@@ -721,12 +721,21 @@ namespace DearModdingUI
 			if (!FirstOutcome(plugin, api != nullptr))
 				return api;
 			if (api)
+			{
 				REX::INFO("DearModdingUI: {} uses ABI {}.{}{}"sv, plugin, major, minor,
 					major == kLegacyAbiMajor ? ", served by DearModdingUI-ABI2.dll"sv : ""sv);
-			else
-				REX::WARN("DearModdingUI: {} was refused ABI {}.{} ({}); this host has {}.{}: {}"sv,
-					plugin, major, minor, DMUI_ResultToString(DMUI_RESULT_UNSUPPORTED_ABI),
-					DMUI_ABI_MAJOR, DMUI_ABI_MINOR, RefusalReason(a_requested));
+				return api;
+			}
+			const auto reason = RefusalReason(a_requested);
+			const auto* const code = DMUI_ResultToString(DMUI_RESULT_UNSUPPORTED_ABI);
+			REX::WARN("DearModdingUI: {} was refused ABI {}.{} ({}); this host has {}.{}: {}"sv,
+				plugin, major, minor, code, DMUI_ABI_MAJOR, DMUI_ABI_MINOR, reason);
+			// A client refused only for its minor still gets a lower one.
+			const auto served = major == DMUI_ABI_MAJOR ||
+				(major == kLegacyAbiMajor && LegacyHostLoaded());
+			if (!served)
+				ReportClientProblem(DMUI_INVALID_CLIENT_HANDLE, DMUI_SEVERITY_ERROR, plugin,
+					"Refused ABI {}.{} ({}): {}", major, minor, code, reason);
 			return api;
 		}
 	}
