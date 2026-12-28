@@ -43,6 +43,7 @@ namespace DearModdingUI
 	namespace
 	{
 		constexpr Support::Phrase kCloseText{ "$DMUI_Shell_Close", "Close" };
+		constexpr float kDefaultWindowFraction{ 0.90f };
 
 		[[nodiscard]] std::string StatusDetailsPopupId()
 		{
@@ -602,6 +603,36 @@ namespace DearModdingUI
 			DrawStatusDetails(a_state);
 		}
 
+		// A layout saved at a larger resolution can put the close button off screen.
+		void FitWindowToViewport(const ImGuiViewport& a_viewport) noexcept
+		{
+			static ImVec2 fitted{};
+			if (fitted.x == a_viewport.Size.x && fitted.y == a_viewport.Size.y)
+				return;
+			fitted = a_viewport.Size;
+			if (ImGui::IsWindowDocked())
+				return;
+			const auto position = ImGui::GetWindowPos();
+			auto size = ImGui::GetWindowSize();
+			const ImVec2 limit{
+				a_viewport.Pos.x + a_viewport.Size.x,
+				a_viewport.Pos.y + a_viewport.Size.y
+			};
+			const auto oversized = size.x > a_viewport.Size.x || size.y > a_viewport.Size.y;
+			if (!oversized && position.x + size.x <= limit.x &&
+				position.y >= a_viewport.Pos.y && position.y < limit.y)
+				return;
+			size = {
+				(std::min)(size.x, a_viewport.Size.x * kDefaultWindowFraction),
+				(std::min)(size.y, a_viewport.Size.y * kDefaultWindowFraction)
+			};
+			ImGui::SetWindowSize(size);
+			ImGui::SetWindowPos({
+				std::clamp(position.x, a_viewport.Pos.x, limit.x - size.x),
+				std::clamp(position.y, a_viewport.Pos.y, limit.y - size.y)
+			});
+		}
+
 		void SaveLayout() noexcept
 		{
 			const auto& io = ImGui::GetIO();
@@ -723,7 +754,7 @@ namespace DearModdingUI
 			ImGuiCond_FirstUseEver,
 			{ 0.5f, 0.5f });
 		ImGui::SetNextWindowSize(
-			{ viewport->Size.x * 0.90f, viewport->Size.y * 0.90f },
+			{ viewport->Size.x * kDefaultWindowFraction, viewport->Size.y * kDefaultWindowFraction },
 			ImGuiCond_FirstUseEver);
 		ImGuiWindowClass windowClass{};
 		windowClass.ClassId = ImHashStr("DearModdingUI.Host");
@@ -742,6 +773,7 @@ namespace DearModdingUI
 			&open,
 			windowFlags);
 		wasDocked = ImGui::IsWindowDocked();
+		FitWindowToViewport(*viewport);
 
 		const auto position = ImGui::GetWindowPos();
 		const auto size = ImGui::GetWindowSize();

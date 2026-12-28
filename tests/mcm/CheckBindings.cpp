@@ -136,6 +136,23 @@ namespace vmm_tests
 				"slider reset did not reach the effective default");
 		});
 
+		runner.test("MCM hides rows behind a group no row controls", [] {
+			auto result = ParseConfig(R"({"modName":"HiddenRows","content":[
+				{"id":"hidden","type":"slider","groupCondition":99,"valueOptions":{
+				 "sourceType":"GlobalValueFloat","sourceForm":"Fixture.esp|1","min":0,"max":1,"step":0.1}},
+				{"id":"broken","type":"switcher","groupControl":1,
+				 "valueOptions":{"sourceType":"GlobalValue"}},
+				{"id":"dependent","type":"slider","groupCondition":1,"valueOptions":{
+				 "sourceType":"GlobalValueFloat","sourceForm":"Fixture.esp|2","min":0,"max":1,"step":0.1}}]})");
+			auto& page = result.pages.at(0);
+			FakeValueSource source;
+			BindPage(page, source);
+			require(!ViewOf(RowNamed(page, "hidden")).visible,
+				"a row the author hid was shown");
+			require(ViewOf(RowNamed(page, "dependent")).visible,
+				"a row behind an unreadable control was hidden");
+		});
+
 		runner.test("MCM undeclared non-controller toggles cannot write", [] {
 			auto result = ParseConfig(R"({"modName":"BindingExample","content":[
 				{"id":"bStoredSwitch:Main","type":"switcher",

@@ -127,7 +127,8 @@ namespace DearModdingUI::MCM
 				};
 		}
 
-		using Dependencies = std::unordered_map<int64_t, MappedBinding>;
+		// Empty when a row declares the group without a value that can drive it.
+		using Dependencies = std::unordered_map<int64_t, std::optional<MappedBinding>>;
 
 		[[nodiscard]] Dependencies BuildDependencies(
 			const std::vector<MappedRow>& a_rows)
@@ -136,7 +137,9 @@ namespace DearModdingUI::MCM
 			for (const auto& row : a_rows)
 			{
 				if (row.groupControl && row.binding)
-					result.insert_or_assign(*row.groupControl, *row.binding);
+					result.insert_or_assign(*row.groupControl, row.binding);
+				else if (row.groupControl)
+					result.try_emplace(*row.groupControl);
 			}
 			return result;
 		}
@@ -233,10 +236,12 @@ namespace DearModdingUI::MCM
 						local != a_localToggles.values.end())
 						return ReadyValue{ local->second };
 					const auto found = a_dependencies.find(a_control);
-					return found == a_dependencies.end() ||
-							!IsBindingOperable(found->second, a_source) ?
+					// Authors hide rows behind a group that nothing on the page turns on.
+					if (found == a_dependencies.end())
+						return ReadyValue{ false };
+					return !found->second || !IsBindingOperable(*found->second, a_source) ?
 						ValueSnapshot{ MissingValue{} } :
-						a_source.Read(found->second);
+						a_source.Read(*found->second);
 				});
 		}
 

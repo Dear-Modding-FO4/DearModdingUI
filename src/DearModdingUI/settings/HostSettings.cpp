@@ -41,6 +41,7 @@ namespace DearModdingUI::HostSettings
 		std::atomic<uint64_t> s_pageRevision{ 0 };
 		std::mutex s_previewMutex;
 		std::optional<HostInterfacePreviewSettings> s_preview;
+		std::optional<HostInterfaceSettings> s_heldEdit;
 		std::once_flag s_loadOnce;
 		std::mutex s_settingsMutex;
 		HostInterfaceSettings s_settings;
@@ -397,19 +398,35 @@ namespace DearModdingUI::HostSettings
 		s_revision.Advance();
 	}
 
+	void HoldEdit(
+		std::optional<HostInterfaceSettings> a_settings,
+		uint64_t a_pageRevision) noexcept
+	{
+		const std::scoped_lock lock{ s_previewMutex };
+		if (s_pageActive.load(std::memory_order_acquire) &&
+			s_pageRevision.load(std::memory_order_acquire) == a_pageRevision)
+			s_heldEdit = std::move(a_settings);
+	}
+
 	void SetPageActive(bool a_active) noexcept
 	{
 		if (s_pageActive.load(std::memory_order_acquire) == a_active)
 			return;
-		const std::scoped_lock lock{ s_previewMutex };
-		if (!a_active)
+		std::optional<HostInterfaceSettings> held;
 		{
-			(void)Actions::CancelCapture();
-			s_preview.reset();
-			s_pageRevision.fetch_add(1, std::memory_order_release);
-			s_revision.Advance();
+			const std::scoped_lock lock{ s_previewMutex };
+			if (!a_active)
+			{
+				(void)Actions::CancelCapture();
+				s_preview.reset();
+				held = std::exchange(s_heldEdit, std::nullopt);
+				s_pageRevision.fetch_add(1, std::memory_order_release);
+				s_revision.Advance();
+			}
+			s_pageActive.store(a_active, std::memory_order_release);
 		}
-		s_pageActive.store(a_active, std::memory_order_release);
+		if (held)
+			(void)Apply(std::move(*held));
 	}
 
 	void ReportRowAboveSettings(StartMenu a_menu, uint32_t a_row) noexcept

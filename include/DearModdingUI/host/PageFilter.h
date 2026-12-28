@@ -12,6 +12,7 @@ namespace DearModdingUI::PageFilter
 	// What one draw of a page is asked for; the views last until EndDraw.
 	struct Request
 	{
+		// Case-folded.
 		std::string_view search;
 		bool changedOnly{};
 		std::string_view reveal;

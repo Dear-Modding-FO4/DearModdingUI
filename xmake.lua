@@ -1,7 +1,7 @@
 includes("Depends/commonlibf4")
 
 local plugin_name = "DearModdingUI"
-local plugin_version = "0.2.6"
+local plugin_version = "0.2.7"
 
 local function project_dir(relative)
     return path.join(os.projectdir(), relative)
@@ -193,6 +193,7 @@ local source_sets = {
         "src/DearModdingUI/presentation/Logo.cpp",
         "src/DearModdingUI/presentation/Presentation*.cpp",
         "src/DearModdingUI/presentation/images/*.cpp",
+        "src/Support/CaseFold.cpp",
         "src/Support/Runtime.cpp",
         "src/DearModdingUI/presentation/ThemeColors.cpp",
         "src/DearModdingUI/presentation/ThemeLayout.cpp",
@@ -519,7 +520,7 @@ target("dmui-preview", function()
     end)
 end)
 
--- Serves mods built for ABI 2: the 0.2.6 host's own code, with fonts, input,
+-- Serves mods built for ABI 2: the 0.2.7 host's own code, with fonts, input,
 -- overlays and dialogs handed to the ABI 3 host.
 target("DearModdingUI-ABI2", function()
     set_kind("shared")
@@ -531,7 +532,7 @@ target("DearModdingUI-ABI2", function()
     set_dependir(path.join(plugin_object_dir("DearModdingUI-ABI2"), "deps"))
     add_deps("imgui")
     -- DMUI_PREVIEW keeps the 0.2 host from reading or pausing the game itself.
-    add_defines('DMUI_VERSION="0.2.6"', "_CRT_SECURE_NO_WARNINGS", "DMUI_PREVIEW")
+    add_defines('DMUI_VERSION="0.2.7"', "_CRT_SECURE_NO_WARNINGS", "DMUI_PREVIEW")
     add_includedirs("compat/abi2/include", "Depends")
 
     add_files("compat/abi2/src/Host3.cpp", {
@@ -823,7 +824,7 @@ task("package-release", function()
                     local translation = extension == ".txt" and
                         path.filename(path.directory(source)) == "Translations"
                     local font_license = path.filename(source) == "OFL.txt" or path.filename(source) == "LICENSE"
-                    if extension == ".toml" or extension == ".ttf" or translation or font_license then
+                    if extension == ".ttf" or translation or font_license then
                         local destination = path.join(folder, relative)
                         os.mkdir(path.directory(destination))
                         os.cp(source, destination)

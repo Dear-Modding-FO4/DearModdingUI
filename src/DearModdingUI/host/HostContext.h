@@ -20,6 +20,7 @@ namespace DearModdingUI::HostInternal
 			DMUI_UNAVAILABLE_NONE
 		};
 		std::atomic<bool> menuVisible{ false };
+		std::atomic<bool> frozeGame{ false };
 		std::atomic<DMUI_PageHandle> selectedPage{
 			DMUI_INVALID_PAGE_HANDLE
 		};

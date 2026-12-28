@@ -30,7 +30,10 @@ The MCM library does not depend on `src/Platform` or Scaleform.
   Unready rows draw the typed default, disabled.
 - **Game thread.** Every Papyrus VM operation goes through the `TaskScheduler` boundary.
 - **Conditions fail open.** Unresolvable dependencies keep content visible and add a page diagnostic;
-  no unresolved state is replaced with a configured default.
+  no unresolved state is replaced with a configured default. A group that no row on the page controls
+  is off, as in MCM, because authors use one to hide rows.
+- **Reset values** come from the mod's `Config\<mod>\settings.ini`. Rows without a declared default
+  have no reset button.
 
 ## FallUI menu translations
 

@@ -429,8 +429,14 @@ namespace DearModdingUI::PresentationServices
 			clamp(expectedSize.x, minimum.x, maximum.x),
 			clamp(expectedSize.y, minimum.y, maximum.y)
 		};
-		const auto position = ResolveOverlayPosition(options, viewport, expectedSize, hostScale);
+		auto position = ResolveOverlayPosition(options, viewport, expectedSize, hostScale);
 		const auto anchored = options.anchor != DMUI_OVERLAY_ANCHOR_FREE;
+		// A free position may have been saved at a larger resolution.
+		if (!anchored)
+			position = {
+				(std::min)(position.x, (std::max)(viewport.x - expectedSize.x, 0.0f)),
+				(std::min)(position.y, (std::max)(viewport.y - expectedSize.y, 0.0f))
+			};
 		const std::string windowLabel{
 			a_label.empty() ? "Managed overlay" : a_label
 		};

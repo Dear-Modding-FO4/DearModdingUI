@@ -338,7 +338,9 @@ namespace DearModdingUI::UI::Bindings
 
 			const auto unavailable =
 				(a_place.options.flags & DMUI_FIELD_OPTION_VALUE_UNAVAILABLE) != 0;
-			const auto changed = !unavailable && Differs(descriptor, field, a_place.value);
+			const auto changed = !unavailable &&
+				(field.flags & DMUI_FIELD_DECLARATION_NO_DEFAULT) == 0 &&
+				Differs(descriptor, field, a_place.value);
 			const Translated label{ a_place.label.empty() ? std::string_view{ field.label } : a_place.label };
 			const Translated help{ field.help };
 			// A row holds controls, never another row.

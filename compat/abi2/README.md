@@ -5,7 +5,7 @@ The host loads it from `F4SE\Plugins\DearModdingUI` the first time a plugin asks
 
 | Path | Holds |
 |---|---|
-| `host` | Submodule: this repository at release 0.2.6, never edited |
+| `host` | Submodule: this repository at release 0.2.7, never edited |
 | `api` | Submodule: the ABI 2.2 kit |
 | `include` | What `DearModdingUI.dll` lends the DLL |
 | `src/Host2.cpp` | The ABI 2 table: each slot draws with the 0.2 code or calls `Host3` |

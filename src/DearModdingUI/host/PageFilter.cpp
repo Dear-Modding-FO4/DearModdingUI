@@ -4,6 +4,7 @@
 #include <DearModdingUI/controls/Layout.h>
 #include <DearModdingUI/controls/Toggle.h>
 #include <DearModdingUI/localization/Localization.h>
+#include <Support/CaseFold.h>
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
@@ -23,6 +24,7 @@ namespace DearModdingUI::PageFilter
 		struct PageState
 		{
 			std::string search;
+			std::string foldedSearch;
 			bool changedOnly{};
 			// Stays set: with its sections collapsed a page reaches no row.
 			bool hasRows{};
@@ -102,7 +104,8 @@ namespace DearModdingUI::PageFilter
 			}
 			s_drawing = a_page;
 			auto& page = s_pages[a_page];
-			Request request{ page.search, page.changedOnly };
+			page.foldedSearch = Support::FoldCase(page.search);
+			Request request{ page.foldedSearch, page.changedOnly };
 			if (s_reveal.page == a_page)
 			{
 				++s_reveal.draws;

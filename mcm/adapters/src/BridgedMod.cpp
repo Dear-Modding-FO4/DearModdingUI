@@ -115,17 +115,17 @@ namespace DearModdingUI::MCM
 	{
 		std::vector<PageRecord> records;
 		const auto folder = a_config.parent_path();
-		auto declarations = LoadSettingsIni(folder / "settings.ini");
+		const auto defaults = LoadSettingsIni(folder / "settings.ini");
 		// MCM also accepts settings that exist only in the saved file.
-		declarations.declarations.append_range(LoadSettingsIni(
+		const auto saved = LoadSettingsIni(
 			folder.parent_path().parent_path() / "Settings" /
-			Support::PathFromUtf8(modName_ + ".ini")).declarations);
+			Support::PathFromUtf8(modName_ + ".ini"));
 		const auto source =
 			Support::PathToUtf8(a_config).value_or(std::string{});
 		for (size_t index = 0; index < a_pages.size(); ++index)
 		{
 			auto page = std::make_unique<MappedPage>(std::move(a_pages[index]));
-			ApplyDeclarations(*page, declarations);
+			ApplyDeclarations(*page, defaults, saved);
 			ApplyKeybinds(
 				*page,
 				a_definitions,

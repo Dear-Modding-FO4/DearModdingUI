@@ -554,6 +554,8 @@ namespace DearModdingUI::MCM
 		std::string hoverHelp;
 		RowControl control{ UnsupportedControl{} };
 		Scalar defaultValue{ false };
+		// False when defaultValue is a stand-in, which a reset must not write.
+		bool declaresDefault{};
 		std::optional<int64_t> groupControl;
 		std::optional<GroupCondition> groupCondition;
 		std::optional<MappedBinding> binding;

@@ -4,6 +4,7 @@
 #include <DearModdingUI/MCM/Keybinds.h>
 
 #include <algorithm>
+#include <concepts>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -20,7 +21,13 @@ namespace DearModdingUI::MCM
 		[[nodiscard]] V ValueOf(const Scalar& a_value)
 		{
 			const auto* typed = std::get_if<V>(&a_value);
-			return typed ? *typed : V{};
+			if (!typed)
+				return V{};
+			// MCM stores 32-bit floats, so a default compares at that precision.
+			if constexpr (std::same_as<V, double>)
+				return static_cast<float>(*typed);
+			else
+				return *typed;
 		}
 
 		// MCM values are asynchronous snapshots; Read answers the default until ready.
@@ -196,7 +203,8 @@ namespace DearModdingUI::MCM
 		const dmui::CStr id{ entries_[a_index].id };
 		const dmui::FieldInfo<MappedPage> info{
 			.label = row.label,
-			.help = row.help
+			.help = row.help,
+			.noDefault = !row.declaresDefault
 		};
 		if (std::holds_alternative<ToggleControl>(row.control))
 		{

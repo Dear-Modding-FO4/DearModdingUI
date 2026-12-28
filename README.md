@@ -35,7 +35,8 @@ sidebar layout; Health provides host and client diagnostics.
 | `DearModdingUI.toml` | Host settings, including the menu toggle key. |
 | `DearModdingUI\imgui.ini` | Saved window state and layout. |
 
-Preserve both files when upgrading.
+DMUI creates both files, and neither is in the release archive. If they are inside the mod's folder,
+update with Merge in Mod Organizer 2, because Replace deletes them.
 
 ## Architecture
 

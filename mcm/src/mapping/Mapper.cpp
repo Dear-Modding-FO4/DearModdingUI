@@ -869,6 +869,8 @@ namespace DearModdingUI::MCM::detail
 						id,
 						row.defaultValue,
 						a_diag);
+					row.declaresDefault =
+						control.valueOptions && control.valueOptions->defaultValue;
 					if (row.binding)
 						row.binding->controlId = control.id;
 				}

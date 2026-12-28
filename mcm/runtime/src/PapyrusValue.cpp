@@ -1,5 +1,7 @@
 #include <DearModdingUI/MCM/PapyrusValue.h>
 
+#include <DearModdingUI/MCM/GlobalValue.h>
+
 #include <RE/B/BSScriptUtil.h>
 
 #include <charconv>
@@ -9,6 +11,29 @@
 
 namespace DearModdingUI::MCM
 {
+	namespace
+	{
+		// Choices over non-string sources hold their option index as text.
+		[[nodiscard]] std::optional<double> NumberOf(const Scalar& a_value) noexcept
+		{
+			return std::visit(
+				[]<class T>(const T& a_held) -> std::optional<double> {
+					if constexpr (std::same_as<T, std::string>)
+					{
+						double parsed{};
+						const auto* const end = a_held.data() + a_held.size();
+						const auto result = std::from_chars(a_held.data(), end, parsed);
+						if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(parsed))
+							return std::nullopt;
+						return parsed;
+					}
+					else
+						return static_cast<double>(a_held);
+				},
+				a_value);
+		}
+	}
+
 	PapyrusResultCallback::PapyrusResultCallback(
 		Function a_function,
 		CancelFunction a_cancel) :
@@ -37,103 +62,70 @@ namespace DearModdingUI::MCM
 		SourceValueKind a_kind)
 	{
 		RE::BSScript::Variable result;
+		if (a_kind == SourceValueKind::kString)
+		{
+			const auto* text = std::get_if<std::string>(&a_value);
+			if (!text)
+				return std::nullopt;
+			result = RE::BSFixedString{ *text };
+			return result;
+		}
+
+		// MCM converts between a control's value and the stored number or switch.
+		const auto number = NumberOf(a_value);
+		if (!number)
+			return std::nullopt;
 		switch (a_kind)
 		{
 		case SourceValueKind::kBool:
-			if (const auto* value = std::get_if<bool>(&a_value))
-				result = *value;
-			else
-				return std::nullopt;
-			break;
+			result = *number != 0.0;
+			return result;
 		case SourceValueKind::kInt:
-		{
-			int64_t value{};
-			if (const auto* integer = std::get_if<int64_t>(&a_value))
-				value = *integer;
-			else if (const auto* integer = std::get_if<uint64_t>(&a_value);
-				integer &&
-				*integer <= static_cast<uint64_t>(
-					(std::numeric_limits<int32_t>::max)()))
-				value = static_cast<int64_t>(*integer);
-			else if (const auto* text = std::get_if<std::string>(&a_value))
-			{
-				const auto converted = std::from_chars(
-					text->data(),
-					text->data() + text->size(),
-					value);
-				if (converted.ec != std::errc{} ||
-					converted.ptr != text->data() + text->size())
-					return std::nullopt;
-			}
-			else
+			if (std::trunc(*number) != *number ||
+				*number < (std::numeric_limits<int32_t>::min)() ||
+				*number > (std::numeric_limits<int32_t>::max)())
 				return std::nullopt;
-			if (value < (std::numeric_limits<int32_t>::min)() ||
-				value > (std::numeric_limits<int32_t>::max)())
-				return std::nullopt;
-			result = static_cast<int32_t>(value);
-			break;
-		}
+			result = static_cast<int32_t>(*number);
+			return result;
 		case SourceValueKind::kFloat:
-			if (const auto* value = std::get_if<double>(&a_value);
-				value && std::isfinite(*value) &&
-				*value >= -(std::numeric_limits<float>::max)() &&
-				*value <= (std::numeric_limits<float>::max)())
-				result = static_cast<float>(*value);
-			else
+			if (std::abs(*number) > (std::numeric_limits<float>::max)())
 				return std::nullopt;
-			break;
-		case SourceValueKind::kString:
-			if (const auto* value = std::get_if<std::string>(&a_value))
-				result = RE::BSFixedString{ *value };
-			else
-				return std::nullopt;
-			break;
-		case SourceValueKind::kNone:
+			result = static_cast<float>(*number);
+			return result;
+		default:
 			return std::nullopt;
 		}
-		return result;
 	}
 
 	std::optional<Scalar> FromPapyrus(
 		const RE::BSScript::Variable& a_value,
 		const Scalar& a_target)
 	{
-		if (std::holds_alternative<bool>(a_target))
-		{
-			if (a_value.is<bool>())
-				return Scalar{ RE::BSScript::get<bool>(a_value) };
-			if (a_value.is<int32_t>())
-				return Scalar{
-					RE::BSScript::get<int32_t>(a_value) != 0
-				};
-			if (a_value.is<float>())
-				return Scalar{
-					RE::BSScript::get<float>(a_value) != 0.0f
-				};
-		}
-		if (a_value.is<int32_t>())
-		{
-			const auto value = RE::BSScript::get<int32_t>(a_value);
-			if (std::holds_alternative<int64_t>(a_target))
-				return Scalar{ static_cast<int64_t>(value) };
-			if (std::holds_alternative<uint64_t>(a_target) && value >= 0)
-				return Scalar{ static_cast<uint64_t>(value) };
-			if (std::holds_alternative<double>(a_target))
-				return Scalar{ static_cast<double>(value) };
-			if (std::holds_alternative<std::string>(a_target))
-				return Scalar{ std::to_string(value) };
-		}
-		if (a_value.is<float>() && std::holds_alternative<double>(a_target))
-			return Scalar{
-				static_cast<double>(RE::BSScript::get<float>(a_value))
-			};
-		if (a_value.is<RE::BSFixedString>() &&
-			std::holds_alternative<std::string>(a_target))
-			return Scalar{
-				std::string{
-					RE::BSScript::get<RE::BSFixedString>(a_value).c_str()
-				}
-			};
-		return std::nullopt;
+		if (a_value.is<RE::BSFixedString>())
+			return std::holds_alternative<std::string>(a_target) ?
+				std::optional{ Scalar{ std::string{
+					RE::BSScript::get<RE::BSFixedString>(a_value).c_str() } } } :
+				std::nullopt;
+		if (a_value.is<bool>())
+			return GlobalToScalar(RE::BSScript::get<bool>(a_value) ? 1.0f : 0.0f, a_target);
+		if (a_value.is<float>())
+			return GlobalToScalar(RE::BSScript::get<float>(a_value), a_target);
+		if (!a_value.is<int32_t>())
+			return std::nullopt;
+		const auto value = RE::BSScript::get<int32_t>(a_value);
+		return std::visit(
+			[value]<class T>(const T&) -> std::optional<Scalar> {
+				if constexpr (std::same_as<T, bool>)
+					return value != 0;
+				else if constexpr (std::same_as<T, std::string>)
+					return std::to_string(value);
+				else if constexpr (std::same_as<T, uint64_t>)
+					return value >= 0 ?
+						std::optional{ Scalar{ static_cast<uint64_t>(value) } } :
+						std::nullopt;
+				else
+					return static_cast<T>(value);
+			},
+			a_target);
 	}
 }

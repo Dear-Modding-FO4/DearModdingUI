@@ -158,6 +158,8 @@ namespace DearModdingUI::Theme
 			config.OversampleV = 2;
 			config.PixelSnapH = true;
 			config.RasterizerMultiply = 1.1f;
+			// JetBrains Mono has its own symbols where the merged icons belong.
+			config.GlyphExcludeRanges = kIconGlyphRanges;
 			const auto file = Support::PathToUtf8(path);
 			return file ?
 				a_atlas.AddFontFromFileTTF(file->c_str(), 0.0f, &config, ranges) :

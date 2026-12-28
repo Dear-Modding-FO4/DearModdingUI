@@ -383,8 +383,9 @@ namespace DearModdingUI
 			pages,
 			a_page,
 			&RegisteredPage::handle);
+		const auto client = page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE;
 		const RenderExecution::ClientGuard executionGuard{
-			page != pages.end() ? page->client : DMUI_INVALID_CLIENT_HANDLE,
+			client,
 			true,
 			a_page
 		};
@@ -425,7 +426,10 @@ namespace DearModdingUI
 				service.overlayFocus.EndPage(a_page, DMUI_OVERLAY_FOCUS_END_CALLBACK_FAILED);
 			});
 		if (!drawn)
+		{
 			ModalCoordinator::ClosePage(a_page);
+			PresentationServices::AbandonDialog(client, a_page);
+		}
 		return drawn;
 	}
 
@@ -475,15 +479,16 @@ namespace DearModdingUI
 					"<unnamed>",
 					"Frame observer"
 				};
-			(void)InvokeNonDrawingClientCallback(
-				identity,
-				[&]() noexcept {
-					const RenderExecution::ClientGuard executionGuard{
-						observer.client,
-						false
-					};
-					return registry.InvokeFrameObserver(observer.handle);
-				});
+			if (!InvokeNonDrawingClientCallback(
+					identity,
+					[&]() noexcept {
+						const RenderExecution::ClientGuard executionGuard{
+							observer.client,
+							false
+						};
+						return registry.InvokeFrameObserver(observer.handle);
+					}))
+				PresentationServices::AbandonDialog(observer.client, DMUI_INVALID_PAGE_HANDLE);
 		}
 	}
 

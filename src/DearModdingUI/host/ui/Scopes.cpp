@@ -4,7 +4,7 @@
 #include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/controls/Table.h>
 #include <DearModdingUI/host/RenderExecution.h>
-#include <Support/KeyCatalog.h>
+#include <Support/CaseFold.h>
 
 #include <imgui/imgui.h>
 
@@ -82,11 +82,9 @@ namespace DearModdingUI::UI
 				scope.close(scope.data);
 		}
 
-		[[nodiscard]] bool Holds(std::string_view a_text, std::string_view a_lowercase) noexcept
+		[[nodiscard]] bool Holds(std::string_view a_text, std::string_view a_folded) noexcept
 		{
-			return !std::ranges::search(a_text, a_lowercase, [](char a_left, char a_right) {
-				return AsciiUpper(a_left) == AsciiUpper(a_right);
-			}).empty();
+			return Support::FoldCase(a_text).contains(a_folded);
 		}
 
 		[[nodiscard]] bool Matches(

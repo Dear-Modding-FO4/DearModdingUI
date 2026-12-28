@@ -42,8 +42,8 @@ namespace DearModdingUI::FrameMenu
 			HostFrameMenu() :
 				HiddenMenu::Menu(kName)
 			{
-				// Below the cursor, so the game cursor draws after the host frame.
-				depthPriority = RE::UI_DEPTH_PRIORITY::kConsole;
+				// Mods such as SAM only take keys while topmost on the stack.
+				depthPriority = RE::UI_DEPTH_PRIORITY::kStandard;
 				// Missing kAllowSaving or kCompanionAppAllowed blocks saving.
 				menuFlags.set(
 					RE::UI_MENU_FLAGS::kAlwaysOpen,

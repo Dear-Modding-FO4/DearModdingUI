@@ -23,7 +23,8 @@ namespace DearModdingUI
 			DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MAXIMUM
 		};
 		inline constexpr DMUI_FieldDeclarationFlags kKnownFlags{
-			DMUI_FIELD_DECLARATION_RESTART_REQUIRED | kAcceptedFlags
+			DMUI_FIELD_DECLARATION_RESTART_REQUIRED | DMUI_FIELD_DECLARATION_NO_DEFAULT |
+			kAcceptedFlags
 		};
 
 		struct Registry

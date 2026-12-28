@@ -3,10 +3,10 @@
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/Registry.h>
 #include <DearModdingUI/localization/Localization.h>
+#include <Support/CaseFold.h>
 
 #include <algorithm>
 #include <cassert>
-#include <cctype>
 #include <optional>
 #include <string_view>
 #include <tuple>
@@ -17,15 +17,6 @@ namespace DearModdingUI
 {
 	namespace
 	{
-		[[nodiscard]] std::string Lower(std::string_view a_value)
-		{
-			std::string result{ a_value };
-			std::ranges::transform(result, result.begin(), [](unsigned char a_character) {
-				return static_cast<char>(std::tolower(a_character));
-			});
-			return result;
-		}
-
 		[[nodiscard]] std::string ClientCategoryText(
 			const NavigationClient& a_client)
 		{
@@ -83,11 +74,11 @@ namespace DearModdingUI
 		{
 			NavigationSearchRecord result;
 			result.normalizedClientDisplayName =
-				Lower(a_entry.clientDisplayName);
-			result.normalizedId = Lower(a_entry.id);
-			result.normalizedDisplayName = Lower(a_entry.displayName);
-			result.normalizedCategory = Lower(a_entry.category);
-			result.normalizedSummary = Lower(a_entry.summary);
+				Support::FoldCase(a_entry.clientDisplayName);
+			result.normalizedId = Support::FoldCase(a_entry.id);
+			result.normalizedDisplayName = Support::FoldCase(a_entry.displayName);
+			result.normalizedCategory = Support::FoldCase(a_entry.category);
+			result.normalizedSummary = Support::FoldCase(a_entry.summary);
 			result.stableId.reserve(
 				a_entry.clientId.size() + a_entry.id.size() + 8);
 			result.stableId.append(a_entry.clientId);
@@ -532,7 +523,7 @@ namespace DearModdingUI
 			if (!field.searchWords.empty())
 			{
 				record.normalizedSummary.push_back(' ');
-				record.normalizedSummary.append(Lower(field.searchWords));
+				record.normalizedSummary.append(Support::FoldCase(field.searchWords));
 			}
 		}
 	}
@@ -564,7 +555,7 @@ namespace DearModdingUI
 		if (a_query.empty())
 			return hits;
 
-		const auto normalizedQuery = Lower(a_query);
+		const auto normalizedQuery = Support::FoldCase(a_query);
 		for (const auto& record : a_model.SearchIndex())
 		{
 			if (const auto match = MatchQuality(record, normalizedQuery))

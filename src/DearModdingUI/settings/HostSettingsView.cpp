@@ -315,7 +315,12 @@ namespace DearModdingUI
 
 		void SaveFinishedEdit() noexcept
 		{
-			if (EditInProgress() || g_draft == HostSettings::Current())
+			const auto changed = g_draft != HostSettings::Current();
+			const auto editing = changed && EditInProgress();
+			HostSettings::HoldEdit(
+				editing ? std::optional{ g_draft } : std::nullopt,
+				*g_observedPageRevision);
+			if (!changed || editing)
 				return;
 			// A failed save reports itself; the page returns to the saved values.
 			(void)HostSettings::Apply(g_draft);
