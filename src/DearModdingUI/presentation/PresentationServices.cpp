@@ -69,9 +69,9 @@ namespace DearModdingUI::PresentationServices
 		if (a_plot.sampleCount > kPlotSampleLimit ||
 			a_referenceLines.size() > kPlotReferenceLimit ||
 			(a_plot.sampleCount && !a_plot.samples) ||
-			!std::isfinite(a_plot.scaleMinimum) ||
-			!std::isfinite(a_plot.scaleMaximum) ||
-			a_plot.scaleMaximum <= a_plot.scaleMinimum ||
+			!std::isfinite(a_plot.minimum) ||
+			!std::isfinite(a_plot.maximum) ||
+			a_plot.maximum <= a_plot.minimum ||
 			!std::isfinite(a_plot.heightUnits) ||
 			a_plot.heightUnits < 0.0f)
 			return DMUI_RESULT_INVALID_ARGUMENT;
@@ -112,11 +112,11 @@ namespace DearModdingUI::PresentationServices
 			drawList->PushClipRect(plotMinimum, plotMaximum, true);
 			for (const auto& line : a_referenceLines)
 			{
-				if (line.value < a_plot.scaleMinimum || line.value > a_plot.scaleMaximum)
+				if (line.value < a_plot.minimum || line.value > a_plot.maximum)
 					continue;
 				const auto ratio =
-					(line.value - a_plot.scaleMinimum) /
-					(a_plot.scaleMaximum - a_plot.scaleMinimum);
+					(line.value - a_plot.minimum) /
+					(a_plot.maximum - a_plot.minimum);
 				const auto y =
 					plotMaximum.y -
 					ratio * (plotMaximum.y - plotMinimum.y);
@@ -137,7 +137,7 @@ namespace DearModdingUI::PresentationServices
 		if (toned)
 			ImGui::PushStyleColor(ImGuiCol_PlotLines, Theme::ToneColor(a_plot.tone));
 		ImGui::PlotLines("##Plot", a_plot.samples, sampleCount, sampleOffset,
-			nullptr, a_plot.scaleMinimum, a_plot.scaleMaximum, frameSize);
+			nullptr, a_plot.minimum, a_plot.maximum, frameSize);
 		if (toned)
 			ImGui::PopStyleColor();
 		ImGui::PopStyleVar();

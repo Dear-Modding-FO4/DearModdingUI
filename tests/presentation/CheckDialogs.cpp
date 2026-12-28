@@ -22,11 +22,11 @@ namespace vmm_tests
 			const char* a_body,
 			const char* a_hint = nullptr,
 			const char* a_initialText = nullptr,
-			uint32_t a_maximumTextBytes = 0)
+			uint32_t a_maxBytes = 0)
 		{
 			auto descriptor = Support::MakeSized<DMUI_DialogDescriptor>();
 			descriptor.kind = a_kind;
-			descriptor.maximumTextBytes = a_maximumTextBytes;
+			descriptor.maxBytes = a_maxBytes;
 			descriptor.title = a_title;
 			descriptor.body = a_body;
 			descriptor.acceptLabel = a_kind == DMUI_DIALOG_KIND_TEXT_ENTRY ? "Save" : "Confirm";

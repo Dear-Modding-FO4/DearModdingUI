@@ -419,7 +419,7 @@ namespace
 				line.Next();
 				if (ui::Button({ .label = "Name a preset" }))
 					g_entry.Open(g_client, { .title = "Name the preset", .acceptLabel = "Save", .cancelLabel = "Cancel",
-						.textBytes = 32, .hint = "Anything but \"taken\"", .initialText = "My preset" },
+						.maxBytes = 32, .hint = "Anything but \"taken\"", .initialText = "My preset" },
 						[](std::string_view a_text) -> std::optional<std::string> {
 							if (a_text == "taken")
 								return "That name is already used.";
@@ -523,7 +523,7 @@ namespace
 				return values;
 			}();
 			const std::array lines{ ui::PlotLine{ 16.7f, theme.success }, ui::PlotLine{ 33.3f, theme.warning } };
-			ui::Plot("frames", samples, { .scaleMin = 0, .scaleMax = 40, .heightUnits = 6,
+			ui::Plot("frames", samples, { .min = 0, .max = 40, .heightUnits = 6,
 				.overlayText = "Frame time in ms, 60 and 30 fps lines", .referenceLines = lines });
 		}
 		if (ui::Section section{ "row", { .title = "A canvas in a row" } })

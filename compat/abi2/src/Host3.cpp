@@ -42,6 +42,7 @@ namespace Abi2::Host3
 
 		[[nodiscard]] DMUI_Vec2 Vec(ImVec2 a_value) noexcept { return { a_value.x, a_value.y }; }
 		[[nodiscard]] ImVec2 Vec(DMUI_Vec2 a_value) noexcept { return { a_value.x, a_value.y }; }
+		[[nodiscard]] DMUI_Vec2 Scaled(ImVec2 a_value, float a_scale) noexcept { return { a_value.x * a_scale, a_value.y * a_scale }; }
 
 		[[nodiscard]] DMUI_Result AcquireContext(uint64_t a_client, bool& a_draws) noexcept
 		{
@@ -237,7 +238,7 @@ namespace Abi2::Host3
 	{
 		auto descriptor = Sized<DMUI_NotificationDescriptor>();
 		descriptor.severity = a_severity;
-		descriptor.durationMilliseconds = a_milliseconds;
+		descriptor.durationSeconds = static_cast<float>(a_milliseconds) / 1000.0f;
 		descriptor.message = a_message;
 		descriptor.title = a_title;
 		return s_api->postNotification(a_client, &descriptor);
@@ -264,7 +265,8 @@ namespace Abi2::Host3
 	{
 		auto descriptor = Sized<DMUI_DialogDescriptor>();
 		descriptor.kind = a_dialog.kind;
-		descriptor.maximumTextBytes = a_dialog.maximumTextBytes;
+		// ABI 2 counts the terminator.
+		descriptor.maxBytes = a_dialog.maximumTextBytes - 1u;
 		descriptor.title = a_dialog.title;
 		descriptor.body = a_dialog.body;
 		descriptor.acceptLabel = a_dialog.acceptLabel;
@@ -298,10 +300,12 @@ namespace Abi2::Host3
 	{
 		auto options = Sized<DMUI_ManagedOverlayOptions>();
 		options.anchor = a_overlay.anchor;
+		options.measure = DMUI_OVERLAY_MEASURE_PIXELS;
 		options.offset = Vec(a_overlay.offset);
 		options.size = Vec(a_overlay.size);
-		options.minimumSize = Vec(a_overlay.minimumSize);
-		options.maximumSize = Vec(a_overlay.maximumSize);
+		// ABI 2 scales the limits with the content, in pixels too.
+		options.minimumSize = Scaled(a_overlay.minimumSize, a_overlay.contentScale);
+		options.maximumSize = Scaled(a_overlay.maximumSize, a_overlay.contentScale);
 		options.opacity = a_overlay.opacity;
 		options.contentScale = a_overlay.contentScale;
 		options.backgroundVisible = a_overlay.backgroundVisible;

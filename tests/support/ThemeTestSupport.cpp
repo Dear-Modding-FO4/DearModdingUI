@@ -3,6 +3,11 @@
 
 namespace DearModdingUI::Theme
 {
+	namespace
+	{
+		float g_bodyFontSize{ kBaselineFontSize };
+	}
+
 	FontGuard::FontGuard(FontRole, float) noexcept {}
 	FontGuard::~FontGuard() noexcept = default;
 
@@ -26,9 +31,16 @@ namespace DearModdingUI::Theme
 		return false;
 	}
 
+	// Any resolution; the fonts themselves stay ImGui's default.
+	bool PrepareFrame(uint32_t a_backBufferHeight) noexcept
+	{
+		g_bodyFontSize = kBaselineFontSize * static_cast<float>(a_backBufferHeight) / kDefaultScreenHeight;
+		return true;
+	}
+
 	float FontSize(FontRole) noexcept
 	{
-		return kBaselineFontSize;
+		return g_bodyFontSize;
 	}
 
 	bool PushFont(FontRole, float) noexcept

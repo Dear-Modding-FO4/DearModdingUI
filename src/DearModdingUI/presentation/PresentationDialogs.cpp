@@ -144,20 +144,18 @@ namespace DearModdingUI::PresentationServices
 					true,
 					dialog.hint))
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
-			const auto maximum =
-				a_descriptor->kind == DMUI_DIALOG_KIND_TEXT_ENTRY ?
-					a_descriptor->maximumTextBytes :
-					1u;
-			if (!maximum || maximum > kDialogTextLimit)
+			const auto entersText = a_descriptor->kind == DMUI_DIALOG_KIND_TEXT_ENTRY;
+			const size_t maxBytes = entersText ? a_descriptor->maxBytes : 0u;
+			if (entersText && (!maxBytes || maxBytes > kDialogTextLimit))
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			std::string initial;
 			if (!Support::CopyBoundedString(
 					a_descriptor->initialText,
-					maximum - 1u,
+					maxBytes,
 					true,
 					initial))
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
-			dialog.text.assign(maximum, '\0');
+			dialog.text.assign(maxBytes + 1u, '\0');
 			std::copy(initial.begin(), initial.end(), dialog.text.begin());
 			dialog.owner = a_client;
 			dialog.page = RenderExecution::ActivePage();

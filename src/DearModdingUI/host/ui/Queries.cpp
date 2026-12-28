@@ -6,6 +6,7 @@
 #include <DearModdingUI/host/PointerRouting.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/presentation/Theme.h>
+#include <DearModdingUI/presentation/Units.h>
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
@@ -82,7 +83,7 @@ namespace DearModdingUI::UI::Bindings
 		auto metrics = Support::MakeSized<DMUI_StyleMetrics>();
 		metrics.fontSize = ImGui::GetFontSize();
 		metrics.frameHeight = ImGui::GetFrameHeight();
-		metrics.unit = Theme::FontSize(Theme::FontRole::kBody);
+		metrics.unit = UnitsToPixels(1.0f);
 		metrics.alpha = ImGui::GetStyle().Alpha;
 		metrics.frameRounding = ImGui::GetStyle().FrameRounding;
 		return Support::WriteSized(a_metrics, metrics) ?

@@ -1,4 +1,5 @@
 #include <DearModdingUI/presentation/PresentationServices.h>
+#include <DearModdingUI/presentation/Theme.h>
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
@@ -19,6 +20,13 @@ namespace DearModdingUI::PresentationServices
 {
 	namespace
 	{
+		// Scales the text and units of every window until the next call.
+		void SetContentScale(float a_scale) noexcept
+		{
+			ImGui::GetStyle().FontScaleMain = a_scale;
+			ImGui::UpdateCurrentFontSize(0.0f);
+		}
+
 		[[nodiscard]] bool IsResizingOverlay(ImGuiWindow* a_window) noexcept
 		{
 			if (!a_window || GImGui->ActiveIdWindow != a_window || GImGui->ActiveId == 0 ||
@@ -31,6 +39,15 @@ namespace DearModdingUI::PresentationServices
 			return false;
 		}
 
+		// Pixels per step of an overlay's measure.
+		struct OverlayScales
+		{
+			float offset{};
+			float size{};
+
+			[[nodiscard]] bool operator==(const OverlayScales&) const = default;
+		};
+
 		struct OverlayEntry
 		{
 			std::string key;
@@ -38,7 +55,9 @@ namespace DearModdingUI::PresentationServices
 			DMUI_PageHandle page{ DMUI_INVALID_PAGE_HANDLE };
 			DMUI_ManagedOverlayOptions options{};
 			DMUI_OverlayInfo placement{};
-			DMUI_Vec2 pendingSize{};
+			// The wanted size, in the overlay's measure.
+			DMUI_Vec2 size{};
+			OverlayScales scales{};
 			bool configured{};
 			bool positionPending{};
 			bool sizePending{};
@@ -51,6 +70,8 @@ namespace DearModdingUI::PresentationServices
 			struct SavedPlacement
 			{
 				DMUI_OverlayAnchor anchor{ DMUI_OVERLAY_ANCHOR_TOP_LEFT };
+				// Entries from before measures existed are pixels.
+				DMUI_OverlayMeasure measure{ DMUI_OVERLAY_MEASURE_PIXELS };
 				DMUI_Vec2 offset{};
 				DMUI_Vec2 size{};
 				bool hasOffset{};
@@ -99,7 +120,7 @@ namespace DearModdingUI::PresentationServices
 		{
 			a_overlay.placement.anchor = a_overlay.options.anchor;
 			a_overlay.placement.offset = a_overlay.options.offset;
-			a_overlay.pendingSize = a_overlay.options.size;
+			a_overlay.size = a_overlay.options.size;
 			a_overlay.positionPending = a_overlay.sizePending = true;
 			a_overlay.arrangementInProgress = false;
 		}
@@ -107,7 +128,8 @@ namespace DearModdingUI::PresentationServices
 		void ApplySavedPlacement(const OverlayService& a_service, OverlayEntry& a_overlay) noexcept
 		{
 			const auto saved = a_service.saved.find(a_overlay.key);
-			if (saved == a_service.saved.end() || !saved->second.hasSize)
+			if (saved == a_service.saved.end() || !saved->second.hasSize ||
+				saved->second.measure != a_overlay.options.measure)
 				return;
 			if (saved->second.anchor == DMUI_OVERLAY_ANCHOR_FREE &&
 				a_overlay.options.anchor == DMUI_OVERLAY_ANCHOR_FREE &&
@@ -116,7 +138,7 @@ namespace DearModdingUI::PresentationServices
 				a_overlay.placement.offset = saved->second.offset;
 				a_overlay.positionPending = true;
 			}
-			a_overlay.pendingSize = saved->second.size;
+			a_overlay.size = saved->second.size;
 			a_overlay.sizePending = true;
 		}
 
@@ -125,12 +147,25 @@ namespace DearModdingUI::PresentationServices
 			return a_anchor <= DMUI_OVERLAY_ANCHOR_SCREEN_POSITION;
 		}
 
+		[[nodiscard]] constexpr bool IsOverlayMeasure(DMUI_OverlayMeasure a_measure) noexcept
+		{
+			return a_measure <= DMUI_OVERLAY_MEASURE_PIXELS;
+		}
+
+		[[nodiscard]] OverlayScales ScalesFor(const DMUI_ManagedOverlayOptions& a_options) noexcept
+		{
+			if (a_options.measure == DMUI_OVERLAY_MEASURE_PIXELS)
+				return { 1.0f, 1.0f };
+			const auto unit = Theme::FontSize(Theme::FontRole::kBody);
+			return { unit, unit * a_options.contentScale };
+		}
+
 		[[nodiscard]] ImVec2 ResolveOverlaySize(
 			const DMUI_ManagedOverlayOptions& a_options,
 			float a_scale) noexcept
 		{
 			const auto resolve = [a_scale](float a_size, float a_minimum) {
-				return a_size > 0.0f ? a_size : a_minimum * a_scale;
+				return (a_size > 0.0f ? a_size : a_minimum) * a_scale;
 			};
 			return {
 				resolve(a_options.size.x, a_options.minimumSize.x),
@@ -144,8 +179,6 @@ namespace DearModdingUI::PresentationServices
 			ImVec2 a_size,
 			float a_scale) noexcept
 		{
-			if (a_options.anchor == DMUI_OVERLAY_ANCHOR_SCREEN_POSITION)
-				return { a_options.offset.x, a_options.offset.y };
 			const ImVec2 offset{
 				a_options.offset.x * a_scale,
 				a_options.offset.y * a_scale
@@ -207,6 +240,9 @@ namespace DearModdingUI::PresentationServices
 			unsigned int anchor{};
 			if (sscanf_s(a_line, "Anchor=%u", &anchor) == 1 && IsOverlayAnchor(anchor))
 				entry.anchor = anchor;
+			unsigned int measure{};
+			if (sscanf_s(a_line, "Measure=%u", &measure) == 1 && IsOverlayMeasure(measure))
+				entry.measure = measure;
 			DMUI_Vec2 value{};
 			if (sscanf_s(a_line, "Offset=%f,%f", &value.x, &value.y) == 2 &&
 				std::isfinite(value.x) && std::isfinite(value.y))
@@ -227,8 +263,8 @@ namespace DearModdingUI::PresentationServices
 			for (const auto& [key, entry] : service.saved)
 				if (entry.hasSize)
 				{
-					a_buffer->appendf("[DMUIOverlay][%s]\nAnchor=%u\n",
-						key.c_str(), entry.anchor);
+					a_buffer->appendf("[DMUIOverlay][%s]\nAnchor=%u\nMeasure=%u\n",
+						key.c_str(), entry.anchor, entry.measure);
 					if (entry.anchor == DMUI_OVERLAY_ANCHOR_FREE && entry.hasOffset)
 						a_buffer->appendf("Offset=%.9g,%.9g\n", entry.offset.x, entry.offset.y);
 					a_buffer->appendf("Size=%.9g,%.9g\n\n", entry.size.x, entry.size.y);
@@ -257,6 +293,7 @@ namespace DearModdingUI::PresentationServices
 			a_page == DMUI_INVALID_PAGE_HANDLE)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		if (!IsOverlayAnchor(a_options->anchor) ||
+			!IsOverlayMeasure(a_options->measure) ||
 			!std::isfinite(a_options->offset.x) ||
 			!std::isfinite(a_options->offset.y) ||
 			!std::isfinite(a_options->size.x) ||
@@ -296,17 +333,19 @@ namespace DearModdingUI::PresentationServices
 				overlay->page = a_page;
 				overlay->key = key;
 			}
-			const auto positionChanged = !overlay->configured ||
+			const auto measureChanged = !overlay->configured ||
+				overlay->options.measure != a_options->measure;
+			const auto positionChanged = measureChanged ||
 				overlay->options.anchor != a_options->anchor ||
 				overlay->options.offset.x != a_options->offset.x ||
 				overlay->options.offset.y != a_options->offset.y;
-			const auto sizeChanged = !overlay->configured ||
+			const auto sizeChanged = measureChanged ||
 				overlay->options.size.x != a_options->size.x ||
 				overlay->options.size.y != a_options->size.y;
 			if (positionChanged)
 				overlay->placement.offset = a_options->offset;
 			if (sizeChanged)
-				overlay->pendingSize = a_options->size;
+				overlay->size = a_options->size;
 			const auto firstConfigure = !overlay->configured;
 			overlay->options = *a_options;
 			if (firstConfigure)
@@ -379,6 +418,7 @@ namespace DearModdingUI::PresentationServices
 		bool positionPending{};
 		bool sizePending{};
 		bool wasFocused{};
+		OverlayScales scales{};
 		const auto focused = a_input == ManagedOverlayInput::kFocused ||
 			a_input == ManagedOverlayInput::kFocusGranted;
 		{
@@ -390,19 +430,17 @@ namespace DearModdingUI::PresentationServices
 			options = overlay->options;
 			previous = overlay->placement;
 			options.offset = previous.offset;
-			positionPending = std::exchange(overlay->positionPending, false);
-			sizePending = std::exchange(overlay->sizePending, false);
-			if (sizePending)
-				options.size = overlay->pendingSize;
+			options.size = overlay->size;
+			scales = ScalesFor(options);
+			// A new resolution or UI scale keeps the overlay's size in units.
+			const auto rescaled = std::exchange(overlay->scales, scales) != scales;
+			positionPending = std::exchange(overlay->positionPending, false) || rescaled;
+			sizePending = std::exchange(overlay->sizePending, false) || rescaled;
 			wasFocused = std::exchange(overlay->focused, focused);
 		}
 
-		const auto& io = ImGui::GetIO();
-		const auto hostScale = io.FontGlobalScale > 0.0f ?
-			io.FontGlobalScale :
-			1.0f;
-		const auto scale = hostScale * options.contentScale;
-		const auto viewport = io.DisplaySize;
+		const auto scale = scales.size;
+		const auto viewport = ImGui::GetIO().DisplaySize;
 		const ImVec2 minimum{
 			options.minimumSize.x > 0.0f ?
 				options.minimumSize.x * scale :
@@ -429,7 +467,7 @@ namespace DearModdingUI::PresentationServices
 			clamp(expectedSize.x, minimum.x, maximum.x),
 			clamp(expectedSize.y, minimum.y, maximum.y)
 		};
-		auto position = ResolveOverlayPosition(options, viewport, expectedSize, hostScale);
+		auto position = ResolveOverlayPosition(options, viewport, expectedSize, scales.offset);
 		const auto anchored = options.anchor != DMUI_OVERLAY_ANCHOR_FREE;
 		// A free position may have been saved at a larger resolution.
 		if (!anchored)
@@ -469,8 +507,8 @@ namespace DearModdingUI::PresentationServices
 			flags |= ImGuiWindowFlags_NoBackground;
 		if (!options.borderVisible)
 			flags |= ImGuiWindowFlags_NoDecoration;
+		SetContentScale(options.contentScale);
 		const auto opened = ImGui::Begin(windowLabel.c_str(), nullptr, flags);
-		ImGui::SetWindowFontScale(options.contentScale);
 		if (wasFocused && !focused)
 		{
 			// A shell opened over a lost focus must not keep typing into this overlay.
@@ -500,8 +538,8 @@ namespace DearModdingUI::PresentationServices
 			overlay->placement.size = { currentSize.x, currentSize.y };
 			if (!anchored)
 				overlay->placement.offset = {
-					currentPosition.x / hostScale,
-					currentPosition.y / hostScale
+					currentPosition.x / scales.offset,
+					currentPosition.y / scales.offset
 				};
 			overlay->placement.visible = 1u;
 			if (changed)
@@ -518,13 +556,15 @@ namespace DearModdingUI::PresentationServices
 			if (overlay->placement.arrangementCompleted)
 			{
 				overlay->arrangementInProgress = false;
+				overlay->size = { currentSize.x / scale, currentSize.y / scale };
 				if (!overlay->key.empty())
 				{
 					try
 					{
 						service.saved[overlay->key] = {
-							options.anchor, anchored ? DMUI_Vec2{} : overlay->placement.offset,
-							overlay->placement.size, !anchored, true
+							options.anchor, options.measure,
+							anchored ? DMUI_Vec2{} : overlay->placement.offset,
+							overlay->size, !anchored, true
 						};
 						ImGui::MarkIniSettingsDirty();
 					}
@@ -543,5 +583,6 @@ namespace DearModdingUI::PresentationServices
 	void EndManagedOverlay() noexcept
 	{
 		ImGui::End();
+		SetContentScale(1.0f);
 	}
 }

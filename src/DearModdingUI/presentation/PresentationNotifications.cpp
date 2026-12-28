@@ -147,7 +147,8 @@ namespace DearModdingUI::PresentationServices
 		const DMUI_NotificationDescriptor* a_descriptor) noexcept
 	{
 		if (!a_descriptor || a_client == DMUI_INVALID_CLIENT_HANDLE ||
-			a_descriptor->severity > DMUI_SEVERITY_ERROR)
+			a_descriptor->severity > DMUI_SEVERITY_ERROR ||
+			!(a_descriptor->durationSeconds >= 0.0f))
 			return DMUI_RESULT_INVALID_ARGUMENT;
 		try
 		{
@@ -160,10 +161,10 @@ namespace DearModdingUI::PresentationServices
 			if (!Support::CopyBoundedString(a_descriptor->message, 1024, false, toast.message) ||
 				!Support::CopyBoundedString(a_descriptor->title, 256, true, toast.title))
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
-			toast.duration = std::chrono::milliseconds{
-				(std::clamp)(a_descriptor->durationMilliseconds ?
-					a_descriptor->durationMilliseconds : 5000u, 250u, 30000u)
-			};
+			const auto seconds = a_descriptor->durationSeconds > 0.0f ?
+				(std::clamp)(a_descriptor->durationSeconds, 0.25f, 30.0f) :
+				5.0f;
+			toast.duration = std::chrono::milliseconds{ std::lround(seconds * 1000.0f) };
 			Enqueue(std::move(toast));
 			return DMUI_RESULT_OK;
 		}
