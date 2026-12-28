@@ -245,6 +245,18 @@ namespace DearModdingUI::MCM
 				});
 		}
 
+		// Turning on every group the page has is the most a condition can get.
+		[[nodiscard]] bool CanShow(
+			const GroupCondition& a_condition,
+			const Dependencies& a_dependencies)
+		{
+			return EvaluateCondition(
+				a_condition,
+				[&](int64_t a_control) -> ValueSnapshot {
+					return ReadyValue{ a_dependencies.contains(a_control) };
+				}) != ConditionResult::kHidden;
+		}
+
 		struct ConditionStateSummary
 		{
 			size_t pendingConditions{};
@@ -436,6 +448,7 @@ namespace DearModdingUI::MCM
 			std::function<ConditionResult()> resolveCondition;
 			if (row.groupCondition)
 			{
+				row.neverShown = !CanShow(*row.groupCondition, *dependencies);
 				resolveCondition =
 					[&a_source,
 					 condition = *row.groupCondition,

@@ -558,6 +558,8 @@ namespace DearModdingUI::MCM
 		bool declaresDefault{};
 		std::optional<int64_t> groupControl;
 		std::optional<GroupCondition> groupCondition;
+		// Set by binding when the groups it waits on have no row to turn them on.
+		bool neverShown{};
 		std::optional<MappedBinding> binding;
 		std::optional<SourceType> unmappedSource;
 		std::optional<Action> action;

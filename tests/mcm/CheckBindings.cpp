@@ -151,6 +151,9 @@ namespace vmm_tests
 				"a row the author hid was shown");
 			require(ViewOf(RowNamed(page, "dependent")).visible,
 				"a row behind an unreadable control was hidden");
+			require(RowNamed(page, "hidden").neverShown &&
+					!RowNamed(page, "dependent").neverShown,
+				"search would list a row that never shows");
 		});
 
 		runner.test("MCM undeclared non-controller toggles cannot write", [] {

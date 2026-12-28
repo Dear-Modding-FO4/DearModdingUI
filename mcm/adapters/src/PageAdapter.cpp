@@ -145,7 +145,8 @@ namespace DearModdingUI::MCM
 		{
 			const auto& row = page_.rows[index];
 			auto& entry = entries_[index];
-			if (row.kind == RowKind::kDivider)
+			// Search lists every declared field, so a row nobody can see has none.
+			if (row.kind == RowKind::kDivider || row.neverShown)
 				continue;
 			entry.id = page_.id + "/" + row.id;
 			if (row.kind == RowKind::kSection)
