@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Screen Archer Menu receives keyboard input again.
+- Updating no longer resets your settings. In Mod Organizer 2, update with Merge, because Replace deletes settings saved in the mod's folder.
+- Closing the menu while editing a setting saves the change.
+- The window layout saves when the game is in a folder with non-English characters.
+- The window and movable overlays stay on screen after you lower the resolution.
+- A link or folder that fails to open no longer disables the mod's page.
+- A mod page that fails with its dialog open no longer blocks dialogs from other mods.
+- Opening or closing the menu no longer cancels a freeze from `tfc 1` or another mod.
+- The right stick moves the cursor when you use a controller in cursor mode.
+- Assigning Enter to a hotkey no longer also assigns Numpad Enter.
+- Menu search ignores upper and lower case in Cyrillic and other alphabets.
+- Icons are correct when JetBrains Mono is the main font.
+- Read-only text boxes no longer disable a mod's page.
+- Reset on an MCM setting restores the mod's own default. Settings without a default have no Reset button.
+- MCM pages no longer show rows that the mod author hid.
+- MCM switches for number settings and dropdowns for on/off settings work.
+- MCM settings that could not be saved are reported when the original MCM is not installed.
 
 ## [0.2.6] - 2026-12-27
 
