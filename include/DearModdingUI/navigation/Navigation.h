@@ -19,6 +19,9 @@ namespace DearModdingUI
 	struct RegisteredPage;
 	struct RegisteredAction;
 
+	// Between the parts of a path, such as a mod and its page.
+	inline constexpr std::string_view kPathSeparator{ " \xE2\x80\xBA " };
+
 	struct NavigationPage
 	{
 		DMUI_PageHandle handle{ DMUI_INVALID_PAGE_HANDLE };

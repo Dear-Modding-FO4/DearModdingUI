@@ -61,7 +61,7 @@ namespace DearModdingUI
 				Localization::Text("$DMUI_Palette_ActionsCategory", "Actions") :
 				std::string_view{ a_entry.category };
 			if (!group.empty())
-				path.append(" \xE2\x80\xBA ").append(group);
+				path.append(kPathSeparator).append(group);
 			return path;
 		}
 

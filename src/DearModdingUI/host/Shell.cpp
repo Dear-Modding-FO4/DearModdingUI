@@ -187,13 +187,11 @@ namespace DearModdingUI
 			const auto* hostPage = a_state.activeHostPage ?
 				FindHostNavigationPage(*a_state.activeHostPage) :
 				nullptr;
-			const auto breadcrumb = BuildHostBreadcrumb(
-				"Evil Modding",
-				hostPage ?
-					std::string_view{ HostPageName(hostPage->kind) } :
-					client ?
-						std::string_view{ client->displayName } :
-						std::string_view{});
+			std::string breadcrumb{ kHostDisplayName };
+			if (hostPage)
+				breadcrumb.append(kPathSeparator).append(HostPageName(hostPage->kind));
+			else if (client)
+				breadcrumb.append(kPathSeparator).append(client->displayName);
 			constexpr auto extentPolicy =
 				TitleRowButtonExtentPolicy::kHostChrome;
 			const auto extent = ResolveTitleRowButtonExtent(

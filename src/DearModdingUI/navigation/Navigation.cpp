@@ -41,7 +41,7 @@ namespace DearModdingUI
 				if (part.empty())
 					continue;
 				if (!result.empty())
-					result.append(" > ");
+					result.append(kPathSeparator);
 				result.append(part);
 			}
 			return result;
