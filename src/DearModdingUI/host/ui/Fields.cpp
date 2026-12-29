@@ -48,7 +48,7 @@ namespace DearModdingUI::UI::Bindings
 
 		const auto id = ReadString(field->id, kMaxIdBytes, false);
 		const auto label = ReadString(field->label, kMaxLabelBytes, true);
-		const auto help = ReadString(field->help, kMaxLabelBytes, true);
+		const auto help = ReadString(field->help, kMaxHelpBytes, true);
 		if (!id || !label || !help ||
 			(field->layout == DMUI_FIELD_LAYOUT_LABEL_VALUE && label->empty()))
 			return OpenHiddenScope(Scope::kField, DMUI_RESULT_INVALID_DESCRIPTOR);

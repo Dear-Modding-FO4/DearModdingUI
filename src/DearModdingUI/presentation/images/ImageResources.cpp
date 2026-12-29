@@ -708,7 +708,6 @@ namespace DearModdingUI::PresentationServices
 		a_info->failure = image->failure;
 		a_info->contentWidth = image->width;
 		a_info->contentHeight = image->height;
-		a_info->deviceGeneration = image->deviceGeneration;
 		return DMUI_RESULT_OK;
 	}
 

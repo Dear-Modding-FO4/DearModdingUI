@@ -16,7 +16,6 @@ namespace DearModdingUI
 {
 	namespace
 	{
-		inline constexpr size_t kMaxHelpBytes{ 16384 };
 		inline constexpr size_t kMaxDefaultTextBytes{ 1u << 20 };
 		inline constexpr DMUI_FieldDeclarationFlags kKnownFlags{ DMUI_FIELD_DECLARATION_NO_DEFAULT };
 
@@ -220,9 +219,8 @@ namespace DearModdingUI
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			for (const auto& section : sections->View())
 			{
-				const auto id = ReadString(section.id, kMaxIdBytes, false);
 				const auto title = ReadString(section.title, kMaxLabelBytes, true);
-				if (!id || !title)
+				if (!title)
 					return DMUI_RESULT_INVALID_DESCRIPTOR;
 				a_field.sectionTitles.emplace_back(*title);
 			}

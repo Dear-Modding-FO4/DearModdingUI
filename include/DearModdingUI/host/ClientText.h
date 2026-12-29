@@ -12,6 +12,7 @@ namespace DearModdingUI
 {
 	inline constexpr size_t kMaxIdBytes{ 256 };
 	inline constexpr size_t kMaxLabelBytes{ 1024 };
+	inline constexpr size_t kMaxHelpBytes{ 16384 };
 
 	// UTF-8 within a_limit, null only when optional.
 	[[nodiscard]] inline std::optional<std::string_view> ReadString(

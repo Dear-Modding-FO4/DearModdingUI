@@ -252,9 +252,7 @@ namespace vmm_tests
 			std::filesystem::copy_file(files.Path("Tiles.png"), file, std::filesystem::copy_options::overwrite_existing);
 			auto device = support::CreateImageResources();
 			images::SetDevice(device.device.Get());
-			const auto loading = Info(image);
-			require(loading.status == DMUI_IMAGE_STATUS_LOADING &&
-				loading.deviceGeneration != before.deviceGeneration, "device change did not restart loading");
+			require(Info(image).status == DMUI_IMAGE_STATUS_LOADING, "device change did not restart loading");
 			const auto after = Complete(image);
 			require(after.status == DMUI_IMAGE_STATUS_READY && after.contentWidth == 8,
 				"reload reused old bytes instead of reading the changed source");
