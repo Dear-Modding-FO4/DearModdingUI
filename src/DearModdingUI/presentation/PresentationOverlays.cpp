@@ -39,6 +39,13 @@ namespace DearModdingUI::PresentationServices
 			return false;
 		}
 
+		[[nodiscard]] bool IsMovingOverlay(const ImGuiWindow* a_window) noexcept
+		{
+			return a_window && GImGui->MovingWindow &&
+				GImGui->MovingWindow->RootWindow == a_window &&
+				ImGui::IsMouseDown(ImGuiMouseButton_Left);
+		}
+
 		// Pixels per step of an overlay's measure.
 		struct OverlayScales
 		{
@@ -62,6 +69,8 @@ namespace DearModdingUI::PresentationServices
 			bool positionPending{};
 			bool sizePending{};
 			bool arrangementInProgress{};
+			// The offset is the player's, so it is saved.
+			bool offsetArranged{};
 			bool focused{};
 		};
 
@@ -122,7 +131,7 @@ namespace DearModdingUI::PresentationServices
 			a_overlay.placement.offset = a_overlay.options.offset;
 			a_overlay.size = a_overlay.options.size;
 			a_overlay.positionPending = a_overlay.sizePending = true;
-			a_overlay.arrangementInProgress = false;
+			a_overlay.arrangementInProgress = a_overlay.offsetArranged = false;
 		}
 
 		void ApplySavedPlacement(const OverlayService& a_service, OverlayEntry& a_overlay) noexcept
@@ -131,12 +140,10 @@ namespace DearModdingUI::PresentationServices
 			if (saved == a_service.saved.end() || !saved->second.hasSize ||
 				saved->second.measure != a_overlay.options.measure)
 				return;
-			if (saved->second.anchor == DMUI_OVERLAY_ANCHOR_FREE &&
-				a_overlay.options.anchor == DMUI_OVERLAY_ANCHOR_FREE &&
-				saved->second.hasOffset)
+			if (saved->second.anchor == a_overlay.options.anchor && saved->second.hasOffset)
 			{
 				a_overlay.placement.offset = saved->second.offset;
-				a_overlay.positionPending = true;
+				a_overlay.positionPending = a_overlay.offsetArranged = true;
 			}
 			a_overlay.size = saved->second.size;
 			a_overlay.sizePending = true;
@@ -173,30 +180,18 @@ namespace DearModdingUI::PresentationServices
 			};
 		}
 
-		[[nodiscard]] ImVec2 ResolveOverlayPosition(
-			const DMUI_ManagedOverlayOptions& a_options,
+		// Turns a distance from the anchor's corner into a top-left, and back.
+		[[nodiscard]] ImVec2 MirrorToAnchor(
+			DMUI_OverlayAnchor a_anchor,
 			ImVec2 a_viewport,
 			ImVec2 a_size,
-			float a_scale) noexcept
+			ImVec2 a_point) noexcept
 		{
-			const ImVec2 offset{
-				a_options.offset.x * a_scale,
-				a_options.offset.y * a_scale
-			};
-			switch (a_options.anchor)
-			{
-			case DMUI_OVERLAY_ANCHOR_TOP_RIGHT:
-				return { a_viewport.x - a_size.x - offset.x, offset.y };
-			case DMUI_OVERLAY_ANCHOR_BOTTOM_LEFT:
-				return { offset.x, a_viewport.y - a_size.y - offset.y };
-			case DMUI_OVERLAY_ANCHOR_BOTTOM_RIGHT:
-				return {
-					a_viewport.x - a_size.x - offset.x,
-					a_viewport.y - a_size.y - offset.y
-				};
-			default:
-				return offset;
-			}
+			if (a_anchor == DMUI_OVERLAY_ANCHOR_TOP_RIGHT || a_anchor == DMUI_OVERLAY_ANCHOR_BOTTOM_RIGHT)
+				a_point.x = a_viewport.x - a_size.x - a_point.x;
+			if (a_anchor == DMUI_OVERLAY_ANCHOR_BOTTOM_LEFT || a_anchor == DMUI_OVERLAY_ANCHOR_BOTTOM_RIGHT)
+				a_point.y = a_viewport.y - a_size.y - a_point.y;
+			return a_point;
 		}
 	}
 
@@ -265,7 +260,7 @@ namespace DearModdingUI::PresentationServices
 				{
 					a_buffer->appendf("[DMUIOverlay][%s]\nAnchor=%u\nMeasure=%u\n",
 						key.c_str(), entry.anchor, entry.measure);
-					if (entry.anchor == DMUI_OVERLAY_ANCHOR_FREE && entry.hasOffset)
+					if (entry.hasOffset)
 						a_buffer->appendf("Offset=%.9g,%.9g\n", entry.offset.x, entry.offset.y);
 					a_buffer->appendf("Size=%.9g,%.9g\n\n", entry.size.x, entry.size.y);
 				}
@@ -343,7 +338,10 @@ namespace DearModdingUI::PresentationServices
 				overlay->options.size.x != a_options->size.x ||
 				overlay->options.size.y != a_options->size.y;
 			if (positionChanged)
+			{
 				overlay->placement.offset = a_options->offset;
+				overlay->offsetArranged = false;
+			}
 			if (sizeChanged)
 				overlay->size = a_options->size;
 			const auto firstConfigure = !overlay->configured;
@@ -467,20 +465,28 @@ namespace DearModdingUI::PresentationServices
 			clamp(expectedSize.x, minimum.x, maximum.x),
 			clamp(expectedSize.y, minimum.y, maximum.y)
 		};
-		auto position = ResolveOverlayPosition(options, viewport, expectedSize, scales.offset);
+		auto position = MirrorToAnchor(options.anchor, viewport, expectedSize,
+			{ options.offset.x * scales.offset, options.offset.y * scales.offset });
 		const auto anchored = options.anchor != DMUI_OVERLAY_ANCHOR_FREE;
-		// A free position may have been saved at a larger resolution.
-		if (!anchored)
-			position = {
-				(std::min)(position.x, (std::max)(viewport.x - expectedSize.x, 0.0f)),
-				(std::min)(position.y, (std::max)(viewport.y - expectedSize.y, 0.0f))
+		const auto movable = options.allowArrangement &&
+			options.anchor != DMUI_OVERLAY_ANCHOR_SCREEN_POSITION;
+		const auto onScreen = [&](ImVec2 a_position, ImVec2 a_size) {
+			return ImVec2{
+				std::clamp(a_position.x, 0.0f, (std::max)(viewport.x - a_size.x, 0.0f)),
+				std::clamp(a_position.y, 0.0f, (std::max)(viewport.y - a_size.y, 0.0f))
 			};
+		};
+		// The player may have placed it at a larger resolution.
+		if (movable || !anchored)
+			position = onScreen(position, expectedSize);
 		const std::string windowLabel{
 			a_label.empty() ? "Managed overlay" : a_label
 		};
-		// Let ImGui own resize geometry until release, then restore the final anchor.
-		const auto resizing = IsResizingOverlay(ImGui::FindWindowByName(windowLabel.c_str()));
-		if ((anchored && !resizing) || (!anchored && positionPending) || previous.changeGeneration == 0)
+		// Let ImGui own the geometry until release, then restore the final anchor.
+		auto* const existing = ImGui::FindWindowByName(windowLabel.c_str());
+		const auto resizing = IsResizingOverlay(existing);
+		const auto moving = movable && IsMovingOverlay(existing);
+		if ((anchored && !resizing && !moving) || (!anchored && positionPending) || previous.changeGeneration == 0)
 			ImGui::SetNextWindowPos(position, ImGuiCond_Always);
 		if (sizePending)
 			ImGui::SetNextWindowSize(expectedSize, ImGuiCond_Always);
@@ -501,7 +507,7 @@ namespace DearModdingUI::PresentationServices
 		// A click on empty space clears window focus; keep keyboard input with the focused overlay.
 		if (a_input == ManagedOverlayInput::kFocusGranted || (focused && !GImGui->NavWindow))
 			ImGui::SetNextWindowFocus();
-		if (anchored)
+		if (!movable)
 			flags |= ImGuiWindowFlags_NoMove;
 		if (!options.backgroundVisible)
 			flags |= ImGuiWindowFlags_NoBackground;
@@ -536,16 +542,17 @@ namespace DearModdingUI::PresentationServices
 				currentPosition.y
 			};
 			overlay->placement.size = { currentSize.x, currentSize.y };
-			if (!anchored)
-				overlay->placement.offset = {
-					currentPosition.x / scales.offset,
-					currentPosition.y / scales.offset
-				};
+			if (!anchored || moving)
+			{
+				const auto offset = MirrorToAnchor(options.anchor, viewport, currentSize,
+					anchored ? onScreen(currentPosition, currentSize) : currentPosition);
+				overlay->placement.offset = { offset.x / scales.offset, offset.y / scales.offset };
+				overlay->offsetArranged |= moving;
+			}
 			overlay->placement.visible = 1u;
 			if (changed)
 				++overlay->placement.changeGeneration;
-			if (arrangementEnabled && changed &&
-				ImGui::IsMouseDown(ImGuiMouseButton_Left))
+			if (arrangementEnabled && changed && (moving || resizing))
 				overlay->arrangementInProgress = true;
 			overlay->placement.arrangementCompleted =
 				arrangementEnabled &&
@@ -562,9 +569,8 @@ namespace DearModdingUI::PresentationServices
 					try
 					{
 						service.saved[overlay->key] = {
-							options.anchor, options.measure,
-							anchored ? DMUI_Vec2{} : overlay->placement.offset,
-							overlay->size, !anchored, true
+							options.anchor, options.measure, overlay->placement.offset,
+							overlay->size, !anchored || overlay->offsetArranged, true
 						};
 						ImGui::MarkIniSettingsDirty();
 					}

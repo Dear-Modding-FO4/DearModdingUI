@@ -90,10 +90,11 @@ namespace vmm_tests
 					const char* id;
 					DMUI_OverlayAnchor anchor;
 					DMUI_Vec2 expected;
+					DMUI_Vec2 offset{ 25, 35 };
 				} cases[]{
 					{ "free", DMUI_OVERLAY_ANCHOR_BOTTOM_RIGHT, { 935, 485 } },
 					{ "corner", DMUI_OVERLAY_ANCHOR_FREE, { 25, 35 } },
-					{ "corner", DMUI_OVERLAY_ANCHOR_BOTTOM_RIGHT, { 935, 485 } },
+					{ "corner", DMUI_OVERLAY_ANCHOR_BOTTOM_RIGHT, { 560, 220 }, { 400, 300 } },
 					{ "legacy", DMUI_OVERLAY_ANCHOR_FREE, { 25, 35 } }
 				};
 				imgui.BeginWindow("##SavedAnchorTest");
@@ -118,8 +119,8 @@ namespace vmm_tests
 					require(PresentationServices::QueryOverlay(90, page, &placement) == DMUI_RESULT_OK &&
 						placement.size.x == 320 && placement.size.y == 200 &&
 						placement.position.x == test.expected.x && placement.position.y == test.expected.y &&
-						placement.offset.x == 25 && placement.offset.y == 35,
-						"saved anchor changed the author's inset or discarded arranged size");
+						placement.offset.x == test.offset.x && placement.offset.y == test.offset.y,
+						"a saved offset applied to another anchor or was lost for its own");
 				}
 				imgui.EndWindow();
 			}
@@ -210,7 +211,7 @@ namespace vmm_tests
 			}
 			written = ImGui::SaveIniSettingsToMemory();
 			require(written.find("[DMUIOverlay][6d6f64/687564]") == std::string::npos &&
-				written.find("[DMUIOverlay][616273656e74/687564]\nAnchor=0\nMeasure=1\nSize=200,100") != std::string::npos,
+				written.find("[DMUIOverlay][616273656e74/687564]\nAnchor=0\nMeasure=1\nOffset=20,30\nSize=200,100") != std::string::npos,
 				"reset retained its record or write dropped an absent mod");
 		});
 
