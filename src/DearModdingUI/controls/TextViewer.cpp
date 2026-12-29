@@ -907,11 +907,16 @@ namespace DearModdingUI
 			auto& selected = cache.selection;
 			if (selectable || a_descriptor.spanCount != 0)
 			{
-				// One item over the content claims the pointer and the focus.
+				// One item over the content claims the pointer and the focus. It covers
+				// only what shows, because the clipper draws every line of a focused item.
+				const auto& clip = ImGui::GetCurrentWindow()->ClipRect;
+				const auto bottom = origin.y + static_cast<float>(a_descriptor.lineCount) * lineHeight;
+				const auto top = std::clamp(clip.Min.y, origin.y, bottom);
+				ImGui::SetCursorScreenPos({ origin.x, top });
 				ImGui::InvisibleButton(
 					"##TextViewInput",
 					{ (std::max)(cache.contentWidth, 1.0f),
-						static_cast<float>(a_descriptor.lineCount) * lineHeight },
+						(std::max)((std::min)(clip.Max.y, bottom) - top, 1.0f) },
 					ImGuiButtonFlags_MouseButtonLeft);
 				const auto input = ImGui::GetItemID();
 				const auto hovered = ImGui::IsItemHovered();
