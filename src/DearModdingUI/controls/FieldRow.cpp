@@ -258,13 +258,14 @@ namespace DearModdingUI::FieldRow
 					resetPressed = DrawReset();
 				}
 			}
-			if (!s_feedback.empty())
-			{
-				ImGui::PushStyleColor(
-					ImGuiCol_Text, FieldFeedback::SeverityColor(s_row.feedbackSeverity));
-				ImGui::TextWrapped("%s", s_feedback.c_str());
-				ImGui::PopStyleColor();
-			}
+			auto feedback = FieldFeedback::ResolveUnderControl({
+				.message = s_feedback,
+				.severity = s_row.feedbackSeverity,
+				.controlWidth = ImGui::GetContentRegionAvail().x
+			});
+			// The control's own item spacing already separates them.
+			feedback.leadingExtent = 0.0f;
+			FieldFeedback::Draw(feedback, FieldFeedback::Region::kControl);
 			ImGui::EndGroup();
 			resetPressed |= ControllerNavigation::ResetFocusedRow(
 				s_row.changed, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
