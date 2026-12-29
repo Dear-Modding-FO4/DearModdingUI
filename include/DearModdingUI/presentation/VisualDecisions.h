@@ -1,46 +1,21 @@
 #pragma once
 
-#include <DearModdingUI/presentation/FontMetrics.h>
 #include <DearModdingUI/presentation/Layout.h>
 
-#include <cstddef>
 #include <cstdint>
-#include <string>
-#include <string_view>
 
 namespace DearModdingUI
 {
-	[[nodiscard]] inline float ResolveUiScale(
-		[[maybe_unused]] float a_dpiScale,
-		uint32_t a_backBufferHeight,
-		float a_userScale = Theme::kDefaultUserScale) noexcept
-	{
-		return Theme::ResolveRoleFontSize(
-				   Theme::FontRole::kBody,
-				   a_backBufferHeight,
-				   a_userScale) /
-			Theme::kBaselineFontSize;
-	}
-
 	struct CursorPresentation
 	{
-		bool captureInput{ false };
 		bool hideOperatingSystemCursor{ false };
 		bool drawSoftwareCursor{ false };
-		bool drawCustomCursor{ false };
 	};
 
 	[[nodiscard]] constexpr CursorPresentation DecideCursorPresentation(
 		bool a_modalVisible) noexcept
 	{
-		if (!a_modalVisible)
-			return {};
-		return {
-			true,
-			true,
-			true,
-			false
-		};
+		return { a_modalVisible, a_modalVisible };
 	}
 
 	enum class CursorOwnershipTransition : uint32_t
@@ -59,19 +34,6 @@ namespace DearModdingUI
 		return a_modalVisible ?
 			CursorOwnershipTransition::kAcquire :
 			CursorOwnershipTransition::kRelease;
-	}
-
-	[[nodiscard]] inline std::string BuildHostBreadcrumb(
-		std::string_view a_hostName,
-		std::string_view a_clientName)
-	{
-		std::string breadcrumb{ a_hostName };
-		if (!a_clientName.empty())
-		{
-			breadcrumb.append(" > ");
-			breadcrumb.append(a_clientName);
-		}
-		return breadcrumb;
 	}
 
 	[[nodiscard]] constexpr bool ShouldDrawHeaderClose(
@@ -115,51 +77,6 @@ namespace DearModdingUI
 			dismiss.controlMaxX,
 			settings.controlMinX,
 			settings.controlMaxX
-		};
-	}
-
-	struct HostSettingsTitleRowLayout
-	{
-		float titleMinX{ 0.0f };
-		float titleMaxX{ 0.0f };
-		float actionsMinX{ 0.0f };
-		float actionsMaxX{ 0.0f };
-		float closeMinX{ 0.0f };
-		float closeMaxX{ 0.0f };
-		float reservedWidth{ 0.0f };
-	};
-
-	[[nodiscard]] constexpr HostSettingsTitleRowLayout
-		ResolveHostSettingsTitleRowLayout(
-			float a_contentMinX,
-			float a_contentMaxX,
-			float a_actionButtonWidthSum,
-			size_t a_actionCount,
-			float a_closeButtonWidth,
-			float a_spacing) noexcept
-	{
-		const auto close = ResolveTrailingControlLayout(
-			a_contentMinX,
-			a_contentMaxX,
-			a_closeButtonWidth,
-			a_spacing);
-		const auto actions = ResolvePageActionRowLayout(
-			a_contentMinX,
-			close.adjacentMaxX,
-			a_actionButtonWidthSum,
-			a_actionCount,
-			a_spacing);
-		const auto controlsMinX = a_actionCount > 0 ?
-			actions.actionsMinX :
-			close.controlMinX;
-		return {
-			a_contentMinX,
-			actions.titleMaxX,
-			actions.actionsMinX,
-			actions.actionsMaxX,
-			close.controlMinX,
-			close.controlMaxX,
-			close.controlMaxX - controlsMinX
 		};
 	}
 }

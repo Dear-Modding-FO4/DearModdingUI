@@ -2,7 +2,7 @@
 #include "../support/PresentationTestSupport.h"
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/host/RenderExecution.h>
-#include <DearModdingUI/host/UIAdapter.h>
+#include "../../src/DearModdingUI/host/ui/API.h"
 #include <DearModdingUI/UI.h>
 #include <imgui/imgui.h>
 #include <d3d11.h>
@@ -25,9 +25,7 @@ namespace vmm_tests
 		runner.test("CPU images consume pixels and replace resources transactionally", [] {
 			auto resources = CreateImageResources();
 			ImGuiFrame frame;
-			RenderExecution::Guard execution{
-				RenderExecution::Phase::kFrameDraw
-			};
+			RenderExecution::Guard execution;
 			PresentationServices::SetDevice(resources.device.Get());
 			PresentationServices::BeginFrame();
 
@@ -128,9 +126,7 @@ namespace vmm_tests
 
 		runner.test("CPU image creation and updates enforce storage, thread, and resource ownership", [] {
 			auto resources = CreateImageResources();
-			RenderExecution::Guard execution{
-				RenderExecution::Phase::kFrameObservation
-			};
+			RenderExecution::Guard execution;
 			PresentationServices::SetDevice(resources.device.Get());
 			const std::array<uint8_t, 8> pixels{
 				10, 20, 30, 40, 50, 60, 70, 80
@@ -208,9 +204,7 @@ namespace vmm_tests
 
 		runner.test("sampled-image SRV formats accept HDR and depth and reject integer and stencil-only", [] {
 			auto resources = CreateImageResources();
-			RenderExecution::Guard execution{
-				RenderExecution::Phase::kFrameObservation
-			};
+			RenderExecution::Guard execution;
 			PresentationServices::SetDevice(resources.device.Get());
 			struct ViewFormat
 			{
@@ -287,9 +281,7 @@ namespace vmm_tests
 		runner.test("image handles retain queued draws and invalidate by device generation", [] {
 			auto resources = CreateImageResources();
 			ImGuiFrame frame;
-			RenderExecution::Guard execution{
-				RenderExecution::Phase::kFrameDraw
-			};
+			RenderExecution::Guard execution;
 			PresentationServices::SetDevice(resources.device.Get());
 			PresentationServices::BeginFrame();
 			const auto descriptor = support::D3D11ImageOf(resources.view.Get());

@@ -43,9 +43,7 @@ namespace vmm_tests
 			InteractiveImGui frame;
 			auto resources = CreateImageResources();
 			PresentationServices::SetDevice(resources.device.Get());
-			RenderExecution::Guard execution{
-				RenderExecution::Phase::kFrameObservation
-			};
+			RenderExecution::Guard execution;
 			const RenderExecution::ClientGuard callback{ 16, false };
 			const auto descriptor = Dialog(
 				DMUI_DIALOG_KIND_TEXT_ENTRY,
@@ -152,9 +150,7 @@ namespace vmm_tests
 
 		runner.test("Escape never cancels a submitted dialog and a completion between capture and draw does not dismiss the host", [] {
 			InteractiveImGui frame;
-			RenderExecution::Guard execution{
-				RenderExecution::Phase::kFrameObservation
-			};
+			RenderExecution::Guard execution;
 			const RenderExecution::ClientGuard callback{ 17, false };
 			const auto descriptor = Dialog(
 				DMUI_DIALOG_KIND_CONFIRM, "Confirm sample", "Confirm a harmless operation.");

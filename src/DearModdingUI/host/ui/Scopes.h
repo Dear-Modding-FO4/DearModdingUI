@@ -129,10 +129,5 @@ namespace DearModdingUI::UI
 
 	private:
 		Page m_page;
-		Page* m_previousPage;
-		size_t m_floor;
-		size_t m_previousFloor;
-		size_t m_previousHidden;
-		size_t m_previousProbes;
 	};
 }

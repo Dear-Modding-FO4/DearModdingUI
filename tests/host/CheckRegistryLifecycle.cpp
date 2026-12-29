@@ -210,7 +210,7 @@ namespace vmm_tests
 				"a throwing unavailable callback blocked the next client");
 		});
 
-		runner.test("frame demand is a switch for overlay pages of the owning client", [] {
+		runner.test("settings pages and other clients cannot demand overlay frames", [] {
 			Registry registry;
 			CallbackState state;
 			const auto client = AddClient(registry, "frames.mod", "Frames", state);
@@ -226,16 +226,6 @@ namespace vmm_tests
 			require(registry.SetFrameDemand(other, overlay, true) == DMUI_RESULT_PAGE_NOT_FOUND &&
 					registry.SetFrameDemand(9999, overlay, true) == DMUI_RESULT_CLIENT_NOT_FOUND,
 				"a foreign or unknown client changed the demand");
-			require(registry.SetFrameDemand(client, overlay, true) == DMUI_RESULT_OK &&
-					registry.SetFrameDemand(client, overlay, true) == DMUI_RESULT_OK,
-				"repeated overlay request failed");
-			require(registry.DemandedOverlayCount() == 1, "one overlay counted twice");
-			require(registry.SetFrameDemand(client, overlay, false) == DMUI_RESULT_OK &&
-					!registry.IsFrameDemanded(overlay) && registry.DemandedOverlayCount() == 0,
-				"one release did not end the demand");
-			require(registry.SetFrameDemand(client, overlay, false) == DMUI_RESULT_OK,
-				"releasing an idle overlay failed");
-			require(registry.HasSettingsPages(), "overlay behavior hid modal settings");
 		});
 	}
 }

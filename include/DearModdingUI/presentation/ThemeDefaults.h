@@ -7,19 +7,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstddef>
 #include <cstdint>
-#include <string_view>
 
 namespace DearModdingUI::Theme
 {
-	inline constexpr ImVec4 kDefaultAccent{
-		66.0f / 255.0f,
-		250.0f / 255.0f,
-		96.0f / 255.0f,
-		1.0f
-	};
-
 	enum class IconColorMode : uint32_t
 	{
 		kColored,
@@ -28,11 +19,9 @@ namespace DearModdingUI::Theme
 
 	struct IconDefaults
 	{
-		IconColorMode colorMode{ IconColorMode::kColored };
 		float baselineOffsetRatio{ 4.0f / 21.0f };
 	};
 
-	inline constexpr float kHeaderBaseTextScale{ 1.7f };
 	inline constexpr float kHeaderFallbackTextScale{ 1.5f };
 	inline constexpr float kSeparatorThickness{ 1.0f };
 	// The rules that close off the header and the footer.
@@ -45,7 +34,6 @@ namespace DearModdingUI::Theme
 	inline constexpr float kSearchIconAlpha{ 0.5f };
 	inline constexpr float kIconRestOpacity{ 0.85f };
 	inline constexpr float kSearchIconStrokeRatio{ 0.11f };
-	inline constexpr float kSearchIconHandleStrokeRatio{ 0.105f };
 
 	struct StyleDefaults
 	{
@@ -69,14 +57,6 @@ namespace DearModdingUI::Theme
 		float grabRounding{ 6.0f };
 		float grabMinSize{ 10.0f };
 		ImVec2 separatorTextPadding{ 16.0f, 3.0f };
-	};
-
-	struct ScrollbarOpacityDefaults
-	{
-		float background{ 0.0f };
-		float thumb{ 0.35f };
-		float thumbHovered{ 0.55f };
-		float thumbActive{ 0.8f };
 	};
 
 	struct StatusPaletteDefaults
@@ -157,23 +137,8 @@ namespace DearModdingUI::Theme
 		float fadeOutSeconds{ 0.55f };
 	};
 
-	struct CursorDefaults
-	{
-		struct Image
-		{
-			std::string_view file;
-			float hotspotX{ 0.0f };
-			float hotspotY{ 0.0f };
-		};
-
-		float scale{ 1.0f };
-		bool useCustomCursor{ false };
-		std::array<Image, ImGuiMouseCursor_COUNT> types{};
-	};
-
 	inline constexpr StyleDefaults kStyleDefaults{};
 	inline constexpr IconDefaults kIconDefaults{};
-	inline constexpr ScrollbarOpacityDefaults kScrollbarOpacityDefaults{};
 	inline constexpr StatusPaletteDefaults kStatusPaletteDefaults{};
 	inline constexpr FeatureHeadingDefaults kFeatureHeadingDefaults{};
 	inline constexpr RowHighlightDefaults kRowHighlightDefaults{};
@@ -183,7 +148,6 @@ namespace DearModdingUI::Theme
 	inline constexpr KeycapDefaults kKeycapDefaults{};
 	inline constexpr PaletteWindowDefaults kPaletteWindowDefaults{};
 	inline constexpr ToastDefaults kToastDefaults{};
-	inline constexpr CursorDefaults kCursorDefaults{};
 	inline constexpr float kTooltipHoverDelay{ 0.5f };
 
 	static_assert(ImGuiCol_COUNT == 63);
@@ -276,8 +240,8 @@ namespace DearModdingUI::Theme
 
 	[[nodiscard]] inline std::array<ImVec4, ImGuiCol_COUNT>
 		MakeEffectivePalette(
-			const ImVec4& a_accent = kDefaultAccent,
-			float a_windowOpacity = 0.55f) noexcept
+			const ImVec4& a_accent,
+			float a_windowOpacity) noexcept
 	{
 		auto palette = kFullPalette;
 		const auto accent = ImVec4{
@@ -333,14 +297,6 @@ namespace DearModdingUI::Theme
 			std::isfinite(a_windowOpacity) ?
 				std::clamp(a_windowOpacity, 0.0f, 1.0f) :
 				0.55f;
-		palette[ImGuiCol_ScrollbarBg].w =
-			kScrollbarOpacityDefaults.background;
-		palette[ImGuiCol_ScrollbarGrab].w =
-			kScrollbarOpacityDefaults.thumb;
-		palette[ImGuiCol_ScrollbarGrabHovered].w =
-			kScrollbarOpacityDefaults.thumbHovered;
-		palette[ImGuiCol_ScrollbarGrabActive].w =
-			kScrollbarOpacityDefaults.thumbActive;
 		return palette;
 	}
 

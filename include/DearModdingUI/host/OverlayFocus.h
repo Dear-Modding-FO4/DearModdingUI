@@ -42,18 +42,6 @@ namespace DearModdingUI
 			return holder == DMUI_INVALID_PAGE_HANDLE ? GrantLocked(a_page) : DMUI_RESULT_BUSY;
 		}
 
-		template <class StillValid>
-			requires std::is_nothrow_invocable_r_v<bool, StillValid&>
-		void EndPageUnless(
-			DMUI_PageHandle a_page,
-			DMUI_OverlayFocusEndReason a_reason,
-			StillValid&& a_stillValid) noexcept
-		{
-			const std::scoped_lock lock{ m_mutex };
-			if (m_holder.load(std::memory_order_acquire) == a_page && !a_stillValid())
-				EndLocked(a_reason);
-		}
-
 		void End(DMUI_OverlayFocusEndReason a_reason) noexcept;
 		void EndPage(DMUI_PageHandle a_page, DMUI_OverlayFocusEndReason a_reason) noexcept;
 		[[nodiscard]] OverlayFocusInfo Query(DMUI_PageHandle a_page) const noexcept;

@@ -13,7 +13,6 @@
 
 namespace DearModdingUI::EngineKeys
 {
-	inline constexpr uint32_t kVirtualKeyTab = 0x09;
 	inline constexpr uint32_t kVirtualKeyLeftShift = 0xA0;
 	inline constexpr uint32_t kVirtualKeyRightMenu = 0xA5;
 

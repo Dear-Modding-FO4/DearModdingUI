@@ -102,12 +102,6 @@ namespace DearModdingUI
 		return m_open.load(std::memory_order_acquire);
 	}
 
-	bool Registry::Empty() const noexcept
-	{
-		const std::scoped_lock lock{ m_mutex };
-		return m_clients.empty();
-	}
-
 	size_t Registry::ClientCount() const noexcept
 	{
 		const std::scoped_lock lock{ m_mutex };

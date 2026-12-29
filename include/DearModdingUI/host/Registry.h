@@ -127,7 +127,6 @@ namespace DearModdingUI
 		// Translates registered "$KEY" text before navigation is ordered and indexed.
 		[[nodiscard]] bool Freeze() noexcept;
 		[[nodiscard]] bool IsOpen() const noexcept;
-		[[nodiscard]] bool Empty() const noexcept;
 		[[nodiscard]] size_t ClientCount() const noexcept;
 		[[nodiscard]] size_t PageCount() const noexcept;
 		[[nodiscard]] size_t DemandedOverlayCount() const noexcept;

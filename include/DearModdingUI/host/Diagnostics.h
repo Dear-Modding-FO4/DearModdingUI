@@ -7,7 +7,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -49,8 +48,6 @@ namespace DearModdingUI
 		[[nodiscard]] DMUI_Result Report(
 			DMUI_ClientHandle a_client,
 			const DMUI_DiagnosticDescriptor& a_diagnostic) noexcept;
-		[[nodiscard]] std::optional<ClientDiagnosticSnapshot> Snapshot(
-			DMUI_ClientHandle a_client) const noexcept;
 		[[nodiscard]] std::vector<ClientDiagnosticSnapshot> Snapshots() const noexcept;
 		[[nodiscard]] uint64_t Revision() const noexcept;
 

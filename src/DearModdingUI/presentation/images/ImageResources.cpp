@@ -761,7 +761,7 @@ namespace DearModdingUI::PresentationServices
 		ID3D11Device* Device() noexcept
 		{
 			auto& service = GetImageService();
-			const auto lock = LockImages(service);
+			const std::scoped_lock lock{ service.mutex };
 			return service.device;
 		}
 

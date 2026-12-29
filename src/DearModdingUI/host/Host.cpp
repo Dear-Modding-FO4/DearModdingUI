@@ -7,7 +7,7 @@
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/ImGuiRecovery.h>
-#include <DearModdingUI/host/UIAdapter.h>
+#include "ui/API.h"
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
@@ -57,7 +57,7 @@ namespace DearModdingUI
 			std::string_view clientDisplayName{ "<unknown>" };
 		};
 
-		// Pages and actions draw inside the frame, so isolate the host's frame state.
+		// Pages draw inside the frame, so isolate the host's frame state.
 		void LogImGuiRecovery(
 			const ClientCallbackIdentity& a_identity,
 			const ImGuiRecoveryResult& a_recovery) noexcept

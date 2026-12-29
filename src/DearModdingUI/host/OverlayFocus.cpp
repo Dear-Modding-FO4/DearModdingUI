@@ -54,7 +54,9 @@ namespace DearModdingUI
 		DMUI_PageHandle a_page,
 		DMUI_OverlayFocusEndReason a_reason) noexcept
 	{
-		EndPageUnless(a_page, a_reason, []() noexcept { return false; });
+		const std::scoped_lock lock{ m_mutex };
+		if (m_holder.load(std::memory_order_acquire) == a_page)
+			EndLocked(a_reason);
 	}
 
 	OverlayFocusInfo OverlayFocusState::Query(DMUI_PageHandle a_page) const noexcept

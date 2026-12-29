@@ -735,47 +735,51 @@ namespace DearModdingUI
 			return true;
 		}
 
-		[[nodiscard]] DMUI_Result DrawLineInput(
-			const char* a_label,
-			const char* a_hint,
-			DMUI_TextBuffer& a_buffer,
-			bool& a_changed,
-			size_t a_maximumBytes,
-			ImGuiInputTextFlags a_flags) noexcept
+		constexpr size_t kStringSlack{ 63 };
+
+		DMUI_Result DMUI_CALL ResizeString(
+			void* a_userData,
+			size_t a_minimumCapacity,
+			char** a_data,
+			size_t* a_capacity) noexcept
 		{
+			auto& text = *static_cast<std::string*>(a_userData);
+			// ImGui indexes the buffer with int.
+			if (a_minimumCapacity > static_cast<size_t>(INT_MAX))
+				return DMUI_RESULT_BUFFER_TOO_SMALL;
 			try
 			{
-				InputOutcome outcome;
-				const auto result = DrawTextInputImpl(
-					a_label, { a_hint, 0, a_maximumBytes }, a_buffer, a_flags, outcome);
-				a_changed = outcome.returned;
-				return result;
+				if (a_minimumCapacity > text.size())
+					text.resize((std::max)(a_minimumCapacity, text.size() * 2), '\0');
 			}
-			catch (const std::bad_alloc&)
+			catch (...)
 			{
-				a_changed = false;
 				return DMUI_RESULT_RESOURCE_EXHAUSTED;
 			}
+			*a_data = text.data();
+			*a_capacity = text.size();
+			return DMUI_RESULT_OK;
 		}
 	}
 
-	DMUI_Result DrawTextInput(
-		const char* a_label,
-		const char* a_hint,
-		DMUI_TextBuffer& a_buffer,
-		bool& a_changed,
-		size_t a_maximumBytes) noexcept
+	StringBuffer::StringBuffer(std::string& a_text) :
+		m_text(a_text)
 	{
-		return DrawLineInput(
-			a_label, a_hint, a_buffer, a_changed, a_maximumBytes, ImGuiInputTextFlags_None);
+		// The capacity counts a terminator, which a string's size does not.
+		if (!a_text.contains('\0'))
+			a_text.resize(a_text.size() + kStringSlack + 1, '\0');
+		m_native = Support::MakeSized<DMUI_TextBuffer>();
+		m_native.data = a_text.data();
+		m_native.capacity = a_text.size();
+		m_native.resize = &ResizeString;
+		m_native.userData = &a_text;
 	}
 
 	DMUI_Result DrawSearchField(
 		const char* a_label,
 		const char* a_hint,
 		DMUI_TextBuffer& a_buffer,
-		bool& a_changed,
-		size_t a_maximumBytes) noexcept
+		bool& a_changed) noexcept
 	{
 		a_changed = false;
 		if (!ImGui::GetCurrentContext())
@@ -786,9 +790,17 @@ namespace DearModdingUI
 			(void)ConsumeMenuEscapeTarget(MenuEscapeTarget::kInteraction);
 		DMUI_Result result{};
 		const auto cleared = DrawInSearchFrame(a_label, a_buffer, [&]() noexcept {
-			result = DrawLineInput(
-				a_label, a_hint, a_buffer, a_changed, a_maximumBytes,
-				ImGuiInputTextFlags_EscapeClearsAll);
+			try
+			{
+				InputOutcome outcome;
+				result = DrawTextInputImpl(
+					a_label, { .hint = a_hint }, a_buffer, ImGuiInputTextFlags_EscapeClearsAll, outcome);
+				a_changed = outcome.returned;
+			}
+			catch (const std::bad_alloc&)
+			{
+				result = DMUI_RESULT_RESOURCE_EXHAUSTED;
+			}
 		});
 		a_changed = a_changed || (cleared && result == DMUI_RESULT_OK);
 		return result;

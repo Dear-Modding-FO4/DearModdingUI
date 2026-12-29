@@ -201,13 +201,9 @@ void DMUI_CALL ThrowUnavailable(DMUI_UnavailableReason, void*)
 	Registry& a_registry,
 	const char* a_id,
 	const char* a_name,
-	CallbackState& a_state,
-	DMUI_ClientOrigin a_origin,
-	const char* a_bridgeSourceLabel)
+	CallbackState& a_state)
 {
-	auto descriptor = Client(a_id, a_name, a_state);
-	descriptor.origin = a_origin;
-	descriptor.bridgeSourceLabel = a_bridgeSourceLabel;
+	const auto descriptor = Client(a_id, a_name, a_state);
 	DMUI_ClientHandle handle{};
 	require(a_registry.RegisterClient(&descriptor, &handle) == DMUI_RESULT_OK,
 		"client registration failed");

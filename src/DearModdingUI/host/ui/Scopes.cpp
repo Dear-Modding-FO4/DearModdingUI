@@ -41,8 +41,6 @@ namespace DearModdingUI::UI
 		};
 
 		thread_local std::vector<OpenedScope> s_scopes;
-		// Scopes below the floor belong to an outer page callback.
-		thread_local size_t s_floor{};
 		thread_local size_t s_hidden{};
 		thread_local size_t s_probes{};
 		thread_local PageScopes::Page* s_page{};
@@ -204,7 +202,7 @@ namespace DearModdingUI::UI
 
 	DMUI_Result CloseInnermostScope(Scope a_kind) noexcept
 	{
-		if (s_scopes.size() <= s_floor || s_scopes.back().kind != a_kind)
+		if (s_scopes.empty() || s_scopes.back().kind != a_kind)
 			return DMUI_RESULT_UNBALANCED_SCOPE;
 		CloseInnermost();
 		return DMUI_RESULT_OK;
@@ -212,7 +210,7 @@ namespace DearModdingUI::UI
 
 	Scope InnermostContainer() noexcept
 	{
-		for (auto index = s_scopes.size(); index > s_floor; --index)
+		for (auto index = s_scopes.size(); index > 0; --index)
 		{
 			const auto kind = s_scopes[index - 1].kind;
 			if (kind != Scope::kID && kind != Scope::kFont && kind != Scope::kDisabled)
@@ -283,33 +281,24 @@ namespace DearModdingUI::UI
 		}
 	}
 
-	PageScopes::PageScopes(const PageRequest& a_request) noexcept :
-		m_previousPage(s_page),
-		m_floor(s_scopes.size()),
-		m_previousFloor(s_floor),
-		m_previousHidden(s_hidden),
-		m_previousProbes(s_probes)
+	PageScopes::PageScopes(const PageRequest& a_request) noexcept
 	{
 		m_page.request = a_request;
 		s_page = &m_page;
-		s_floor = m_floor;
-		s_hidden = 0;
-		s_probes = 0;
 	}
 
 	PageScopes::~PageScopes() noexcept
 	{
 		(void)CloseLeftOpen();
-		s_page = m_previousPage;
-		s_floor = m_previousFloor;
-		s_hidden = m_previousHidden;
-		s_probes = m_previousProbes;
+		s_page = nullptr;
+		s_hidden = 0;
+		s_probes = 0;
 	}
 
 	const char* PageScopes::CloseLeftOpen() noexcept
 	{
 		const char* innermost{};
-		while (s_scopes.size() > m_floor)
+		while (!s_scopes.empty())
 		{
 			if (!innermost)
 				innermost = ScopeName(s_scopes.back().kind);

@@ -275,7 +275,7 @@ namespace DearModdingUI
 			return {
 				.id = a_english,
 				.title = Localization::Text(a_key, a_english),
-				.glyph = ResolveIconGlyph(IconKind::kCategory, {}, a_english)
+				.glyph = ResolveAutomaticIconGlyph({}, a_english, PhosphorGlyph::kQuestion)
 			};
 		}
 

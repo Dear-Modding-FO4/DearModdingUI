@@ -172,21 +172,14 @@ namespace DearModdingUI
 		const ImVec2& a_size,
 		const char* a_label,
 		const char* a_tooltip) noexcept;
-	[[nodiscard]] bool DrawSearchInput(
-		const char* a_id,
-		const char* a_hint,
-		char* a_buffer,
-		size_t a_capacity) noexcept;
 	[[nodiscard]] DMUI_Result DrawSearchInput(
 		const char* a_id,
 		const char* a_hint,
 		DMUI_TextBuffer& a_buffer,
-		bool& a_changed,
-		size_t a_maximumBytes = 0) noexcept;
+		bool& a_changed) noexcept;
 	[[nodiscard]] DMUI_Result DrawSearchInput(
 		const char* a_id,
 		const char* a_hint,
-		std::string& a_search,
-		std::optional<size_t> a_maximumBytes = std::nullopt) noexcept;
+		std::string& a_search) noexcept;
 	void DrawBulletText(const char* a_text) noexcept;
 }

@@ -118,11 +118,12 @@ namespace DearModdingUI::FieldRow
 			const auto width = (std::max)(ImGui::GetContentRegionAvail().x, 0.0f);
 			const auto cell = ImGui::TableGetCellBgRect(a_table, a_column);
 			// Table rows follow ItemSize, so the cell padding comes off here.
-			const auto content = ResolveRowContentRect(
-				RowContentRectKind::kTable,
-				{ origin.x, cell.Min.y, origin.x + width, cell.Max.y },
-				a_table->RowCellPaddingY);
-			return { { content.minX, content.minY }, { content.maxX, content.maxY } };
+			const auto padding = (std::max)(a_table->RowCellPaddingY, 0.0f);
+			const auto minY = (std::min)(cell.Min.y + padding, cell.Max.y);
+			return {
+				{ origin.x, minY },
+				{ origin.x + width, (std::max)(cell.Max.y - padding, minY) }
+			};
 		}
 
 		void DrawLabel(

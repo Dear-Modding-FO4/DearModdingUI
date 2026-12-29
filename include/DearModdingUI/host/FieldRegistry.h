@@ -21,7 +21,6 @@ namespace DearModdingUI
 		DeclaredField(const DeclaredField&) = delete;
 		DeclaredField& operator=(const DeclaredField&) = delete;
 
-		DMUI_FieldKind kind{};
 		DMUI_FieldDeclarationFlags flags{};
 		std::string id;
 		std::string label;

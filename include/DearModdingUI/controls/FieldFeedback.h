@@ -166,7 +166,6 @@ namespace DearModdingUI
 		};
 
 		void SetAppearance(const Appearance& a_appearance) noexcept;
-		[[nodiscard]] Appearance CurrentAppearance() noexcept;
 		[[nodiscard]] FieldFeedbackPlacement EffectivePlacement() noexcept;
 		[[nodiscard]] ImVec4 SeverityColor(
 			DMUI_Severity a_severity) noexcept;

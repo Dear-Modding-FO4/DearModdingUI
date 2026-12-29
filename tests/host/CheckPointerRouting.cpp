@@ -3,7 +3,7 @@
 
 #include <DearModdingUI/host/PointerRouting.h>
 #include <DearModdingUI/host/RenderExecution.h>
-#include <DearModdingUI/host/UIAdapter.h>
+#include "../../src/DearModdingUI/host/ui/API.h"
 #include <DearModdingUI/UI.h>
 #include <Support/SizedStruct.h>
 
@@ -32,7 +32,7 @@ namespace vmm_tests
 
 			PointerRouting::BeginFrame(kOwner);
 			imgui.BeginWindow("Console", { 100, 100 }, { 200, 200 }, ImGuiWindowFlags_NoSavedSettings);
-			const RenderExecution::Guard execution{ RenderExecution::Phase::kFrameDraw };
+			const RenderExecution::Guard execution;
 			const dmui::ui::detail::ScopedContext ui{ &UI::API(), 77 };
 			auto owner = Support::MakeSized<DMUI_PointerState>();
 			auto other = Support::MakeSized<DMUI_PointerState>();

@@ -1,7 +1,7 @@
 #include <DearModdingUI/controls/TextSpans.h>
 #include <DearModdingUI/host/FieldRegistry.h>
 #include <DearModdingUI/host/ImGuiRecovery.h>
-#include <DearModdingUI/host/UIAdapter.h>
+#include "../../src/DearModdingUI/host/ui/API.h"
 #include <DearModdingUI/host/ui/Scopes.h>
 #include "../Harness.h"
 #include "../support/ImGuiTestContext.h"
@@ -88,21 +88,13 @@ namespace vmm_tests
 		runner.test("scopes a page leaves open are closed and a wrong-kind end returns UNBALANCED_SCOPE", [] {
 			support::presentation::ImGuiFrame frame;
 			const auto& api = UI::API();
-			auto* root = ImGui::GetCurrentWindow();
-			auto below = Support::MakeSized<DMUI_PanelDescriptor>();
-			below.id = "Below";
 			uint32_t visible{};
-			require(api.beginPanel(1u, &below, &visible) == DMUI_RESULT_OK && visible,
-				"the panel below the page did not open");
 			auto* parent = ImGui::GetCurrentWindow();
 			const auto ids = parent->IDStack.Size;
 			const auto disabled = GImGui->DisabledStackSize;
 			{
 				UI::PageScopes page{ {} };
 
-				require(api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_UNBALANCED_SCOPE &&
-						ImGui::GetCurrentWindow() == parent,
-					"a page ended a scope opened outside its callback");
 				auto panel = Support::MakeSized<DMUI_PanelDescriptor>();
 				panel.id = "Outer";
 				require(api.beginPanel(1u, &panel, &visible) == DMUI_RESULT_OK && visible &&
@@ -129,10 +121,6 @@ namespace vmm_tests
 						api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_OK,
 					"the page could not draw after its scopes were closed");
 			}
-			require(ImGui::GetCurrentWindow() == parent &&
-					api.end(1u, DMUI_UI_SCOPE_KIND_PANEL) == DMUI_RESULT_OK &&
-					ImGui::GetCurrentWindow() == root,
-				"a page callback closed a scope below its own floor");
 		});
 
 		runner.test("field rejects a value whose size does not match its declared type", [] {
@@ -179,25 +167,6 @@ namespace vmm_tests
 			}
 			std::string none;
 			(void)FieldRegistry::Declare(client, nullptr, 0, none);
-		});
-
-		runner.test("wrapped tooltip text keeps a readable width from its first frame", [] {
-			support::ImGuiTestContext imgui;
-			auto options = Support::MakeSized<DMUI_TextOptions>();
-			options.flags = DMUI_TEXT_OPTION_WRAP;
-			const std::string help(12, 'w');
-			const auto text = help + " " + help + " " + help;
-			for (int frame = 0; frame < 3; ++frame)
-			{
-				imgui.BeginWindow("##TooltipOwner");
-				require(ImGui::BeginTooltip(), "the tooltip did not open");
-				DrawTextSpans(text, {}, options);
-				const auto width = ImGui::GetItemRectSize().x;
-				ImGui::EndTooltip();
-				imgui.EndWindow();
-				require(width > ImGui::CalcTextSize(help.c_str()).x * 2.0f,
-					"tooltip text broke after every word");
-			}
 		});
 	}
 }

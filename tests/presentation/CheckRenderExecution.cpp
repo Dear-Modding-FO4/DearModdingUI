@@ -29,9 +29,7 @@ namespace vmm_tests
 
 			std::thread startup{ [&] {
 				{
-					RenderExecution::Guard execution{
-						RenderExecution::Phase::kBackendInitialization
-					};
+					RenderExecution::Guard execution;
 					PresentationServices::SetDevice(resources.device.Get());
 					startupGeneration = PresentationServices::DeviceGeneration();
 				}
@@ -61,9 +59,7 @@ namespace vmm_tests
 				"startup publication changed the device generation unexpectedly");
 
 			{
-				RenderExecution::Guard execution{
-					RenderExecution::Phase::kFrameObservation
-				};
+				RenderExecution::Guard execution;
 				{
 					const RenderExecution::ClientGuard observer{
 						42, false
@@ -157,9 +153,7 @@ namespace vmm_tests
 			int maximumActive{};
 
 			std::thread first{ [&] {
-				RenderExecution::Guard execution{
-					RenderExecution::Phase::kFrameObservation
-				};
+				RenderExecution::Guard execution;
 				{
 					const RenderExecution::ClientGuard client{
 						70, false
@@ -187,23 +181,16 @@ namespace vmm_tests
 					secondAttempted = true;
 				}
 				condition.notify_all();
-				RenderExecution::Guard execution{
-					RenderExecution::Phase::kFrameDraw
-				};
+				RenderExecution::Guard execution;
 				const RenderExecution::ClientGuard outer{
 					71, false
 				};
 				{
-					RenderExecution::Guard nested{
-						RenderExecution::Phase::kFrameDraw
-					};
+					RenderExecution::Guard nested;
 					const RenderExecution::ClientGuard inner{
 						72, true
 					};
-					nestedAuthorized =
-						RenderExecution::ActivePhase() ==
-							RenderExecution::Phase::kFrameDraw &&
-						RenderExecution::IsActiveClient(72, true);
+					nestedAuthorized = RenderExecution::IsActiveClient(72, true);
 				}
 				outerRestored =
 					RenderExecution::IsActiveClient(71, false) &&
@@ -246,9 +233,7 @@ namespace vmm_tests
 
 			try
 			{
-				RenderExecution::Guard execution{
-					RenderExecution::Phase::kFrameObservation
-				};
+				RenderExecution::Guard execution;
 				throw std::runtime_error{ "guard release" };
 			}
 			catch (const std::runtime_error&)

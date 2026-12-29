@@ -5,7 +5,7 @@
 #include <Platform/files/ExternalOpen.h>
 #include <DearModdingUI/pages/Health.h>
 #include <DearModdingUI/host/Registry.h>
-#include <DearModdingUI/host/UIAdapter.h>
+#include "../../src/DearModdingUI/host/ui/API.h"
 
 #include <DearModdingUI/Client.h>
 
@@ -114,9 +114,7 @@ namespace vmm_tests::support::host
 		Registry& a_registry,
 		const char* a_id,
 		const char* a_name,
-		CallbackState& a_state,
-		DMUI_ClientOrigin a_origin = DMUI_CLIENT_ORIGIN_NATIVE,
-		const char* a_bridgeSourceLabel = nullptr);
+		CallbackState& a_state);
 	[[nodiscard]] DMUI_PageHandle AddPage(
 		Registry& a_registry,
 		DMUI_ClientHandle a_client,

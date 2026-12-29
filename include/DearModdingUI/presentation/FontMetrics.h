@@ -15,7 +15,6 @@ namespace DearModdingUI::Theme
 	inline constexpr float kSearchBaselineFontSize{ 1440.0f * kDefaultFontRatio };
 	inline constexpr float kMinFontSize{ 16.0f };
 	inline constexpr float kMaxFontSize{ 108.0f };
-	inline constexpr float kDefaultFontSize{ 27.0f };
 	inline constexpr float kDefaultGlobalScale{ 0.0f };
 	inline constexpr float kMinUserScale{ 0.75f };
 	inline constexpr float kMaxUserScale{ 2.0f };

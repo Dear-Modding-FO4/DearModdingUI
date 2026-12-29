@@ -102,14 +102,10 @@ namespace DearModdingUI
 		// Toggle callbacks take the context lock themselves.
 		DrainQueuedToggles();
 		{
-			const DearModdingUI::RenderExecution::Guard execution{
-				DearModdingUI::RenderExecution::Phase::kFrameObservation
-			};
+			const DearModdingUI::RenderExecution::Guard execution;
 			DearModdingUI::ObserveFrame();
 		}
-		const DearModdingUI::RenderExecution::Guard execution{
-			DearModdingUI::RenderExecution::Phase::kFrameDraw
-		};
+		const DearModdingUI::RenderExecution::Guard execution;
 		const ContextLock lock;
 		DrawUiPassLocked();
 	}

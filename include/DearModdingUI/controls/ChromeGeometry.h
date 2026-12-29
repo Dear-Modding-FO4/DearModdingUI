@@ -2,6 +2,8 @@
 
 #include <DearModdingUI/presentation/VisualDecisions.h>
 
+#include <algorithm>
+
 namespace DearModdingUI
 {
 	[[nodiscard]] constexpr float ResolveTitleBarButtonPadding(
@@ -66,9 +68,8 @@ namespace DearModdingUI
 		float a_rowHeight,
 		float a_contentHeight) noexcept
 	{
-		return a_rowMinY + RowContentOffsetY(
-			a_rowHeight,
-			{ a_contentHeight },
-			RowContentMetric::kBox);
+		const auto spare =
+			(std::max)(a_rowHeight, 0.0f) - (std::max)(a_contentHeight, 0.0f);
+		return a_rowMinY + (std::max)(spare * 0.5f, 0.0f);
 	}
 }

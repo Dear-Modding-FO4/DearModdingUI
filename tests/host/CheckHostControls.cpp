@@ -110,9 +110,7 @@ namespace vmm_tests
 					.disableErrorRecovery = true
 				}
 			};
-			RenderExecution::Guard execution{
-				RenderExecution::Phase::kFrameDraw
-			};
+			RenderExecution::Guard execution;
 			RenderExecution::ClientGuard client{
 				kResizeTestClient,
 				true

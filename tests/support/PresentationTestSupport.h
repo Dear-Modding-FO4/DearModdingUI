@@ -3,7 +3,7 @@
 #include "ImGuiTestContext.h"
 
 #include <DearModdingUI/host/RenderExecution.h>
-#include <DearModdingUI/host/UIAdapter.h>
+#include "../../src/DearModdingUI/host/ui/API.h"
 
 #include <DearModdingUI/Client.h>
 
@@ -21,9 +21,7 @@ namespace vmm_tests::support::presentation
 		ImGuiFrame& operator=(const ImGuiFrame&) = delete;
 
 	private:
-		DearModdingUI::RenderExecution::Guard m_execution{
-			DearModdingUI::RenderExecution::Phase::kFrameDraw
-		};
+		DearModdingUI::RenderExecution::Guard m_execution;
 		DearModdingUI::RenderExecution::ClientGuard m_client{ 1u, true };
 		dmui::ui::detail::ScopedContext m_uiContext{
 			&DearModdingUI::UI::API(),
@@ -50,9 +48,7 @@ namespace vmm_tests::support::presentation
 		void End();
 
 	private:
-		DearModdingUI::RenderExecution::Guard m_execution{
-			DearModdingUI::RenderExecution::Phase::kFrameDraw
-		};
+		DearModdingUI::RenderExecution::Guard m_execution;
 		DearModdingUI::RenderExecution::ClientGuard m_client{ 1u, true };
 		dmui::ui::detail::ScopedContext m_uiContext{
 			&DearModdingUI::UI::API(),

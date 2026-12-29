@@ -1,4 +1,5 @@
-#include <DearModdingUI/host/UIAdapter.h>
+#include "API.h"
+
 #include <DearModdingUI/UIBindings.generated.h>
 
 namespace DearModdingUI::UI

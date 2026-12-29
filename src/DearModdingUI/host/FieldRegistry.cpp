@@ -249,7 +249,6 @@ namespace DearModdingUI
 			if (!label || !help || !pageId || !searchWords)
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
 
-			a_field.kind = a_declaration.kind;
 			a_field.flags = a_declaration.flags;
 			a_field.label.assign(*label);
 			a_field.help.assign(*help);

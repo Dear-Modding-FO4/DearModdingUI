@@ -75,26 +75,6 @@ namespace DearModdingUI
 		}
 	}
 
-	std::optional<ClientDiagnosticSnapshot> DiagnosticStore::Snapshot(
-		DMUI_ClientHandle a_client) const noexcept
-	{
-		try
-		{
-			const std::scoped_lock lock{ mutex_ };
-			const auto client = std::ranges::find(
-				clients_,
-				a_client,
-				&ClientDiagnosticSnapshot::client);
-			if (client == clients_.end())
-				return std::nullopt;
-			return *client;
-		}
-		catch (...)
-		{
-			return std::nullopt;
-		}
-	}
-
 	uint64_t DiagnosticStore::Revision() const noexcept
 	{
 		return revision_.Current();

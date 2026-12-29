@@ -10,14 +10,11 @@
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/VisualDecisions.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
-#include <Support/SizedStruct.h>
 
 #include <algorithm>
 #include <cfloat>
-#include <climits>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <limits>
 #include <new>
 #include <numbers>
@@ -775,108 +772,18 @@ namespace DearModdingUI
 		return pressed;
 	}
 
-	namespace
-	{
-		// A std::string lent as a growable text buffer that stays within a limit.
-		class StringBuffer
-		{
-		public:
-			StringBuffer(const std::string& a_text, std::optional<size_t> a_maximumBytes) :
-				m_limit(a_maximumBytes.value_or(kCapacityLimit - 1))
-			{
-				// ImGui indexes the buffer with int, and the terminator takes a byte.
-				if (m_limit >= kCapacityLimit ||
-					a_text.size() > m_limit ||
-					a_text.find('\0') != std::string::npos)
-				{
-					m_result = DMUI_RESULT_INVALID_ARGUMENT;
-					return;
-				}
-				m_storage = a_text;
-				m_storage.resize((std::min)(a_text.size() + kSlack, m_limit) + 1);
-				m_native = Support::MakeSized<DMUI_TextBuffer>();
-				m_native.data = m_storage.data();
-				m_native.capacity = m_storage.size();
-				m_native.resize = &Resize;
-				m_native.userData = this;
-			}
-
-			StringBuffer(const StringBuffer&) = delete;
-			StringBuffer& operator=(const StringBuffer&) = delete;
-
-			[[nodiscard]] DMUI_Result Result() const noexcept { return m_result; }
-			[[nodiscard]] DMUI_TextBuffer& Native() noexcept { return m_native; }
-			[[nodiscard]] size_t Limit() const noexcept { return m_limit; }
-			[[nodiscard]] std::string Text() const { return m_storage.c_str(); }
-
-		private:
-			static constexpr size_t kCapacityLimit{ INT_MAX };
-			static constexpr size_t kSlack{ 63 };
-
-			static DMUI_Result DMUI_CALL Resize(
-				void* a_userData,
-				size_t a_minimumCapacity,
-				char** a_data,
-				size_t* a_capacity) noexcept
-			{
-				auto& self = *static_cast<StringBuffer*>(a_userData);
-				if (a_minimumCapacity > self.m_limit + 1)
-					return DMUI_RESULT_BUFFER_TOO_SMALL;
-				try
-				{
-					if (a_minimumCapacity > self.m_storage.size())
-						self.m_storage.resize((std::min)(
-							(std::max)(a_minimumCapacity, self.m_storage.size() * 2),
-							self.m_limit + 1));
-				}
-				catch (...)
-				{
-					return DMUI_RESULT_RESOURCE_EXHAUSTED;
-				}
-				*a_data = self.m_storage.data();
-				*a_capacity = self.m_storage.size();
-				return DMUI_RESULT_OK;
-			}
-
-			std::string m_storage;
-			DMUI_TextBuffer m_native{};
-			size_t m_limit;
-			DMUI_Result m_result{ DMUI_RESULT_OK };
-		};
-	}
-
-	bool DrawSearchInput(
-		const char* a_id,
-		const char* a_hint,
-		char* a_buffer,
-		size_t a_capacity) noexcept
-	{
-		auto buffer = Support::MakeSized<DMUI_TextBuffer>();
-		buffer.data = a_buffer;
-		buffer.capacity = a_capacity;
-		bool changed{};
-		return DrawSearchInput(
-				   a_id,
-				   a_hint,
-				   buffer,
-				   changed) == DMUI_RESULT_OK &&
-			changed;
-	}
-
 	DMUI_Result DrawSearchInput(
 		const char* a_id,
 		const char* a_hint,
 		DMUI_TextBuffer& a_buffer,
-		bool& a_changed,
-		size_t a_maximumBytes) noexcept
+		bool& a_changed) noexcept
 	{
 		a_changed = false;
 		if (!a_id || !a_hint)
 			return DMUI_RESULT_INVALID_ARGUMENT;
 
 		ImGui::PushID(a_id);
-		const auto result = DrawSearchField(
-			"##search", a_hint, a_buffer, a_changed, a_maximumBytes);
+		const auto result = DrawSearchField("##search", a_hint, a_buffer, a_changed);
 		ImGui::PopID();
 		return result;
 	}
@@ -884,25 +791,17 @@ namespace DearModdingUI
 	DMUI_Result DrawSearchInput(
 		const char* a_id,
 		const char* a_hint,
-		std::string& a_search,
-		std::optional<size_t> a_maximumBytes) noexcept
+		std::string& a_search) noexcept
 	{
-		if (!a_id || !a_hint)
-			return DMUI_RESULT_INVALID_ARGUMENT;
-
 		try
 		{
-			StringBuffer candidate{ a_search, a_maximumBytes };
-			if (candidate.Result() != DMUI_RESULT_OK)
-				return candidate.Result();
-
+			auto text = a_search;
+			StringBuffer buffer{ text };
 			bool changed{};
-			const auto result = DrawSearchInput(
-				a_id, a_hint, candidate.Native(), changed, candidate.Limit());
-			if (result != DMUI_RESULT_OK || !changed)
-				return result;
-			a_search = candidate.Text();
-			return DMUI_RESULT_OK;
+			const auto result = DrawSearchInput(a_id, a_hint, buffer.Native(), changed);
+			if (result == DMUI_RESULT_OK && changed)
+				a_search = buffer.Text();
+			return result;
 		}
 		catch (const std::bad_alloc&)
 		{

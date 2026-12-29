@@ -125,16 +125,6 @@ namespace DearModdingUI::FieldFeedback
 		s_errorColor.store(a_appearance.errorColor, std::memory_order_release);
 	}
 
-	Appearance CurrentAppearance() noexcept
-	{
-		return {
-			s_placement.load(std::memory_order_acquire),
-			s_infoColor.load(std::memory_order_acquire),
-			s_warningColor.load(std::memory_order_acquire),
-			s_errorColor.load(std::memory_order_acquire)
-		};
-	}
-
 	FieldFeedbackPlacement EffectivePlacement() noexcept
 	{
 		return s_placement.load(std::memory_order_acquire);

@@ -59,13 +59,13 @@ namespace vmm_tests
 					store.Report(9, repeatedDropped) == DMUI_RESULT_OK,
 				"a dropped diagnostic report was rejected");
 
-			const auto snapshot = store.Snapshot(9);
+			const auto snapshots = store.Snapshots();
 			require(
-				snapshot &&
-					snapshot->records.size() ==
+				snapshots.size() == 1 &&
+					snapshots.front().records.size() ==
 						kDiagnosticRecordLimitPerClient &&
-					snapshot->droppedReportCount == 4 &&
-					snapshot->records.front().occurrenceCount == 2,
+					snapshots.front().droppedReportCount == 4 &&
+					snapshots.front().records.front().occurrenceCount == 2,
 				"bounded diagnostic retention lost counts or admitted overflow");
 		});
 	}

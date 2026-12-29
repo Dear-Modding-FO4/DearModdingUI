@@ -91,7 +91,7 @@ namespace vmm_tests
 		struct ImageEnvironment
 		{
 			support::D3DTestResources resources{ support::CreateImageResources() };
-			RenderExecution::Guard execution{ RenderExecution::Phase::kFrameDraw };
+			RenderExecution::Guard execution;
 			std::vector<DMUI_ImageHandle> handles;
 			ImageEnvironment()
 			{

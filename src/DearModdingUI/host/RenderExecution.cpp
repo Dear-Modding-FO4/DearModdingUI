@@ -13,7 +13,6 @@ namespace DearModdingUI::RenderExecution
 		}
 
 		thread_local uint32_t s_depth{};
-		thread_local Phase s_phase{ Phase::kFrameDraw };
 		thread_local DMUI_ClientHandle s_activeClient{
 			DMUI_INVALID_CLIENT_HANDLE
 		};
@@ -21,17 +20,14 @@ namespace DearModdingUI::RenderExecution
 		thread_local DMUI_PageHandle s_activePage{};
 	}
 
-	Guard::Guard(Phase a_phase) noexcept :
-		m_previousPhase(s_phase)
+	Guard::Guard() noexcept
 	{
 		Gate().lock();
 		++s_depth;
-		s_phase = a_phase;
 	}
 
 	Guard::~Guard() noexcept
 	{
-		s_phase = m_previousPhase;
 		--s_depth;
 		Gate().unlock();
 	}
@@ -67,11 +63,6 @@ namespace DearModdingUI::RenderExecution
 		return IsActive() &&
 			s_activeClient == a_client &&
 			(!a_drawingRequired || s_drawingCallback);
-	}
-
-	Phase ActivePhase() noexcept
-	{
-		return s_phase;
 	}
 
 	DMUI_PageHandle ActivePage() noexcept { return s_activePage; }

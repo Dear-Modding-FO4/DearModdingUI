@@ -6,26 +6,16 @@
 
 namespace DearModdingUI::RenderExecution
 {
-	enum class Phase : uint32_t
-	{
-		kBackendInitialization,
-		kFrameDraw,
-		kFrameObservation
-	};
-
 	class Guard
 	{
 	public:
-		explicit Guard(Phase a_phase) noexcept;
+		Guard() noexcept;
 		~Guard() noexcept;
 
 		Guard(const Guard&) = delete;
 		Guard(Guard&&) = delete;
 		Guard& operator=(const Guard&) = delete;
 		Guard& operator=(Guard&&) = delete;
-
-	private:
-		Phase m_previousPhase;
 	};
 
 	class ClientGuard
@@ -50,6 +40,5 @@ namespace DearModdingUI::RenderExecution
 	[[nodiscard]] bool IsActiveClient(
 		DMUI_ClientHandle a_client,
 		bool a_drawingRequired) noexcept;
-	[[nodiscard]] Phase ActivePhase() noexcept;
 	[[nodiscard]] DMUI_PageHandle ActivePage() noexcept;
 }

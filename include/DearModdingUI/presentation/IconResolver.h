@@ -14,12 +14,6 @@
 
 namespace DearModdingUI
 {
-	enum class IconKind : uint32_t
-	{
-		kCategory,
-		kClient
-	};
-
 	struct IconPhraseMapping
 	{
 		std::string_view phrase;
@@ -469,84 +463,6 @@ namespace DearModdingUI
 				std::span<const std::string_view>{} :
 				std::span<const std::string_view>{ secondary }
 		});
-	}
-
-	[[nodiscard]] inline char32_t ResolveNamedIconGlyphOrZero(
-		std::string_view a_name)
-	{
-		return IconResolverDetail::FindExactAuthoritative(a_name);
-	}
-
-	[[nodiscard]] inline char32_t ResolveInferredIconGlyphOrZero(
-		std::string_view a_name)
-	{
-		return ResolveIconSelection({}, a_name).GlyphOr({});
-	}
-
-	[[nodiscard]] inline char32_t ResolveSemanticIconGlyph(
-		std::string_view a_explicitName,
-		std::string_view a_primaryMetadata,
-		std::string_view a_secondaryMetadata,
-		char32_t a_fallback)
-	{
-		return ResolveIconSelection(
-			a_explicitName,
-			a_primaryMetadata,
-			a_secondaryMetadata)
-			.GlyphOr(a_fallback);
-	}
-
-	[[nodiscard]] inline char32_t ResolveIconGlyph(
-		IconKind,
-		std::string_view a_name)
-	{
-		return ResolveIconSelection(a_name).GlyphOr(
-			PhosphorGlyph::kQuestion);
-	}
-
-	[[nodiscard]] inline char32_t ResolveClientIconGlyph(
-		std::string_view a_iconName,
-		std::string_view a_category,
-		std::string_view a_displayName)
-	{
-		return ResolveSemanticIconGlyph(
-			a_iconName,
-			a_displayName,
-			a_category,
-			PhosphorGlyph::kQuestion);
-	}
-
-	[[nodiscard]] inline char32_t ResolveIconGlyph(
-		IconKind,
-		std::string_view a_iconName,
-		std::string_view a_fallbackName)
-	{
-		return ResolveSemanticIconGlyph(
-			a_iconName,
-			a_fallbackName,
-			{},
-			PhosphorGlyph::kQuestion);
-	}
-
-	[[nodiscard]] inline char32_t ResolveCategoryIconGlyph(
-		std::string_view a_category,
-		std::string_view,
-		std::string_view,
-		std::string_view = {},
-		std::string_view a_categoryIconName = {})
-	{
-		return ResolveSemanticIconGlyph(
-			a_categoryIconName,
-			a_category,
-			{},
-			PhosphorGlyph::kQuestion);
-	}
-
-	[[nodiscard]] inline char32_t ResolveActionIconGlyph(
-		std::string_view a_name,
-		std::string_view a_label = {})
-	{
-		return ResolveIconSelection(a_name, a_label).GlyphOr({});
 	}
 
 	[[nodiscard]] inline char32_t ResolveAutomaticIconGlyph(
