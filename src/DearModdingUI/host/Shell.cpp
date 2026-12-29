@@ -393,20 +393,32 @@ namespace DearModdingUI
 			ImGui::EndChild();
 		}
 
-		// A short line between two parts of the footer.
-		void DrawFooterDivider() noexcept
+		// A line across the footer row between two of its parts.
+		void DrawFooterDivider(const ImRect& a_row) noexcept
 		{
-			const auto gap = ImGui::GetStyle().ItemSpacing.x;
+			const auto gap = Theme::Layout().sectionGap;
+			const auto thickness = SeparatorThickness();
 			ImGui::SameLine(0.0f, gap);
-			const auto position = ImGui::GetCursorScreenPos();
-			ImGui::GetWindowDrawList()->AddLineV(
-				position.x,
-				position.y,
-				position.y + ImGui::GetTextLineHeight(),
-				ImGui::GetColorU32(ImGuiCol_Separator),
-				SeparatorThickness());
-			ImGui::Dummy({ SeparatorThickness(), 0.0f });
+			const auto x = ImFloor(ImGui::GetCursorScreenPos().x);
+			ImGui::GetWindowDrawList()->AddRectFilled(
+				{ x, a_row.Min.y }, { x + thickness, a_row.Max.y },
+				ImGui::GetColorU32(ImGuiCol_Separator));
+			ImGui::Dummy({ thickness, 0.0f });
 			ImGui::SameLine(0.0f, gap);
+		}
+
+		// Left out whole when it does not fit, so no part is cut mid-word.
+		void DrawFooterPart(
+			const std::string& a_text,
+			const ImRect& a_row,
+			float a_maxX) noexcept
+		{
+			const auto width = Theme::Layout().sectionGap * 2.0f + SeparatorThickness() +
+				ImGui::CalcTextSize(a_text.c_str()).x;
+			if (ImGui::GetItemRectMax().x + width > a_maxX)
+				return;
+			DrawFooterDivider(a_row);
+			ImGui::TextUnformatted(a_text.c_str());
 		}
 
 		[[nodiscard]] bool DrawFooterStatus(
@@ -555,23 +567,25 @@ namespace DearModdingUI
 			ImGui::TextUnformatted(host.c_str());
 			if (const auto* client = a_model.FindClient(a_state.activeClient))
 			{
-				DrawFooterDivider();
-				const auto mod = Localization::Format(
-					"$DMUI_Shell_ModFooter",
-					"Mod: {}",
-					client->displayName);
-				ImGui::TextUnformatted(mod.c_str());
-				DrawFooterDivider();
-				const auto version = Localization::Format(
-					"$DMUI_Shell_VersionFooter",
-					"Version: {}.{}",
-					client->version >> 16,
-					client->version & 0xFFFFu);
-				ImGui::TextUnformatted(version.c_str());
+				DrawFooterPart(
+					Localization::Format(
+						"$DMUI_Shell_ModFooter",
+						"Mod: {}",
+						client->displayName),
+					row,
+					statusMaxX);
+				DrawFooterPart(
+					Localization::Format(
+						"$DMUI_Shell_VersionFooter",
+						"Version: {}.{}",
+						client->version >> 16,
+						client->version & 0xFFFFu),
+					row,
+					statusMaxX);
 			}
 			if (status)
 			{
-				DrawFooterDivider();
+				DrawFooterDivider(row);
 				if (DrawFooterStatus(*status, statusMaxX))
 				{
 					a_state.statusDetails = *status;
