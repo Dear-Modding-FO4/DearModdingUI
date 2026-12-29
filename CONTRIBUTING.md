@@ -37,7 +37,7 @@ Release builds produce two installable packages in `.Build/packages/`:
 
 | Package | Description |
 |---|---|
-| `DearModdingUI-<version>-release.zip` | Core host DLL, configuration, fonts, and translations. |
+| `DearModdingUI-<version>-release.zip` | Core host DLL, ABI 2 compatibility DLL, configuration, fonts, and translations. |
 | `DearModdingUI-MCM-<version>-release.zip` | Optional bridge DLL for legacy MCM menus. Requires the host. |
 
 Package versions come from `plugin_version` in `xmake.lua`.
@@ -73,8 +73,9 @@ Optional project generation, run from the repository root:
 | `mcm\src\`, `mcm\include\` | Game-independent configuration decoding, mapping, and bindings. |
 | `mcm\adapters\` | Stable-UI rendering adapters shared by MCM consumers. |
 | `mcm\runtime\` | MCM bridge plugin entry point and game adapters. |
+| `compat\abi2\` | Runs mods built for ABI 2; see its [README](compat/abi2/README.md). |
 | `tests\` | Subsystem suites under `host`, `presentation`, `platform`, and `mcm`; typed helpers under `support`. |
-| `tools\preview\` | Desktop host preview, capture support, and preview-only navigation implementations. |
+| `tools\preview\` | Desktop host preview and capture support. |
 | `tools\build-support\include\` | Compatibility stubs used only by tests and preview builds. |
 
 `xmake.lua` declares shared source sets once for every target.

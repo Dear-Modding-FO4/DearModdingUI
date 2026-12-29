@@ -19,7 +19,7 @@
 #include <type_traits>
 #include <vector>
 
-// The ABI 2 table: the 0.2 host draws, and the ABI 3 host owns everything shared.
+// The ABI 2 table: 0.2 code draws, the ABI 3 host owns what is shared.
 namespace Abi2
 {
 	namespace

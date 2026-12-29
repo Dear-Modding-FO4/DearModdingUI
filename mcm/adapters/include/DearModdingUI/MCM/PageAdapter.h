@@ -10,7 +10,7 @@
 
 namespace DearModdingUI::MCM
 {
-	// The bridge's only client-kit consumer: draws and declares one bound page.
+	// Draws and declares one bound page.
 	class PageAdapter
 	{
 	public:

@@ -23,8 +23,7 @@ namespace DearModdingUI::Localization
 	// The active language code, or empty until it is known.
 	[[nodiscard]] std::string Language() noexcept;
 
-	// From <owner>_<language>.txt, then <owner>_en.txt, then the host's own
-	// two; null if none. What it points to lives for the process.
+	// Owner's language, its English, then the host's two; lives for the process.
 	[[nodiscard]] const std::string* FindTranslation(
 		std::string_view a_owner,
 		std::string_view a_key) noexcept;

@@ -16,8 +16,7 @@ namespace Abi2
 		kError
 	};
 
-	// What DearModdingUI.dll lends DearModdingUI-ABI2.dll. They ship as one
-	// package, so this struct carries no version.
+	// Lent to DearModdingUI-ABI2.dll; both ship together, so it has no version.
 	struct HostServices
 	{
 		// The ABI 3 table, untyped because ABI 2 code uses the same type names.
