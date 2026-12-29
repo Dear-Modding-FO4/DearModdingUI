@@ -501,7 +501,7 @@ namespace DearModdingUI
 			hovered || a_active || focused,
 			ImGui::IsItemActive(),
 			a_glyphSize);
-		if (a_tooltip && (focused || Tooltip::IsDueForLastItem()))
+		if (a_tooltip && Tooltip::IsDueOrNavigated())
 			ImGui::SetTooltip("%s", a_tooltip);
 		ImGui::SetCursorScreenPos(restore);
 		ImGui::Dummy({ 0.0f, 0.0f });

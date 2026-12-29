@@ -7,6 +7,12 @@ namespace DearModdingUI::Tooltip
 		return ImGui::IsItemHovered(kItemHoverFlags);
 	}
 
+	bool IsDueOrNavigated() noexcept
+	{
+		// A click focuses an item too, but shows no cursor on it.
+		return IsDueForLastItem() || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible);
+	}
+
 	bool BeginItem() noexcept
 	{
 		return IsDueForLastItem() && ImGui::BeginTooltip();

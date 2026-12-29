@@ -2,6 +2,7 @@
 
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/Tooltip.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/presentation/Theme.h>
@@ -100,7 +101,7 @@ namespace DearModdingUI
 				origin, ImGui::GetItemRectMax(), ImGui::GetColorU32(color),
 				ImGui::GetStyle().FrameRounding, 1.5f);
 		}
-		if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) || ImGui::IsItemFocused())
+		if (capturing || Tooltip::IsDueOrNavigated())
 		{
 			const auto* tooltip = Present(a_capture.tooltip) ? a_capture.tooltip : nullptr;
 			ImGui::SetTooltip("%s%s%s%s%s%s%s",

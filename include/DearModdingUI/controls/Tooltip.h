@@ -13,6 +13,8 @@ namespace DearModdingUI::Tooltip
 		ImGuiHoveredFlags_NoSharedDelay;
 
 	[[nodiscard]] bool IsDueForLastItem() noexcept;
+	// Also due while the keyboard or controller cursor is on the item.
+	[[nodiscard]] bool IsDueOrNavigated() noexcept;
 	// Opens the tooltip window when due; pair a true result with ImGui::EndTooltip.
 	[[nodiscard]] bool BeginItem() noexcept;
 	// Shows plain text for the last item.
