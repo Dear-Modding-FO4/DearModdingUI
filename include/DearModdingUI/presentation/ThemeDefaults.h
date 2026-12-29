@@ -115,6 +115,12 @@ namespace DearModdingUI::Theme
 		float outlineOpacity{ 0.7f };
 	};
 
+	struct TableDefaults
+	{
+		float highlightInset{ 3.0f };
+		float cellInset{ 2.0f };
+	};
+
 	struct SurfaceDefaults
 	{
 		float lift{ 0.04f };
@@ -172,6 +178,7 @@ namespace DearModdingUI::Theme
 	inline constexpr FeatureHeadingDefaults kFeatureHeadingDefaults{};
 	inline constexpr RowHighlightDefaults kRowHighlightDefaults{};
 	inline constexpr SegmentDefaults kSegmentDefaults{};
+	inline constexpr TableDefaults kTableDefaults{};
 	inline constexpr SurfaceDefaults kSurfaceDefaults{};
 	inline constexpr KeycapDefaults kKeycapDefaults{};
 	inline constexpr PaletteWindowDefaults kPaletteWindowDefaults{};

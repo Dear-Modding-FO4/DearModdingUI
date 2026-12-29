@@ -41,9 +41,11 @@ namespace DearModdingUI::Table
 			uint32_t count{};
 			std::array<DMUI_LayoutCellKind, DMUI_LAYOUT_MAX_CELLS> kinds{};
 			std::array<float, DMUI_LAYOUT_MAX_CELLS> heights{};
+			std::array<uint32_t, DMUI_LAYOUT_MAX_CELLS> backgrounds{};
 			// The open cell's index while one is open, else the next cell's.
 			uint32_t index{};
 			bool open{};
+			bool rowHovered{};
 			uint32_t rowsDrawn{};
 			float firstRowY{};
 			// A clipper holds context state, so it must not move with the entry.
@@ -51,6 +53,54 @@ namespace DearModdingUI::Table
 		};
 
 		thread_local std::vector<Entry> s_tables;
+
+		[[nodiscard]] ImRect Inset(ImRect a_rect, float a_amount) noexcept
+		{
+			a_rect.Expand(-a_amount * Theme::Scale());
+			return a_rect;
+		}
+
+		// Drawn once the row's height is known, into the channel under its cells.
+		void DrawRowBackground(const Entry& a_entry) noexcept
+		{
+			if (a_entry.rowsDrawn == 0)
+				return;
+			const auto& look = Theme::kTableDefaults;
+			const auto* table = ImGui::GetCurrentTable();
+			auto* window = ImGui::GetCurrentWindow();
+			const ImRect row{
+				table->WorkRect.Min.x,
+				table->RowPosY1,
+				table->WorkRect.Max.x,
+				(std::max)(table->RowPosY2, window->DC.CursorMaxPos.y + table->RowCellPaddingY)
+			};
+			ImGui::TablePushBackgroundChannel();
+			for (uint32_t column = 0; column < a_entry.count; ++column)
+			{
+				if (a_entry.backgrounds[column] == 0)
+					continue;
+				auto cell = ImGui::TableGetCellBgRect(table, static_cast<int>(column));
+				cell.Max.y = row.Max.y;
+				cell = Inset(cell, look.cellInset);
+				window->DrawList->AddRectFilled(
+					cell.Min,
+					cell.Max,
+					ImGui::GetColorU32(Theme::UnpackRGBA(a_entry.backgrounds[column])),
+					ImGui::GetStyle().FrameRounding);
+			}
+			const auto index = ImGui::TableGetRowIndex();
+			DrawRowHover(
+				ImHashData(&index, sizeof(index), table->ID),
+				Inset(row, look.highlightInset),
+				a_entry.rowHovered,
+				false);
+			if (a_entry.rowsDrawn > 1)
+				window->DrawList->AddLine(
+					row.Min,
+					{ row.Max.x, row.Min.y },
+					ImGui::GetColorU32(ImGuiCol_TableBorderLight));
+			ImGui::TablePopBackgroundChannel();
+		}
 
 		void CloseCell(Entry& a_entry) noexcept
 		{
@@ -84,6 +134,25 @@ namespace DearModdingUI::Table
 			ImGui::TableSetupColumn(a_column.label ? a_column.label : "", flags, size);
 		}
 
+		// Drawn before the table, so it also sits behind the scrollbar.
+		void DrawHeaderBar() noexcept
+		{
+			const auto min = ImGui::GetCursorScreenPos();
+			const ImVec2 max{
+				min.x + ImGui::GetContentRegionAvail().x, min.y + ImGui::GetFrameHeight() };
+			auto* drawList = ImGui::GetWindowDrawList();
+			drawList->AddRectFilled(
+				min,
+				max,
+				ImGui::GetColorU32(ImGuiCol_FrameBg),
+				ImGui::GetStyle().FrameRounding,
+				ImDrawFlags_RoundCornersTop);
+			drawList->AddRectFilled(
+				{ min.x, max.y - SeparatorThickness() },
+				max,
+				ImGui::GetColorU32(ImGuiCol_Separator));
+		}
+
 		void DrawHeader(uint32_t a_count) noexcept
 		{
 			const auto height = ImGui::GetFrameHeight();
@@ -106,11 +175,26 @@ namespace DearModdingUI::Table
 				const auto labelSize = ImGui::CalcTextSize(label, labelEnd);
 				auto& layout = table->Columns[column];
 				ImGui::PushID(column);
-				// ImGui's own arrow sits at the far edge, so it draws hidden.
-				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
+				// ImGui's square fill and far-edge arrow are drawn below instead.
+				for (const auto hidden :
+					{ ImGuiCol_Text, ImGuiCol_HeaderHovered, ImGuiCol_HeaderActive })
+					ImGui::PushStyleColor(hidden, ImVec4{});
 				ImGui::TableHeader("##Header");
-				ImGui::PopStyleColor();
+				ImGui::PopStyleColor(3);
 				ImGui::PopID();
+				const auto hovered = specs && ImGui::IsItemHovered();
+				if (specs)
+				{
+					auto cell = ImGui::TableGetCellBgRect(table, column);
+					cell.Max.y = cell.Min.y + height;
+					ImGui::TablePushBackgroundChannel();
+					DrawRowHover(
+						ImGui::GetItemID(),
+						Inset(cell, Theme::kTableDefaults.highlightInset),
+						hovered,
+						ImGui::IsItemActive());
+					ImGui::TablePopBackgroundChannel();
+				}
 				layout.ContentMaxXHeadersIdeal = (std::max)(
 					layout.ContentMaxXHeadersIdeal,
 					x + labelSize.x + (specs ? arrowSpace : 0.0f));
@@ -119,7 +203,7 @@ namespace DearModdingUI::Table
 					specs->Specs[0].ColumnIndex == column;
 				const auto right = layout.WorkMaxX - (sorted ? arrowSpace : 0.0f);
 				ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(
-					sorted ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+					sorted || hovered ? ImGuiCol_Text : ImGuiCol_TextDisabled));
 				ImGui::RenderTextEllipsis(
 					drawList,
 					{ x, textY },
@@ -145,14 +229,6 @@ namespace DearModdingUI::Table
 					IconColor(ImGui::GetColorU32(ImGuiCol_Text)));
 			}
 			ImGui::PopStyleColor();
-
-			const auto bottom = table->RowPosY1 + height;
-			ImGui::PushClipRect(table->BgClipRect.Min, table->BgClipRect.Max, false);
-			drawList->AddRectFilled(
-				{ table->WorkRect.Min.x, bottom - SeparatorThickness() },
-				{ table->WorkRect.Max.x, bottom },
-				ImGui::GetColorU32(ImGuiCol_Separator));
-			ImGui::PopClipRect();
 		}
 
 		void ReportSort(DMUI_TableResult& a_result) noexcept
@@ -211,8 +287,7 @@ namespace DearModdingUI::Table
 		const auto sortable = (a_table.flags & DMUI_TABLE_SORTABLE) != 0;
 		const auto header = (a_table.flags & DMUI_TABLE_NO_HEADER) == 0;
 		const auto scrolls = a_table.height > 0.0f;
-		ImGuiTableFlags flags = ImGuiTableFlags_NoSavedSettings |
-			ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX;
+		ImGuiTableFlags flags = ImGuiTableFlags_NoSavedSettings | ImGuiTableFlags_PadOuterX;
 		if (sortable)
 			flags |= ImGuiTableFlags_Sortable;
 		if (sortable && (a_table.flags & DMUI_TABLE_SORT_CLEARABLE) != 0)
@@ -222,6 +297,8 @@ namespace DearModdingUI::Table
 
 		ImGui::PushID(a_table.id);
 		const Cells::Memory memory{ parent->StateStorage, parent->GetID("##DearModdingUI.Table") };
+		if (header)
+			DrawHeaderBar();
 		if (!ImGui::BeginTable(
 				"##Table",
 				static_cast<int>(a_table.columns.size()),
@@ -271,16 +348,14 @@ namespace DearModdingUI::Table
 		const auto column = entry.index % entry.count;
 		if (column == 0)
 		{
+			DrawRowBackground(entry);
 			ImGui::TableNextRow();
-			if (!IsDisabledScope() &&
-				ImGui::TableGetHoveredRow() == ImGui::TableGetRowIndex())
-				ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, RowHoverColor());
+			entry.backgrounds.fill(0);
+			entry.rowHovered = !IsDisabledScope() &&
+				ImGui::TableGetHoveredRow() == ImGui::TableGetRowIndex();
 		}
 		ImGui::TableNextColumn();
-		if (a_background != 0)
-			ImGui::TableSetBgColor(
-				ImGuiTableBgTarget_CellBg,
-				ImGui::GetColorU32(Theme::UnpackRGBA(a_background)));
+		entry.backgrounds[column] = a_background;
 		if (column == 0)
 		{
 			// Skipping rows needs the distance from one row to the next.
@@ -309,6 +384,7 @@ namespace DearModdingUI::Table
 		auto& entry = s_tables.back();
 		if (entry.open)
 			CloseCell(entry);
+		DrawRowBackground(entry);
 		if (entry.rowsDrawn != 0)
 		{
 			auto rowHeight = 0.0f;
@@ -322,6 +398,11 @@ namespace DearModdingUI::Table
 		if (entry.clipper)
 			entry.clipper->End();
 		ImGui::EndTable();
+		ImGui::GetWindowDrawList()->AddRect(
+			ImGui::GetItemRectMin(),
+			ImGui::GetItemRectMax(),
+			ImGui::GetColorU32(ImGuiCol_Border),
+			ImGui::GetStyle().FrameRounding);
 		ImGui::PopID();
 		s_tables.pop_back();
 	}

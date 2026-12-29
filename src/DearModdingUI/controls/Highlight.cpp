@@ -9,21 +9,6 @@ namespace DearModdingUI
 {
 	namespace
 	{
-		[[nodiscard]] ImU32 FillColor(
-			float a_visibility,
-			bool a_selected,
-			float a_press) noexcept
-		{
-			const auto& look = Theme::kRowHighlightDefaults;
-			const auto shade = (a_selected ? look.selectedShade : 1.0f) *
-				ImLerp(1.0f, look.pressedShade, a_press);
-			const auto accent = Theme::colors::Accent();
-			const auto opacity = look.fillOpacity * a_visibility *
-				(a_selected ? 1.0f : look.hoverRatio) * ImLerp(1.0f, look.pressBoost, a_press);
-			return ImGui::GetColorU32(ImVec4{
-				accent.x * shade, accent.y * shade, accent.z * shade, opacity });
-		}
-
 		void Fill(
 			const ImRect& a_rect,
 			float a_visibility,
@@ -32,50 +17,55 @@ namespace DearModdingUI
 		{
 			if (a_visibility <= 0.0f)
 				return;
+			const auto& look = Theme::kRowHighlightDefaults;
+			const auto shade = (a_selected ? look.selectedShade : 1.0f) *
+				ImLerp(1.0f, look.pressedShade, a_press);
+			const auto accent = Theme::colors::Accent();
+			const auto opacity = look.fillOpacity * a_visibility *
+				(a_selected ? 1.0f : look.hoverRatio) * ImLerp(1.0f, look.pressBoost, a_press);
 			auto* list = ImGui::GetWindowDrawList();
 			list->AddRectFilled(
 				a_rect.Min,
 				a_rect.Max,
-				FillColor(a_visibility, a_selected, a_press),
+				ImGui::GetColorU32(ImVec4{
+					accent.x * shade, accent.y * shade, accent.z * shade, opacity }),
 				ImGui::GetStyle().FrameRounding);
 			if (!a_selected)
 				return;
-			const auto& look = Theme::kRowHighlightDefaults;
 			const auto width = look.barWidth * Theme::Scale();
 			const auto inset = a_rect.GetHeight() * look.barInset;
 			list->AddRectFilled(
 				{ a_rect.Min.x, a_rect.Min.y + inset },
 				{ a_rect.Min.x + width, a_rect.Max.y - inset },
-				ImGui::GetColorU32(Theme::WithOpacity(Theme::colors::Accent(), a_visibility)),
+				ImGui::GetColorU32(Theme::WithOpacity(accent, a_visibility)),
 				width * 0.5f);
 		}
+	}
 
-		// The hover fill is one shape per window, handed from row to row.
-		void FillHover(
-			ImGuiID a_row,
-			const ImRect& a_rect,
-			bool a_hovered,
-			bool a_held) noexcept
+	void DrawRowHover(
+		ImGuiID a_row,
+		const ImRect& a_rect,
+		bool a_hovered,
+		bool a_held) noexcept
+	{
+		const auto* window = ImGui::GetCurrentWindowRead();
+		const auto shape = ImHashStr("RowHover", 0, window->ID);
+		auto& storage = *ImGui::GetStateStorage();
+		const auto row = static_cast<int>(a_row);
+		if (a_hovered)
+			storage.SetInt(shape, row);
+		else if (storage.GetInt(shape) != row)
+			return;
+		const auto visibility = Motion::Ease(
+			ImHashStr("Shown", 0, shape), a_hovered ? 1.0f : 0.0f, Motion::kHoverRate, 0.0f);
+		if (visibility <= 0.0f)
 		{
-			const auto* window = ImGui::GetCurrentWindowRead();
-			const auto shape = ImHashStr("RowHover", 0, window->ID);
-			auto& storage = *ImGui::GetStateStorage();
-			const auto row = static_cast<int>(a_row);
-			if (a_hovered)
-				storage.SetInt(shape, row);
-			else if (storage.GetInt(shape) != row)
-				return;
-			const auto visibility = Motion::Ease(
-				ImHashStr("Shown", 0, shape), a_hovered ? 1.0f : 0.0f, Motion::kHoverRate, 0.0f);
-			if (visibility <= 0.0f)
-			{
-				storage.SetInt(shape, 0);
-				return;
-			}
-			const auto press = Motion::Ease(
-				ImHashStr("Press", 0, shape), a_held ? 1.0f : 0.0f, Motion::kHoverRate, 0.0f);
-			Fill(Motion::Glide(ImHashStr("Rect", 0, shape), a_rect), visibility, false, press);
+			storage.SetInt(shape, 0);
+			return;
 		}
+		const auto press = Motion::Ease(
+			ImHashStr("Press", 0, shape), a_held ? 1.0f : 0.0f, Motion::kHoverRate, 0.0f);
+		Fill(Motion::Glide(ImHashStr("Rect", 0, shape), a_rect), visibility, false, press);
 	}
 
 	RowResult DrawRowItem(
@@ -116,14 +106,9 @@ namespace DearModdingUI
 			false);
 		const auto id = ImGui::GetItemID();
 		Fill(fill, Motion::Ease(id, a_selected, Motion::kSelectRate), true, 0.0f);
-		FillHover(id, fill, row.hovered, row.hovered && ImGui::IsItemActive());
+		DrawRowHover(id, fill, row.hovered, row.hovered && ImGui::IsItemActive());
 		ImGui::PopClipRect();
 		return row;
-	}
-
-	ImU32 RowHoverColor() noexcept
-	{
-		return FillColor(1.0f, false, 0.0f);
 	}
 
 	void ShowPressCursor() noexcept
