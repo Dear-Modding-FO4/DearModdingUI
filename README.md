@@ -50,8 +50,8 @@ update with Merge in Mod Organizer 2, because Replace deletes them.
 ## Mod integration
 
 Mods integrate through the [public API headers](https://github.com/Dear-Modding-FO4/DearModdingUI-API),
-also included in the Dear Modding CommonLibF4 fork. The [client guide](include/DearModdingUI/README.md)
-covers registration, settings, overlays, and compatibility.
+also included in the Dear Modding CommonLibF4 fork. The [guide](https://github.com/Dear-Modding-FO4/DearModdingUI-API#guide)
+covers settings pages, custom drawing, overlays, and hotkeys.
 
 ## Development
 

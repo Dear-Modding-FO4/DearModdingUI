@@ -19,7 +19,7 @@ git submodule update --init
 git -C Depends/commonlibf4 submodule update --init --recursive
 ```
 
-Skip `--recurse-submodules`: `compat/abi2/host` is release 0.2.6 of this repository, and its own
+Skip `--recurse-submodules`: `compat/abi2/host` is release 0.2.7 of this repository, and its own
 submodules are not used.
 
 ## Building
@@ -48,7 +48,7 @@ Packaging reads runtime assets from the working tree under `data\F4SE\Plugins`, 
 
 ## Local fixtures
 
-The test plugin, preview scenarios, showcase, and fixture-only tests live in the
+The test plugin, test images, MCM test menus, and the ABI 2 test mods live in the
 gitignored `fixtures\` folder. When present, xmake includes them in local builds.
 With `--test-release=y`, packaging produces one `DearModdingUI-<version>-test.zip`
 containing the host, MCM bridge, test plugin, and test data. This option requires
@@ -100,7 +100,8 @@ empty config directory.
 ## Standalone preview
 
 The standalone preview runs the host UI in a desktop window without launching
-Fallout 4. Without local fixtures, it shows only host pages:
+Fallout 4. It shows the host pages, a catalog of every control, and the API
+repository's example mod:
 
 ```powershell
 $projectRoot = (Resolve-Path -LiteralPath '.').Path
@@ -112,16 +113,17 @@ Useful arguments:
 
 - `--screenshot <path>`: Captures a PNG image headlessly and exits.
 - `--scroll-y <pixels>`: Scrolls page content before capture.
-- `--page <id>`: Navigates directly to a registered settings page.
+- `--page <client-id/page-id>`: Navigates directly to a registered settings page.
+- `--host-page <home|health|settings>`: Opens a host page.
 - `--sidebar <tree|twopane|drilldown|iconrail>`: Selects a sidebar presentation layout.
-- `--presentation <overlay|notification|image|plot|dialog|modal|popup|draw-list>`: Activates a local fixture scenario.
 - `--menu-closed`: Hides the shell for overlay-only notification captures.
-- `--frames <count>`: Renders more frames before capture if a scenario needs time to initialize.
+- `--frames <count>`: Renders more frames before capture if a page needs time to load.
+- `--help`: Lists every argument.
 
-With local fixtures present, for example:
+For example:
 
 ```powershell
-.\.Build\Preview\dmui-preview.exe --page text-view/reader --frames 12 --screenshot .Build\Preview\TextViewReader.png
+.\.Build\Preview\dmui-preview.exe --page preview_catalog/controls --frames 12 --screenshot .Build\Preview\Controls.png
 ```
 
 ## Stable UI contract
@@ -140,7 +142,8 @@ python "$api/Tools/generate-ui-contract.py" `
   --baseline-manifest "$api/schema/ui-contract.manifest.json" `
   --c-header "$api/include/DearModdingUI/CUIAPI.h" `
   --checked-header "$api/include/DearModdingUI/UIChecked.generated.h" `
-  --host-bindings include/DearModdingUI/UIBindings.generated.h
+  --host-bindings include/DearModdingUI/UIBindings.generated.h `
+  --layout-checks "$api/Tests/CompileStructLayout.generated.cpp"
 ```
 
 Use `--update-baseline` to record a new version's manifest, or to refresh an
