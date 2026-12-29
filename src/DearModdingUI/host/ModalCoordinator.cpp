@@ -210,10 +210,7 @@ namespace DearModdingUI::ModalCoordinator
 			else
 				ImGui::SetNextWindowPos(popup->anchor, ImGuiCond_Appearing);
 		}
-		return ImGui::BeginPopupEx(
-			popup->id,
-			ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar |
-				ImGuiWindowFlags_NoSavedSettings);
+		return BeginHostPopup(popup->id);
 	}
 
 	void KeepPopup(Owner a_owner, const char* a_id) noexcept
@@ -224,7 +221,7 @@ namespace DearModdingUI::ModalCoordinator
 
 	void EndPopup() noexcept
 	{
-		ImGui::EndPopup();
+		EndHostPopup();
 		Refresh();
 	}
 

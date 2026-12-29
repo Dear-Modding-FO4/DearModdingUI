@@ -557,11 +557,8 @@ namespace DearModdingUI
 				events |= DMUI_TEXT_INPUT_EVENT_CANCELED;
 				// The host would otherwise clear the active field after this frame.
 				(void)ConsumeMenuEscapeTarget(MenuEscapeTarget::kInteraction);
-				// A foreign lock keeps InputText from reverting or deactivating on Escape.
-				ImGui::SetKeyOwner(
-					ImGuiKey_Escape,
-					ImHashStr("DMUI_TextEditCancel"),
-					ImGuiInputFlags_LockThisFrame);
+				// InputText would otherwise revert or deactivate.
+				HoldEscapePress();
 			}
 
 			ImGuiInputTextFlags flags = multiline ?
@@ -650,56 +647,117 @@ namespace DearModdingUI
 			}
 			return style.failure;
 		}
-	}
 
-	SearchFrame::SearchFrame() noexcept :
-		m_cursor(ImGui::GetCursorScreenPos()),
-		m_frameHeight(ImGui::GetFrameHeight())
-	{
-		const auto scale = Theme::SearchScale();
-		const auto iconSpace =
-			Theme::kSearchIconSize * scale + Theme::kSearchInputPaddingExtra * scale;
-		// Honor a caller width like every other item; default to full width.
-		const auto hasWidth = (ImGui::GetCurrentContext()->NextItemData.HasFlags &
-								  ImGuiNextItemDataFlags_HasWidth) != 0;
-		const auto width = hasWidth ?
-			ImGui::CalcItemWidth() :
-			ImGui::GetContentRegionAvail().x;
-		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4());
-		ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4());
-		ImGui::PushStyleColor(
-			ImGuiCol_FrameBgActive,
-			ImVec4(0.3f, 0.3f, 0.3f, 0.9f));
-		ImGui::PushStyleColor(ImGuiCol_Border, ImVec4());
-		ImGui::PushStyleColor(ImGuiCol_Text, Theme::kFullPalette[ImGuiCol_Text]);
-		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-		ImGui::PushStyleVar(
-			ImGuiStyleVar_FramePadding,
-			ImVec2(iconSpace, Theme::kSearchInputFramePaddingY * scale));
-		ImGui::SetNextItemWidth(width);
-	}
+		[[nodiscard]] bool HasText(const DMUI_TextBuffer& a_buffer) noexcept
+		{
+			return a_buffer.data && a_buffer.capacity != 0 && a_buffer.data[0] != '\0';
+		}
 
-	SearchFrame::~SearchFrame() noexcept
-	{
-		const auto scale = Theme::SearchScale();
-		const auto iconSize = Theme::kSearchIconSize * scale;
-		const ImVec2 iconPosition{
-			m_cursor.x + Theme::kSearchIconOffsetX * scale,
-			RowContentY(m_cursor.y, m_frameHeight, iconSize)
-		};
-		DrawCenteredIcon(
-			ImGui::GetWindowDrawList(),
-			PhosphorGlyph::kMagnifyingGlass,
+		// Adds no item to the layout and leaves the input as the last item.
+		[[nodiscard]] bool DrawClearButton(ImGuiID a_input, const ImRect& a_bounds) noexcept
+		{
+			auto& context = *ImGui::GetCurrentContext();
+			const auto input = context.LastItemData;
+			const auto id = ImHashStr("Clear", 0, a_input);
+			auto pressed = false;
+			if (ImGui::ItemAdd(a_bounds, id, nullptr, ImGuiItemFlags_NoNav))
 			{
-				iconPosition,
-				{ iconPosition.x + iconSize, iconPosition.y + iconSize }
-			},
-			iconSize,
-			IconColor(
-				ImGui::GetColorU32(ImGuiCol_Text),
-				Theme::kSearchIconAlpha));
-		ImGui::PopStyleVar(2);
-		ImGui::PopStyleColor(5);
+				auto hovered = false;
+				auto held = false;
+				pressed = ImGui::ButtonBehavior(a_bounds, id, &hovered, &held);
+				if (hovered)
+					ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+				DrawChromeButtonFace(
+					id,
+					a_bounds,
+					PhosphorGlyph::kX,
+					"x",
+					ImGui::GetColorU32(ImGuiCol_Text),
+					hovered,
+					held,
+					ImGui::GetFontSize() * 0.8f);
+			}
+			context.LastItemData = input;
+			return pressed;
+		}
+
+		// Runs the input inside the search look; true when the text was cleared.
+		template <class DrawInput>
+		[[nodiscard]] bool DrawInSearchFrame(
+			const char* a_label,
+			DMUI_TextBuffer& a_buffer,
+			DrawInput&& a_draw)
+		{
+			auto& context = *ImGui::GetCurrentContext();
+			const auto& style = ImGui::GetStyle();
+			const auto iconSize = Theme::kSearchIconSize * Theme::SearchScale();
+			const ImVec2 padding{
+				style.FramePadding.x + iconSize + style.ItemInnerSpacing.x, style.FramePadding.y
+			};
+			const auto id = a_label ? ImGui::GetID(a_label) : 0;
+
+			// Honor a caller width like every other item; default to full width.
+			if ((context.NextItemData.HasFlags & ImGuiNextItemDataFlags_HasWidth) == 0)
+				ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+			const auto origin = ImGui::GetCursorScreenPos();
+			const auto right = origin.x + ImGui::CalcItemWidth();
+			const auto height = ImGui::GetFrameHeight();
+			const ImRect clear{ { right - height, origin.y }, { right, origin.y + height } };
+			// Only this spot, because an overlapped item drops a click on first contact.
+			if (HasText(a_buffer) && ImGui::IsMouseHoveringRect(clear.Min, clear.Max))
+				ImGui::SetNextItemAllowOverlap();
+			{
+				struct PaddingScope
+				{
+					explicit PaddingScope(const ImVec2& a_padding) noexcept
+					{
+						ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, a_padding);
+					}
+					~PaddingScope() { ImGui::PopStyleVar(); }
+				} scope{ padding };
+				a_draw();
+			}
+			const ImRect frame{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
+			if (id == 0 || ImGui::GetItemID() != id || !ImGui::IsItemVisible())
+				return false;
+			DrawCenteredIcon(
+				ImGui::GetWindowDrawList(),
+				PhosphorGlyph::kMagnifyingGlass,
+				{ { frame.Min.x + style.FramePadding.x, frame.Min.y },
+					{ frame.Min.x + style.FramePadding.x + iconSize, frame.Max.y } },
+				iconSize,
+				IconColor(ImGui::GetColorU32(ImGuiCol_Text), Theme::kSearchIconAlpha));
+			if (!HasText(a_buffer) || !DrawClearButton(id, clear))
+				return false;
+			a_buffer.data[0] = '\0';
+			// The click took focus from the field; the next frame gives it back.
+			context.NavNextActivateId = id;
+			context.NavNextActivateFlags = ImGuiActivateFlags_PreferInput;
+			return true;
+		}
+
+		[[nodiscard]] DMUI_Result DrawLineInput(
+			const char* a_label,
+			const char* a_hint,
+			DMUI_TextBuffer& a_buffer,
+			bool& a_changed,
+			size_t a_maximumBytes,
+			ImGuiInputTextFlags a_flags) noexcept
+		{
+			try
+			{
+				InputOutcome outcome;
+				const auto result = DrawTextInputImpl(
+					a_label, { a_hint, 0, a_maximumBytes }, a_buffer, a_flags, outcome);
+				a_changed = outcome.returned;
+				return result;
+			}
+			catch (const std::bad_alloc&)
+			{
+				a_changed = false;
+				return DMUI_RESULT_RESOURCE_EXHAUSTED;
+			}
+		}
 	}
 
 	DMUI_Result DrawTextInput(
@@ -709,23 +767,32 @@ namespace DearModdingUI
 		bool& a_changed,
 		size_t a_maximumBytes) noexcept
 	{
-		try
-		{
-			InputOutcome outcome;
-			const auto result = DrawTextInputImpl(
-				a_label,
-				{ a_hint, 0, a_maximumBytes },
-				a_buffer,
-				ImGuiInputTextFlags_None,
-				outcome);
-			a_changed = outcome.returned;
-			return result;
-		}
-		catch (const std::bad_alloc&)
-		{
-			a_changed = false;
-			return DMUI_RESULT_RESOURCE_EXHAUSTED;
-		}
+		return DrawLineInput(
+			a_label, a_hint, a_buffer, a_changed, a_maximumBytes, ImGuiInputTextFlags_None);
+	}
+
+	DMUI_Result DrawSearchField(
+		const char* a_label,
+		const char* a_hint,
+		DMUI_TextBuffer& a_buffer,
+		bool& a_changed,
+		size_t a_maximumBytes) noexcept
+	{
+		a_changed = false;
+		if (!ImGui::GetCurrentContext())
+			return DMUI_RESULT_HOST_NOT_READY;
+		// The press clears the text, so the host must leave the field active.
+		if (a_label && ImGui::GetCurrentContext()->ActiveId == ImGui::GetID(a_label) &&
+			HasText(a_buffer) && ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+			(void)ConsumeMenuEscapeTarget(MenuEscapeTarget::kInteraction);
+		DMUI_Result result{};
+		const auto cleared = DrawInSearchFrame(a_label, a_buffer, [&]() noexcept {
+			result = DrawLineInput(
+				a_label, a_hint, a_buffer, a_changed, a_maximumBytes,
+				ImGuiInputTextFlags_EscapeClearsAll);
+		});
+		a_changed = a_changed || (cleared && result == DMUI_RESULT_OK);
+		return result;
 	}
 
 	DMUI_Result DrawTextEditor(
@@ -736,10 +803,16 @@ namespace DearModdingUI
 	{
 		try
 		{
-			std::optional<SearchFrame> frame;
-			if (a_options.style == DMUI_TEXT_INPUT_STYLE_SEARCH)
-				frame.emplace();
-			return DrawTextEditorImpl(a_label, a_buffer, a_options, a_state);
+			if (a_options.style != DMUI_TEXT_INPUT_STYLE_SEARCH || !ImGui::GetCurrentContext())
+				return DrawTextEditorImpl(a_label, a_buffer, a_options, a_state);
+			DMUI_Result result{};
+			const auto cleared = DrawInSearchFrame(
+				a_label,
+				a_buffer,
+				[&] { result = DrawTextEditorImpl(a_label, a_buffer, a_options, a_state); });
+			if (cleared && result == DMUI_RESULT_OK)
+				a_state.events |= DMUI_TEXT_INPUT_EVENT_EDITED;
+			return result;
 		}
 		catch (const std::bad_alloc&)
 		{

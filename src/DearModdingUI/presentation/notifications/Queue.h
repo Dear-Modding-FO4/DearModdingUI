@@ -28,6 +28,8 @@ namespace DearModdingUI::PresentationServices::Notifications
 		uint32_t count{ 1 };
 		Clock::duration remaining{};
 		std::optional<Clock::time_point> lastUpdate;
+		// Kept through repeats, which would otherwise fade in again.
+		std::optional<Clock::time_point> appeared;
 	};
 
 	class Queue
@@ -87,7 +89,10 @@ namespace DearModdingUI::PresentationServices::Notifications
 		{
 			for (auto& toast : m_visible)
 				if (toast.id == a_id && !toast.lastUpdate)
+				{
 					toast.lastUpdate = a_now;
+					toast.appeared = toast.appeared.value_or(a_now);
+				}
 		}
 
 		[[nodiscard]] bool Empty() const noexcept

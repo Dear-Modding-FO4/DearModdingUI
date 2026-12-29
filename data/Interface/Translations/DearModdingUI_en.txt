@@ -55,7 +55,6 @@ $DMUI_Status_SeverityError	Error
 $DMUI_Status_SeverityUnknown	Unknown
 $DMUI_Status_ClientUnavailable	Unavailable
 $DMUI_Status_ClientReady	Ready
-$DMUI_Palette_SearchTitle	Search mods, pages, and actions
 $DMUI_Palette_ModKind	Mod
 $DMUI_Palette_ActionsCategory	Actions
 $DMUI_Palette_SearchHint	Search mods, pages, and actions...
@@ -64,6 +63,9 @@ $DMUI_Palette_RecentPages	Recent pages
 $DMUI_Palette_Results	Results
 $DMUI_Palette_NoRecentPages	No recent pages yet.
 $DMUI_Palette_NoResults	No matching mods, pages, or actions.
+$DMUI_Palette_Move	Move
+$DMUI_Palette_Open	Open
+$DMUI_Palette_Close	Close
 $DMUI_Nav_HealthPage	Health
 $DMUI_Nav_SettingsPage	Settings
 $DMUI_Nav_HomePage	Home
@@ -198,6 +200,8 @@ $DMUI_Settings_BackgroundBlur	Background blur
 $DMUI_Settings_BackgroundBlurHelp	Blurs the game behind the host window; disabling it avoids the blur passes.
 $DMUI_Settings_BlurStrength	Blur strength
 $DMUI_Settings_BlurStrengthHelp	Adjusts the per-frame blur sample spread without reallocating graphics resources.
+$DMUI_Settings_ReduceAnimations	Reduce animations
+$DMUI_Settings_ReduceAnimationsHelp	Shows every change at once instead of easing between states.
 $DMUI_Settings_FeedbackPlacement	Field feedback placement
 $DMUI_Settings_FeedbackInfo	Field feedback: info
 $DMUI_Settings_FeedbackInfoHelp	Color used only for informational field feedback.

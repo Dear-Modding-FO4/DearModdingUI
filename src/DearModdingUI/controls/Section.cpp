@@ -67,9 +67,9 @@ namespace DearModdingUI
 					.glyph = a_glyph,
 					.count = a_count,
 					.expanded = a_expanded,
-					.ruleStyle = a_depth == 0 ?
-						RuledHeadingRuleStyle::kSection :
-						RuledHeadingRuleStyle::kSubordinate
+					.style = a_depth == 0 ?
+						RuledHeadingStyle::kSection :
+						RuledHeadingStyle::kSubordinate
 				});
 			MarkSectionContentStart();
 		}

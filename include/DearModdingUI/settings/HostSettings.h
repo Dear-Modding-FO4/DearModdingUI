@@ -118,14 +118,14 @@ namespace DearModdingUI
 	inline constexpr HostPaletteColor kDefaultFeedbackErrorColor =
 		ToHostPaletteColor(FieldFeedback::kDefaultErrorColor);
 	inline constexpr HostPaletteColor kDefaultPaletteBackgroundColor{
-		0x05, 0x05, 0x05
+		0x1F, 0x20, 0x24
 	};
 	inline constexpr int32_t kDefaultMenuEntryPosition{ 1 };
 	inline constexpr int32_t kMaxMenuEntryPosition{ 16 };
 	inline constexpr float kDefaultWindowBackgroundOpacity{ 0.75f };
 	inline constexpr float kMinWindowBackgroundOpacity{ 0.20f };
 	inline constexpr float kMaxWindowBackgroundOpacity{ 1.0f };
-	inline constexpr float kDefaultPaletteBackgroundOpacity{ 0.85f };
+	inline constexpr float kDefaultPaletteBackgroundOpacity{ 0.97f };
 	inline constexpr float kMinPaletteBackgroundOpacity{ 0.20f };
 	inline constexpr float kMaxPaletteBackgroundOpacity{ 1.0f };
 	inline constexpr float kDefaultBackgroundBlurStrength{ 0.50f };
@@ -145,6 +145,7 @@ namespace DearModdingUI
 		float paletteBackgroundOpacity{ kDefaultPaletteBackgroundOpacity };
 		bool backgroundBlur{ true };
 		float backgroundBlurStrength{ kDefaultBackgroundBlurStrength };
+		bool reduceAnimations{ false };
 		float uiScale{ Theme::kDefaultUserScale };
 		std::string bodyFontFamily{ kDefaultBodyFontFamily };
 		std::string menuToggleKey{ SerializeHotkeyChord(kMenuDefaultToggleChord) };
@@ -185,6 +186,7 @@ namespace DearModdingUI
 		float paletteBackgroundOpacity{ kDefaultPaletteBackgroundOpacity };
 		bool backgroundBlur{ true };
 		float backgroundBlurStrength{ kDefaultBackgroundBlurStrength };
+		bool reduceAnimations{ false };
 		FieldFeedbackPlacement feedbackPlacement{
 			DEFAULT_FIELD_FEEDBACK_LAYOUT
 		};
@@ -211,10 +213,11 @@ namespace DearModdingUI
 		};
 		std::string accentColor{ "#42FA60" };
 		float windowBackgroundOpacity{ kDefaultWindowBackgroundOpacity };
-		std::string paletteBackgroundColor{ "#050505" };
+		std::string paletteBackgroundColor{ "#1F2024" };
 		float paletteBackgroundOpacity{ kDefaultPaletteBackgroundOpacity };
 		bool backgroundBlur{ true };
 		float backgroundBlurStrength{ kDefaultBackgroundBlurStrength };
+		bool reduceAnimations{ false };
 		float uiScale{ Theme::kDefaultUserScale };
 		std::string bodyFontFamily{ kDefaultBodyFontFamily };
 		std::string menuToggleKey{ SerializeHotkeyChord(kMenuDefaultToggleChord) };
@@ -437,6 +440,7 @@ namespace DearModdingUI
 			a_settings.paletteBackgroundOpacity,
 			a_settings.backgroundBlur,
 			a_settings.backgroundBlurStrength,
+			a_settings.reduceAnimations,
 			a_settings.uiScale,
 			a_settings.bodyFontFamily,
 			a_settings.menuToggleKey,
@@ -476,6 +480,7 @@ namespace DearModdingUI
 			a_settings.paletteBackgroundOpacity,
 			a_settings.backgroundBlur,
 			a_settings.backgroundBlurStrength,
+			a_settings.reduceAnimations,
 			a_settings.uiScale,
 			a_settings.bodyFontFamily,
 			a_settings.menuToggleKey,
@@ -521,6 +526,7 @@ namespace DearModdingUI
 			a_settings.paletteBackgroundOpacity,
 			a_settings.backgroundBlur,
 			a_settings.backgroundBlurStrength,
+			a_settings.reduceAnimations,
 			a_settings.feedbackPlacement,
 			a_settings.feedbackInfoColor,
 			a_settings.feedbackWarningColor,

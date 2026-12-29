@@ -1,5 +1,6 @@
 #include <DearModdingUI/host/ControllerNavigation.h>
 
+#include <DearModdingUI/controls/KeyHints.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/host/ModalCoordinator.h>
@@ -75,43 +76,20 @@ namespace DearModdingUI::ControllerNavigation
 		{
 			const auto editing = ImGui::GetCurrentContext()->ActiveId != 0;
 			return std::array{
-				std::pair{ "A", editing ?
+				KeyHint{ "A", editing ?
 					Localization::Text("$DMUI_Controller_Confirm", "Confirm") :
 					Localization::Text("$DMUI_Controller_Select", "Select") },
-				std::pair{ "B", Localization::Text("$DMUI_Controller_Back", "Back") },
-				std::pair{ "X", Localization::Text("$DMUI_Controller_Reset", "Reset") },
-				std::pair{ "Y", Localization::Text("$DMUI_Controller_Search", "Search") },
-				std::pair{ "LB/RB", editing ?
+				KeyHint{ "B", Localization::Text("$DMUI_Controller_Back", "Back") },
+				KeyHint{ "X", Localization::Text("$DMUI_Controller_Reset", "Reset") },
+				KeyHint{ "Y", Localization::Text("$DMUI_Controller_Search", "Search") },
+				KeyHint{ "LB/RB", editing ?
 					Localization::Text("$DMUI_Controller_Adjust", "Adjust") :
 					Localization::Text("$DMUI_Controller_Pane", "Pane") },
-				std::pair{ "LT/RT", Localization::Text("$DMUI_Controller_Page", "Page") },
-				std::pair{ "LS", Localization::Text("$DMUI_Controller_Cursor", "Cursor") },
-				std::pair{ "RS", Localization::Text("$DMUI_Controller_Scroll", "Scroll") },
-				std::pair{ "Start", Localization::Text("$DMUI_Controller_Close", "Close") }
+				KeyHint{ "LT/RT", Localization::Text("$DMUI_Controller_Page", "Page") },
+				KeyHint{ "LS", Localization::Text("$DMUI_Controller_Cursor", "Cursor") },
+				KeyHint{ "RS", Localization::Text("$DMUI_Controller_Scroll", "Scroll") },
+				KeyHint{ "Start", Localization::Text("$DMUI_Controller_Close", "Close") }
 			};
-		}
-
-		struct HintMetrics
-		{
-			float keyWidth;
-			float labelGap;
-			float width;
-		};
-
-		// Tight key-to-label and wide group gaps keep each label visually owned by its key.
-		[[nodiscard]] float HintGroupGap() noexcept
-		{
-			return ImGui::GetFontSize() * 1.25f;
-		}
-
-		[[nodiscard]] HintMetrics MeasureHint(
-			const std::pair<const char*, const char*>& a_chip) noexcept
-		{
-			const auto& style = ImGui::GetStyle();
-			const auto keyWidth = ImGui::CalcTextSize(a_chip.first).x + style.FramePadding.x * 2.0f;
-			const auto labelGap = style.ItemInnerSpacing.x * 0.75f;
-			return { keyWidth, labelGap,
-				keyWidth + labelGap + ImGui::CalcTextSize(a_chip.second).x };
 		}
 	}
 
@@ -580,11 +558,7 @@ namespace DearModdingUI::ControllerNavigation
 		if (!IsNavigating())
 			return 0.0f;
 		const Theme::FontGuard font{ Theme::FontRole::kSubtext };
-		const auto chips = HintChips();
-		float width = HintGroupGap() * static_cast<float>(chips.size() - 1);
-		for (const auto& chip : chips)
-			width += MeasureHint(chip).width;
-		return width;
+		return KeyHintsWidth(HintChips());
 	}
 
 	void DrawHints() noexcept
@@ -592,23 +566,6 @@ namespace DearModdingUI::ControllerNavigation
 		if (!IsNavigating())
 			return;
 		const Theme::FontGuard font{ Theme::FontRole::kSubtext };
-		const auto start = ImGui::GetCursorScreenPos();
-		auto p = start;
-		auto* draw = ImGui::GetWindowDrawList();
-		const auto& style = ImGui::GetStyle();
-		const auto height = ImGui::GetTextLineHeight();
-		const auto groupGap = HintGroupGap();
-		for (const auto& chip : HintChips())
-		{
-			const auto metrics = MeasureHint(chip);
-			draw->AddRectFilled(p, { p.x + metrics.keyWidth, p.y + height },
-				ImGui::GetColorU32(ImGuiCol_FrameBg), style.FrameRounding);
-			draw->AddText({ p.x + style.FramePadding.x, p.y },
-				ImGui::GetColorU32(ImGuiCol_Text), chip.first);
-			draw->AddText({ p.x + metrics.keyWidth + metrics.labelGap, p.y },
-				ImGui::GetColorU32(ImGuiCol_Text, 0.75f), chip.second);
-			p.x += metrics.width + groupGap;
-		}
-		ImGui::Dummy({ p.x - start.x - groupGap, height });
+		DrawKeyHints(HintChips());
 	}
 }

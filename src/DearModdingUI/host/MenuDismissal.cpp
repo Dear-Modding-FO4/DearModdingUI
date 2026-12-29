@@ -82,6 +82,12 @@ namespace DearModdingUI
 		return DismissCapturedSurface(MenuEscapeTarget::kDialog);
 	}
 
+	void HoldEscapePress() noexcept
+	{
+		ImGui::SetKeyOwner(
+			ImGuiKey_Escape, ImHashStr("DMUI_Escape"), ImGuiInputFlags_LockThisFrame);
+	}
+
 	void ResetMenuEscapeRequest() noexcept
 	{
 		s_target.store(MenuEscapeTarget::kNone, std::memory_order_release);

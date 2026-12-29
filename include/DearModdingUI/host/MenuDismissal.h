@@ -55,5 +55,7 @@ namespace DearModdingUI
 		MenuEscapeTarget a_target) noexcept;
 	[[nodiscard]] bool DismissCapturedMenuPopup() noexcept;
 	[[nodiscard]] bool DismissCapturedMenuDialog() noexcept;
+	// Hides this frame's Escape press from every ImGui item drawn after the call.
+	void HoldEscapePress() noexcept;
 	void ResetMenuEscapeRequest() noexcept;
 }

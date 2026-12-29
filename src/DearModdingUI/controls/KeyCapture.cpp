@@ -1,5 +1,6 @@
 #include <DearModdingUI/controls/KeyCapture.h>
 
+#include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
@@ -8,6 +9,7 @@
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
 
 #include <algorithm>
 #include <cmath>
@@ -66,19 +68,25 @@ namespace DearModdingUI
 			bound ? display.c_str() :
 			warning ? Localization::Text("$DMUI_Controls_CheckBinding", "Check binding") :
 					  HotkeyNotSetText();
-		ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_FrameBg));
 		ImGui::PushStyleColor(ImGuiCol_Text, warning && !capturing ?
 			Theme::StatusTextColor(DMUI_SEVERITY_WARNING) : ImGui::GetStyleColorVec4(
 			bound || capturing ? ImGuiCol_Text : ImGuiCol_TextDisabled));
 		ImGui::BeginDisabled(!a_capture.captureEnabled);
-		if (ImGui::Button((std::string{ text } + "###Capture").c_str(),
-				{ (std::max)(width - clearWidth, 1.0f), height }))
+		if (DrawButtonFrame("##Capture",
+				{ (std::max)(width - clearWidth, 1.0f), height },
+				{ ImGui::GetStyleColorVec4(ImGuiCol_FrameBg),
+					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered),
+					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive) }))
 		{
 			Actions::BeginCapture(a_capture.slot);
 			captureTarget = id;
 		}
+		const ImRect bounds{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
+		ImGui::RenderTextClipped(
+			bounds.Min, bounds.Max, text, text + std::strlen(text), nullptr,
+			{ 0.5f, 0.5f }, &bounds);
 		ImGui::EndDisabled();
-		ImGui::PopStyleColor(2);
+		ImGui::PopStyleColor();
 		if (capturing)
 		{
 			auto color = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);

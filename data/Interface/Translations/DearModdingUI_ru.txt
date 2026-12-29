@@ -55,7 +55,6 @@ $DMUI_Status_SeverityError	Ошибка
 $DMUI_Status_SeverityUnknown	Неизвестно
 $DMUI_Status_ClientUnavailable	Недоступно
 $DMUI_Status_ClientReady	Готово
-$DMUI_Palette_SearchTitle	Поиск модов, страниц и действий
 $DMUI_Palette_ModKind	Мод
 $DMUI_Palette_ActionsCategory	Действия
 $DMUI_Palette_SearchHint	Поиск модов, страниц и действий...
@@ -64,6 +63,9 @@ $DMUI_Palette_RecentPages	Недавние страницы
 $DMUI_Palette_Results	Результаты
 $DMUI_Palette_NoRecentPages	Недавних страниц пока нет.
 $DMUI_Palette_NoResults	Подходящих модов, страниц или действий не найдено.
+$DMUI_Palette_Move	Перемещение
+$DMUI_Palette_Open	Открыть
+$DMUI_Palette_Close	Закрыть
 $DMUI_Nav_HealthPage	Состояние
 $DMUI_Nav_SettingsPage	Настройки
 $DMUI_Nav_HomePage	Главная
@@ -212,6 +214,8 @@ $DMUI_Settings_BackgroundBlur	Размытие фона
 $DMUI_Settings_BackgroundBlurHelp	Размывает игру за окном хоста; отключение убирает проходы размытия.
 $DMUI_Settings_BlurStrength	Сила размытия
 $DMUI_Settings_BlurStrengthHelp	Регулирует разброс выборки размытия по кадрам без перераспределения графических ресурсов.
+$DMUI_Settings_ReduceAnimations	Уменьшить анимацию
+$DMUI_Settings_ReduceAnimationsHelp	Показывает каждое изменение сразу, без плавных переходов между состояниями.
 $DMUI_Settings_FeedbackPlacement	Расположение отзыва поля
 $DMUI_Settings_FeedbackInfo	Отзыв поля: информация
 $DMUI_Settings_FeedbackInfoHelp	Цвет, используемый только для информационного отзыва поля.

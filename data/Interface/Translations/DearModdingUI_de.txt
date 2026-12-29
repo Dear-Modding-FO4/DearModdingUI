@@ -55,7 +55,6 @@ $DMUI_Status_SeverityError	Fehler
 $DMUI_Status_SeverityUnknown	Unbekannt
 $DMUI_Status_ClientUnavailable	Nicht verfügbar
 $DMUI_Status_ClientReady	Bereit
-$DMUI_Palette_SearchTitle	Mods, Seiten und Aktionen suchen
 $DMUI_Palette_ModKind	Mod
 $DMUI_Palette_ActionsCategory	Aktionen
 $DMUI_Palette_SearchHint	Mods, Seiten und Aktionen suchen...
@@ -64,6 +63,9 @@ $DMUI_Palette_RecentPages	Letzte Seiten
 $DMUI_Palette_Results	Ergebnisse
 $DMUI_Palette_NoRecentPages	Noch keine letzten Seiten.
 $DMUI_Palette_NoResults	Keine passenden Mods, Seiten oder Aktionen.
+$DMUI_Palette_Move	Bewegen
+$DMUI_Palette_Open	Öffnen
+$DMUI_Palette_Close	Schließen
 $DMUI_Nav_HealthPage	Integrität
 $DMUI_Nav_SettingsPage	Einstellungen
 $DMUI_Nav_HomePage	Start
@@ -198,6 +200,8 @@ $DMUI_Settings_BackgroundBlur	Hintergrundunschärfe
 $DMUI_Settings_BackgroundBlurHelp	Verwischt das Spiel hinter dem Host-Fenster; Deaktivieren vermeidet die Unschärfe-Durchläufe.
 $DMUI_Settings_BlurStrength	Unschärfestärke
 $DMUI_Settings_BlurStrengthHelp	Passt die Unschärfe-Sample-Streuung pro Frame an, ohne Grafikressourcen neu zuzuweisen.
+$DMUI_Settings_ReduceAnimations	Animationen reduzieren
+$DMUI_Settings_ReduceAnimationsHelp	Zeigt jede Änderung sofort, statt weich zwischen Zuständen zu wechseln.
 $DMUI_Settings_FeedbackPlacement	Platzierung des Feld-Feedbacks
 $DMUI_Settings_FeedbackInfo	Feld-Feedback: Info
 $DMUI_Settings_FeedbackInfoHelp	Farbe nur für informatives Feld-Feedback.

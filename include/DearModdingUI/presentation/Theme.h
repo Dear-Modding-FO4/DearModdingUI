@@ -77,6 +77,8 @@ namespace DearModdingUI::Theme
 	// INHERIT and a tone this host does not know are the text color.
 	[[nodiscard]] ImVec4 ToneColor(DMUI_Tone a_tone) noexcept;
 	[[nodiscard]] ImVec4 PanelColor() noexcept;
+	// The nearly opaque fill of a part that floats over the page.
+	[[nodiscard]] ImVec4 SurfaceColor() noexcept;
 	[[nodiscard]] DMUI_ThemeTokens Tokens() noexcept;
 	[[nodiscard]] ImVec4 StatusTextColor(DMUI_Severity a_severity) noexcept;
 	[[nodiscard]] const std::vector<std::string>& AvailableBodyFontFamilies() noexcept;

@@ -2,7 +2,9 @@
 
 #include <DearModdingUI/presentation/BackgroundBlur.h>
 #include <DearModdingUI/presentation/Logo.h>
+#include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
@@ -314,6 +316,54 @@ namespace DearModdingUI
 				PressAction(actions[*pressed]);
 		}
 
+		void DrawPageContent(
+			const NavigationModel& a_model,
+			ShellState& a_state) noexcept
+		{
+			if (a_state.activeHostPage)
+			{
+				const Motion::FadeScope fade{
+					ImGui::GetID(HostPageName(*a_state.activeHostPage)), Motion::kPageSeconds
+				};
+				DrawHostPage(*a_state.activeHostPage, a_state.hostPages);
+				return;
+			}
+			const auto* page = a_model.FindPage(a_state.activePage);
+			if (!page)
+			{
+				ImGui::TextDisabled(
+					"%s",
+					Localization::Text(
+						"$DMUI_Shell_SelectPage",
+						"Please select a page from the left."));
+				return;
+			}
+			const Motion::FadeScope fade{
+				ImGui::GetID(static_cast<int>(page->handle)), Motion::kPageSeconds
+			};
+			DrawPageHeader(*page);
+			const auto presentation =
+				DecidePagePresentation(page, PageFailed(page->handle));
+			if (presentation == PagePresentation::kFailure)
+				DrawFailure(*page);
+			else if (presentation == PagePresentation::kContent)
+			{
+				PageFilter::DrawBar(
+					page->handle, FieldRegistry::DeclaresFor(page->client, page->id));
+				ImGui::PushID(static_cast<int>(page->handle));
+				if (!DrawPage(page->handle))
+				{
+					ImGui::Spacing();
+					ImGui::SeparatorEx(
+						ImGuiSeparatorFlags_Horizontal,
+						SeparatorThickness());
+					ImGui::Spacing();
+					DrawFailure(*page);
+				}
+				ImGui::PopID();
+			}
+		}
+
 		void DrawContent(
 			const NavigationModel& a_model,
 			ShellState& a_state) noexcept
@@ -338,45 +388,24 @@ namespace DearModdingUI
 				ImGui::SetScrollY(*s_previewContentScrollY);
 #endif
 			ControllerNavigation::BeginPane(ControllerNavigation::Pane::kContent);
-			if (a_state.activeHostPage)
-			{
-				DrawHostPage(*a_state.activeHostPage, a_state.hostPages);
-				ImGui::EndChild();
-				return;
-			}
-			const auto* page = a_model.FindPage(a_state.activePage);
-			if (!page)
-			{
-				ImGui::TextDisabled(
-					"%s",
-					Localization::Text(
-						"$DMUI_Shell_SelectPage",
-						"Please select a page from the left."));
-				ImGui::EndChild();
-				return;
-			}
-			DrawPageHeader(*page);
-			const auto presentation =
-				DecidePagePresentation(page, PageFailed(page->handle));
-			if (presentation == PagePresentation::kFailure)
-				DrawFailure(*page);
-			else if (presentation == PagePresentation::kContent)
-			{
-				PageFilter::DrawBar(
-					page->handle, FieldRegistry::DeclaresFor(page->client, page->id));
-				ImGui::PushID(static_cast<int>(page->handle));
-				if (!DrawPage(page->handle))
-				{
-					ImGui::Spacing();
-					ImGui::SeparatorEx(
-						ImGuiSeparatorFlags_Horizontal,
-						SeparatorThickness());
-					ImGui::Spacing();
-					DrawFailure(*page);
-				}
-				ImGui::PopID();
-			}
+			DrawPageContent(a_model, a_state);
 			ImGui::EndChild();
+		}
+
+		// A short line between two parts of the footer.
+		void DrawFooterDivider() noexcept
+		{
+			const auto gap = ImGui::GetStyle().ItemSpacing.x;
+			ImGui::SameLine(0.0f, gap);
+			const auto position = ImGui::GetCursorScreenPos();
+			ImGui::GetWindowDrawList()->AddLineV(
+				position.x,
+				position.y,
+				position.y + ImGui::GetTextLineHeight(),
+				ImGui::GetColorU32(ImGuiCol_Separator),
+				SeparatorThickness());
+			ImGui::Dummy({ SeparatorThickness(), 0.0f });
+			ImGui::SameLine(0.0f, gap);
 		}
 
 		[[nodiscard]] bool DrawFooterStatus(
@@ -394,7 +423,6 @@ namespace DearModdingUI
 						a_value.data(),
 						a_value.data() + a_value.size()).x;
 				});
-			ImGui::Bullet();
 			ImGui::PushStyleColor(
 				ImGuiCol_Text,
 				Theme::StatusTextColor(a_status.severity));
@@ -440,23 +468,17 @@ namespace DearModdingUI
 				ImGui::Spacing();
 				ImGui::Separator();
 				ImGui::Spacing();
-				const auto copyLabel = std::format(
-					"{}###DearModdingUI.StatusDetailsCopy",
-					Localization::Text(
+				if (DrawButton({ .label = Localization::Text(
 						"$DMUI_Shell_CopyDetails",
-						"Copy details"));
-				if (ImGui::Button(copyLabel.c_str()))
+						"Copy details") }))
 					ImGui::SetClipboardText(status.attributedText.c_str());
 				ImGui::SameLine();
-				const auto closeLabel = std::format(
-					"{}###DearModdingUI.StatusDetailsClose",
-					Localization::Text(kCloseText));
-				if (ImGui::Button(closeLabel.c_str()))
+				if (DrawButton({ .label = Localization::Text(kCloseText) }))
 				{
 					ImGui::CloseCurrentPopup();
 					closeRequested = true;
 				}
-				ImGui::EndPopup();
+				EndHostPopup();
 			}
 			if (!open || closeRequested)
 				a_state.statusDetails.reset();
@@ -521,26 +543,26 @@ namespace DearModdingUI
 				"$DMUI_Shell_HostFooter",
 				"Host: {}",
 				"Evil Modding");
-			DrawBulletText(host.c_str());
+			ImGui::TextUnformatted(host.c_str());
 			if (const auto* client = a_model.FindClient(a_state.activeClient))
 			{
-				ImGui::SameLine();
+				DrawFooterDivider();
 				const auto mod = Localization::Format(
 					"$DMUI_Shell_ModFooter",
 					"Mod: {}",
 					client->displayName);
-				DrawBulletText(mod.c_str());
-				ImGui::SameLine();
+				ImGui::TextUnformatted(mod.c_str());
+				DrawFooterDivider();
 				const auto version = Localization::Format(
 					"$DMUI_Shell_VersionFooter",
 					"Version: {}.{}",
 					client->version >> 16,
 					client->version & 0xFFFFu);
-				DrawBulletText(version.c_str());
+				ImGui::TextUnformatted(version.c_str());
 			}
 			if (status)
 			{
-				ImGui::SameLine();
+				DrawFooterDivider();
 				if (DrawFooterStatus(*status, statusMaxX))
 				{
 					a_state.statusDetails = *status;

@@ -2,6 +2,7 @@
 
 #include <DearModdingUI/API.h>
 #include <DearModdingUI/controls/ChromeGeometry.h>
+#include <DearModdingUI/controls/Highlight.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/presentation/Theme.h>
@@ -18,12 +19,6 @@
 
 namespace DearModdingUI
 {
-	enum class RowHighlightStyle : uint32_t
-	{
-		kSelectable,
-		kRoundedFill
-	};
-
 	struct RowOptions
 	{
 		const char* id{ nullptr };
@@ -40,28 +35,14 @@ namespace DearModdingUI
 		ImU32 hoveredTextColor{ 0 };
 		std::optional<ImU32> disabledColor;
 		float trailingWidth{ 0.0f };
-		bool flushHorizontalHighlight{ false };
-		RowHighlightStyle highlightStyle{
-			RowHighlightStyle::kSelectable
-		};
 		bool centerGlyph{ false };
 	};
 
-	struct RowResult
+	enum class RuledHeadingStyle : uint32_t
 	{
-		bool pressed{ false };
-		ImRect rect;
-	};
-
-	enum class RuledHeadingLayout : uint32_t
-	{
-		kCentered,
-		kLeadingRow
-	};
-
-	enum class RuledHeadingRuleStyle : uint32_t
-	{
+		// A short rule, the title, and a rule to the right edge.
 		kSection,
+		// The title and a fainter rule, for groups inside a section or a list.
 		kSubordinate
 	};
 
@@ -72,10 +53,7 @@ namespace DearModdingUI
 		char32_t glyph{ 0 };
 		std::optional<size_t> count;
 		bool* expanded{ nullptr };
-		RuledHeadingLayout layout{ RuledHeadingLayout::kCentered };
-		RuledHeadingRuleStyle ruleStyle{
-			RuledHeadingRuleStyle::kSection
-		};
+		RuledHeadingStyle style{ RuledHeadingStyle::kSection };
 	};
 
 	struct TitleRowButton
@@ -124,6 +102,10 @@ namespace DearModdingUI
 		const ImVec4* a_clip = nullptr) noexcept;
 	[[nodiscard]] float TitleBarButtonPadding() noexcept;
 	[[nodiscard]] float SeparatorThickness() noexcept;
+	// A popup without a title that fades in; true needs EndHostPopup.
+	[[nodiscard]] bool BeginHostPopup(ImGuiID a_id) noexcept;
+	// Ends that popup or the modal below.
+	void EndHostPopup() noexcept;
 	[[nodiscard]] bool BeginWithRoundedTitleBarButtons(
 		const char* a_name,
 		bool* a_open,
@@ -133,6 +115,17 @@ namespace DearModdingUI
 		bool* a_open,
 		ImGuiWindowFlags a_flags) noexcept;
 	void SetNextWrappedModalWidth() noexcept;
+	// Paints a borderless button that lights up; the caller owns the item.
+	void DrawChromeButtonFace(
+		ImGuiID a_id,
+		const ImRect& a_bounds,
+		char32_t a_glyph,
+		const char* a_text,
+		ImU32 a_color,
+		bool a_lit,
+		bool a_held,
+		float a_glyphSize = 0.0f) noexcept;
+
 	[[nodiscard]] bool DrawCompactChromeButton(
 		const char* a_id,
 		const ImVec2& a_origin,

@@ -1,6 +1,10 @@
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/Button.h>
 
+#include <DearModdingUI/controls/Highlight.h>
+#include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/TextInput.h>
+#include <DearModdingUI/controls/Tooltip.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -28,27 +32,6 @@ namespace DearModdingUI
 			0.5f / std::numbers::sqrt2_v<float>
 		};
 
-		[[nodiscard]] bool DrawRowInteraction(
-			const char* a_id,
-			const ImVec2& a_size,
-			RowHighlightStyle a_highlight,
-			bool a_selected,
-			bool* a_expanded) noexcept
-		{
-			const auto pressed = a_highlight == RowHighlightStyle::kSelectable ?
-				ImGui::Selectable(
-					a_id,
-					a_selected,
-					a_expanded ?
-						ImGuiSelectableFlags_NoAutoClosePopups :
-						ImGuiSelectableFlags_None,
-					a_size) :
-				ImGui::InvisibleButton(a_id, a_size, ImGuiButtonFlags_EnableNav);
-			if (pressed && a_expanded)
-				*a_expanded = !*a_expanded;
-			return pressed;
-		}
-
 		void DrawIcon(
 			ImDrawList* a_drawList,
 			char32_t a_glyph,
@@ -67,34 +50,6 @@ namespace DearModdingUI
 				a_color,
 				static_cast<ImWchar>(a_glyph),
 				a_clip);
-		}
-
-		[[nodiscard]] float PillRounding(
-			const ImVec2& a_min,
-			const ImVec2& a_max) noexcept
-		{
-			return ImMin(a_max.x - a_min.x, a_max.y - a_min.y) * 0.5f;
-		}
-
-		[[nodiscard]] bool DrawRoundedHighlight(
-			const ImVec2& a_min,
-			const ImVec2& a_max,
-			bool a_hovered,
-			bool a_active,
-			ImDrawList* a_drawList) noexcept
-		{
-			if (!a_hovered && !a_active)
-				return false;
-			const auto rounding = ImMin(
-				ImMax(ImGui::GetStyle().FrameRounding, 0.0f),
-				PillRounding(a_min, a_max));
-			a_drawList->AddRectFilled(
-				a_min,
-				a_max,
-				ImGui::GetColorU32(
-					a_active ? ImGuiCol_ButtonActive : ImGuiCol_ButtonHovered),
-				rounding);
-			return true;
 		}
 
 		[[nodiscard]] ImRect RightTitleButtonRect(
@@ -153,12 +108,14 @@ namespace DearModdingUI
 			a_window->DrawList->PushClipRect(
 				a_window->Rect().Min,
 				a_window->Rect().Max);
-			if (DrawRoundedHighlight(
-					bounds.Min,
-					bounds.Max,
-					hovered,
-					held,
-					a_window->DrawList))
+			DrawButtonFill(
+				ImHashStr("Close", 0, a_window->ID),
+				bounds,
+				ResolveButtonColors(DMUI_BUTTON_STYLE_SUBTLE),
+				hovered,
+				held,
+				a_window->DrawList);
+			if (hovered)
 			{
 				const auto center = bounds.GetCenter();
 				const auto diagonal =
@@ -192,35 +149,6 @@ namespace DearModdingUI
 			const auto pressed = a_draw();
 			ImGui::EndDisabled();
 			return pressed && a_enabled;
-		}
-
-		void DrawRuledHeadingRules(
-			const RuledHeadingRuleExtents& a_extents,
-			float a_y,
-			ImVec4 a_color,
-			RuledHeadingRuleStyle a_style) noexcept
-		{
-			auto thickness = 0.0f;
-			if (a_style == RuledHeadingRuleStyle::kSubordinate)
-			{
-				a_color.w *= Theme::kFeatureHeadingDefaults.minimizedFactor;
-				thickness =
-					SeparatorThickness() *
-					(1.0f - Theme::kFeatureHeadingDefaults.minimizedFactor);
-			}
-			const auto packed = ImGui::GetColorU32(a_color);
-			const auto draw = [&](const HorizontalRuleSegment& a_segment) {
-				if (a_segment.maxX <= a_segment.minX)
-					return;
-				ImGui::GetWindowDrawList()->AddLineH(
-					a_segment.minX,
-					a_segment.maxX,
-					a_y,
-					packed,
-					thickness > 0.0f ? thickness : 1.0f);
-			};
-			draw(a_extents.left);
-			draw(a_extents.right);
 		}
 	}
 
@@ -385,14 +313,87 @@ namespace DearModdingUI
 				{ (std::min)(width, ImGui::GetMainViewport()->WorkSize.x * 0.9f), 0.0f },
 				{ FLT_MAX, FLT_MAX });
 		}
+		const auto open = ImGui::IsPopupOpen(a_name);
+		if (open)
+			Motion::PushFade(ImGui::GetID(a_name), Motion::kPopupSeconds);
 		bool visible{};
 		{
 			const NativeTitleButtonGuard guard;
+			ImGui::PushStyleVar(
+				ImGuiStyleVar_WindowBorderSize, ImGui::GetStyle().PopupBorderSize);
 			visible = ImGui::BeginPopupModal(a_name, a_open, a_flags);
+			ImGui::PopStyleVar();
 		}
 		if (visible)
 			DrawRoundedCloseHighlight(ImGui::GetCurrentWindowRead());
+		else if (open)
+			Motion::PopFade();
 		return visible;
+	}
+
+	bool BeginHostPopup(ImGuiID a_id) noexcept
+	{
+		const auto open = ImGui::IsPopupOpen(a_id, ImGuiPopupFlags_None);
+		if (open)
+			Motion::PushFade(a_id, Motion::kPopupSeconds);
+		const auto visible = ImGui::BeginPopupEx(
+			a_id,
+			ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar |
+				ImGuiWindowFlags_NoSavedSettings);
+		if (open && !visible)
+			Motion::PopFade();
+		return visible;
+	}
+
+	void EndHostPopup() noexcept
+	{
+		ImGui::EndPopup();
+		Motion::PopFade();
+	}
+
+	void DrawChromeButtonFace(
+		ImGuiID a_id,
+		const ImRect& a_bounds,
+		char32_t a_glyph,
+		const char* a_text,
+		ImU32 a_color,
+		bool a_lit,
+		bool a_held,
+		float a_glyphSize) noexcept
+	{
+		auto* drawList = ImGui::GetWindowDrawList();
+		const auto lit = DrawButtonFill(
+			a_id,
+			a_bounds,
+			ResolveButtonColors(DMUI_BUTTON_STYLE_SUBTLE),
+			a_lit,
+			a_held,
+			drawList);
+		a_color = ImGui::ColorConvertFloat4ToU32(Theme::WithOpacity(
+			ImGui::ColorConvertU32ToFloat4(a_color),
+			ImLerp(Theme::kIconRestOpacity, 1.0f, lit)));
+		if (HasIconGlyph(a_glyph))
+		{
+			DrawCenteredIcon(
+				drawList,
+				a_glyph,
+				a_bounds,
+				a_glyphSize > 0.0f ? a_glyphSize : ImGui::GetFontSize(),
+				a_color);
+		}
+		else if (a_text)
+		{
+			ImGui::PushStyleColor(ImGuiCol_Text, a_color);
+			ImGui::RenderTextClipped(
+				a_bounds.Min,
+				a_bounds.Max,
+				a_text,
+				nullptr,
+				nullptr,
+				{ 0.5f, 0.5f },
+				&a_bounds);
+			ImGui::PopStyleColor();
+		}
 	}
 
 	bool DrawCompactChromeButton(
@@ -412,41 +413,23 @@ namespace DearModdingUI
 		const auto restore = ImGui::GetCursorScreenPos();
 		ImGui::SetCursorScreenPos(a_origin);
 		const auto pressed = ImGui::InvisibleButton(a_id, a_size, ImGuiButtonFlags_EnableNav);
-		const auto hovered = ImGui::IsItemHovered(
-			ImGuiHoveredFlags_AllowWhenDisabled);
+		const auto hovered = ImGui::IsItemHovered();
 		const ImRect bounds{
 			a_origin,
 			{ a_origin.x + a_size.x, a_origin.y + a_size.y }
 		};
-		(void)DrawRoundedHighlight(
-			bounds.Min,
-			bounds.Max,
-			hovered || a_active || ImGui::IsItemFocused(),
+		const auto focused = ImGui::IsItemFocused() && ImGui::GetIO().NavVisible;
+		ShowPressCursor();
+		DrawChromeButtonFace(
+			ImGui::GetItemID(),
+			bounds,
+			a_glyph,
+			a_text,
+			a_color,
+			hovered || a_active || focused,
 			ImGui::IsItemActive(),
-			window->DrawList);
-		if (a_glyph)
-		{
-			DrawCenteredIcon(
-				window->DrawList,
-				a_glyph,
-				bounds,
-				a_glyphSize > 0.0f ? a_glyphSize : ImGui::GetFontSize(),
-				a_color);
-		}
-		else if (a_text)
-		{
-			ImGui::PushStyleColor(ImGuiCol_Text, a_color);
-			ImGui::RenderTextClipped(
-				bounds.Min,
-				bounds.Max,
-				a_text,
-				nullptr,
-				nullptr,
-				{ 0.5f, 0.5f },
-				&bounds);
-			ImGui::PopStyleColor();
-		}
-		if ((hovered || (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible)) && a_tooltip)
+			a_glyphSize);
+		if (a_tooltip && (focused || Tooltip::IsDueForLastItem()))
 			ImGui::SetTooltip("%s", a_tooltip);
 		ImGui::SetCursorScreenPos(restore);
 		ImGui::Dummy({ 0.0f, 0.0f });
@@ -461,43 +444,23 @@ namespace DearModdingUI
 		const auto height =
 			a_options.height > 0.0f ? a_options.height : ImGui::GetFrameHeight();
 		ImGui::PushID(a_options.id);
-		if (a_options.flushHorizontalHighlight)
-		{
-			ImGui::PushStyleVar(
-				ImGuiStyleVar_ItemSpacing,
-				{ 0.0f, ImGui::GetStyle().ItemSpacing.y });
-		}
-		const ImVec2 size{
-			(std::max)(ImGui::GetContentRegionAvail().x, 0.0f),
-			height
-		};
-		const auto pressed = DrawRowInteraction(
+		const auto item = DrawRowItem(
 			"##Row",
-			size,
-			a_options.highlightStyle,
 			a_options.selected,
-			a_options.expanded);
-		const auto hovered = ImGui::IsItemHovered();
+			height,
+			a_options.expanded ?
+				ImGuiSelectableFlags_NoAutoClosePopups :
+				ImGuiSelectableFlags_None);
+		if (item.pressed && a_options.expanded)
+			*a_options.expanded = !*a_options.expanded;
 		ControllerNavigation::FocusSelectedItem(a_options.selected);
-		if (a_options.flushHorizontalHighlight)
-			ImGui::PopStyleVar();
-		const ImRect rect{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
+		const auto& rect = item.rect;
 		auto* drawList = ImGui::GetWindowDrawList();
-		if (a_options.highlightStyle == RowHighlightStyle::kRoundedFill &&
-			(hovered || a_options.selected))
-		{
-			drawList->AddRectFilled(
-				rect.Min,
-				rect.Max,
-				ImGui::GetColorU32(
-					hovered ? ImGuiCol_HeaderHovered : ImGuiCol_Header),
-				ImGui::GetStyle().FrameRounding);
-		}
 
 		const auto textColor = a_options.disabledColor.value_or(
 			ImGui::ColorConvertFloat4ToU32(DisclosureColor(
 				ImGui::ColorConvertU32ToFloat4(
-					hovered ? a_options.hoveredTextColor : a_options.textColor),
+					item.hovered ? a_options.hoveredTextColor : a_options.textColor),
 				a_options.open.value_or(!a_options.expanded || *a_options.expanded))));
 		const auto fontSize = ImGui::GetFontSize();
 		auto cursorX = rect.Min.x + ImGui::GetStyle().FramePadding.x;
@@ -550,109 +513,68 @@ namespace DearModdingUI
 				&clip);
 		}
 		ImGui::PopID();
-		return { pressed, rect };
+		return item;
 	}
 
 	void DrawRuledHeading(const RuledHeadingOptions& a_options) noexcept
 	{
-		char countedText[256]{};
+		const auto& style = ImGui::GetStyle();
+		const auto& look = Theme::kFeatureHeadingDefaults;
+		const auto section = a_options.style == RuledHeadingStyle::kSection;
 		const auto* text = a_options.text ? a_options.text : "";
-		if (a_options.count)
-		{
-			std::snprintf(
-				countedText,
-				sizeof(countedText),
-				"%s (%zu)",
-				text,
-				*a_options.count);
-			text = countedText;
-		}
-		const auto defaultColor = Theme::kFeatureHeadingDefaults.colorDefault;
-		const auto defaultHoveredColor = Theme::kFeatureHeadingDefaults.colorHovered;
-		const auto open = !a_options.expanded || *a_options.expanded;
-		auto color = DisclosureColor(defaultColor, open);
-		const auto hoveredColor = DisclosureColor(defaultHoveredColor, open);
-		if (a_options.layout == RuledHeadingLayout::kLeadingRow)
-		{
-			const auto row = DrawSelectableRow({
-				.id = a_options.key,
-				.label = text,
-				.expanded = a_options.expanded,
-				.glyph = a_options.glyph,
-				.textColor = ImGui::GetColorU32(defaultColor),
-				.hoveredTextColor = ImGui::GetColorU32(defaultHoveredColor),
-				.highlightStyle = RowHighlightStyle::kRoundedFill
-			});
-			const auto textMin =
-				row.rect.Min.x + ImGui::GetStyle().FramePadding.x +
-				(HasIconGlyph(a_options.glyph) ?
-						ImGui::GetFontSize() + ImGui::GetStyle().ItemInnerSpacing.x :
-						0.0f);
-			const auto textMax = (std::min)(
-				textMin + ImGui::CalcTextSize(text).x,
-				row.rect.Max.x);
-			DrawRuledHeadingRules(
-				ResolveRuledHeadingRuleExtents(
-					row.rect.Min.x,
-					row.rect.Max.x,
-					row.rect.Min.x + ImGui::GetStyle().FramePadding.x,
-					textMax,
-					ImGui::GetStyle().ItemSpacing.x),
-				row.rect.GetCenter().y,
-				ImGui::IsItemHovered() ? hoveredColor : color,
-				a_options.ruleStyle);
-			return;
-		}
-
-		const auto position = ImGui::GetCursorScreenPos();
-		const auto width = ImGui::GetContentRegionAvail().x;
-		const auto textSize = ImGui::CalcTextSize(text);
-		const auto layout = DecideInlineIconLayout(
-			HasIconGlyph(a_options.glyph),
-			textSize.x,
-			textSize.y,
-			ImGui::GetFontSize(),
-			ImGui::GetStyle().ItemSpacing.x);
-		const auto gap = ImGui::GetStyle().ItemSpacing.x;
-		const auto lineLength =
-			(std::max)((width - layout.contentWidth - gap * 2.0f) * 0.5f, 0.0f);
+		const auto origin = ImGui::GetCursorScreenPos();
+		const auto maxX = origin.x + ImGui::GetContentRegionAvail().x;
+		ImRect row;
 		auto hovered = false;
 		if (a_options.expanded)
 		{
 			ImGui::PushID(a_options.key);
-			(void)DrawRowInteraction(
-				"##DearModdingUI.RuledHeading",
-				{ width, layout.contentHeight },
-				RowHighlightStyle::kRoundedFill,
-				false,
-				a_options.expanded);
-			hovered = ImGui::IsItemHovered();
+			const auto item = DrawRowItem("##Heading", false, ImGui::GetFrameHeight(),
+				ImGuiSelectableFlags_NoAutoClosePopups);
+			ImGui::PopID();
+			if (item.pressed)
+				*a_options.expanded = !*a_options.expanded;
+			hovered = item.hovered;
+			row = item.rect;
 		}
 		else
-			ImGui::Dummy({ width, layout.contentHeight });
-		if (hovered)
-			color = hoveredColor;
-		const auto contentMinX = position.x + lineLength + gap;
-		const auto lineY = DrawIconText(
-			{ contentMinX, position.y },
-			layout.contentHeight,
-			a_options.glyph,
-			text,
-			ImGui::GetColorU32(color));
-		DrawRuledHeadingRules(
-			ResolveRuledHeadingRuleExtents(
-				position.x,
-				position.x + width,
-				contentMinX,
-				contentMinX + layout.contentWidth,
-				gap),
-			lineY,
-			color,
-			a_options.ruleStyle);
-		if (a_options.expanded)
 		{
-			ImGui::PopID();
+			ImGui::Dummy({ maxX - origin.x,
+				ImGui::GetTextLineHeight() + style.SeparatorTextPadding.y * 2.0f });
+			row = { ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
 		}
+
+		const auto open = !a_options.expanded || *a_options.expanded;
+		const auto color = DisclosureColor(hovered ? look.colorHovered : look.colorDefault, open);
+		const auto ruleColor = ImGui::GetColorU32(ImGuiCol_Separator, section ? 1.0f : 0.5f);
+		const auto rule = [&](float a_minX, float a_maxX) {
+			if (a_maxX > a_minX)
+				ImGui::GetWindowDrawList()->AddLineH(
+					a_minX, a_maxX, row.GetCenter().y, ruleColor, SeparatorThickness());
+		};
+		const auto gap = style.ItemSpacing.x;
+		auto x = row.Min.x + (section ? style.SeparatorTextPadding.x : style.FramePadding.x);
+		if (section)
+			rule(row.Min.x, x - gap);
+		const ImVec4 clip{ row.Min.x, row.Min.y, row.Max.x, row.Max.y };
+		(void)DrawIconText(
+			{ x, row.Min.y }, row.GetHeight(), a_options.glyph, text,
+			ImGui::GetColorU32(color), &clip);
+		const auto textSize = ImGui::CalcTextSize(text);
+		x += DecideInlineIconLayout(
+			HasIconGlyph(a_options.glyph), textSize.x, textSize.y, ImGui::GetFontSize(), gap)
+				 .contentWidth;
+		if (a_options.count)
+		{
+			char count[24]{};
+			std::snprintf(count, sizeof(count), "%zu", *a_options.count);
+			x += gap;
+			(void)DrawIconText(
+				{ x, row.Min.y }, row.GetHeight(), {}, count,
+				ImGui::GetColorU32(Theme::WithOpacity(color, look.countFactor)), &clip);
+			x += ImGui::CalcTextSize(count).x;
+		}
+		rule(x + gap, row.Max.x);
 	}
 
 	std::optional<size_t> DrawTitleRow(
@@ -878,12 +800,8 @@ namespace DearModdingUI
 			return DMUI_RESULT_INVALID_ARGUMENT;
 
 		ImGui::PushID(a_id);
-		DMUI_Result result{};
-		{
-			const SearchFrame frame;
-			result = DrawTextInput(
-				"##search", a_hint, a_buffer, a_changed, a_maximumBytes);
-		}
+		const auto result = DrawSearchField(
+			"##search", a_hint, a_buffer, a_changed, a_maximumBytes);
 		ImGui::PopID();
 		return result;
 	}

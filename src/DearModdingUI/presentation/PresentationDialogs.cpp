@@ -1,3 +1,5 @@
+#include <DearModdingUI/controls/Button.h>
+#include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/host/RenderExecution.h>
@@ -368,10 +370,10 @@ namespace DearModdingUI::PresentationServices
 					Localization::Text("$DMUI_Dialog_Working", "Working..."));
 			else
 			{
-				if (ImGui::Button(snapshot.acceptLabel.c_str()))
+				if (DrawButton({ .label = snapshot.acceptLabel.c_str() }))
 					action = DialogAction::kSubmit;
 				ImGui::SameLine();
-				if (ImGui::Button(snapshot.cancelLabel.c_str()))
+				if (DrawButton({ .label = snapshot.cancelLabel.c_str() }))
 					action = DialogAction::kCancel;
 				ImGui::SetItemDefaultFocus();
 			}
@@ -379,7 +381,7 @@ namespace DearModdingUI::PresentationServices
 				action = DialogAction::kCancel;
 			if (action == DialogAction::kCancel)
 				ImGui::CloseCurrentPopup();
-			ImGui::EndPopup();
+			EndHostPopup();
 
 			const auto lock = LockDialogs(service);
 			auto& dialog = service.dialog;

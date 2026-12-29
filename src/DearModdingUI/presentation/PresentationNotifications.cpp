@@ -1,6 +1,7 @@
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/controls/FieldFeedback.h>
+#include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/Registry.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -79,14 +80,27 @@ namespace DearModdingUI::PresentationServices
 			return { name + gap + title + message, name, title, message, nameWidth };
 		}
 
+		[[nodiscard]] float Visibility(
+			const Notifications::Toast& a_toast, Notifications::Clock::time_point a_now) noexcept
+		{
+			if (Motion::IsReduced())
+				return 1.0f;
+			using Seconds = std::chrono::duration<float>;
+			const auto age = Seconds{ a_now - a_toast.appeared.value_or(a_now) }.count();
+			const auto left = Seconds{ a_toast.remaining }.count();
+			return (std::min)(Motion::EaseOut(age / Theme::kToastDefaults.fadeInSeconds),
+				std::clamp(left / Theme::kToastDefaults.fadeOutSeconds, 0.0f, 1.0f));
+		}
+
 		template <class Callback>
 		void ForEachToast(const Notifications::Queue& a_queue, Callback&& a_callback)
 		{
 			const auto* viewport = ImGui::GetMainViewport();
 			const auto fontSize = ImGui::GetFontSize();
-			const auto padding = fontSize * 0.75f;
+			const auto& look = Theme::kToastDefaults;
+			const ImVec2 padding{ look.padding.x * Theme::Scale(), look.padding.y * Theme::Scale() };
 			const auto width = (std::min)(fontSize * 25.0f, viewport->WorkSize.x - fontSize * 2.0f);
-			const auto textWidth = width - padding * 2.0f;
+			const auto textWidth = width - padding.x * 2.0f;
 			const auto right = viewport->WorkPos.x + viewport->WorkSize.x - fontSize;
 			auto y = viewport->WorkPos.y + viewport->WorkSize.y - fontSize;
 			for (auto toast : a_queue.Visible() | std::views::reverse)
@@ -94,8 +108,8 @@ namespace DearModdingUI::PresentationServices
 				for (auto* text : { &toast.clientName, &toast.title, &toast.message })
 					Localization::Translate(*text, toast.clientId);
 				const auto layout = Measure(toast, textWidth,
-					viewport->WorkSize.y - fontSize * 2.0f - padding * 2.0f);
-				const auto height = layout.height + padding * 2.0f;
+					viewport->WorkSize.y - fontSize * 2.0f - padding.y * 2.0f);
+				const auto height = layout.height + padding.y * 2.0f;
 				const ImVec2 minimum{ right - width, y - height };
 				const ImVec2 maximum{ right, y };
 				if (minimum.y < viewport->WorkPos.y + fontSize)
@@ -213,24 +227,39 @@ namespace DearModdingUI::PresentationServices
 			uint64_t hovered{};
 			if (a_cursorActive)
 				ForEachToast(service.queue, [&](const auto& a_toast, const auto&, ImVec2 a_minimum,
-					ImVec2 a_maximum, float, float) {
+					ImVec2 a_maximum, float, const ImVec2&) {
 					if (ImGui::IsMouseHoveringRect(a_minimum, a_maximum, false))
 						hovered = a_toast.id;
 				});
 			service.queue.Advance(now, hovered);
 			auto* draw = ImGui::GetForegroundDrawList();
 			ForEachToast(service.queue, [&](const auto& toast, const auto& layout, ImVec2 minimum,
-				ImVec2 maximum, float textWidth, float padding) {
-				auto background = style.Colors[ImGuiCol_WindowBg];
-				// Keep underlying menu text from competing with passive toast text.
-				background.w = (std::max)(background.w, 0.96f);
-				draw->AddRectFilled(minimum, maximum, ImGui::GetColorU32(background), style.WindowRounding);
-				draw->AddRect(minimum, maximum, ImGui::GetColorU32(ImGuiCol_Border), style.WindowRounding,
-					style.WindowBorderSize);
-				const auto accent = ImGui::GetColorU32(SeverityColor(toast.severity));
-				draw->AddRectFilled({ minimum.x, minimum.y + padding },
-					{ minimum.x + fontSize * 0.18f, maximum.y - padding }, accent, fontSize * 0.09f);
-				ImVec2 position{ minimum.x + padding, minimum.y + padding };
+				ImVec2 maximum, float textWidth, const ImVec2& padding) {
+				const auto& look = Theme::kToastDefaults;
+				const auto scale = Theme::Scale();
+				const auto rounding = style.FrameRounding * look.roundingRatio;
+				const auto visibility = Visibility(toast, now);
+				ImGui::PushStyleVar(ImGuiStyleVar_Alpha, style.Alpha * visibility);
+				const auto spread = look.shadowSpread * scale;
+				draw->AddRectFilled(
+					{ minimum.x + look.shadowOffset.x * scale - spread,
+						minimum.y + look.shadowOffset.y * scale - spread },
+					{ maximum.x + look.shadowOffset.x * scale + spread,
+						maximum.y + look.shadowOffset.y * scale + spread },
+					ImGui::GetColorU32({ 0.0f, 0.0f, 0.0f, look.shadowOpacity }),
+					rounding + spread);
+				const auto severity = SeverityColor(toast.severity);
+				draw->AddRectFilled(
+					minimum, maximum, ImGui::GetColorU32(Theme::SurfaceColor()), rounding);
+				draw->AddRect(minimum, maximum,
+					ImGui::GetColorU32(Theme::WithOpacity(severity, look.borderOpacity)),
+					rounding, look.borderSize * scale);
+				const auto accent = ImGui::GetColorU32(severity);
+				const auto stripe = look.stripeWidth * scale;
+				draw->AddRectFilled({ minimum.x + padding.x * 0.4f, minimum.y + padding.y },
+					{ minimum.x + padding.x * 0.4f + stripe, maximum.y - padding.y },
+					accent, stripe * 0.5f);
+				ImVec2 position{ minimum.x + padding.x, minimum.y + padding.y };
 				{
 					const Theme::FontGuard font{ Theme::FontRole::kSubtext };
 					DrawText(*draw, toast.clientName, position, accent, layout.nameWidth, layout.nameHeight);
@@ -252,12 +281,13 @@ namespace DearModdingUI::PresentationServices
 					std::array<char, 16> count{};
 					std::snprintf(count.data(), count.size(), "x%u", toast.count);
 					const auto size = ImGui::CalcTextSize(count.data());
-					const ImVec2 badge{ maximum.x - padding - size.x, minimum.y + padding };
+					const ImVec2 badge{ maximum.x - padding.x - size.x, minimum.y + padding.y };
 					draw->AddRectFilled({ badge.x - 4.0f, badge.y - 2.0f },
-						{ maximum.x - padding + 4.0f, badge.y + size.y + 2.0f },
+						{ maximum.x - padding.x + 4.0f, badge.y + size.y + 2.0f },
 						ImGui::GetColorU32(ImGuiCol_FrameBg), style.FrameRounding);
 					draw->AddText(badge, ImGui::GetColorU32(ImGuiCol_Text), count.data());
 				}
+				ImGui::PopStyleVar();
 				service.queue.Presented(toast.id, now);
 			});
 		}

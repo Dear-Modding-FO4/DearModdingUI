@@ -1,6 +1,8 @@
 #include <DearModdingUI/presentation/Theme.h>
 #include <Support/SizedStruct.h>
 
+#include <algorithm>
+
 namespace DearModdingUI::Theme
 {
 	ImVec4 ToneColor(DMUI_Tone a_tone) noexcept
@@ -30,6 +32,16 @@ namespace DearModdingUI::Theme
 	ImVec4 PanelColor() noexcept
 	{
 		return kFullPalette[ImGuiCol_TableRowBgAlt];
+	}
+
+	ImVec4 SurfaceColor() noexcept
+	{
+		auto color = TowardColor(
+			ImGui::GetStyleColorVec4(ImGuiCol_WindowBg),
+			{ 1.0f, 1.0f, 1.0f, 1.0f },
+			kSurfaceDefaults.lift);
+		color.w = (std::max)(color.w, kSurfaceDefaults.minimumOpacity);
+		return color;
 	}
 
 	DMUI_ThemeTokens Tokens() noexcept

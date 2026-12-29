@@ -2,7 +2,9 @@
 
 #include <Support/SizedStruct.h>
 
+#include <DearModdingUI/controls/Motion.h>
 #include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
 
 #include <algorithm>
 #include <array>
@@ -395,6 +397,99 @@ namespace DearModdingUI
 			ImGuiSliderFlags flags{};
 		};
 
+		// Where ImGui places the grab of this value, from zero to one.
+		template <class T>
+		[[nodiscard]] float GrabPosition(const Widget& a_widget, float a_travel) noexcept
+		{
+			using Wide = std::conditional_t<
+				std::floating_point<T> || sizeof(T) == 8, T,
+				std::conditional_t<std::signed_integral<T>, ImS32, ImU32>>;
+			using Difference = std::conditional_t<
+				std::floating_point<T>, T,
+				std::conditional_t<sizeof(T) == 8, ImS64, ImS32>>;
+			using Real = std::conditional_t<sizeof(Wide) == 8, double, float>;
+			const auto low = static_cast<Wide>(*static_cast<const T*>(a_widget.minimum));
+			const auto high = static_cast<Wide>(*static_cast<const T*>(a_widget.maximum));
+			if (low == high)
+				return 0.0f;
+			auto epsilon = 0.0f;
+			auto deadZone = 0.0f;
+			if ((a_widget.flags & ImGuiSliderFlags_Logarithmic) != 0)
+			{
+				epsilon = std::pow(0.1f, static_cast<float>(std::floating_point<T> ?
+					ImParseFormatPrecision(a_widget.format, 3) : 1));
+				deadZone = ImGui::GetStyle().LogSliderDeadzone * 0.5f / (std::max)(a_travel, 1.0f);
+			}
+			return std::clamp(
+				ImGui::ScaleRatioFromValueT<Wide, Difference, Real>(
+					a_widget.dataType,
+					static_cast<Wide>(*static_cast<const T*>(a_widget.values)),
+					low, high, epsilon, deadZone),
+				0.0f, 1.0f);
+		}
+
+		// ImGui's slider with a grab that glides and stays under the number.
+		template <class T>
+		[[nodiscard]] bool DrawSlider(const Widget& a_widget) noexcept
+		{
+			auto* list = ImGui::GetWindowDrawList();
+			ImDrawListSplitter layers;
+			layers.Split(list, 2);
+			layers.SetCurrentChannel(list, 1);
+			constexpr std::array hidden{
+				ImGuiCol_FrameBg, ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive,
+				ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive
+			};
+			for (const auto color : hidden)
+				ImGui::PushStyleColor(color, ImVec4{});
+			const auto edited = ImGui::SliderScalar(
+				"##Numeric",
+				a_widget.dataType,
+				a_widget.values,
+				a_widget.minimum,
+				a_widget.maximum,
+				a_widget.format,
+				a_widget.flags);
+			ImGui::PopStyleColor(static_cast<int>(hidden.size()));
+			layers.SetCurrentChannel(list, 0);
+
+			if (ImGui::IsItemVisible())
+			{
+				const auto& style = ImGui::GetStyle();
+				const auto id = ImGui::GetItemID();
+				const auto active = ImGui::IsItemActive();
+				const ImRect frame{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
+				list->AddRectFilled(frame.Min, frame.Max,
+					ImGui::GetColorU32(active ? ImGuiCol_FrameBgActive :
+						ImGui::IsItemHovered() ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg),
+					style.FrameRounding);
+				if (!ImGui::TempInputIsActive(id))
+				{
+					constexpr auto padding = 2.0f;
+					const auto track = frame.GetWidth() - padding * 2.0f;
+					auto grab = style.GrabMinSize;
+					if constexpr (std::integral<T>)
+						grab = (std::max)(grab, static_cast<float>(track /
+							(static_cast<double>(*static_cast<const T*>(a_widget.maximum)) -
+								static_cast<double>(*static_cast<const T*>(a_widget.minimum)) + 1.0)));
+					grab = (std::min)(grab, track);
+					const auto travel = track - grab;
+					const auto position = Motion::Ease(
+						id, GrabPosition<T>(a_widget, travel),
+						active ? Motion::kDragRate : Motion::kSliderRate);
+					const auto left = frame.Min.x + padding + position * travel;
+					list->AddRectFilled(
+						{ left, frame.Min.y + padding },
+						{ left + grab, frame.Max.y - padding },
+						ImGui::GetColorU32(active ? ImGuiCol_SliderGrabActive : ImGuiCol_SliderGrab),
+						style.GrabRounding);
+				}
+			}
+			layers.Merge(list);
+			return edited;
+		}
+
+		template <class T>
 		[[nodiscard]] bool DrawWidget(const Widget& a_widget) noexcept
 		{
 			if (a_widget.count > 1)
@@ -413,14 +508,7 @@ namespace DearModdingUI
 			switch (a_widget.presentation)
 			{
 			case DMUI_NUMERIC_PRESENTATION_SLIDER:
-				return ImGui::SliderScalar(
-					"##Numeric",
-					a_widget.dataType,
-					a_widget.values,
-					a_widget.minimum,
-					a_widget.maximum,
-					a_widget.format,
-					a_widget.flags);
+				return DrawSlider<T>(a_widget);
 			case DMUI_NUMERIC_PRESENTATION_DRAG:
 				return ImGui::DragScalar(
 					"##Numeric",
@@ -495,7 +583,7 @@ namespace DearModdingUI
 			const auto begun = edit;
 
 			ImGui::SetNextItemWidth(-FLT_MIN);
-			(void)DrawWidget({
+			(void)DrawWidget<T>({
 				.dataType = kDataType<T>,
 				.presentation = presentation,
 				.count = count,

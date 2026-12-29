@@ -15,7 +15,10 @@ namespace DearModdingUI
 	{
 		NavigationSearchHit hit;
 		std::string id;
-		std::string text;
+		std::string path;
+		// The matched part of the title; empty when the match is elsewhere.
+		size_t matchBegin{};
+		size_t matchEnd{};
 	};
 
 	// Empty-query rows list recent pages, which may change while open.

@@ -338,7 +338,9 @@ namespace DearModdingUI::FieldRow
 
 		s_row.buttonExtent = ImGui::GetFrameHeight();
 		s_row.resetWidth = ResetButtonWidth(Localization::Text(kResetText), s_row.buttonExtent);
-		if (!ImGui::BeginTable(
+		// The row around this table already pads it.
+		ImGui::PushStyleVarY(ImGuiStyleVar_CellPadding, 0.0f);
+		const auto opened = ImGui::BeginTable(
 				"##DearModdingUI.FieldRowControls",
 				2,
 				ImGuiTableFlags_SizingStretchProp,
@@ -347,8 +349,10 @@ namespace DearModdingUI::FieldRow
 						(std::max)(s_row.fullSpanMaxX - ImGui::GetCursorScreenPos().x, 0.0f),
 						0.0f
 					} :
-					ImVec2{}))
+					ImVec2{});
+		if (!opened)
 		{
+			ImGui::PopStyleVar();
 			RestoreFullSpanContent();
 			ImGui::EndTable();
 			ImGui::PopID();
@@ -357,9 +361,8 @@ namespace DearModdingUI::FieldRow
 		}
 		ImGui::TableSetupColumn("##Value", ImGuiTableColumnFlags_WidthStretch);
 		ImGui::TableSetupColumn("##Reset", ImGuiTableColumnFlags_WidthFixed, s_row.resetWidth);
-		ImGui::TableNextRow(
-			ImGuiTableRowFlags_None,
-			s_row.buttonExtent + ImGui::GetStyle().CellPadding.y * 2.0f);
+		ImGui::TableNextRow(ImGuiTableRowFlags_None, s_row.buttonExtent);
+		ImGui::PopStyleVar();
 		(void)ImGui::TableSetColumnIndex(0);
 		if (HostLabelsRow())
 			ImGui::SetNextItemWidth(-FLT_MIN);

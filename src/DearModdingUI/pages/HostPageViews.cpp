@@ -442,8 +442,7 @@ namespace DearModdingUI
 						.label = section.disclosureLabel.c_str(),
 						.expanded = &expanded->second,
 						.textColor = textColor,
-						.hoveredTextColor = textColor,
-						.highlightStyle = RowHighlightStyle::kRoundedFill
+						.hoveredTextColor = textColor
 					});
 				}
 				if (!expanded->second)

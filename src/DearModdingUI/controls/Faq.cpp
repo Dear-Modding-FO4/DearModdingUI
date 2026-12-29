@@ -37,8 +37,7 @@ namespace DearModdingUI
 					.label = entry.question.data(),
 					.expanded = &expanded->second,
 					.textColor = textColor,
-					.hoveredTextColor = textColor,
-					.highlightStyle = RowHighlightStyle::kRoundedFill
+					.hoveredTextColor = textColor
 				});
 			}
 			if (expanded->second)

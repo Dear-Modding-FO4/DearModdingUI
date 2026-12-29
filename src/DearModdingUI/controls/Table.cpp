@@ -134,7 +134,8 @@ namespace DearModdingUI::Table
 		const auto sortable = (a_table.flags & DMUI_TABLE_SORTABLE) != 0;
 		const auto header = (a_table.flags & DMUI_TABLE_NO_HEADER) == 0;
 		const auto scrolls = a_table.height > 0.0f;
-		ImGuiTableFlags flags = ImGuiTableFlags_NoSavedSettings | ImGuiTableFlags_RowBg;
+		ImGuiTableFlags flags = ImGuiTableFlags_NoSavedSettings |
+			ImGuiTableFlags_RowBg | ImGuiTableFlags_PadOuterX;
 		if (sortable)
 			flags |= ImGuiTableFlags_Sortable;
 		if (sortable && (a_table.flags & DMUI_TABLE_SORT_CLEARABLE) != 0)

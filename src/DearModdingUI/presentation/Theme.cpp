@@ -1,4 +1,5 @@
 #include <DearModdingUI/presentation/Theme.h>
+#include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/presentation/FontCatalog.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconResolver.h>
@@ -469,6 +470,7 @@ namespace DearModdingUI::Theme
 			bodySize;
 
 		const auto settings = HostSettings::EffectivePreview();
+		Motion::SetReduced(settings.reduceAnimations);
 		FieldFeedback::SetAppearance({
 			settings.feedbackPlacement,
 			ToFieldFeedbackColor(settings.feedbackInfoColor),

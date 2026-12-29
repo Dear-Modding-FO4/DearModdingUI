@@ -50,6 +50,7 @@ namespace vmm_tests
 				.paletteBackgroundOpacity = 0.70f,
 				.backgroundBlur = false,
 				.backgroundBlurStrength = 0.75f,
+				.reduceAnimations = true,
 				.uiScale = 1.75f,
 				.bodyFontFamily = "Atkinson Hyperlegible",
 				.menuToggleKey = "Ctrl+F5",

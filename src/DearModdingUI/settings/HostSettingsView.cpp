@@ -545,6 +545,17 @@ namespace DearModdingUI
 				{ kMinBackgroundBlurStrength, kMaxBackgroundBlurStrength, "%.2f", 1.0f,
 					settings.backgroundBlur });
 
+			DrawToggleRow(
+				"ReduceAnimations",
+				Localization::Text(
+					"$DMUI_Settings_ReduceAnimations",
+					"Reduce animations"),
+				Localization::Text(
+					"$DMUI_Settings_ReduceAnimationsHelp",
+					"Shows every change at once instead of easing between states."),
+				settings.reduceAnimations,
+				defaults.reduceAnimations);
+
 			const auto* selectedFeedbackLayout =
 				FindFieldFeedbackLayout(settings.feedbackPlacement);
 			if (!selectedFeedbackLayout)
@@ -947,7 +958,7 @@ namespace DearModdingUI
 			constexpr auto kPopup = "##DearModdingUI.HostSettingsReset";
 			if (a_requested)
 				ImGui::OpenPopup(kPopup);
-			if (!ImGui::BeginPopup(kPopup))
+			if (!BeginHostPopup(ImGui::GetID(kPopup)))
 				return;
 			ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22.0f);
 			ImGui::TextUnformatted(Localization::Text(
@@ -963,7 +974,7 @@ namespace DearModdingUI
 			if (DrawButton({ .label = Localization::Text("$DMUI_Settings_ResetCancel", "Cancel") }))
 				ImGui::CloseCurrentPopup();
 			ImGui::SetItemDefaultFocus();
-			ImGui::EndPopup();
+			EndHostPopup();
 		}
 	}
 

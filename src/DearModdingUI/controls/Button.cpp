@@ -1,6 +1,8 @@
 #include <DearModdingUI/controls/Button.h>
 
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/Highlight.h>
+#include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/Tooltip.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/presentation/VisualDecisions.h>
@@ -14,16 +16,6 @@ namespace DearModdingUI
 {
 	namespace
 	{
-		[[nodiscard]] ImVec4 Mixed(ImVec4 a_color, float a_toward, float a_amount) noexcept
-		{
-			return {
-				a_color.x + (a_toward - a_color.x) * a_amount,
-				a_color.y + (a_toward - a_color.y) * a_amount,
-				a_color.z + (a_toward - a_color.z) * a_amount,
-				a_color.w
-			};
-		}
-
 		// Dark text on a light accent, light text on a dark one.
 		[[nodiscard]] ImVec4 TextOn(const ImVec4& a_fill) noexcept
 		{
@@ -33,46 +25,70 @@ namespace DearModdingUI
 				ImVec4{ 0.05f, 0.05f, 0.05f, 1.0f } :
 				ImVec4{ 0.95f, 0.95f, 0.95f, 1.0f };
 		}
+	}
 
-		struct StyleColors
+	ButtonColors ResolveButtonColors(DMUI_ButtonStyle a_style) noexcept
+	{
+		if (a_style == DMUI_BUTTON_STYLE_PRIMARY)
 		{
-			explicit StyleColors(DMUI_ButtonStyle a_style) noexcept
-			{
-				if (a_style == DMUI_BUTTON_STYLE_PRIMARY)
-				{
-					const auto accent = Theme::colors::Accent();
-					m_text = TextOn(accent);
-					ImGui::PushStyleColor(ImGuiCol_Button, accent);
-					ImGui::PushStyleColor(ImGuiCol_ButtonHovered, Mixed(accent, 1.0f, 0.15f));
-					ImGui::PushStyleColor(ImGuiCol_ButtonActive, Mixed(accent, 0.0f, 0.15f));
-					m_pushed = 3;
-				}
-				else if (a_style == DMUI_BUTTON_STYLE_SUBTLE)
-				{
-					ImGui::PushStyleColor(ImGuiCol_Button, ImVec4{});
-					m_pushed = 1;
-				}
-			}
-
-			~StyleColors() noexcept
-			{
-				ImGui::PopStyleColor(m_pushed);
-			}
-
-			StyleColors(const StyleColors&) = delete;
-			StyleColors& operator=(const StyleColors&) = delete;
-
-			[[nodiscard]] ImU32 Text() const noexcept
-			{
-				return m_pushed == 3 ?
-					ImGui::GetColorU32(m_text) :
-					ImGui::GetColorU32(ImGuiCol_Text);
-			}
-
-		private:
-			ImVec4 m_text;
-			int m_pushed{};
+			const auto accent = Theme::colors::Accent();
+			return {
+				accent,
+				Theme::TowardColor(accent, { 1.0f, 1.0f, 1.0f, 1.0f }, 0.15f),
+				Theme::TowardColor(accent, {}, 0.15f)
+			};
+		}
+		const auto hovered = ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered);
+		return {
+			a_style == DMUI_BUTTON_STYLE_SUBTLE ?
+				Theme::WithOpacity(hovered, 0.0f) :
+				ImGui::GetStyleColorVec4(ImGuiCol_Button),
+			hovered,
+			ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive)
 		};
+	}
+
+	float DrawButtonFill(
+		ImGuiID a_id,
+		const ImRect& a_bounds,
+		const ButtonColors& a_colors,
+		bool a_lit,
+		bool a_held,
+		ImDrawList* a_drawList) noexcept
+	{
+		const auto lit = Motion::Ease(
+			ImHashStr("Hover", 0, a_id), a_lit, Motion::kHoverRate);
+		const auto press = Motion::Ease(
+			ImHashStr("Press", 0, a_id), a_held, Motion::kHoverRate);
+		a_drawList->AddRectFilled(
+			a_bounds.Min,
+			a_bounds.Max,
+			ImGui::GetColorU32(ImLerp(
+				ImLerp(a_colors.rest, a_colors.hovered, lit), a_colors.held, press)),
+			ImGui::GetStyle().FrameRounding);
+		return lit;
+	}
+
+	bool DrawButtonFrame(
+		const char* a_id,
+		const ImVec2& a_size,
+		const ButtonColors& a_colors) noexcept
+	{
+		for (const auto color : { ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive })
+			ImGui::PushStyleColor(color, ImVec4{});
+		const auto pressed = ImGui::Button(a_id, a_size);
+		ImGui::PopStyleColor(3);
+		ShowPressCursor();
+		if (!ImGui::IsItemVisible())
+			return pressed;
+		DrawButtonFill(
+			ImGui::GetItemID(),
+			{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() },
+			a_colors,
+			ImGui::IsItemHovered(),
+			ImGui::IsItemActive(),
+			ImGui::GetWindowDrawList());
+		return pressed;
 	}
 
 	bool DrawButton(const ButtonSpec& a_button) noexcept
@@ -100,20 +116,19 @@ namespace DearModdingUI
 
 		ImGui::PushID(id);
 		ImGui::BeginDisabled(!a_button.enabled);
-		bool pressed{};
-		{
-			const StyleColors colors{ a_button.style };
-			pressed = ImGui::Button("##Button", size);
-			const ImRect bounds{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
-			const ImVec4 clip{ bounds.Min.x, bounds.Min.y, bounds.Max.x, bounds.Max.y };
-			(void)DrawIconText(
-				{ bounds.GetCenter().x - layout.contentWidth * 0.5f, bounds.Min.y },
-				bounds.GetHeight(),
-				a_button.glyph,
-				label,
-				colors.Text(),
-				&clip);
-		}
+		const auto colors = ResolveButtonColors(a_button.style);
+		const auto pressed = DrawButtonFrame("##Button", size, colors);
+		const ImRect bounds{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
+		const ImVec4 clip{ bounds.Min.x, bounds.Min.y, bounds.Max.x, bounds.Max.y };
+		(void)DrawIconText(
+			{ bounds.GetCenter().x - layout.contentWidth * 0.5f, bounds.Min.y },
+			bounds.GetHeight(),
+			a_button.glyph,
+			label,
+			a_button.style == DMUI_BUTTON_STYLE_PRIMARY ?
+				ImGui::GetColorU32(TextOn(colors.rest)) :
+				ImGui::GetColorU32(ImGuiCol_Text),
+			&clip);
 		ImGui::EndDisabled();
 		ImGui::PopID();
 		if (a_button.tooltip)

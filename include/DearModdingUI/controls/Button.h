@@ -2,6 +2,9 @@
 
 #include <DearModdingUI/API.h>
 
+#include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
+
 namespace DearModdingUI
 {
 	struct ButtonSpec
@@ -17,6 +20,30 @@ namespace DearModdingUI
 		float width{};
 		DMUI_ButtonStyle style{ DMUI_BUTTON_STYLE_DEFAULT };
 	};
+
+	struct ButtonColors
+	{
+		ImVec4 rest;
+		ImVec4 hovered;
+		ImVec4 held;
+	};
+
+	[[nodiscard]] ButtonColors ResolveButtonColors(DMUI_ButtonStyle a_style) noexcept;
+
+	// Eases a button's fill between its colors and returns how lit it is.
+	float DrawButtonFill(
+		ImGuiID a_id,
+		const ImRect& a_bounds,
+		const ButtonColors& a_colors,
+		bool a_lit,
+		bool a_held,
+		ImDrawList* a_drawList) noexcept;
+
+	// A push button without content, which the caller draws on it.
+	[[nodiscard]] bool DrawButtonFrame(
+		const char* a_id,
+		const ImVec2& a_size,
+		const ButtonColors& a_colors) noexcept;
 
 	// Draws at the cursor and returns true on the frame it is pressed.
 	[[nodiscard]] bool DrawButton(const ButtonSpec& a_button) noexcept;

@@ -26,6 +26,9 @@ namespace DearModdingUI
 		}
 		ImGui::PushStyleColor(
 			ImGuiCol_ChildBg, a_panel.background ? Theme::PanelColor() : ImVec4{});
+		ImGui::PushStyleColor(
+			ImGuiCol_Border, { 1.0f, 1.0f, 1.0f, Theme::kSurfaceDefaults.hairlineOpacity });
+		ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, a_panel.background ? 1.0f : 0.0f);
 		const auto visible = ImGui::BeginChild(
 			a_panel.id,
 			{ 0.0f, fits ? 0.0f : a_panel.height },
@@ -33,7 +36,8 @@ namespace DearModdingUI
 			a_panel.scrollable ?
 				ImGuiWindowFlags_None :
 				ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-		ImGui::PopStyleColor();
+		ImGui::PopStyleVar();
+		ImGui::PopStyleColor(2);
 		return visible;
 	}
 

@@ -1,7 +1,9 @@
 #include <DearModdingUI/navigation/SidebarView.h>
 #include <DearModdingUI/navigation/CommandPalette.h>
 
+#include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/Segments.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/presentation/IconResolver.h>
@@ -13,7 +15,9 @@
 #include <algorithm>
 #include <cassert>
 #include <cfloat>
+#include <optional>
 #include <ranges>
+#include <vector>
 
 namespace DearModdingUI
 {
@@ -95,8 +99,6 @@ namespace DearModdingUI
 					a_kind == SidebarClientRowKind::kRail ?
 						0.0f :
 						ClientStatusTrailingWidth(a_status),
-				.flushHorizontalHighlight =
-					a_kind == SidebarClientRowKind::kRail,
 				.centerGlyph = a_kind == SidebarClientRowKind::kRail
 			});
 			DrawClientStatusDot(
@@ -137,8 +139,7 @@ namespace DearModdingUI
 							PhosphorGlyph::kPuzzlePiece :
 							FindPhosphorSlugGlyphOrZero("share-network"),
 					.expanded = &a_expanded,
-					.layout = RuledHeadingLayout::kLeadingRow,
-					.ruleStyle = RuledHeadingRuleStyle::kSubordinate
+					.style = RuledHeadingStyle::kSubordinate
 				});
 			}
 			ImGui::PopID();
@@ -158,8 +159,7 @@ namespace DearModdingUI
 					a_category),
 				.count = a_count,
 				.expanded = &a_expanded,
-				.layout = RuledHeadingLayout::kLeadingRow,
-				.ruleStyle = RuledHeadingRuleStyle::kSubordinate
+				.style = RuledHeadingStyle::kSubordinate
 			});
 		}
 
@@ -209,8 +209,8 @@ namespace DearModdingUI
 			ImGui::Unindent(indent);
 			const auto bottom =
 				ImGui::GetCursorScreenPos().y - style.ItemSpacing.y;
-			const auto thickness = style.WindowBorderSize * 0.5f;
-			if (bottom > start.y && thickness > 0.0f)
+			const auto thickness = SeparatorThickness();
+			if (bottom > start.y)
 			{
 				auto color = style.Colors[ImGuiCol_Border];
 				color.w *= Theme::kFeatureHeadingDefaults.minimizedFactor;
@@ -304,9 +304,7 @@ namespace DearModdingUI
 			{
 				if (ImGui::BeginChild(
 						"##DearModdingIconRail",
-						{ geometry.railWidth + style.ScrollbarSize, -FLT_MIN },
-						ImGuiChildFlags_None,
-						ImGuiWindowFlags_AlwaysVerticalScrollbar))
+						{ geometry.railWidth + style.ScrollbarSize, -FLT_MIN }))
 				{
 					DrawPresentedSidebarClients(
 						a_context,
@@ -436,20 +434,12 @@ namespace DearModdingUI
 				ImGui::GetContentRegionAvail().x,
 				ImGui::GetFrameHeight()
 			};
-			const auto pressed =
-				ImGui::InvisibleButton("##OpenNavigationPalette", size);
-			const auto color = ImGui::GetColorU32(
-				ImGui::IsItemActive() ?
-					ImGuiCol_FrameBgActive :
-					(ImGui::IsItemHovered() ?
-						ImGuiCol_FrameBgHovered :
-						ImGuiCol_FrameBg));
-			ImGui::RenderFrame(
-				position,
-				{ position.x + size.x, position.y + size.y },
-				color,
-				true,
-				ImGui::GetStyle().FrameRounding);
+			const auto pressed = DrawButtonFrame(
+				"##OpenNavigationPalette",
+				size,
+				{ ImGui::GetStyleColorVec4(ImGuiCol_FrameBg),
+					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered),
+					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive) });
 			const auto scale = Theme::SearchScale();
 			const auto iconSize = Theme::kSearchIconSize * scale;
 			const auto iconMinY = RowContentY(position.y, size.y, iconSize);
@@ -503,43 +493,31 @@ namespace DearModdingUI
 		{
 			if (a_presentation.sourceControls.empty())
 				return false;
-			auto changed = false;
-			if (ImGui::BeginTable(
-					"##DearModdingNavigationDestinations",
-					static_cast<int>(a_presentation.sourceControls.size()),
-					ImGuiTableFlags_SizingStretchSame))
+			std::vector<Segment> segments;
+			std::optional<size_t> selected;
+			for (const auto& control : a_presentation.sourceControls)
 			{
-				for (const auto& control : a_presentation.sourceControls)
-				{
-					ImGui::TableNextColumn();
-					ImGui::PushID(control.id.value);
-					const auto activated = ImGui::Selectable(
-						control.label.data(),
-						control.selected,
-						ImGuiSelectableFlags_None,
-						{
-							ImGui::GetContentRegionAvail().x,
-							ImGui::GetFrameHeight()
-						});
-					ImGui::PopID();
-					if (ResolveControlledNavigationControlDecision(
-							control.selected,
-							activated) !=
-						ControlledNavigationControlDecision::Activate)
-						continue;
-					const auto transition =
-						ActivateNavigationSourceControl(
-							a_kind,
-							a_model,
-							control.id,
-							a_selection,
-							a_state);
-					assert(transition.accepted);
-					changed = changed || transition.presentationChanged;
-					if (transition.navigation)
-						a_intent.Offer(*transition.navigation);
-				}
-				ImGui::EndTable();
+				if (control.selected)
+					selected = segments.size();
+				segments.push_back({ .label = control.label.data() });
+			}
+			auto changed = false;
+			const auto pressed =
+				DrawSegments("NavigationSources", segments, selected);
+			if (pressed &&
+				ResolveControlledNavigationControlDecision(pressed == selected, true) ==
+					ControlledNavigationControlDecision::Activate)
+			{
+				const auto transition = ActivateNavigationSourceControl(
+					a_kind,
+					a_model,
+					a_presentation.sourceControls[*pressed].id,
+					a_selection,
+					a_state);
+				assert(transition.accepted);
+				changed = transition.presentationChanged;
+				if (transition.navigation)
+					a_intent.Offer(*transition.navigation);
 			}
 			ImGui::Spacing();
 			return changed;
@@ -659,9 +637,11 @@ namespace DearModdingUI
 		ImGui::TableNextColumn();
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4());
-		if (ImGui::BeginListBox(
-				"##DearModdingMenusList",
-				{ -FLT_MIN, -FLT_MIN }))
+		const auto visible = ImGui::BeginListBox(
+			"##DearModdingMenusList",
+			{ -FLT_MIN, -FLT_MIN });
+		ImGui::PopStyleColor();
+		if (visible)
 		{
 			ControllerNavigation::BeginPane(ControllerNavigation::Pane::kSidebar);
 			DrawSectionHeader(
@@ -719,7 +699,6 @@ namespace DearModdingUI
 			ImGui::EndListBox();
 		}
 		ImGui::PopStyleVar();
-		ImGui::PopStyleColor();
 		return { intent.request, openPalette };
 	}
 

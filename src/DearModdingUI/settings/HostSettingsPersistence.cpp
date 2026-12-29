@@ -283,6 +283,7 @@ namespace DearModdingUI
 			section["bMenuBackgroundBlur"] = a_settings.backgroundBlur;
 			section["fMenuBackgroundBlurStrength"] = static_cast<double>(
 				a_settings.backgroundBlurStrength);
+			section["bMenuReduceAnimations"] = a_settings.reduceAnimations;
 			section["fMenuUiScale"] = static_cast<double>(a_settings.uiScale);
 			section["sMenuBodyFontFamily"] = a_settings.bodyFontFamily;
 			section["sMenuToggleKey"] = a_settings.menuToggleKey;
@@ -702,6 +703,11 @@ namespace DearModdingUI
 				section,
 				"fMenuBackgroundBlurStrength",
 				settings.backgroundBlurStrength,
+				result.corrections);
+			settings.reduceAnimations = ReadSetting<bool>(
+				section,
+				"bMenuReduceAnimations",
+				settings.reduceAnimations,
 				result.corrections);
 			settings.uiScale = ReadSetting<float>(
 				section,

@@ -55,7 +55,6 @@ $DMUI_Status_SeverityError	Erreur
 $DMUI_Status_SeverityUnknown	Inconnu
 $DMUI_Status_ClientUnavailable	Indisponible
 $DMUI_Status_ClientReady	Prêt
-$DMUI_Palette_SearchTitle	Rechercher des mods, pages et actions
 $DMUI_Palette_ModKind	Mod
 $DMUI_Palette_ActionsCategory	Actions
 $DMUI_Palette_SearchHint	Rechercher des mods, pages et actions...
@@ -64,6 +63,9 @@ $DMUI_Palette_RecentPages	Pages récentes
 $DMUI_Palette_Results	Résultats
 $DMUI_Palette_NoRecentPages	Aucune page récente pour le moment.
 $DMUI_Palette_NoResults	Aucun mod, page ou action correspondant.
+$DMUI_Palette_Move	Déplacer
+$DMUI_Palette_Open	Ouvrir
+$DMUI_Palette_Close	Fermer
 $DMUI_Nav_HealthPage	Santé
 $DMUI_Nav_SettingsPage	Paramètres
 $DMUI_Nav_HomePage	Accueil
@@ -198,6 +200,8 @@ $DMUI_Settings_BackgroundBlur	Flou d'arrière-plan
 $DMUI_Settings_BackgroundBlurHelp	Floute le jeu derrière la fenêtre hôte ; le désactiver évite les passes de flou.
 $DMUI_Settings_BlurStrength	Intensité du flou
 $DMUI_Settings_BlurStrengthHelp	Ajuste la dispersion d'échantillonnage de flou par image sans réallouer les ressources graphiques.
+$DMUI_Settings_ReduceAnimations	Réduire les animations
+$DMUI_Settings_ReduceAnimationsHelp	Affiche chaque changement immédiatement, sans transition entre les états.
 $DMUI_Settings_FeedbackPlacement	Placement du retour de champ
 $DMUI_Settings_FeedbackInfo	Retour de champ : info
 $DMUI_Settings_FeedbackInfoHelp	Couleur utilisée uniquement pour le retour d'information de champ.

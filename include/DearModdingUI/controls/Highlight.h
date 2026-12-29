@@ -1,0 +1,25 @@
+#pragma once
+
+#include <imgui/imgui.h>
+#include <imgui/imgui_internal.h>
+
+namespace DearModdingUI
+{
+	struct RowResult
+	{
+		bool pressed{};
+		bool hovered{};
+		// The row as laid out; the highlight behind it can reach the window's edges.
+		ImRect rect;
+	};
+
+	// A selectable row over the shared highlight; the caller draws its content.
+	[[nodiscard]] RowResult DrawRowItem(
+		const char* a_id,
+		bool a_selected,
+		float a_height,
+		ImGuiSelectableFlags a_flags = ImGuiSelectableFlags_None) noexcept;
+
+	// The pointer shape of a control that is pressed; call after its item.
+	void ShowPressCursor() noexcept;
+}
