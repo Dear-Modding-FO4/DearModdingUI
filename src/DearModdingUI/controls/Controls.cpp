@@ -401,6 +401,8 @@ namespace DearModdingUI
 			a_lit,
 			a_held,
 			drawList);
+		if (IsDisabledScope())
+			a_color = ImGui::GetColorU32(ImGuiCol_Text);
 		a_color = ImGui::ColorConvertFloat4ToU32(Theme::WithOpacity(
 			ImGui::ColorConvertU32ToFloat4(a_color),
 			ImLerp(Theme::kIconRestOpacity, 1.0f, lit)));

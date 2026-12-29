@@ -1,5 +1,6 @@
 #include <DearModdingUI/controls/Toggle.h>
 
+#include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Support/SizedStruct.h>
@@ -17,7 +18,8 @@ namespace DearModdingUI
 		// ImGui's box and click with a check mark that fades and grows in.
 		[[nodiscard]] bool DrawBox(const char* a_id, bool& a_value) noexcept
 		{
-			const auto color = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+			const auto color = ImGui::GetStyleColorVec4(
+				IsDisabledScope() ? ImGuiCol_Text : ImGuiCol_CheckMark);
 			ImGui::PushStyleColor(ImGuiCol_CheckMark, ImVec4{});
 			const auto edited = ImGui::Checkbox(a_id, &a_value);
 			ImGui::PopStyleColor();

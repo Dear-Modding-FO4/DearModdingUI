@@ -2,6 +2,7 @@
 
 #include <Support/SizedStruct.h>
 
+#include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/presentation/ThemeDefaults.h>
 #include <imgui/imgui.h>
@@ -478,8 +479,9 @@ namespace DearModdingUI
 						id, GrabPosition<T>(a_widget, travel),
 						active ? Motion::kDragRate : Motion::kSliderRate);
 					const auto left = frame.Min.x + padding + position * travel;
-					const auto color = active || ImGui::IsItemHovered() ?
-						ImGuiCol_SliderGrabActive : ImGuiCol_SliderGrab;
+					const auto color = IsDisabledScope() ? ImGuiCol_TextDisabled :
+						active || ImGui::IsItemHovered() ? ImGuiCol_SliderGrabActive :
+						ImGuiCol_SliderGrab;
 					const auto fill = [&](float a_minX, float a_opacity) {
 						list->AddRectFilled(
 							{ a_minX, frame.Min.y + padding },
