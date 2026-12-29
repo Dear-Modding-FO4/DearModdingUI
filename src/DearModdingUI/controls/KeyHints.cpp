@@ -31,6 +31,11 @@ namespace DearModdingUI
 		}
 	}
 
+	float KeyHintsHeight() noexcept
+	{
+		return ImGui::GetTextLineHeight();
+	}
+
 	float KeyHintsWidth(std::span<const KeyHint> a_hints) noexcept
 	{
 		if (a_hints.empty())
@@ -47,7 +52,7 @@ namespace DearModdingUI
 		auto* draw = ImGui::GetWindowDrawList();
 		const auto& style = ImGui::GetStyle();
 		const auto& look = Theme::kKeycapDefaults;
-		const auto height = ImGui::GetTextLineHeight();
+		const auto height = KeyHintsHeight();
 		const auto width = KeyHintsWidth(a_hints);
 		for (const auto& hint : a_hints)
 		{

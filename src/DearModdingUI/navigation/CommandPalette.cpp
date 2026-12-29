@@ -313,9 +313,13 @@ namespace DearModdingUI
 				false);
 
 		ImGui::Spacing();
-		const auto hintHeight = ImGui::GetTextLineHeight() + style.ItemSpacing.y * 2.0f +
-			SeparatorThickness();
-		if (ImGui::BeginChild("##Results", { 0.0f, -hintHeight }))
+		const auto hintHeight = [] {
+			const Theme::FontGuard font{ Theme::FontRole::kSubtext };
+			return KeyHintsHeight();
+		}();
+		if (ImGui::BeginChild(
+				"##Results",
+				{ 0.0f, -BottomBarHeight(hintHeight, Theme::kSeparatorThickness) }))
 		{
 			if (results.empty())
 				DrawEmptyState(!a_state.query.empty());
@@ -342,7 +346,7 @@ namespace DearModdingUI
 			}
 		}
 		ImGui::EndChild();
-		ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, SeparatorThickness());
+		(void)PlaceBottomBar(hintHeight, Theme::kSeparatorThickness);
 		{
 			const std::array hints{
 				KeyHint{ "Up/Down", Localization::Text("$DMUI_Palette_Move", "Move") },

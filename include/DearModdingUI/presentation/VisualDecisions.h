@@ -61,19 +61,6 @@ namespace DearModdingUI
 			CursorOwnershipTransition::kRelease;
 	}
 
-	[[nodiscard]] constexpr float FooterRowAdjustmentY(
-		float a_verticalSpacing,
-		float a_windowPadding) noexcept
-	{
-		const auto verticalSpacing = a_verticalSpacing > 0.0f ?
-			a_verticalSpacing :
-			0.0f;
-		const auto windowPadding = a_windowPadding > 0.0f ?
-			a_windowPadding :
-			0.0f;
-		return windowPadding - verticalSpacing;
-	}
-
 	[[nodiscard]] inline std::string BuildHostBreadcrumb(
 		std::string_view a_hostName,
 		std::string_view a_clientName)
@@ -92,28 +79,6 @@ namespace DearModdingUI
 		bool a_noTitleBar) noexcept
 	{
 		return !a_docked && a_noTitleBar;
-	}
-
-	[[nodiscard]] constexpr float ReservedFooterHeight(
-		float a_rowHeight,
-		float a_verticalSpacing,
-		float a_windowPadding,
-		float a_separatorThickness) noexcept
-	{
-		const auto rowHeight = a_rowHeight > 0.0f ? a_rowHeight : 0.0f;
-		const auto verticalSpacing = a_verticalSpacing > 0.0f ?
-			a_verticalSpacing :
-			0.0f;
-		const auto windowPadding = a_windowPadding > 0.0f ?
-			a_windowPadding :
-			0.0f;
-		const auto separator = a_separatorThickness > 0.0f ?
-			a_separatorThickness :
-			0.0f;
-		return rowHeight +
-			verticalSpacing * 2.0f +
-			windowPadding +
-			separator;
 	}
 
 	struct FooterControlsLayout

@@ -221,6 +221,7 @@ namespace DearModdingUI
 					a_drawClose ? size_t{ 1 } : size_t{}
 				},
 				.buttonExtentPolicy = extentPolicy,
+				.ruleWeight = Theme::kChromeSeparatorThickness,
 				.drawLeadingMark = [](ImDrawList* a_drawList, ImVec2 a_center,
 					float a_radius) noexcept {
 					LogoColors colors;
@@ -484,13 +485,23 @@ namespace DearModdingUI
 				a_state.statusDetails.reset();
 		}
 
+		[[nodiscard]] float FooterRowHeight() noexcept
+		{
+			return (std::max)(
+				ImGui::GetFrameHeight(),
+				HostChromeButtonExtent(ImGui::GetFontSize(), TitleBarButtonPadding()));
+		}
+
 		void DrawFooter(
 			const NavigationModel& a_model,
 			ShellState& a_state) noexcept
 		{
 			const auto status = CurrentStatus();
-			const auto start = ImGui::GetCursorScreenPos();
-			const auto maxX = start.x + ImGui::GetContentRegionAvail().x;
+			const auto row =
+				PlaceBottomBar(FooterRowHeight(), Theme::kChromeSeparatorThickness);
+			const auto start = row.Min;
+			const auto maxX = row.Max.x;
+			const auto rowHeight = row.GetHeight();
 			const auto iconSize = HostChromeIconSize(ImGui::GetFontSize());
 			const auto settingsExtent = HostChromeButtonExtent(
 				ImGui::GetFontSize(),
@@ -498,8 +509,6 @@ namespace DearModdingUI
 			const auto dismissExtent = TitleBarButtonExtent(
 				ImGui::GetFontSize(),
 				TitleBarButtonPadding());
-			const auto rowHeight =
-				(std::max)(ImGui::GetFrameHeight(), settingsExtent);
 			const auto hasGear = HasIconGlyph(PhosphorGlyph::kGear);
 			const auto* const settingsLabel = Localization::Text(
 				"$DMUI_Shell_Settings",
@@ -817,18 +826,10 @@ namespace DearModdingUI
 					ImGuiWindowFlags_NoTitleBar) != 0);
 			if (DrawHeader(model, state, drawHeaderClose))
 				open = false;
-			const auto footerHeight = ReservedFooterHeight(
-				(std::max)(
-					ImGui::GetFrameHeight(),
-					HostChromeButtonExtent(
-						ImGui::GetFontSize(),
-						TitleBarButtonPadding())),
-				ImGui::GetStyle().ItemSpacing.y,
-				ImGui::GetStyle().WindowPadding.y,
-				SeparatorThickness());
 			ImGui::BeginChild(
 				"Dear Modding Menus Table",
-				{ 0.0f, -footerHeight });
+				{ 0.0f, -BottomBarHeight(
+					FooterRowHeight(), Theme::kChromeSeparatorThickness) });
 			if (ImGui::BeginTable(
 					"Dear Modding Menus Table",
 					2,
@@ -902,17 +903,6 @@ namespace DearModdingUI
 				}
 			}
 
-			ImGui::Spacing();
-			ImGui::SeparatorEx(
-				ImGuiSeparatorFlags_Horizontal,
-				SeparatorThickness());
-			const auto footerPosition = ImGui::GetCursorScreenPos();
-			ImGui::SetCursorScreenPos({
-				footerPosition.x,
-				footerPosition.y + FooterRowAdjustmentY(
-					ImGui::GetStyle().ItemSpacing.y,
-					ImGui::GetStyle().WindowPadding.y)
-			});
 			DrawFooter(model, state);
 		}
 		ImGui::End();

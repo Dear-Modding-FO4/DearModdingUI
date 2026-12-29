@@ -269,9 +269,34 @@ namespace DearModdingUI
 			ImGui::GetStyle().FramePadding.y);
 	}
 
-	float SeparatorThickness() noexcept
+	float SeparatorThickness(float a_weight) noexcept
 	{
-		return Theme::kSeparatorThickness * Theme::Scale();
+		return ImMax(ImFloor(a_weight * Theme::Scale()), a_weight);
+	}
+
+	float BottomBarHeight(float a_rowHeight, float a_ruleWeight) noexcept
+	{
+		const auto& style = ImGui::GetStyle();
+		return a_rowHeight + style.WindowPadding.y + SeparatorThickness(a_ruleWeight) +
+			style.ItemSpacing.y;
+	}
+
+	ImRect PlaceBottomBar(float a_rowHeight, float a_ruleWeight) noexcept
+	{
+		const auto* window = ImGui::GetCurrentWindow();
+		const auto gap = ImGui::GetStyle().WindowPadding.y;
+		const auto thickness = SeparatorThickness(a_ruleWeight);
+		const auto top = ImFloor(window->Rect().Max.y - gap - a_rowHeight);
+		const ImRect row{
+			{ window->WorkRect.Min.x, top },
+			{ window->WorkRect.Max.x, top + a_rowHeight }
+		};
+		window->DrawList->AddRectFilled(
+			{ row.Min.x, row.Min.y - gap - thickness },
+			{ row.Max.x, row.Min.y - gap },
+			ImGui::GetColorU32(ImGuiCol_Separator));
+		PlaceRowContent(row.Min);
+		return row;
 	}
 
 	bool BeginWithRoundedTitleBarButtons(
@@ -686,17 +711,14 @@ namespace DearModdingUI
 			ImGui::PopStyleColor();
 			contentBottom = ImGui::GetItemRectMax().y;
 		}
-		if (a_options.drawSeparator)
-		{
-			ImGui::SetCursorScreenPos({
-				start.x,
-				contentBottom + ImGui::GetStyle().ItemSpacing.y
-			});
-			ImGui::SeparatorEx(
-				ImGuiSeparatorFlags_Horizontal,
-				SeparatorThickness());
-			Theme::SectionSpacing();
-		}
+		ImGui::SetCursorScreenPos({
+			start.x,
+			contentBottom + ImGui::GetStyle().ItemSpacing.y
+		});
+		ImGui::SeparatorEx(
+			ImGuiSeparatorFlags_Horizontal,
+			SeparatorThickness(a_options.ruleWeight));
+		Theme::SectionSpacing();
 		return pressed;
 	}
 

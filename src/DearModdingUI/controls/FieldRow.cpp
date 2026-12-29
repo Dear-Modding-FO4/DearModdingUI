@@ -396,10 +396,11 @@ namespace DearModdingUI::FieldRow
 			return EndCompact();
 
 		const auto* controls = ImGui::GetCurrentTable();
-		const auto controlsMaxY = controls->OuterRect.Max.y;
 		const auto controlContentRect = TableRowContentRect(controls, 0);
 		const auto controlContentEnd = ImGui::GetCursorScreenPos();
+		// Leaving the value cell is what gives the row its height.
 		(void)ImGui::TableSetColumnIndex(1);
+		const auto controlsMaxY = controls->RowPosY2;
 		const auto resetContentRect = TableRowContentRect(controls, 1);
 		const auto* row = ImGui::GetCurrentContext()->Tables.GetByKey(s_row.tableId);
 		const auto labelWidth =

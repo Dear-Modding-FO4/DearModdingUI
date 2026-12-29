@@ -76,7 +76,7 @@ namespace DearModdingUI
 		TitleRowButtonExtentPolicy buttonExtentPolicy{
 			TitleRowButtonExtentPolicy::kTitleBar
 		};
-		bool drawSeparator{ true };
+		float ruleWeight{ Theme::kSeparatorThickness };
 		const char* summary{};
 		void (*drawLeadingMark)(ImDrawList*, ImVec2, float) noexcept{};
 	};
@@ -101,7 +101,14 @@ namespace DearModdingUI
 		ImU32 a_color,
 		const ImVec4* a_clip = nullptr) noexcept;
 	[[nodiscard]] float TitleBarButtonPadding() noexcept;
-	[[nodiscard]] float SeparatorThickness() noexcept;
+	[[nodiscard]] float SeparatorThickness(
+		float a_weight = Theme::kSeparatorThickness) noexcept;
+
+	// The height a bottom bar takes from the content above it.
+	[[nodiscard]] float BottomBarHeight(float a_rowHeight, float a_ruleWeight) noexcept;
+	// Rules off the window's bottom edge and moves the cursor to the bar's row,
+	// which sits as far from the rule as from the edge.
+	[[nodiscard]] ImRect PlaceBottomBar(float a_rowHeight, float a_ruleWeight) noexcept;
 	// A popup without a title that fades in; true needs EndHostPopup.
 	[[nodiscard]] bool BeginHostPopup(ImGuiID a_id) noexcept;
 	// Ends that popup or the modal below.

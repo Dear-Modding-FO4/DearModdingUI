@@ -118,7 +118,7 @@ namespace DearModdingUI
 	inline constexpr HostPaletteColor kDefaultFeedbackErrorColor =
 		ToHostPaletteColor(FieldFeedback::kDefaultErrorColor);
 	inline constexpr HostPaletteColor kDefaultPaletteBackgroundColor{
-		0x1F, 0x20, 0x24
+		0x20, 0x20, 0x20
 	};
 	inline constexpr int32_t kDefaultMenuEntryPosition{ 1 };
 	inline constexpr int32_t kMaxMenuEntryPosition{ 16 };
@@ -211,9 +211,11 @@ namespace DearModdingUI
 		std::string sidebarLayout{
 			SidebarLayoutKindName(DEFAULT_SIDEBAR_LAYOUT)
 		};
-		std::string accentColor{ "#42FA60" };
+		std::string accentColor{ EncodeHostAccentColor(kDefaultHostAccentColor) };
 		float windowBackgroundOpacity{ kDefaultWindowBackgroundOpacity };
-		std::string paletteBackgroundColor{ "#1F2024" };
+		std::string paletteBackgroundColor{
+			EncodeHostAccentColor(kDefaultPaletteBackgroundColor)
+		};
 		float paletteBackgroundOpacity{ kDefaultPaletteBackgroundOpacity };
 		bool backgroundBlur{ true };
 		float backgroundBlurStrength{ kDefaultBackgroundBlurStrength };
