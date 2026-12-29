@@ -121,15 +121,6 @@ namespace DearModdingUI::HostAPIInternal
 			return validation != DMUI_RESULT_OK ? validation :
 				PresentationServices::LoadImageFile(a_client, descriptor->utf8Path, a_image);
 		}
-		case DMUI_IMAGE_KIND_MEMORY:
-		{
-			const auto descriptor =
-				Support::ReadSized(static_cast<const DMUI_MemoryImageDescriptor*>(a_descriptor));
-			if (!descriptor || !descriptor->bytes || descriptor->byteCount == 0)
-				return DMUI_RESULT_INVALID_ARGUMENT;
-			// Decoding from memory is not built yet.
-			return validation != DMUI_RESULT_OK ? validation : DMUI_RESULT_UNSUPPORTED_RESOURCE;
-		}
 		case DMUI_IMAGE_KIND_D3D11_VIEW:
 		{
 			const auto descriptor =
