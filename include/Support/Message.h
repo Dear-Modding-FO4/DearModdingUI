@@ -93,6 +93,9 @@ namespace DearModdingUI::Support
 		return catalog;
 	}
 
+	// A middle dot between the short facts of one line.
+	inline constexpr std::string_view kDetailSeparator{ "  \xC2\xB7  " };
+
 	// Kept unrendered so each viewer formats it in its own language.
 	class Message
 	{

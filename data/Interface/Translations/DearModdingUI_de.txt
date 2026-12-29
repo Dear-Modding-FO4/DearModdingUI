@@ -136,7 +136,6 @@ $DMUI_Health_CopyReportTooltip	Einen Diagnosebericht in die Zwischenablage kopie
 $DMUI_Health_HostSubsystemsHeader	Host-Subsysteme
 $DMUI_Health_NoSubsystemObservations	Keine Host-Subsystembeobachtungen verfügbar.
 $DMUI_Health_NoClientMods	Diese Sitzung wurden keine Client-Mods registriert.
-$DMUI_Health_ClientVersion	Version {}.{}
 $DMUI_Health_ReportedProblemsHeader	Gemeldete Probleme
 $DMUI_Health_NoDiagnostics	Keine Client-Diagnosen wurden gemeldet.
 $DMUI_Health_SubsystemTypography	Typografie

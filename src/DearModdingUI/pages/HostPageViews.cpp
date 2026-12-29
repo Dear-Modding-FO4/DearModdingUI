@@ -24,6 +24,7 @@
 #include <array>
 #include <chrono>
 #include <cstdio>
+#include <format>
 #include <ranges>
 #include <vector>
 
@@ -127,7 +128,7 @@ namespace DearModdingUI
 				{ ModCount(clients.size()),
 					PageCount(OrderedPages().size()),
 					ActionCount(OrderedActions().size()) },
-				" | "));
+				Support::kDetailSeparator));
 			a_model.summary = BuildHomeHealthSummary(health, attention);
 			a_model.severity = HealthStatusSeverity(
 				HomeHealthSeverity(health, attention));
@@ -270,20 +271,20 @@ namespace DearModdingUI
 				for (const auto* client : section.clients)
 				{
 					const auto* status = FindClientStatus(statuses, client->handle);
+					const auto actionCount = static_cast<uint64_t>(
+						std::ranges::count(actions, client->handle, &RegisteredAction::client));
 					group.clients.push_back({
 						client,
 						"Client/" + client->id,
 						Localization::Render(Support::Message::Join(
-							{ Support::Message{
-									Support::Phrase{ "$DMUI_Health_ClientVersion", "Version {}.{}" },
+							{ Support::Message::Text(std::format(
+									"v{}.{}",
 									client->version >> 16,
-									client->version & 0xFFFFu },
-								Support::Message::Text(client->id),
+									client->version & 0xFFFFu)),
 								PageCount(static_cast<uint64_t>(
 									std::ranges::count(pages, client->handle, &RegisteredPage::client))),
-								ActionCount(static_cast<uint64_t>(
-									std::ranges::count(actions, client->handle, &RegisteredAction::client))) },
-							" | ")),
+								actionCount != 0 ? ActionCount(actionCount) : Support::Message{} },
+							Support::kDetailSeparator)),
 						std::string{ ClientStatusLabel(client->callbackFailed, status) },
 						EffectiveClientStatusSeverity(client->callbackFailed, status)
 					});

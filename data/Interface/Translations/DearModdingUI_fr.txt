@@ -136,7 +136,6 @@ $DMUI_Health_CopyReportTooltip	Copier un rapport de diagnostic dans le presse-pa
 $DMUI_Health_HostSubsystemsHeader	Sous-systèmes de l'hôte
 $DMUI_Health_NoSubsystemObservations	Aucune observation de sous-système de l'hôte n'est disponible.
 $DMUI_Health_NoClientMods	Aucun mod client enregistré cette session.
-$DMUI_Health_ClientVersion	Version {}.{}
 $DMUI_Health_ReportedProblemsHeader	Problèmes signalés
 $DMUI_Health_NoDiagnostics	Aucun diagnostic client n'a été signalé.
 $DMUI_Health_SubsystemTypography	Typographie

@@ -136,7 +136,6 @@ $DMUI_Health_CopyReportTooltip	Copy a diagnostics report to the clipboard.
 $DMUI_Health_HostSubsystemsHeader	Host subsystems
 $DMUI_Health_NoSubsystemObservations	No host subsystem observations are available.
 $DMUI_Health_NoClientMods	No client mods registered this session.
-$DMUI_Health_ClientVersion	Version {}.{}
 $DMUI_Health_ReportedProblemsHeader	Reported problems
 $DMUI_Health_NoDiagnostics	No client diagnostics have been reported.
 $DMUI_Health_SubsystemTypography	Typography

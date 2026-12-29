@@ -288,7 +288,7 @@ namespace DearModdingUI
 			section.disclosureLabel = section.clientDisplayName;
 			if (!section.severitySummary.empty())
 			{
-				section.disclosureLabel.append(" | ");
+				section.disclosureLabel.append(Support::kDetailSeparator);
 				section.disclosureLabel.append(
 					section.severitySummary);
 			}
@@ -396,8 +396,9 @@ namespace DearModdingUI
 				const auto* status =
 					FindClientStatus(a_statuses, client->handle);
 				report.append(std::format(
-					"- {} {}.{} [{}]\n",
+					"- {} ({}) {}.{} [{}]\n",
 					client->displayName,
+					client->id,
 					client->version >> 16,
 					client->version & 0xFFFFu,
 					ClientStatusLabel(client->callbackFailed, status, false)));

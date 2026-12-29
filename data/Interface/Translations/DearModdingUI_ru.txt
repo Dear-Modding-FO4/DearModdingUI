@@ -150,7 +150,6 @@ $DMUI_Health_CopyReportTooltip	Скопировать диагностическ
 $DMUI_Health_HostSubsystemsHeader	Подсистемы хоста
 $DMUI_Health_NoSubsystemObservations	Данные о подсистемах хоста недоступны.
 $DMUI_Health_NoClientMods	В этой сессии клиентские моды не зарегистрированы.
-$DMUI_Health_ClientVersion	Версия {}.{}
 $DMUI_Health_ReportedProblemsHeader	Зарегистрированные проблемы
 $DMUI_Health_NoDiagnostics	Клиентская диагностика не зарегистрирована.
 $DMUI_Health_SubsystemTypography	Типографика
