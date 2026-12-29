@@ -258,7 +258,7 @@ namespace DearModdingUI
 		const auto* cached = a_state.rows.CachedKey();
 		const auto queryChanged = !cached || cached->query != a_state.query;
 		const auto& results = a_state.rows.Get(
-			CommandPaletteRowsKey::View{ a_state.query, a_selection.recentPages },
+			CommandPaletteRowsKey::View{ a_state.query, a_selection.recentPages, a_model.build },
 			[&]() { return BuildRows(a_model, a_selection, a_state); });
 		a_state.selection = ResolvePaletteSelectionIndex(
 			a_state.selection,

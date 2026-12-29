@@ -634,12 +634,14 @@ namespace DearModdingUI
 	{
 		// Search covers actions and fields, so the index follows them too.
 		thread_local Support::Derived<std::tuple<uint64_t, uint64_t, uint64_t>, NavigationModel> model;
+		thread_local uint64_t builds{};
 		const auto& registry = GetService().registry;
 		return model.Get(
 			std::tuple{ registry.Revision(), Actions::Revision(), FieldRegistry::Revision() },
 			[&](NavigationModel& a_model) {
 				a_model = registry.Navigation();
 				a_model.BuildSearchIndex(OrderedActions(), SearchableFields(a_model));
+				a_model.build = ++builds;
 			});
 	}
 

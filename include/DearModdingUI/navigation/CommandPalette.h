@@ -21,28 +21,33 @@ namespace DearModdingUI
 		size_t matchEnd{};
 	};
 
-	// Empty-query rows list recent pages, which may change while open.
+	// Empty-query rows list recent pages, which may change while open. The rows
+	// point into the model's search index, so they end with that build of it.
 	struct CommandPaletteRowsKey
 	{
 		struct View
 		{
 			std::string_view query;
 			std::span<const DMUI_PageHandle> recentPages;
+			uint64_t build{};
 		};
 
 		explicit CommandPaletteRowsKey(View a_view) :
 			query(a_view.query),
-			recentPages(a_view.recentPages.begin(), a_view.recentPages.end())
+			recentPages(a_view.recentPages.begin(), a_view.recentPages.end()),
+			build(a_view.build)
 		{}
 
 		[[nodiscard]] bool operator==(const View& a_view) const noexcept
 		{
 			return query == a_view.query &&
+				build == a_view.build &&
 				std::ranges::equal(recentPages, a_view.recentPages);
 		}
 
 		std::string query;
 		std::vector<DMUI_PageHandle> recentPages;
+		uint64_t build{};
 	};
 
 	struct CommandPaletteState

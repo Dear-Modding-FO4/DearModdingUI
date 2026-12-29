@@ -155,6 +155,8 @@ namespace DearModdingUI
 	{
 		std::vector<NavigationClient> clients;
 		std::vector<NavigationClientSection> sections;
+		// Which build of the host's model this is.
+		uint64_t build{};
 
 		[[nodiscard]] const NavigationClient* FindClient(DMUI_ClientHandle a_client) const noexcept;
 		[[nodiscard]] const NavigationPage* FindPage(DMUI_PageHandle a_page) const noexcept;
