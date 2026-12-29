@@ -78,7 +78,8 @@ namespace DearModdingUI
 			const ClientStatus* a_status,
 			const ClientSelectionState& a_selection,
 			SidebarClientRowKind a_kind,
-			bool* a_expanded = nullptr) noexcept
+			bool* a_expanded,
+			bool a_pageShown) noexcept
 		{
 			const Theme::FontGuard font{
 				Theme::FontRole::kTitle,
@@ -90,8 +91,8 @@ namespace DearModdingUI
 			const auto row = DrawSelectableRow({
 				.id = a_client.id.c_str(),
 				.label = a_client.displayName.c_str(),
-				// An open mod leaves the highlight to its page.
-				.selected = selected && !(a_expanded && *a_expanded),
+				// The highlight belongs to the page while its row shows.
+				.selected = selected && !a_pageShown,
 				.expanded = a_expanded,
 				.open = a_expanded ? std::nullopt : std::optional{ selected },
 				.glyph = ResolveNavigationClientIconGlyph(a_client),
@@ -200,6 +201,22 @@ namespace DearModdingUI
 					a_context.intent.Offer(
 						NavigationRequest::Page(page.handle));
 			}
+		}
+
+		[[nodiscard]] bool ActivePageShown(
+			const SidebarViewContext& a_context,
+			const NavigationClient& a_client) noexcept
+		{
+			for (const auto& category : a_client.categories)
+			{
+				if (!std::ranges::contains(category.pages,
+						a_context.selection.activePage, &NavigationPage::handle))
+					continue;
+				const auto& expansion = a_context.browsing.categoryExpansion;
+				const auto state = expansion.find(category.key);
+				return !category.HasHeading() || state == expansion.end() || state->second;
+			}
+			return false;
 		}
 
 		void DrawExpandedClientPages(
@@ -614,7 +631,8 @@ namespace DearModdingUI
 					FindClientStatus(a_context.statuses, client.handle),
 					a_context.selection,
 					a_kind,
-					expanded);
+					expanded,
+					expanded && *expanded && ActivePageShown(a_context, client));
 				if (row.pressed && !expanded)
 				{
 					a_context.intent.Offer(
