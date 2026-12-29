@@ -424,7 +424,7 @@ namespace DearModdingUI
 		std::string_view a_bridgeSourceLabel)
 	{
 		if (a_origin == DMUI_CLIENT_ORIGIN_NATIVE)
-			return Localization::Text("$DMUI_Nav_Native", "Native");
+			return Localization::Text("$DMUI_Nav_Mods", "Mods");
 		return a_bridgeSourceLabel.empty() ?
 			std::string{ Localization::Text("$DMUI_Nav_Bridged", "Bridged") } :
 			std::string{ a_bridgeSourceLabel };

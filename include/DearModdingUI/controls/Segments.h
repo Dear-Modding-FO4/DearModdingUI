@@ -10,6 +10,7 @@ namespace DearModdingUI
 		const char* label{ "" };
 		const char* tooltip{};
 		bool enabled{ true };
+		char32_t glyph{};
 	};
 
 	// Equal cells that wrap into rows; returns the one pressed this frame.

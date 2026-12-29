@@ -43,7 +43,9 @@ namespace DearModdingUI
 		// A short rule, the title, and a rule to the right edge.
 		kSection,
 		// The title and a fainter rule, for groups inside a section or a list.
-		kSubordinate
+		kSubordinate,
+		// The title centered between two rules, for dividers in a list.
+		kDivider
 	};
 
 	struct RuledHeadingOptions
@@ -177,8 +179,5 @@ namespace DearModdingUI
 		const char* a_hint,
 		std::string& a_search,
 		std::optional<size_t> a_maximumBytes = std::nullopt) noexcept;
-	void DrawSectionHeader(const char* a_text, char32_t a_glyph) noexcept;
-	// The icon comes from the English text so it stays the same in every language.
-	void DrawSectionHeader(std::string_view a_key, const char* a_english) noexcept;
 	void DrawBulletText(const char* a_text) noexcept;
 }

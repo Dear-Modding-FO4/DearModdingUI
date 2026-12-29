@@ -546,6 +546,7 @@ namespace DearModdingUI
 		const auto& style = ImGui::GetStyle();
 		const auto& look = Theme::kFeatureHeadingDefaults;
 		const auto section = a_options.style == RuledHeadingStyle::kSection;
+		const auto divider = a_options.style == RuledHeadingStyle::kDivider;
 		const auto* text = a_options.text ? a_options.text : "";
 		const auto origin = ImGui::GetCursorScreenPos();
 		const auto maxX = origin.x + ImGui::GetContentRegionAvail().x;
@@ -564,42 +565,47 @@ namespace DearModdingUI
 		}
 		else
 		{
-			ImGui::Dummy({ maxX - origin.x,
+			// A divider is as tall as one that folds, so side by side they line up.
+			ImGui::Dummy({ maxX - origin.x, divider ? ImGui::GetFrameHeight() :
 				ImGui::GetTextLineHeight() + style.SeparatorTextPadding.y * 2.0f });
 			row = { ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
 		}
 
 		const auto open = !a_options.expanded || *a_options.expanded;
 		const auto color = DisclosureColor(hovered ? look.colorHovered : look.colorDefault, open);
-		const auto ruleColor = ImGui::GetColorU32(ImGuiCol_Separator, section ? 1.0f : 0.5f);
+		const auto ruleColor = ImGui::GetColorU32(ImGuiCol_Separator, section || divider ? 1.0f : 0.5f);
 		const auto rule = [&](float a_minX, float a_maxX) {
 			if (a_maxX > a_minX)
 				ImGui::GetWindowDrawList()->AddLineH(
 					a_minX, a_maxX, row.GetCenter().y, ruleColor, SeparatorThickness());
 		};
 		const auto gap = style.ItemSpacing.x;
-		auto x = row.Min.x + (section ? style.SeparatorTextPadding.x : style.FramePadding.x);
-		if (section)
+		const auto textSize = ImGui::CalcTextSize(text);
+		const auto titleWidth = DecideInlineIconLayout(
+			HasIconGlyph(a_options.glyph), textSize.x, textSize.y, ImGui::GetFontSize(), gap)
+									.contentWidth;
+		char count[24]{};
+		auto width = titleWidth;
+		if (a_options.count)
+		{
+			std::snprintf(count, sizeof(count), "%zu", *a_options.count);
+			width += gap + ImGui::CalcTextSize(count).x;
+		}
+		auto inset = section ? style.SeparatorTextPadding.x : style.FramePadding.x;
+		if (divider)
+			inset = (std::max)(inset, ImFloor((row.GetWidth() - width) * 0.5f));
+		const auto x = row.Min.x + inset;
+		if (section || divider)
 			rule(row.Min.x, x - gap);
 		const ImVec4 clip{ row.Min.x, row.Min.y, row.Max.x, row.Max.y };
 		(void)DrawIconText(
 			{ x, row.Min.y }, row.GetHeight(), a_options.glyph, text,
 			ImGui::GetColorU32(color), &clip);
-		const auto textSize = ImGui::CalcTextSize(text);
-		x += DecideInlineIconLayout(
-			HasIconGlyph(a_options.glyph), textSize.x, textSize.y, ImGui::GetFontSize(), gap)
-				 .contentWidth;
 		if (a_options.count)
-		{
-			char count[24]{};
-			std::snprintf(count, sizeof(count), "%zu", *a_options.count);
-			x += gap;
 			(void)DrawIconText(
-				{ x, row.Min.y }, row.GetHeight(), {}, count,
+				{ x + titleWidth + gap, row.Min.y }, row.GetHeight(), {}, count,
 				ImGui::GetColorU32(Theme::WithOpacity(color, look.countFactor)), &clip);
-			x += ImGui::CalcTextSize(count).x;
-		}
-		rule(x + gap, row.Max.x);
+		rule(x + width + gap, row.Max.x);
 	}
 
 	std::optional<size_t> DrawTitleRow(
@@ -891,20 +897,5 @@ namespace DearModdingUI
 	{
 		ImGui::Bullet();
 		ImGui::TextWrapped("%s", a_text ? a_text : "");
-	}
-
-	void DrawSectionHeader(std::string_view a_key, const char* a_english) noexcept
-	{
-		DrawSectionHeader(
-			Localization::Text(a_key, a_english),
-			ResolveIconGlyph(IconKind::kCategory, {}, a_english));
-	}
-
-	void DrawSectionHeader(const char* a_text, char32_t a_glyph) noexcept
-	{
-		DrawRuledHeading({
-			.text = a_text,
-			.glyph = a_glyph
-		});
 	}
 }

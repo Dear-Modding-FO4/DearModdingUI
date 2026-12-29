@@ -72,13 +72,11 @@ $DMUI_Nav_HomePage	Accueil
 $DMUI_Nav_HealthPageSummary	Statut détaillé des sous-systèmes de l'hôte et des mods enregistrés.
 $DMUI_Nav_SettingsPageSummary	Configurer l'interface du menu partagé, la lisibilité et la saisie.
 $DMUI_Nav_HomePageSummary	Aperçu du statut de l'hôte du menu partagé.
-$DMUI_Nav_Native	Natif
 $DMUI_Nav_Bridged	Ponté
 $DMUI_Nav_Mods	Mods
 $DMUI_Nav_Pages	Pages
 $DMUI_Nav_SelectModHint	Sélectionner un mod pour parcourir ses pages.
 $DMUI_Nav_AllMods	Tous les mods
-$DMUI_Nav_Host	Hôte
 $DMUI_Nav_LayoutTwoPane	Deux volets
 $DMUI_Nav_LayoutDrillDown	Navigation hiérarchique
 $DMUI_Nav_LayoutIconRail	Barre d'icônes

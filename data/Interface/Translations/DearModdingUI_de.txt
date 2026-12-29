@@ -72,13 +72,11 @@ $DMUI_Nav_HomePage	Start
 $DMUI_Nav_HealthPageSummary	Detaillierter Status der Host-Subsysteme und registrierten Mods.
 $DMUI_Nav_SettingsPageSummary	Gemeinsame Menüoberfläche, Lesbarkeit und Eingabe konfigurieren.
 $DMUI_Nav_HomePageSummary	Überblick über den Status des gemeinsamen Menü-Hosts.
-$DMUI_Nav_Native	Nativ
 $DMUI_Nav_Bridged	Überbrückt
 $DMUI_Nav_Mods	Mods
 $DMUI_Nav_Pages	Seiten
 $DMUI_Nav_SelectModHint	Mod auswählen, um dessen Seiten zu durchsuchen.
 $DMUI_Nav_AllMods	Alle Mods
-$DMUI_Nav_Host	Host
 $DMUI_Nav_LayoutTwoPane	Zweigeteilt
 $DMUI_Nav_LayoutDrillDown	Hierarchische Navigation
 $DMUI_Nav_LayoutIconRail	Icon-Leiste

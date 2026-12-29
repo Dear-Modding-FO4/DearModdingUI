@@ -13,6 +13,7 @@
 #include <imgui/imgui_internal.h>
 
 #include <algorithm>
+#include <array>
 #include <cassert>
 #include <cfloat>
 #include <optional>
@@ -89,7 +90,8 @@ namespace DearModdingUI
 			const auto row = DrawSelectableRow({
 				.id = a_client.id.c_str(),
 				.label = a_client.displayName.c_str(),
-				.selected = selected,
+				// An open mod leaves the highlight to its page.
+				.selected = selected && !(a_expanded && *a_expanded),
 				.expanded = a_expanded,
 				.open = a_expanded ? std::nullopt : std::optional{ selected },
 				.glyph = ResolveNavigationClientIconGlyph(a_client),
@@ -119,6 +121,16 @@ namespace DearModdingUI
 			return row;
 		}
 
+		void DrawPaneHeading(const char* a_text, char32_t a_glyph) noexcept
+		{
+			const Theme::FontGuard font{ Theme::FontRole::kHeading };
+			DrawRuledHeading({
+				.text = a_text,
+				.glyph = a_glyph,
+				.style = RuledHeadingStyle::kDivider
+			});
+		}
+
 		void DrawNavigationSectionHeading(
 			const NavigationClientSection& a_section,
 			bool& a_expanded) noexcept
@@ -136,10 +148,10 @@ namespace DearModdingUI
 					.text = label.c_str(),
 					.glyph =
 						a_section.origin == DMUI_CLIENT_ORIGIN_NATIVE ?
-							PhosphorGlyph::kPuzzlePiece :
+							PhosphorGlyph::kSquaresFour :
 							FindPhosphorSlugGlyphOrZero("share-network"),
 					.expanded = &a_expanded,
-					.style = RuledHeadingStyle::kSubordinate
+					.style = RuledHeadingStyle::kDivider
 				});
 			}
 			ImGui::PopID();
@@ -265,10 +277,9 @@ namespace DearModdingUI
 						"##DearModdingPagesPane",
 						{ 0.0f, -FLT_MIN }))
 				{
-					DrawSectionHeader(
+					DrawPaneHeading(
 						Localization::Text(kPagesText),
 						PhosphorGlyph::kFiles);
-					ImGui::Spacing();
 					if (const auto* client =
 							a_context.model.FindClient(
 								a_context.selection.activeClient))
@@ -324,10 +335,9 @@ namespace DearModdingUI
 						a_context.model.FindClient(
 							a_context.selection.activeClient))
 				{
-					DrawSectionHeader(
+					DrawPaneHeading(
 						client->displayName.c_str(),
 						ResolveNavigationClientIconGlyph(*client));
-					ImGui::Spacing();
 					DrawSidebarPageList(a_context, *client);
 				}
 				else
@@ -394,37 +404,30 @@ namespace DearModdingUI
 				}
 			}
 			ImGui::Spacing();
-			DrawSectionHeader(
+			DrawPaneHeading(
 				selectedClient->displayName.c_str(),
 				ResolveNavigationClientIconGlyph(*selectedClient));
-			ImGui::Spacing();
 			DrawSidebarPageList(a_context, *selectedClient);
 		}
 
-		void DrawHostRows(
+		void DrawHostPages(
 			const ClientSelectionState& a_selection,
 			SidebarNavigationIntent& a_intent) noexcept
 		{
-			const Theme::FontGuard font{
-				Theme::FontRole::kTitle,
-				kSidebarModFontScale
-			};
-			const auto textColor = ImGui::GetColorU32(ImGuiCol_Text);
-			for (const auto& page : kHostNavigationPages)
+			std::array<Segment, kHostNavigationPages.size()> segments;
+			std::optional<size_t> selected;
+			for (size_t index = 0; index < segments.size(); ++index)
 			{
-				ImGui::PushID(page.id.data());
-				const auto row = DrawSelectableRow({
-					.id = "##DearModdingHostPage",
+				const auto& page = kHostNavigationPages[index];
+				segments[index] = {
 					.label = HostPageName(page.kind),
-					.selected = a_selection.activeHostPage == page.kind,
-					.glyph = FindPhosphorSlugGlyphOrZero(page.iconName),
-					.textColor = textColor,
-					.hoveredTextColor = textColor
-				});
-				ImGui::PopID();
-				if (row.pressed)
-					a_intent.Offer(NavigationRequest::Host(page.kind));
+					.glyph = FindPhosphorSlugGlyphOrZero(page.iconName)
+				};
+				if (a_selection.activeHostPage == page.kind)
+					selected = index;
 			}
+			if (const auto pressed = DrawSegments("HostPages", segments, selected))
+				a_intent.Offer(NavigationRequest::Host(kHostNavigationPages[*pressed].kind));
 		}
 
 		[[nodiscard]] bool DrawPaletteAffordance() noexcept
@@ -644,15 +647,9 @@ namespace DearModdingUI
 		if (visible)
 		{
 			ControllerNavigation::BeginPane(ControllerNavigation::Pane::kSidebar);
-			DrawSectionHeader(
-				Localization::Text("$DMUI_Nav_Host", "Host"),
-				PhosphorGlyph::kAppWindow);
-			DrawHostRows(a_selection, intent);
-			ImGui::Spacing();
-			DrawSectionHeader(
-				Localization::Text(kModsText),
-				PhosphorGlyph::kSquaresFour);
 			openPalette = DrawPaletteAffordance();
+			ImGui::Spacing();
+			DrawHostPages(a_selection, intent);
 			ImGui::Spacing();
 
 			auto presentation = BuildNavigationPresentation(

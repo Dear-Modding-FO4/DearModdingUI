@@ -1,8 +1,10 @@
 #include <DearModdingUI/controls/Segments.h>
 
+#include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Highlight.h>
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/Tooltip.h>
+#include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/presentation/Theme.h>
 
 #include <imgui/imgui.h>
@@ -15,6 +17,12 @@ namespace DearModdingUI
 {
 	namespace
 	{
+		[[nodiscard]] float IconWidth(const Segment& a_segment) noexcept
+		{
+			return HasIconGlyph(a_segment.glyph) ?
+				ImGui::GetFontSize() + ImGui::GetStyle().ItemInnerSpacing.x : 0.0f;
+		}
+
 		[[nodiscard]] size_t ColumnCount(
 			std::span<const Segment> a_segments,
 			float a_width,
@@ -22,7 +30,8 @@ namespace DearModdingUI
 		{
 			auto widest = 0.0f;
 			for (const auto& segment : a_segments)
-				widest = (std::max)(widest, ImGui::CalcTextSize(segment.label).x);
+				widest = (std::max)(
+					widest, IconWidth(segment) + ImGui::CalcTextSize(segment.label).x);
 			widest += ImGui::GetStyle().FramePadding.x * 2.0f;
 			const auto fit = std::floor((a_width + a_gap) / (widest + a_gap));
 			return static_cast<size_t>(
@@ -97,6 +106,7 @@ namespace DearModdingUI
 			ImGui::SetCursorScreenPos(rect.Min);
 			if (ImGui::InvisibleButton("##Segment", cell, ImGuiButtonFlags_EnableNav))
 				pressed = index;
+			ControllerNavigation::FocusSelectedItem(a_selected == index);
 			ShowPressCursor();
 			const auto id = ImGui::GetItemID();
 			const auto hover = Motion::Ease(
@@ -110,10 +120,20 @@ namespace DearModdingUI
 			const auto* label = segment.label;
 			const auto text = ImGui::CalcTextSize(label);
 			const auto padding = (std::min)(style.FramePadding.x, cell.x * 0.25f);
+			const auto iconWidth = IconWidth(segment);
+			const auto x = (std::max)(
+				rect.GetCenter().x - (iconWidth + text.x) * 0.5f, rect.Min.x + padding);
+			DrawCenteredIcon(
+				list,
+				segment.glyph,
+				{ { x, rect.Min.y }, { x + ImGui::GetFontSize(), rect.Max.y } },
+				ImGui::GetFontSize(),
+				IconColor(
+					ImGui::GetColorU32(ImGuiCol_Text),
+					ImLerp(0.5f, 1.0f, (std::max)(chosen, hover * 0.7f))));
 			ImGui::RenderTextEllipsis(
 				list,
-				{ (std::max)(rect.GetCenter().x - text.x * 0.5f, rect.Min.x + padding),
-					rect.GetCenter().y - text.y * 0.5f },
+				{ x + iconWidth, rect.GetCenter().y - text.y * 0.5f },
 				{ rect.Max.x - padding * 0.5f, rect.Max.y },
 				rect.Max.x - padding * 0.5f,
 				label,

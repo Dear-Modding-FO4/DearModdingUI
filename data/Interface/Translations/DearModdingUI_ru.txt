@@ -72,13 +72,11 @@ $DMUI_Nav_HomePage	Главная
 $DMUI_Nav_HealthPageSummary	Подробный статус подсистем хоста и зарегистрированных модов.
 $DMUI_Nav_SettingsPageSummary	Настройка интерфейса общего меню, читаемости и ввода.
 $DMUI_Nav_HomePageSummary	Краткий статус хоста общего меню.
-$DMUI_Nav_Native	Нативные
 $DMUI_Nav_Bridged	Связанные
 $DMUI_Nav_Mods	Моды
 $DMUI_Nav_Pages	Страницы
 $DMUI_Nav_SelectModHint	Выберите мод, чтобы просмотреть его страницы.
 $DMUI_Nav_AllMods	Все моды
-$DMUI_Nav_Host	Хост
 $DMUI_Nav_LayoutTwoPane	Двухпанельный
 $DMUI_Nav_LayoutDrillDown	С вложенным переходом
 $DMUI_Nav_LayoutIconRail	Панель значков

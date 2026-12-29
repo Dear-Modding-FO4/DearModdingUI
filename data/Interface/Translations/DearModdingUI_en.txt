@@ -72,13 +72,11 @@ $DMUI_Nav_HomePage	Home
 $DMUI_Nav_HealthPageSummary	Detailed host subsystem and registered mod status.
 $DMUI_Nav_SettingsPageSummary	Configure the shared menu interface, readability, and input.
 $DMUI_Nav_HomePageSummary	At-a-glance status for the shared menu host.
-$DMUI_Nav_Native	Native
 $DMUI_Nav_Bridged	Bridged
 $DMUI_Nav_Mods	Mods
 $DMUI_Nav_Pages	Pages
 $DMUI_Nav_SelectModHint	Select a mod to browse its pages.
 $DMUI_Nav_AllMods	All Mods
-$DMUI_Nav_Host	Host
 $DMUI_Nav_LayoutTwoPane	Two-pane
 $DMUI_Nav_LayoutDrillDown	Drill-down
 $DMUI_Nav_LayoutIconRail	Icon rail

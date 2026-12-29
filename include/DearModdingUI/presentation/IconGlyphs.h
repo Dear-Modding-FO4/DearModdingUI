@@ -12,7 +12,6 @@ namespace DearModdingUI
 		inline constexpr char32_t kLastPrivateUse{ 0xEE82 };
 		inline constexpr char32_t kQuestion{ 0xE3E8 };
 		inline constexpr char32_t kArchive{ 0xE00C };
-		inline constexpr char32_t kAppWindow{ 0xE5DA };
 		inline constexpr char32_t kArrowCounterClockwise{ 0xE038 };
 		inline constexpr char32_t kArrowsClockwise{ 0xE094 };
 		inline constexpr char32_t kClipboardText{ 0xE198 };
