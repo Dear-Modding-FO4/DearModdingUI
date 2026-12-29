@@ -118,9 +118,12 @@ namespace DearModdingUI::UI
 			if (!a_call.probe)
 				return Fate::kHide;
 			if (s_probes == 0)
-				return Matches(s_page->request.filter, a_text, a_row.changed) ?
-					Fate::kDraw :
-					Fate::kHide;
+			{
+				if (!Matches(s_page->request.filter, a_text, a_row.changed))
+					return Fate::kHide;
+				++s_page->matches;
+				return Fate::kDraw;
+			}
 			// Found in a closed section: open it, and the next draw shows the row.
 			if (target)
 				ExpandOpenSections();

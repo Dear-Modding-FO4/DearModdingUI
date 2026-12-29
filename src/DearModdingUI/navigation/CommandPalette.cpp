@@ -4,7 +4,6 @@
 #include <DearModdingUI/controls/Highlight.h>
 #include <DearModdingUI/controls/KeyHints.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
-#include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/presentation/Theme.h>
@@ -177,27 +176,8 @@ namespace DearModdingUI
 				Localization::Text(
 					"$DMUI_Palette_NoRecentPages",
 					"No recent pages yet.");
-			auto* list = ImGui::GetWindowDrawList();
-			const auto origin = ImGui::GetCursorScreenPos();
-			const auto available = ImGui::GetContentRegionAvail();
-			const auto line = ImGui::GetTextLineHeight();
-			const auto radius = line * 1.4f;
-			const ImVec2 center{
-				origin.x + available.x * 0.5f, origin.y + available.y * 0.38f
-			};
-			list->AddCircleFilled(center, radius, ImGui::GetColorU32(ImGuiCol_Text, 0.06f));
-			DrawCenteredIcon(
-				list,
-				PhosphorGlyph::kMagnifyingGlass,
-				{ { center.x - radius, center.y - radius },
-					{ center.x + radius, center.y + radius } },
-				radius,
-				ImGui::GetColorU32(ImGuiCol_TextDisabled));
-			list->AddText(
-				{ center.x - ImGui::CalcTextSize(text).x * 0.5f, center.y + radius + line * 0.5f },
-				ImGui::GetColorU32(ImGuiCol_TextDisabled),
-				text);
-			ImGui::Dummy(available);
+			ImGui::Dummy({ 0.0f, ImGui::GetContentRegionAvail().y * 0.25f });
+			DrawNoResults(text);
 		}
 	}
 

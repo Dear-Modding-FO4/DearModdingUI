@@ -29,6 +29,8 @@ namespace DearModdingUI::PageFilter
 
 	// Search and "Changed only", above a menu page that has rows.
 	void DrawBar(DMUI_PageHandle a_page, bool a_declaresRows) noexcept;
+	// In place of the rows, when the filter hides every one of them.
+	void DrawNoMatches(DMUI_PageHandle a_page) noexcept;
 
 #if defined(DMUI_PREVIEW)
 	// What a page starts with when the preview first shows it.

@@ -473,9 +473,8 @@ namespace DearModdingUI
 					iconMinY + iconSize
 				}
 			};
-			DrawCenteredIcon(
+			DrawSearchIcon(
 				ImGui::GetWindowDrawList(),
-				PhosphorGlyph::kMagnifyingGlass,
 				iconBounds,
 				iconSize,
 				IconColor(

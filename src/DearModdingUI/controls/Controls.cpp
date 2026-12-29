@@ -224,6 +224,44 @@ namespace DearModdingUI
 			a_clip);
 	}
 
+	void DrawSearchIcon(
+		ImDrawList* a_drawList,
+		const ImRect& a_bounds,
+		float a_size,
+		ImU32 a_color) noexcept
+	{
+		const auto center = a_bounds.GetCenter();
+		const auto stroke = (std::max)(a_size * 0.095f, 1.0f);
+		const auto radius = a_size * 0.29f;
+		const ImVec2 lens{ center.x - a_size * 0.07f, center.y - a_size * 0.07f };
+		const auto rim = radius * 0.7071f;
+		const auto tip = a_size * 0.36f;
+		a_drawList->AddCircle(lens, radius, a_color, 0, stroke);
+		a_drawList->AddLine(
+			{ lens.x + rim, lens.y + rim },
+			{ center.x + tip, center.y + tip },
+			a_color,
+			stroke * 1.15f);
+	}
+
+	void DrawNoResults(const char* a_text) noexcept
+	{
+		const auto line = ImGui::GetTextLineHeight();
+		const auto size = line * 2.4f;
+		const auto origin = ImGui::GetCursorScreenPos();
+		const auto width = ImGui::GetContentRegionAvail().x;
+		DrawSearchIcon(
+			ImGui::GetWindowDrawList(),
+			{ origin, { origin.x + width, origin.y + size } },
+			size,
+			ImGui::GetColorU32(ImGuiCol_TextDisabled));
+		ImGui::Dummy({ width, size });
+		const auto indent = (width - ImGui::CalcTextSize(a_text).x) * 0.5f;
+		ImGui::SetCursorPosX(
+			ImGui::GetCursorPosX() + IM_TRUNC((std::max)(indent, 0.0f)));
+		ImGui::TextUnformatted(a_text);
+	}
+
 	float DrawIconText(
 		const ImVec2& a_position,
 		float a_height,

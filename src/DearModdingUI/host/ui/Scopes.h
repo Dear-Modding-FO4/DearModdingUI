@@ -113,6 +113,8 @@ namespace DearModdingUI::UI
 
 		// Rows the page reached, drawn or not.
 		[[nodiscard]] uint32_t Rows() const noexcept { return m_page.rows; }
+		// Rows the page's filter let through.
+		[[nodiscard]] uint32_t Matches() const noexcept { return m_page.matches; }
 		// The reveal's row was drawn, so the reveal is over.
 		[[nodiscard]] bool Revealed() const noexcept { return m_page.revealed; }
 
@@ -120,6 +122,7 @@ namespace DearModdingUI::UI
 		{
 			PageRequest request;
 			uint32_t rows{};
+			uint32_t matches{};
 			bool revealed{};
 			std::unordered_set<uint32_t> placed;
 		};

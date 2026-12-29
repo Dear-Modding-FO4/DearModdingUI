@@ -97,6 +97,14 @@ namespace DearModdingUI
 		float a_size,
 		ImU32 a_color,
 		const ImVec4* a_clip = nullptr) noexcept;
+	// Drawn as lines: the icon font only has a filled lens.
+	void DrawSearchIcon(
+		ImDrawList* a_drawList,
+		const ImRect& a_bounds,
+		float a_size,
+		ImU32 a_color) noexcept;
+	// The search icon over one line of text, centered under the cursor.
+	void DrawNoResults(const char* a_text) noexcept;
 	[[nodiscard]] float DrawIconText(
 		const ImVec2& a_position,
 		float a_height,

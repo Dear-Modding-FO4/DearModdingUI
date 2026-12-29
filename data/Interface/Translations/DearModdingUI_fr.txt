@@ -351,6 +351,8 @@ $DMUI_ToggleHint_SettingsRow	Ou choisissez {} dans le menu Paramètres du jeu.
 $DMUI_ToggleHint_ChangeKey	Modifiable dans ses paramètres.
 $DMUI_Page_SearchHint	Rechercher dans cette page...
 $DMUI_Page_ChangedOnly	Modifiés uniquement
+$DMUI_Page_NoMatches	Aucun paramètre correspondant
+$DMUI_Page_ShowAll	Afficher tous les paramètres
 $DMUI_Controls_AlreadyDefaultTooltip	Ce paramètre utilise déjà sa valeur par défaut.
 $DMUI_Controls_SettingColumn	Paramètre
 $DMUI_Controls_ValueColumn	Valeur

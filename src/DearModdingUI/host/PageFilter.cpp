@@ -1,14 +1,17 @@
 #include <DearModdingUI/host/PageFilter.h>
 
+#include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Layout.h>
 #include <DearModdingUI/controls/Toggle.h>
 #include <DearModdingUI/localization/Localization.h>
+#include <DearModdingUI/presentation/Theme.h>
 #include <Support/CaseFold.h>
 #include <Support/SizedStruct.h>
 
 #include <imgui/imgui.h>
 
+#include <algorithm>
 #include <array>
 #include <mutex>
 #include <unordered_map>
@@ -184,5 +187,32 @@ namespace DearModdingUI::PageFilter
 		page.changedOnly = DrawToggle(toggle).value != 0;
 		Layout::End();
 		ImGui::Spacing();
+	}
+
+	void DrawNoMatches(DMUI_PageHandle a_page) noexcept
+	{
+		const auto page = s_pages.find(a_page);
+		if (page == s_pages.end())
+			return;
+		ImGui::Dummy({ 0.0f, ImGui::GetTextLineHeight() * 2.0f });
+		DrawNoResults(Localization::Text("$DMUI_Page_NoMatches", "No matching settings"));
+
+		const auto* label = Localization::Text("$DMUI_Page_ShowAll", "Show all settings");
+		const auto width =
+			ImGui::CalcTextSize(label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+		const auto indent = (ImGui::GetContentRegionAvail().x - width) * 0.5f;
+		ImGui::SetCursorPosX(
+			ImGui::GetCursorPosX() + IM_TRUNC((std::max)(indent, 0.0f)));
+		ImGui::PushStyleColor(ImGuiCol_Text, Theme::colors::Accent());
+		const auto showAll = DrawButton({
+			.id = "##DearModdingUI.ShowAll",
+			.label = label,
+			.style = DMUI_BUTTON_STYLE_SUBTLE
+		});
+		ImGui::PopStyleColor();
+		if (!showAll)
+			return;
+		page->second.search.clear();
+		page->second.changedOnly = false;
 	}
 }

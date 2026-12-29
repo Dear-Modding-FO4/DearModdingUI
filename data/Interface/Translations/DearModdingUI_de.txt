@@ -351,6 +351,8 @@ $DMUI_ToggleHint_SettingsRow	Oder wähle {} im Einstellungsmenü des Spiels.
 $DMUI_ToggleHint_ChangeKey	Neu belegen in den Einstellungen.
 $DMUI_Page_SearchHint	Diese Seite durchsuchen...
 $DMUI_Page_ChangedOnly	Nur geänderte
+$DMUI_Page_NoMatches	Keine passenden Einstellungen
+$DMUI_Page_ShowAll	Alle Einstellungen anzeigen
 $DMUI_Controls_AlreadyDefaultTooltip	Diese Einstellung verwendet bereits ihren Standardwert.
 $DMUI_Controls_SettingColumn	Einstellung
 $DMUI_Controls_ValueColumn	Wert

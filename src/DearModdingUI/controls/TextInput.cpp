@@ -720,9 +720,8 @@ namespace DearModdingUI
 			const ImRect frame{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
 			if (id == 0 || ImGui::GetItemID() != id || !ImGui::IsItemVisible())
 				return false;
-			DrawCenteredIcon(
+			DrawSearchIcon(
 				ImGui::GetWindowDrawList(),
-				PhosphorGlyph::kMagnifyingGlass,
 				{ { frame.Min.x + style.FramePadding.x, frame.Min.y },
 					{ frame.Min.x + style.FramePadding.x + iconSize, frame.Max.y } },
 				iconSize,

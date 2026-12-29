@@ -421,6 +421,8 @@ namespace DearModdingUI
 						page->id,
 						"The page left a {} scope open; the host closed it",
 						leftOpen);
+				if (result == DMUI_RESULT_OK && UI::IsFiltering() && scopes.Matches() == 0)
+					PageFilter::DrawNoMatches(a_page);
 				PageFilter::EndDraw(a_page, scopes.Rows(), scopes.Revealed());
 				return result;
 			},

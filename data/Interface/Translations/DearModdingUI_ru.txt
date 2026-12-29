@@ -371,6 +371,8 @@ $DMUI_ToggleHint_SettingsRow	Или выберите {} в меню настро
 $DMUI_ToggleHint_ChangeKey	Клавиша меняется в настройках.
 $DMUI_Page_SearchHint	Поиск по странице...
 $DMUI_Page_ChangedOnly	Только изменённые
+$DMUI_Page_NoMatches	Подходящих настроек нет
+$DMUI_Page_ShowAll	Показать все настройки
 $DMUI_Controls_AlreadyDefaultTooltip	Эта настройка уже использует значение по умолчанию.
 $DMUI_Controls_SettingColumn	Настройка
 $DMUI_Controls_ValueColumn	Значение
