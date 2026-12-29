@@ -133,7 +133,7 @@ namespace DearModdingUI::PresentationServices
 		ImGui::PushID(a_id);
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{});
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-		const auto toned = a_plot.tone != DMUI_TONE_INHERIT && a_plot.tone < DMUI_TONE_COUNT;
+		const auto toned = Theme::HasOwnColor(a_plot.tone);
 		if (toned)
 			ImGui::PushStyleColor(ImGuiCol_PlotLines, Theme::ToneColor(a_plot.tone));
 		ImGui::PlotLines("##Plot", a_plot.samples, sampleCount, sampleOffset,

@@ -20,12 +20,6 @@ namespace DearModdingUI
 		std::string_view a_format,
 		std::string_view a_unit);
 
-	// Bounds a_type can hold, in order; null for a bound that is not set.
-	[[nodiscard]] bool ValidNumericBounds(
-		DMUI_NumericType a_type,
-		const DMUI_NumericValue* a_minimum,
-		const DMUI_NumericValue* a_maximum) noexcept;
-
 	// A value of a_type as memory holds it; the size is zero for an unknown type.
 	[[nodiscard]] size_t NumericSize(DMUI_NumericType a_type) noexcept;
 	[[nodiscard]] DMUI_NumericValue LoadNumeric(DMUI_NumericType a_type, const void* a_memory) noexcept;

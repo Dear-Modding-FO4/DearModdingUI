@@ -51,7 +51,7 @@ namespace DearModdingUI::UI::Bindings
 		const auto call = Enter(a_client);
 		if (call.Refused())
 			return call.result;
-		if (a_role >= DMUI_FONT_ROLE_COUNT)
+		if (!Theme::IsFontRole(a_role))
 			return OpenHiddenScope(Scope::kFont, DMUI_RESULT_INVALID_ARGUMENT);
 		if (!call.draw && !call.probe)
 			return OpenHiddenScope(Scope::kFont);

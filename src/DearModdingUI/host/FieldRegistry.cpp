@@ -18,14 +18,7 @@ namespace DearModdingUI
 	{
 		inline constexpr size_t kMaxHelpBytes{ 16384 };
 		inline constexpr size_t kMaxDefaultTextBytes{ 1u << 20 };
-		inline constexpr DMUI_FieldDeclarationFlags kAcceptedFlags{
-			DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MINIMUM |
-			DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MAXIMUM
-		};
-		inline constexpr DMUI_FieldDeclarationFlags kKnownFlags{
-			DMUI_FIELD_DECLARATION_NO_DEFAULT |
-			kAcceptedFlags
-		};
+		inline constexpr DMUI_FieldDeclarationFlags kKnownFlags{ DMUI_FIELD_DECLARATION_NO_DEFAULT };
 
 		struct Registry
 		{
@@ -57,28 +50,6 @@ namespace DearModdingUI
 			return Support::ReadSized(static_cast<const Descriptor*>(a_source));
 		}
 
-		[[nodiscard]] DMUI_Result ReadAccepted(
-			DeclaredField& a_field,
-			const DMUI_FieldDeclaration& a_declaration,
-			DMUI_NumericType a_type) noexcept
-		{
-			const auto* minimum =
-				(a_declaration.flags & DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MINIMUM) != 0 ?
-				&a_declaration.acceptedMinimum :
-				nullptr;
-			const auto* maximum =
-				(a_declaration.flags & DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MAXIMUM) != 0 ?
-				&a_declaration.acceptedMaximum :
-				nullptr;
-			if (!ValidNumericBounds(a_type, minimum, maximum))
-				return DMUI_RESULT_INVALID_ARGUMENT;
-			if (minimum)
-				a_field.acceptedMinimum = *minimum;
-			if (maximum)
-				a_field.acceptedMaximum = *maximum;
-			return DMUI_RESULT_OK;
-		}
-
 		[[nodiscard]] DMUI_Result ReadToggle(DeclaredField& a_field, const void* a_source)
 		{
 			auto toggle = ReadDescriptor<DMUI_ToggleDescriptor>(a_source);
@@ -91,11 +62,9 @@ namespace DearModdingUI
 			return DMUI_RESULT_OK;
 		}
 
-		[[nodiscard]] DMUI_Result ReadNumeric(
-			DeclaredField& a_field,
-			const DMUI_FieldDeclaration& a_declaration)
+		[[nodiscard]] DMUI_Result ReadNumeric(DeclaredField& a_field, const void* a_source)
 		{
-			auto numeric = ReadDescriptor<DMUI_NumericDescriptor>(a_declaration.descriptor);
+			auto numeric = ReadDescriptor<DMUI_NumericDescriptor>(a_source);
 			if (!numeric)
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			if (!Rebind(a_field, numeric->format, kMaxNumericFormatBytes) ||
@@ -105,19 +74,14 @@ namespace DearModdingUI
 					*numeric, TextOrEmpty(numeric->format), TextOrEmpty(numeric->unit));
 				valid != DMUI_RESULT_OK)
 				return valid;
-			if (const auto accepted = ReadAccepted(a_field, a_declaration, numeric->type);
-				accepted != DMUI_RESULT_OK)
-				return accepted;
 			numeric->id = a_field.id.c_str();
 			a_field.descriptor = *numeric;
 			return DMUI_RESULT_OK;
 		}
 
-		[[nodiscard]] DMUI_Result ReadVector(
-			DeclaredField& a_field,
-			const DMUI_FieldDeclaration& a_declaration)
+		[[nodiscard]] DMUI_Result ReadVector(DeclaredField& a_field, const void* a_source)
 		{
-			auto vector = ReadDescriptor<DMUI_VectorDescriptor>(a_declaration.descriptor);
+			auto vector = ReadDescriptor<DMUI_VectorDescriptor>(a_source);
 			if (!vector)
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			if (!Rebind(a_field, vector->format, kMaxNumericFormatBytes) ||
@@ -127,9 +91,6 @@ namespace DearModdingUI
 					*vector, TextOrEmpty(vector->format), TextOrEmpty(vector->unit));
 				valid != DMUI_RESULT_OK)
 				return valid;
-			if (const auto accepted = ReadAccepted(a_field, a_declaration, vector->type);
-				accepted != DMUI_RESULT_OK)
-				return accepted;
 			vector->id = a_field.id.c_str();
 			a_field.descriptor = *vector;
 			return DMUI_RESULT_OK;
@@ -233,13 +194,13 @@ namespace DearModdingUI
 			case DMUI_FIELD_KIND_TOGGLE:
 				return ReadToggle(a_field, a_declaration.descriptor);
 			case DMUI_FIELD_KIND_NUMERIC:
-				return ReadNumeric(a_field, a_declaration);
+				return ReadNumeric(a_field, a_declaration.descriptor);
 			case DMUI_FIELD_KIND_CHOICE:
 				return ReadChoice(a_field, a_declaration.descriptor);
 			case DMUI_FIELD_KIND_COLOR:
 				return ReadColor(a_field, a_declaration.descriptor);
 			case DMUI_FIELD_KIND_VECTOR:
-				return ReadVector(a_field, a_declaration);
+				return ReadVector(a_field, a_declaration.descriptor);
 			case DMUI_FIELD_KIND_KEY_CAPTURE:
 				return ReadKeyCapture(a_field, a_declaration.descriptor);
 			case DMUI_FIELD_KIND_TEXT:
@@ -279,10 +240,7 @@ namespace DearModdingUI
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
 			a_field.id.assign(*id);
 
-			const auto numeric = a_declaration.kind == DMUI_FIELD_KIND_NUMERIC ||
-				a_declaration.kind == DMUI_FIELD_KIND_VECTOR;
-			if ((a_declaration.flags & ~kKnownFlags) != 0 ||
-				(!numeric && (a_declaration.flags & kAcceptedFlags) != 0))
+			if ((a_declaration.flags & ~kKnownFlags) != 0)
 				return DMUI_RESULT_INVALID_ARGUMENT;
 
 			// The label titles the row and its search result, so it is required.

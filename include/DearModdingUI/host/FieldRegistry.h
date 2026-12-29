@@ -32,8 +32,6 @@ namespace DearModdingUI
 		std::string defaultText;
 		// Outermost first.
 		std::vector<std::string> sectionTitles;
-		DMUI_NumericValue acceptedMinimum{};
-		DMUI_NumericValue acceptedMaximum{};
 		// The kind's descriptor in this build's layout; its value is the default.
 		std::variant<
 			DMUI_ToggleDescriptor,

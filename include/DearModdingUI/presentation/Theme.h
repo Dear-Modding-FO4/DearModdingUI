@@ -66,6 +66,15 @@ namespace DearModdingUI::Theme
 	[[nodiscard]] ImVec4 IconTint() noexcept;
 	// INHERIT and a tone this host does not know are the text color.
 	[[nodiscard]] ImVec4 ToneColor(DMUI_Tone a_tone) noexcept;
+	// False for INHERIT and a tone this host does not know.
+	[[nodiscard]] constexpr bool HasOwnColor(DMUI_Tone a_tone) noexcept
+	{
+		return a_tone != DMUI_TONE_INHERIT && a_tone <= DMUI_TONE_DISABLED;
+	}
+	[[nodiscard]] constexpr bool IsFontRole(DMUI_FontRole a_role) noexcept
+	{
+		return a_role < static_cast<DMUI_FontRole>(FontRole::kCount);
+	}
 	[[nodiscard]] ImVec4 PanelColor() noexcept;
 	// The nearly opaque fill of a part that floats over the page.
 	[[nodiscard]] ImVec4 SurfaceColor() noexcept;

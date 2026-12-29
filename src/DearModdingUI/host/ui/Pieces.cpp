@@ -109,7 +109,7 @@ namespace DearModdingUI::UI::Bindings
 
 		return Guarded([&] {
 			const Translated overlayText{ *overlay };
-			const auto toned = options->tone != DMUI_TONE_INHERIT && options->tone < DMUI_TONE_COUNT;
+			const auto toned = Theme::HasOwnColor(options->tone);
 			if (toned)
 				ImGui::PushStyleColor(ImGuiCol_PlotHistogram, Theme::ToneColor(options->tone));
 			// An empty overlay keeps ImGui from writing the percentage.

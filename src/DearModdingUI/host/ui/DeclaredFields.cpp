@@ -48,21 +48,6 @@ namespace DearModdingUI::UI::Bindings
 			std::memcpy(a_memory, &a_value, sizeof(T));
 		}
 
-		// Holds a number to the range the declaration accepts.
-		[[nodiscard]] DMUI_NumericValue Accepted(
-			const DeclaredField& a_field,
-			DMUI_NumericType a_type,
-			DMUI_NumericValue a_value) noexcept
-		{
-			if ((a_field.flags & DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MINIMUM) != 0 &&
-				CompareNumeric(a_type, a_value, a_field.acceptedMinimum) < 0)
-				a_value = a_field.acceptedMinimum;
-			if ((a_field.flags & DMUI_FIELD_DECLARATION_HAS_ACCEPTED_MAXIMUM) != 0 &&
-				CompareNumeric(a_type, a_value, a_field.acceptedMaximum) > 0)
-				a_value = a_field.acceptedMaximum;
-			return a_value;
-		}
-
 		// A chord buffer may lack its terminator; this copy never does.
 		struct Chord
 		{
@@ -125,7 +110,7 @@ namespace DearModdingUI::UI::Bindings
 		{
 			return CompareNumeric(a_numeric.type, LoadNumeric(a_numeric.type, a_value), a_numeric.value) != 0;
 		}
-		[[nodiscard]] Edit Draw(DMUI_ClientHandle a_client, DMUI_NumericDescriptor a_numeric, const DeclaredField& a_field, void* a_value) noexcept
+		[[nodiscard]] Edit Draw(DMUI_ClientHandle a_client, DMUI_NumericDescriptor a_numeric, const DeclaredField&, void* a_value) noexcept
 		{
 			a_numeric.value = LoadNumeric(a_numeric.type, a_value);
 			auto result = Support::MakeSized<DMUI_NumericResult>();
@@ -133,10 +118,9 @@ namespace DearModdingUI::UI::Bindings
 			auto changed = false;
 			if (result.changed != 0)
 			{
-				const auto accepted = Accepted(a_field, a_numeric.type, result.value);
-				StoreNumeric(a_numeric.type, a_value, accepted);
+				StoreNumeric(a_numeric.type, a_value, result.value);
 				// An edit held back to where the value was changed nothing.
-				changed = CompareNumeric(a_numeric.type, accepted, a_numeric.value) != 0;
+				changed = CompareNumeric(a_numeric.type, result.value, a_numeric.value) != 0;
 			}
 			return { drawn, changed, result.completed != 0 };
 		}
@@ -165,7 +149,7 @@ namespace DearModdingUI::UI::Bindings
 			}
 			return false;
 		}
-		[[nodiscard]] Edit Draw(DMUI_ClientHandle a_client, DMUI_VectorDescriptor a_vector, const DeclaredField& a_field, void* a_value) noexcept
+		[[nodiscard]] Edit Draw(DMUI_ClientHandle a_client, DMUI_VectorDescriptor a_vector, const DeclaredField&, void* a_value) noexcept
 		{
 			for (uint32_t index = 0; index < a_vector.componentCount; ++index)
 				a_vector.values[index] = LoadNumeric(a_vector.type, Component(a_vector, a_value, index));
@@ -176,10 +160,9 @@ namespace DearModdingUI::UI::Bindings
 			{
 				for (uint32_t index = 0; index < a_vector.componentCount; ++index)
 				{
-					const auto accepted = Accepted(a_field, a_vector.type, result.values[index]);
-					StoreNumeric(a_vector.type, Component(a_vector, a_value, index), accepted);
+					StoreNumeric(a_vector.type, Component(a_vector, a_value, index), result.values[index]);
 					changed = changed ||
-						CompareNumeric(a_vector.type, accepted, a_vector.values[index]) != 0;
+						CompareNumeric(a_vector.type, result.values[index], a_vector.values[index]) != 0;
 				}
 			}
 			return { drawn, changed, result.completed != 0 };

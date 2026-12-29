@@ -68,8 +68,7 @@ namespace DearModdingUI::TextRuns
 		for (const auto& span : a_spans)
 		{
 			if ((span.flags & ~kKnownFlags) != 0 || (span.flags & forbidden) != 0 ||
-				((span.flags & DMUI_TEXT_SPAN_HAS_ROLE) &&
-					span.role >= DMUI_FONT_ROLE_COUNT) ||
+				((span.flags & DMUI_TEXT_SPAN_HAS_ROLE) && !Theme::IsFontRole(span.role)) ||
 				span.offset < previousEnd || span.offset > a_text.size() ||
 				span.length > a_text.size() - span.offset ||
 				!IsUtf8Boundary(a_text.data(), a_text.size(), span.offset) ||
