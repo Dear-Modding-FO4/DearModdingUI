@@ -20,6 +20,10 @@ namespace DearModdingUIPreview
 			std::wstring& a_error);
 		void RequestResize(uint32_t a_width, uint32_t a_height) noexcept;
 		[[nodiscard]] bool ApplyResize(std::wstring& a_error);
+		// Covers the back buffer until the window is resized.
+		[[nodiscard]] bool LoadBackdrop(
+			const std::filesystem::path& a_path,
+			std::wstring& a_error);
 		void Clear() noexcept;
 		void BindBackBuffer() noexcept;
 		[[nodiscard]] bool Present(std::wstring& a_error);
@@ -45,6 +49,7 @@ namespace DearModdingUIPreview
 		Microsoft::WRL::ComPtr<IDXGISwapChain> m_swapChain;
 		Microsoft::WRL::ComPtr<ID3D11Texture2D> m_backBuffer;
 		Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_backBufferView;
+		Microsoft::WRL::ComPtr<ID3D11Texture2D> m_backdrop;
 		uint32_t m_width{};
 		uint32_t m_height{};
 		uint32_t m_pendingWidth{};

@@ -91,6 +91,7 @@ namespace DearModdingUIPreview
 		DearModdingUI::BackgroundBlur::InvalidateBackBuffer();
 		m_backBufferView.Reset();
 		m_backBuffer.Reset();
+		m_backdrop.Reset();
 		const auto result = m_swapChain->ResizeBuffers(
 			0,
 			width,
@@ -105,9 +106,61 @@ namespace DearModdingUIPreview
 		return CreateBackBuffer(a_error);
 	}
 
+	bool PreviewRenderer::LoadBackdrop(
+		const std::filesystem::path& a_path,
+		std::wstring& a_error)
+	{
+		ComPtr<IWICImagingFactory> factory;
+		ComPtr<IWICBitmapDecoder> decoder;
+		ComPtr<IWICBitmapFrameDecode> frame;
+		ComPtr<IWICBitmapScaler> scaler;
+		ComPtr<IWICFormatConverter> converter;
+		auto result = CoCreateInstance(
+			CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
+			IID_PPV_ARGS(factory.GetAddressOf()));
+		if (SUCCEEDED(result))
+			result = factory->CreateDecoderFromFilename(
+				a_path.c_str(), nullptr, GENERIC_READ,
+				WICDecodeMetadataCacheOnDemand, decoder.GetAddressOf());
+		if (SUCCEEDED(result))
+			result = decoder->GetFrame(0, frame.GetAddressOf());
+		if (SUCCEEDED(result))
+			result = factory->CreateBitmapScaler(scaler.GetAddressOf());
+		if (SUCCEEDED(result))
+			result = scaler->Initialize(
+				frame.Get(), m_width, m_height, WICBitmapInterpolationModeFant);
+		if (SUCCEEDED(result))
+			result = factory->CreateFormatConverter(converter.GetAddressOf());
+		if (SUCCEEDED(result))
+			result = converter->Initialize(
+				scaler.Get(), GUID_WICPixelFormat32bppRGBA,
+				WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom);
+		const auto stride = m_width * 4u;
+		std::vector<BYTE> pixels(static_cast<size_t>(stride) * m_height);
+		if (SUCCEEDED(result))
+			result = converter->CopyPixels(
+				nullptr, stride, static_cast<UINT>(pixels.size()), pixels.data());
+		D3D11_TEXTURE2D_DESC description{};
+		m_backBuffer->GetDesc(&description);
+		description.BindFlags = 0;
+		description.MiscFlags = 0;
+		const D3D11_SUBRESOURCE_DATA data{ pixels.data(), stride };
+		if (SUCCEEDED(result))
+			result = m_device->CreateTexture2D(
+				&description, &data, m_backdrop.ReleaseAndGetAddressOf());
+		if (FAILED(result))
+			SetHRESULTError(a_error, L"Load the backdrop", result);
+		return SUCCEEDED(result);
+	}
+
 	void PreviewRenderer::Clear() noexcept
 	{
-		constexpr float color[]{ 0.025f, 0.031f, 0.043f, 1.0f };
+		if (m_backdrop)
+		{
+			m_context->CopyResource(m_backBuffer.Get(), m_backdrop.Get());
+			return;
+		}
+		constexpr float color[]{ 0.03f, 0.03f, 0.03f, 1.0f };
 		m_context->ClearRenderTargetView(m_backBufferView.Get(), color);
 	}
 
@@ -380,6 +433,7 @@ namespace DearModdingUIPreview
 	{
 		m_backBufferView.Reset();
 		m_backBuffer.Reset();
+		m_backdrop.Reset();
 		m_swapChain.Reset();
 		m_context.Reset();
 		m_device.Reset();

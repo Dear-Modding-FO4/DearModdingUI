@@ -98,7 +98,9 @@ namespace DearModdingUIPreview
 					window.Handle(),
 					options.width,
 					options.height,
-					a_error))
+					a_error) ||
+				(options.backdrop &&
+					!renderer.LoadBackdrop(*options.backdrop, a_error)))
 				return false;
 
 			IMGUI_CHECKVERSION();

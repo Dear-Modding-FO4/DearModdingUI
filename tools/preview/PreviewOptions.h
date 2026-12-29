@@ -50,6 +50,7 @@ namespace DearModdingUIPreview
 		bool syntheticHealth{};
 		// A mod DLL built for ABI 2, loaded in place of the example.
 		std::optional<std::filesystem::path> abi2Mod;
+		std::optional<std::filesystem::path> backdrop;
 		std::vector<std::string> pressedActions;
 		std::vector<PreviewInput> inputs;
 		bool menuClosed{};

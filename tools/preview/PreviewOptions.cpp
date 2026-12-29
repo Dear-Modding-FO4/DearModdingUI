@@ -113,6 +113,7 @@ namespace DearModdingUIPreview
 			<< L"  --navigation <grouped|destinations>  Enable a preview-only navigation comparison\n"
 			<< L"  --origin <native|bridged>  Select the destinations comparison tab\n"
 			<< L"  --menu-closed            Show only overlays and notifications\n"
+			<< L"  --backdrop <image>       Show a game screenshot behind the menu\n"
 			<< L"  --abi2-mod <dll>         Load an ABI 2 mod in place of the example\n"
 			<< L"  --press-action <id>      Press an action on frame 5; repeat for more\n"
 			<< L"  --point <x,y>            Move the pointer, 10 frames per step\n"
@@ -343,6 +344,8 @@ namespace DearModdingUIPreview
 				}
 				a_options.mcmState = { value == L"ready" };
 			}
+			else if (argument == L"--backdrop")
+				a_options.backdrop = std::filesystem::absolute(value);
 			else if (argument == L"--abi2-mod")
 				a_options.abi2Mod = std::filesystem::absolute(value);
 			else if (argument == L"--press-action")
