@@ -164,8 +164,8 @@ $DMUI_Settings_ResetConfirm	Сбросить все настройки на эт
 $DMUI_Settings_ResetCancel	Отмена
 $DMUI_Settings_SyncColorAvailable	Скопировать этот цвет игры в акцент.
 $DMUI_Settings_SyncColorUnavailable	Цвет недоступен. Требуется Fallout 4 с корректными настройками цвета игры.
-$DMUI_Settings_SyncFromHud	Синхронизировать с HUD
-$DMUI_Settings_SyncFromPipboy	Синхронизировать с Пип-Боем
+$DMUI_Settings_SyncFromHud	HUD
+$DMUI_Settings_SyncFromPipboy	Пип-Бой
 $DMUI_Settings_ColorVisionPresets	Палитры для людей с нарушением цветового зрения
 $DMUI_Settings_DefaultGreen	Зелёный по умолчанию
 $DMUI_Settings_AccessibleBlue	Доступный синий

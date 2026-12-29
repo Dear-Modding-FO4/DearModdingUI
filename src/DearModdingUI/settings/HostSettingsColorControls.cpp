@@ -34,10 +34,10 @@ namespace DearModdingUI::HostSettingsViewDetail
 
 		const auto* hudText = Localization::Text(
 			"$DMUI_Settings_SyncFromHud",
-			"Sync from HUD");
+			"HUD");
 		const auto* pipboyText = Localization::Text(
 			"$DMUI_Settings_SyncFromPipboy",
-			"Sync from Pip-Boy");
+			"Pip-Boy");
 		const auto& style = ImGui::GetStyle();
 		const auto buttonWidth = ImGui::CalcTextSize(hudText).x +
 			ImGui::CalcTextSize(pipboyText).x +

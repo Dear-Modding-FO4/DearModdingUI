@@ -150,8 +150,8 @@ $DMUI_Settings_ResetConfirm	Reset every setting on this page, including the menu
 $DMUI_Settings_ResetCancel	Cancel
 $DMUI_Settings_SyncColorAvailable	Copy this game color to the accent.
 $DMUI_Settings_SyncColorUnavailable	Color unavailable. Requires Fallout 4 with valid game color preferences.
-$DMUI_Settings_SyncFromHud	Sync from HUD
-$DMUI_Settings_SyncFromPipboy	Sync from Pip-Boy
+$DMUI_Settings_SyncFromHud	HUD
+$DMUI_Settings_SyncFromPipboy	Pip-Boy
 $DMUI_Settings_ColorVisionPresets	Color-vision-friendly presets
 $DMUI_Settings_DefaultGreen	Default green
 $DMUI_Settings_AccessibleBlue	Accessible blue

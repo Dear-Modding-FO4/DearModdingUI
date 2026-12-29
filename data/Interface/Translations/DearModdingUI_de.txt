@@ -150,8 +150,8 @@ $DMUI_Settings_ResetConfirm	Alle Einstellungen auf dieser Seite zurücksetzen, e
 $DMUI_Settings_ResetCancel	Abbrechen
 $DMUI_Settings_SyncColorAvailable	Diese Spielfarbe als Akzentfarbe übernehmen.
 $DMUI_Settings_SyncColorUnavailable	Farbe nicht verfügbar. Erfordert Fallout 4 mit gültigen Spielfarbeinstellungen.
-$DMUI_Settings_SyncFromHud	Vom HUD synchronisieren
-$DMUI_Settings_SyncFromPipboy	Vom Pip-Boy synchronisieren
+$DMUI_Settings_SyncFromHud	HUD
+$DMUI_Settings_SyncFromPipboy	Pip-Boy
 $DMUI_Settings_ColorVisionPresets	Farbsehschwäche-freundliche Voreinstellungen
 $DMUI_Settings_DefaultGreen	Standard-Grün
 $DMUI_Settings_AccessibleBlue	Barrierefreies Blau
