@@ -110,8 +110,7 @@ namespace DearModdingUI
 
 	// The height a bottom bar takes from the content above it.
 	[[nodiscard]] float BottomBarHeight(float a_rowHeight, float a_ruleWeight) noexcept;
-	// Rules off the window's bottom edge and moves the cursor to the bar's row,
-	// which sits as far from the rule as from the edge.
+	// Places the bar's row as far from its rule as from the window's edge.
 	[[nodiscard]] ImRect PlaceBottomBar(float a_rowHeight, float a_ruleWeight) noexcept;
 	// A popup without a title that fades in; true needs EndHostPopup.
 	[[nodiscard]] bool BeginHostPopup(ImGuiID a_id) noexcept;

@@ -5,6 +5,7 @@
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/Tooltip.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
+#include <DearModdingUI/presentation/Layout.h>
 #include <DearModdingUI/presentation/Theme.h>
 
 #include <imgui/imgui.h>
@@ -17,10 +18,12 @@ namespace DearModdingUI
 {
 	namespace
 	{
-		[[nodiscard]] float IconWidth(const Segment& a_segment) noexcept
+		[[nodiscard]] InlineIconLayout ContentLayout(const Segment& a_segment) noexcept
 		{
-			return HasIconGlyph(a_segment.glyph) ?
-				ImGui::GetFontSize() + ImGui::GetStyle().ItemInnerSpacing.x : 0.0f;
+			const auto text = ImGui::CalcTextSize(a_segment.label);
+			return DecideInlineIconLayout(
+				HasIconGlyph(a_segment.glyph), text.x, text.y,
+				ImGui::GetFontSize(), ImGui::GetStyle().ItemInnerSpacing.x);
 		}
 
 		[[nodiscard]] size_t ColumnCount(
@@ -30,8 +33,7 @@ namespace DearModdingUI
 		{
 			auto widest = 0.0f;
 			for (const auto& segment : a_segments)
-				widest = (std::max)(
-					widest, IconWidth(segment) + ImGui::CalcTextSize(segment.label).x);
+				widest = (std::max)(widest, ContentLayout(segment).contentWidth);
 			widest += ImGui::GetStyle().FramePadding.x * 2.0f;
 			const auto fit = std::floor((a_width + a_gap) / (widest + a_gap));
 			return static_cast<size_t>(
@@ -120,9 +122,9 @@ namespace DearModdingUI
 			const auto* label = segment.label;
 			const auto text = ImGui::CalcTextSize(label);
 			const auto padding = (std::min)(style.FramePadding.x, cell.x * 0.25f);
-			const auto iconWidth = IconWidth(segment);
+			const auto content = ContentLayout(segment);
 			const auto x = (std::max)(
-				rect.GetCenter().x - (iconWidth + text.x) * 0.5f, rect.Min.x + padding);
+				rect.GetCenter().x - content.contentWidth * 0.5f, rect.Min.x + padding);
 			DrawCenteredIcon(
 				list,
 				segment.glyph,
@@ -133,7 +135,7 @@ namespace DearModdingUI
 					ImLerp(0.5f, 1.0f, (std::max)(chosen, hover * 0.7f))));
 			ImGui::RenderTextEllipsis(
 				list,
-				{ x + iconWidth, rect.GetCenter().y - text.y * 0.5f },
+				{ x + content.textOffset, rect.GetCenter().y - text.y * 0.5f },
 				{ rect.Max.x - padding * 0.5f, rect.Max.y },
 				rect.Max.x - padding * 0.5f,
 				label,
