@@ -9,6 +9,21 @@ namespace DearModdingUI
 {
 	namespace
 	{
+		[[nodiscard]] ImU32 FillColor(
+			float a_visibility,
+			bool a_selected,
+			float a_press) noexcept
+		{
+			const auto& look = Theme::kRowHighlightDefaults;
+			const auto shade = (a_selected ? look.selectedShade : 1.0f) *
+				ImLerp(1.0f, look.pressedShade, a_press);
+			const auto accent = Theme::colors::Accent();
+			const auto opacity = look.fillOpacity * a_visibility *
+				(a_selected ? 1.0f : look.hoverRatio) * ImLerp(1.0f, look.pressBoost, a_press);
+			return ImGui::GetColorU32(ImVec4{
+				accent.x * shade, accent.y * shade, accent.z * shade, opacity });
+		}
+
 		void Fill(
 			const ImRect& a_rect,
 			float a_visibility,
@@ -17,27 +32,21 @@ namespace DearModdingUI
 		{
 			if (a_visibility <= 0.0f)
 				return;
-			const auto& look = Theme::kRowHighlightDefaults;
-			const auto shade = (a_selected ? look.selectedShade : 1.0f) *
-				ImLerp(1.0f, look.pressedShade, a_press);
-			const auto accent = Theme::colors::Accent();
-			const auto opacity = look.fillOpacity * a_visibility *
-				(a_selected ? 1.0f : look.hoverRatio) * ImLerp(1.0f, look.pressBoost, a_press);
 			auto* list = ImGui::GetWindowDrawList();
 			list->AddRectFilled(
 				a_rect.Min,
 				a_rect.Max,
-				ImGui::GetColorU32(ImVec4{
-					accent.x * shade, accent.y * shade, accent.z * shade, opacity }),
+				FillColor(a_visibility, a_selected, a_press),
 				ImGui::GetStyle().FrameRounding);
 			if (!a_selected)
 				return;
+			const auto& look = Theme::kRowHighlightDefaults;
 			const auto width = look.barWidth * Theme::Scale();
 			const auto inset = a_rect.GetHeight() * look.barInset;
 			list->AddRectFilled(
 				{ a_rect.Min.x, a_rect.Min.y + inset },
 				{ a_rect.Min.x + width, a_rect.Max.y - inset },
-				ImGui::GetColorU32(Theme::WithOpacity(accent, a_visibility)),
+				ImGui::GetColorU32(Theme::WithOpacity(Theme::colors::Accent(), a_visibility)),
 				width * 0.5f);
 		}
 
@@ -110,6 +119,11 @@ namespace DearModdingUI
 		FillHover(id, fill, row.hovered, row.hovered && ImGui::IsItemActive());
 		ImGui::PopClipRect();
 		return row;
+	}
+
+	ImU32 RowHoverColor() noexcept
+	{
+		return FillColor(1.0f, false, 0.0f);
 	}
 
 	void ShowPressCursor() noexcept

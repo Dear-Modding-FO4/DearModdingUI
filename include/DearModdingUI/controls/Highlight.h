@@ -20,6 +20,9 @@ namespace DearModdingUI
 		float a_height,
 		ImGuiSelectableFlags a_flags = ImGuiSelectableFlags_None) noexcept;
 
+	// The hover fill of a row that is no single item, such as a table's.
+	[[nodiscard]] ImU32 RowHoverColor() noexcept;
+
 	// The pointer shape of a control that is pressed; call after its item.
 	void ShowPressCursor() noexcept;
 }

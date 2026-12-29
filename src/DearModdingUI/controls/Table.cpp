@@ -1,6 +1,10 @@
 #include <DearModdingUI/controls/Table.h>
 
 #include <DearModdingUI/controls/Cells.h>
+#include <DearModdingUI/controls/ChromeGeometry.h>
+#include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/Highlight.h>
+#include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Support/SizedStruct.h>
 
@@ -21,6 +25,7 @@ namespace DearModdingUI::Table
 	{
 		// Rows reported before a row's height has been measured.
 		constexpr uint32_t kUnmeasuredRows{ 64 };
+		constexpr float kSortArrowScale{ 0.7f };
 
 		enum class Memo : uint32_t
 		{
@@ -76,6 +81,59 @@ namespace DearModdingUI::Table
 			if ((a_column.flags & DMUI_TABLE_COLUMN_DESCENDING) != 0)
 				flags |= ImGuiTableColumnFlags_PreferSortDescending;
 			ImGui::TableSetupColumn(a_column.label ? a_column.label : "", flags, size);
+		}
+
+		void DrawHeader(uint32_t a_count) noexcept
+		{
+			const auto height = ImGui::GetFrameHeight();
+			const auto textHeight = ImGui::GetTextLineHeight();
+			ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, ImVec4{});
+			ImGui::TableNextRow(ImGuiTableRowFlags_Headers, height);
+			const auto* table = ImGui::GetCurrentTable();
+			const auto* specs = ImGui::TableGetSortSpecs();
+			const auto textY = RowContentY(table->RowPosY1, height, textHeight);
+			auto* drawList = ImGui::GetWindowDrawList();
+			for (int column = 0; column < static_cast<int>(a_count); ++column)
+			{
+				if (!ImGui::TableSetColumnIndex(column))
+					continue;
+				const auto x = ImGui::GetCursorScreenPos().x;
+				const auto* label = ImGui::TableGetColumnName(column);
+				ImGui::PushID(column);
+				// Hidden, since ImGui puts the sort arrow at the column's far edge.
+				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
+				ImGui::TableHeader(label);
+				ImGui::PopStyleColor();
+				ImGui::PopID();
+
+				const auto sorted = specs && specs->SpecsCount > 0 &&
+					specs->Specs[0].ColumnIndex == column;
+				const auto color = ImGui::GetColorU32(
+					sorted ? ImGuiCol_Text : ImGuiCol_TextDisabled);
+				drawList->AddText({ x, textY }, color, label);
+				if (!sorted)
+					continue;
+				const auto arrowX =
+					x + ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemInnerSpacing.x;
+				const auto arrowSize = textHeight * kSortArrowScale;
+				DrawCenteredIcon(
+					drawList,
+					specs->Specs[0].SortDirection == ImGuiSortDirection_Descending ?
+						PhosphorGlyph::kCaretDown :
+						PhosphorGlyph::kCaretUp,
+					{ { arrowX, textY }, { arrowX + arrowSize, textY + textHeight } },
+					arrowSize,
+					IconColor(color));
+			}
+			ImGui::PopStyleColor();
+
+			const auto bottom = table->RowPosY1 + height;
+			ImGui::PushClipRect(table->BgClipRect.Min, table->BgClipRect.Max, false);
+			drawList->AddRectFilled(
+				{ table->WorkRect.Min.x, bottom - SeparatorThickness() },
+				{ table->WorkRect.Max.x, bottom },
+				ImGui::GetColorU32(ImGuiCol_Separator));
+			ImGui::PopClipRect();
 		}
 
 		void ReportSort(DMUI_TableResult& a_result) noexcept
@@ -167,7 +225,7 @@ namespace DearModdingUI::Table
 			SetUpColumn(a_table.columns[column]);
 		}
 		if (header)
-			ImGui::TableHeadersRow();
+			DrawHeader(entry.count);
 		if (sortable)
 			ReportSort(a_result);
 		if (a_table.rowCount != 0)
@@ -193,7 +251,11 @@ namespace DearModdingUI::Table
 			CloseCell(entry);
 		const auto column = entry.index % entry.count;
 		if (column == 0)
+		{
 			ImGui::TableNextRow();
+			if (ImGui::TableGetHoveredRow() == ImGui::TableGetRowIndex())
+				ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, RowHoverColor());
+		}
 		ImGui::TableNextColumn();
 		if (a_background != 0)
 			ImGui::TableSetBgColor(
