@@ -4,6 +4,7 @@
 #include <DearModdingUI/controls/ChromeGeometry.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Highlight.h>
+#include <DearModdingUI/controls/Tooltip.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Support/SizedStruct.h>
@@ -89,8 +90,10 @@ namespace DearModdingUI::Table
 			const auto textHeight = ImGui::GetTextLineHeight();
 			ImGui::PushStyleColor(ImGuiCol_TableHeaderBg, ImVec4{});
 			ImGui::TableNextRow(ImGuiTableRowFlags_Headers, height);
-			const auto* table = ImGui::GetCurrentTable();
+			auto* table = ImGui::GetCurrentTable();
 			const auto* specs = ImGui::TableGetSortSpecs();
+			const auto arrowSize = textHeight * kSortArrowScale;
+			const auto arrowSpace = arrowSize + ImGui::GetStyle().ItemInnerSpacing.x;
 			const auto textY = RowContentY(table->RowPosY1, height, textHeight);
 			auto* drawList = ImGui::GetWindowDrawList();
 			for (int column = 0; column < static_cast<int>(a_count); ++column)
@@ -99,23 +102,39 @@ namespace DearModdingUI::Table
 					continue;
 				const auto x = ImGui::GetCursorScreenPos().x;
 				const auto* label = ImGui::TableGetColumnName(column);
+				const auto* labelEnd = ImGui::FindRenderedTextEnd(label);
+				const auto labelSize = ImGui::CalcTextSize(label, labelEnd);
+				auto& layout = table->Columns[column];
 				ImGui::PushID(column);
-				// Hidden, since ImGui puts the sort arrow at the column's far edge.
+				// ImGui's own arrow sits at the far edge, so it draws hidden.
 				ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
-				ImGui::TableHeader(label);
+				ImGui::TableHeader("##Header");
 				ImGui::PopStyleColor();
 				ImGui::PopID();
+				layout.ContentMaxXHeadersIdeal = (std::max)(
+					layout.ContentMaxXHeadersIdeal,
+					x + labelSize.x + (specs ? arrowSpace : 0.0f));
 
 				const auto sorted = specs && specs->SpecsCount > 0 &&
 					specs->Specs[0].ColumnIndex == column;
-				const auto color = ImGui::GetColorU32(
-					sorted ? ImGuiCol_Text : ImGuiCol_TextDisabled);
-				drawList->AddText({ x, textY }, color, label);
+				const auto right = layout.WorkMaxX - (sorted ? arrowSpace : 0.0f);
+				ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(
+					sorted ? ImGuiCol_Text : ImGuiCol_TextDisabled));
+				ImGui::RenderTextEllipsis(
+					drawList,
+					{ x, textY },
+					{ right, textY + textHeight },
+					right,
+					label,
+					labelEnd,
+					&labelSize);
+				ImGui::PopStyleColor();
+				if (x + labelSize.x > right)
+					Tooltip::Item({ label, labelEnd });
 				if (!sorted)
 					continue;
 				const auto arrowX =
-					x + ImGui::CalcTextSize(label).x + ImGui::GetStyle().ItemInnerSpacing.x;
-				const auto arrowSize = textHeight * kSortArrowScale;
+					(std::min)(x + labelSize.x, right) + arrowSpace - arrowSize;
 				DrawCenteredIcon(
 					drawList,
 					specs->Specs[0].SortDirection == ImGuiSortDirection_Descending ?
@@ -123,7 +142,7 @@ namespace DearModdingUI::Table
 						PhosphorGlyph::kCaretUp,
 					{ { arrowX, textY }, { arrowX + arrowSize, textY + textHeight } },
 					arrowSize,
-					IconColor(color));
+					IconColor(ImGui::GetColorU32(ImGuiCol_Text)));
 			}
 			ImGui::PopStyleColor();
 
@@ -253,7 +272,8 @@ namespace DearModdingUI::Table
 		if (column == 0)
 		{
 			ImGui::TableNextRow();
-			if (ImGui::TableGetHoveredRow() == ImGui::TableGetRowIndex())
+			if (!IsDisabledScope() &&
+				ImGui::TableGetHoveredRow() == ImGui::TableGetRowIndex())
 				ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, RowHoverColor());
 		}
 		ImGui::TableNextColumn();
