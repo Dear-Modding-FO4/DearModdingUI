@@ -339,7 +339,8 @@ namespace DearModdingUIPreview
 				const auto inputFocused = options.screenshot.has_value() || EngineFocus::Active();
 				const auto hadGamepad = (ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad) != 0;
 				ControllerNavigation::BeginDesktopInput();
-				if (inputFocused)
+				// A connected controller would change what a screenshot shows.
+				if (inputFocused && !options.screenshot)
 					ImGui_ImplWin32_NewFrame();
 				else
 					ImGuiWin32Integration::NewFrameWithoutGamepad();
