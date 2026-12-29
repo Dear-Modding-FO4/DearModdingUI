@@ -2,9 +2,20 @@
 #include <Support/SizedStruct.h>
 
 #include <algorithm>
+#include <atomic>
 
 namespace DearModdingUI::Theme
 {
+	namespace
+	{
+		std::atomic<StatusColors> s_statusColors{ StatusColors{} };
+	}
+
+	void SetStatusColors(const StatusColors& a_colors) noexcept
+	{
+		s_statusColors.store(a_colors);
+	}
+
 	ImVec4 ToneColor(DMUI_Tone a_tone) noexcept
 	{
 		switch (a_tone)
@@ -17,13 +28,13 @@ namespace DearModdingUI::Theme
 		case DMUI_TONE_ACCENT_MUTED:
 			return colors::AccentMuted();
 		case DMUI_TONE_INFO:
-			return kStatusPaletteDefaults.info;
+			return ImGui::ColorConvertU32ToFloat4(s_statusColors.load().info);
 		case DMUI_TONE_SUCCESS:
 			return kStatusPaletteDefaults.success;
 		case DMUI_TONE_WARNING:
-			return kStatusPaletteDefaults.warning;
+			return ImGui::ColorConvertU32ToFloat4(s_statusColors.load().warning);
 		case DMUI_TONE_ERROR:
-			return kStatusPaletteDefaults.error;
+			return ImGui::ColorConvertU32ToFloat4(s_statusColors.load().error);
 		default:
 			return kFullPalette[ImGuiCol_Text];
 		}

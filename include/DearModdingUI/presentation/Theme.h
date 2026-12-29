@@ -64,6 +64,7 @@ namespace DearModdingUI::Theme
 	[[nodiscard]] float Scale() noexcept;
 	[[nodiscard]] float SearchScale() noexcept;
 	[[nodiscard]] ImVec4 IconTint() noexcept;
+	void SetStatusColors(const StatusColors& a_colors) noexcept;
 	// INHERIT and a tone this host does not know are the text color.
 	[[nodiscard]] ImVec4 ToneColor(DMUI_Tone a_tone) noexcept;
 	// False for INHERIT and a tone this host does not know.

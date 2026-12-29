@@ -79,7 +79,12 @@ namespace Abi2::Host3
 			}
 			auto tokens = Sized<DMUI_ThemeTokens>();
 			if (s_api->ui->getThemeTokens(a_client, &tokens) == DMUI_RESULT_OK)
+			{
 				theme.accent = tokens.accent;
+				theme.info = tokens.info;
+				theme.warning = tokens.warning;
+				theme.error = tokens.error;
+			}
 			return theme;
 		}
 

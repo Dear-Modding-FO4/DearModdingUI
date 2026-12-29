@@ -559,37 +559,37 @@ namespace DearModdingUI
 				feedbackLayouts);
 
 			DrawColorSettingRow(
-				"FieldFeedbackInfoColor",
+				"InfoColor",
 				Localization::Text(
-					"$DMUI_Settings_FeedbackInfo",
-					"Field feedback: info"),
+					"$DMUI_Settings_InfoColor",
+					"Info color"),
 				Localization::Text(
-					"$DMUI_Settings_FeedbackInfoHelp",
-					"Color used only for informational field feedback."),
-				settings.feedbackInfoColor,
-				defaults.feedbackInfoColor,
+					"$DMUI_Settings_InfoColorHelp",
+					"Used for information in rows, Health, and notifications."),
+				settings.infoColor,
+				defaults.infoColor,
 				accentPresets);
 			DrawColorSettingRow(
-				"FieldFeedbackWarningColor",
+				"WarningColor",
 				Localization::Text(
-					"$DMUI_Settings_FeedbackWarning",
-					"Field feedback: warning"),
+					"$DMUI_Settings_WarningColor",
+					"Warning color"),
 				Localization::Text(
-					"$DMUI_Settings_FeedbackWarningHelp",
-					"Color used only for warning field feedback."),
-				settings.feedbackWarningColor,
-				defaults.feedbackWarningColor,
+					"$DMUI_Settings_WarningColorHelp",
+					"Used for warnings in rows, Health, and notifications."),
+				settings.warningColor,
+				defaults.warningColor,
 				accentPresets);
 			DrawColorSettingRow(
-				"FieldFeedbackErrorColor",
+				"ErrorColor",
 				Localization::Text(
-					"$DMUI_Settings_FeedbackError",
-					"Field feedback: error"),
+					"$DMUI_Settings_ErrorColor",
+					"Error color"),
 				Localization::Text(
-					"$DMUI_Settings_FeedbackErrorHelp",
-					"Color used only for error field feedback."),
-				settings.feedbackErrorColor,
-				defaults.feedbackErrorColor,
+					"$DMUI_Settings_ErrorColorHelp",
+					"Used for errors in rows, Health, and notifications."),
+				settings.errorColor,
+				defaults.errorColor,
 				accentPresets);
 
 			DrawFeedbackExamples();

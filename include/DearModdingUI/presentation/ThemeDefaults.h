@@ -62,10 +62,15 @@ namespace DearModdingUI::Theme
 	struct StatusPaletteDefaults
 	{
 		ImVec4 disable{ 0.58f, 0.58f, 0.58f, 1.0f };
-		ImVec4 error{ 1.0f, 0.42f, 0.42f, 1.0f };
-		ImVec4 warning{ 1.0f, 0.65f, 0.25f, 1.0f };
 		ImVec4 success{ 0.36f, 0.75f, 0.47f, 1.0f };
-		ImVec4 info{ 0.35f, 0.65f, 1.0f, 1.0f };
+	};
+
+	// The status colors the player can change.
+	struct StatusColors
+	{
+		ImU32 info{ IM_COL32(0x59, 0xA6, 0xFF, 0xFF) };
+		ImU32 warning{ IM_COL32(0xFF, 0xA6, 0x40, 0xFF) };
+		ImU32 error{ IM_COL32(0xFF, 0x6B, 0x6B, 0xFF) };
 	};
 
 	struct FeatureHeadingDefaults

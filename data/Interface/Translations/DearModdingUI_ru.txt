@@ -204,12 +204,12 @@ $DMUI_Settings_BlurStrengthHelp	Регулирует разброс выборк
 $DMUI_Settings_ReduceAnimations	Уменьшить анимацию
 $DMUI_Settings_ReduceAnimationsHelp	Показывает каждое изменение сразу, без плавных переходов между состояниями.
 $DMUI_Settings_FeedbackPlacement	Расположение отзыва поля
-$DMUI_Settings_FeedbackInfo	Отзыв поля: информация
-$DMUI_Settings_FeedbackInfoHelp	Цвет, используемый только для информационного отзыва поля.
-$DMUI_Settings_FeedbackWarning	Отзыв поля: предупреждение
-$DMUI_Settings_FeedbackWarningHelp	Цвет, используемый только для отзыва-предупреждения поля.
-$DMUI_Settings_FeedbackError	Отзыв поля: ошибка
-$DMUI_Settings_FeedbackErrorHelp	Цвет, используемый только для отзыва-ошибки поля.
+$DMUI_Settings_InfoColor	Цвет информации
+$DMUI_Settings_InfoColorHelp	Для информации в строках, на странице состояния и в уведомлениях.
+$DMUI_Settings_WarningColor	Цвет предупреждений
+$DMUI_Settings_WarningColorHelp	Для предупреждений в строках, на странице состояния и в уведомлениях.
+$DMUI_Settings_ErrorColor	Цвет ошибок
+$DMUI_Settings_ErrorColorHelp	Для ошибок в строках, на странице состояния и в уведомлениях.
 $DMUI_Settings_Readability	Читаемость
 $DMUI_Settings_UiScale	Масштаб интерфейса
 $DMUI_Settings_UiScaleHelp	Умножает размеры на основе разрешения. Применяется при отпускании ползунка.

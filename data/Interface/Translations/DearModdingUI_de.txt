@@ -190,12 +190,12 @@ $DMUI_Settings_BlurStrengthHelp	Passt die Unschärfe-Sample-Streuung pro Frame a
 $DMUI_Settings_ReduceAnimations	Animationen reduzieren
 $DMUI_Settings_ReduceAnimationsHelp	Zeigt jede Änderung sofort, statt weich zwischen Zuständen zu wechseln.
 $DMUI_Settings_FeedbackPlacement	Platzierung des Feld-Feedbacks
-$DMUI_Settings_FeedbackInfo	Feld-Feedback: Info
-$DMUI_Settings_FeedbackInfoHelp	Farbe nur für informatives Feld-Feedback.
-$DMUI_Settings_FeedbackWarning	Feld-Feedback: Warnung
-$DMUI_Settings_FeedbackWarningHelp	Farbe nur für Warnungs-Feld-Feedback.
-$DMUI_Settings_FeedbackError	Feld-Feedback: Fehler
-$DMUI_Settings_FeedbackErrorHelp	Farbe nur für Fehler-Feld-Feedback.
+$DMUI_Settings_InfoColor	Farbe für Informationen
+$DMUI_Settings_InfoColorHelp	Für Informationen in Zeilen, auf der Seite „Integrität“ und in Benachrichtigungen.
+$DMUI_Settings_WarningColor	Farbe für Warnungen
+$DMUI_Settings_WarningColorHelp	Für Warnungen in Zeilen, auf der Seite „Integrität“ und in Benachrichtigungen.
+$DMUI_Settings_ErrorColor	Farbe für Fehler
+$DMUI_Settings_ErrorColorHelp	Für Fehler in Zeilen, auf der Seite „Integrität“ und in Benachrichtigungen.
 $DMUI_Settings_Readability	Lesbarkeit
 $DMUI_Settings_UiScale	UI-Skalierung
 $DMUI_Settings_UiScaleHelp	Multipliziert die auflösungsabhängige Größenbestimmung. Wird beim Loslassen des Schiebereglers wirksam.

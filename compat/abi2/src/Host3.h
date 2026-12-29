@@ -126,6 +126,9 @@ namespace Abi2::Host3
 	{
 		std::array<RoleFont, 6> roles{};
 		uint32_t accent{};
+		uint32_t info{};
+		uint32_t warning{};
+		uint32_t error{};
 	};
 
 	// What the ABI 3 host calls back; tokens are ABI 2 handles.

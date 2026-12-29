@@ -190,12 +190,12 @@ $DMUI_Settings_BlurStrengthHelp	Ajuste la dispersion d'échantillonnage de flou 
 $DMUI_Settings_ReduceAnimations	Réduire les animations
 $DMUI_Settings_ReduceAnimationsHelp	Affiche chaque changement immédiatement, sans transition entre les états.
 $DMUI_Settings_FeedbackPlacement	Placement du retour de champ
-$DMUI_Settings_FeedbackInfo	Retour de champ : info
-$DMUI_Settings_FeedbackInfoHelp	Couleur utilisée uniquement pour le retour d'information de champ.
-$DMUI_Settings_FeedbackWarning	Retour de champ : avertissement
-$DMUI_Settings_FeedbackWarningHelp	Couleur utilisée uniquement pour le retour d'avertissement de champ.
-$DMUI_Settings_FeedbackError	Retour de champ : erreur
-$DMUI_Settings_FeedbackErrorHelp	Couleur utilisée uniquement pour le retour d'erreur de champ.
+$DMUI_Settings_InfoColor	Couleur des informations
+$DMUI_Settings_InfoColorHelp	Pour les informations dans les lignes, la page Santé et les notifications.
+$DMUI_Settings_WarningColor	Couleur des avertissements
+$DMUI_Settings_WarningColorHelp	Pour les avertissements dans les lignes, la page Santé et les notifications.
+$DMUI_Settings_ErrorColor	Couleur des erreurs
+$DMUI_Settings_ErrorColorHelp	Pour les erreurs dans les lignes, la page Santé et les notifications.
 $DMUI_Settings_Readability	Lisibilité
 $DMUI_Settings_UiScale	Échelle de l'interface
 $DMUI_Settings_UiScaleHelp	Multiplie le dimensionnement dérivé de la résolution. Prend effet au relâchement du curseur.

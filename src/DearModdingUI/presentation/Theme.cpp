@@ -471,11 +471,11 @@ namespace DearModdingUI::Theme
 
 		const auto settings = HostSettings::EffectivePreview();
 		Motion::SetReduced(settings.reduceAnimations);
-		FieldFeedback::SetAppearance({
-			settings.feedbackPlacement,
-			ToFieldFeedbackColor(settings.feedbackInfoColor),
-			ToFieldFeedbackColor(settings.feedbackWarningColor),
-			ToFieldFeedbackColor(settings.feedbackErrorColor)
+		FieldFeedback::SetPlacement(settings.feedbackPlacement);
+		SetStatusColors({
+			ToPackedColor(settings.infoColor),
+			ToPackedColor(settings.warningColor),
+			ToPackedColor(settings.errorColor)
 		});
 		const auto palette = MakeEffectivePalette(
 			HostAccentToImVec4(settings.accentColor),

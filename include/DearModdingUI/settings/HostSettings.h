@@ -101,22 +101,19 @@ namespace DearModdingUI
 		};
 	}
 
-	[[nodiscard]] constexpr uint32_t ToFieldFeedbackColor(
+	[[nodiscard]] constexpr uint32_t ToPackedColor(
 		HostPaletteColor a_color) noexcept
 	{
-		return FieldFeedback::PackColor(
-			a_color.red,
-			a_color.green,
-			a_color.blue);
+		return IM_COL32(a_color.red, a_color.green, a_color.blue, 0xFF);
 	}
 
 	inline constexpr HostAccentColor kDefaultHostAccentColor{};
-	inline constexpr HostPaletteColor kDefaultFeedbackInfoColor =
-		ToHostPaletteColor(FieldFeedback::kDefaultInfoColor);
-	inline constexpr HostPaletteColor kDefaultFeedbackWarningColor =
-		ToHostPaletteColor(FieldFeedback::kDefaultWarningColor);
-	inline constexpr HostPaletteColor kDefaultFeedbackErrorColor =
-		ToHostPaletteColor(FieldFeedback::kDefaultErrorColor);
+	inline constexpr HostPaletteColor kDefaultInfoColor =
+		ToHostPaletteColor(Theme::StatusColors{}.info);
+	inline constexpr HostPaletteColor kDefaultWarningColor =
+		ToHostPaletteColor(Theme::StatusColors{}.warning);
+	inline constexpr HostPaletteColor kDefaultErrorColor =
+		ToHostPaletteColor(Theme::StatusColors{}.error);
 	inline constexpr int32_t kDefaultMenuEntryPosition{ 1 };
 	inline constexpr int32_t kMaxMenuEntryPosition{ 16 };
 	inline constexpr float kDefaultWindowBackgroundOpacity{ 0.75f };
@@ -143,14 +140,14 @@ namespace DearModdingUI
 		FieldFeedbackPlacement feedbackPlacement{
 			DEFAULT_FIELD_FEEDBACK_LAYOUT
 		};
-		HostPaletteColor feedbackInfoColor{
-			kDefaultFeedbackInfoColor
+		HostPaletteColor infoColor{
+			kDefaultInfoColor
 		};
-		HostPaletteColor feedbackWarningColor{
-			kDefaultFeedbackWarningColor
+		HostPaletteColor warningColor{
+			kDefaultWarningColor
 		};
-		HostPaletteColor feedbackErrorColor{
-			kDefaultFeedbackErrorColor
+		HostPaletteColor errorColor{
+			kDefaultErrorColor
 		};
 		bool fallSoulsMode{ false };
 		LogoColorMode logoColors{ LogoColorMode::kOriginal };
@@ -176,14 +173,14 @@ namespace DearModdingUI
 		FieldFeedbackPlacement feedbackPlacement{
 			DEFAULT_FIELD_FEEDBACK_LAYOUT
 		};
-		HostPaletteColor feedbackInfoColor{
-			kDefaultFeedbackInfoColor
+		HostPaletteColor infoColor{
+			kDefaultInfoColor
 		};
-		HostPaletteColor feedbackWarningColor{
-			kDefaultFeedbackWarningColor
+		HostPaletteColor warningColor{
+			kDefaultWarningColor
 		};
-		HostPaletteColor feedbackErrorColor{
-			kDefaultFeedbackErrorColor
+		HostPaletteColor errorColor{
+			kDefaultErrorColor
 		};
 		LogoColorMode logoColors{ LogoColorMode::kOriginal };
 
@@ -211,9 +208,9 @@ namespace DearModdingUI
 		std::string feedbackPlacement{
 			FieldFeedbackLayoutName(DEFAULT_FIELD_FEEDBACK_LAYOUT)
 		};
-		std::string feedbackInfoColor{ EncodeHostAccentColor(kDefaultFeedbackInfoColor) };
-		std::string feedbackWarningColor{ EncodeHostAccentColor(kDefaultFeedbackWarningColor) };
-		std::string feedbackErrorColor{ EncodeHostAccentColor(kDefaultFeedbackErrorColor) };
+		std::string infoColor{ EncodeHostAccentColor(kDefaultInfoColor) };
+		std::string warningColor{ EncodeHostAccentColor(kDefaultWarningColor) };
+		std::string errorColor{ EncodeHostAccentColor(kDefaultErrorColor) };
 		bool fallSoulsMode{ false };
 		std::string logoColors{ "original" };
 		std::string pauseMenuEntry{ "off" };
@@ -424,14 +421,14 @@ namespace DearModdingUI
 				a_settings.feedbackPlacement).value_or(
 					DEFAULT_FIELD_FEEDBACK_LAYOUT),
 			DecodeHostColor(
-				a_settings.feedbackInfoColor,
-				kDefaultFeedbackInfoColor),
+				a_settings.infoColor,
+				kDefaultInfoColor),
 			DecodeHostColor(
-				a_settings.feedbackWarningColor,
-				kDefaultFeedbackWarningColor),
+				a_settings.warningColor,
+				kDefaultWarningColor),
 			DecodeHostColor(
-				a_settings.feedbackErrorColor,
-				kDefaultFeedbackErrorColor),
+				a_settings.errorColor,
+				kDefaultErrorColor),
 			a_settings.fallSoulsMode,
 			ParseLogoColorMode(a_settings.logoColors).value_or(LogoColorMode::kOriginal),
 			ParsePauseMenuEntryMode(a_settings.pauseMenuEntry).value_or(PauseMenuEntryMode::kOff),
@@ -462,9 +459,9 @@ namespace DearModdingUI
 			{},
 			std::string{ FieldFeedbackLayoutName(
 				a_settings.feedbackPlacement) },
-			EncodeHostAccentColor(a_settings.feedbackInfoColor),
-			EncodeHostAccentColor(a_settings.feedbackWarningColor),
-			EncodeHostAccentColor(a_settings.feedbackErrorColor),
+			EncodeHostAccentColor(a_settings.infoColor),
+			EncodeHostAccentColor(a_settings.warningColor),
+			EncodeHostAccentColor(a_settings.errorColor),
 			a_settings.fallSoulsMode,
 			std::string{ LogoColorModeName(a_settings.logoColors) },
 			std::string{ PauseMenuEntryModeName(a_settings.pauseMenuEntry) },
@@ -499,9 +496,9 @@ namespace DearModdingUI
 			a_settings.backgroundBlurStrength,
 			a_settings.reduceAnimations,
 			a_settings.feedbackPlacement,
-			a_settings.feedbackInfoColor,
-			a_settings.feedbackWarningColor,
-			a_settings.feedbackErrorColor,
+			a_settings.infoColor,
+			a_settings.warningColor,
+			a_settings.errorColor,
 			a_settings.logoColors
 		};
 	}

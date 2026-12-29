@@ -141,21 +141,6 @@ namespace DearModdingUI::PresentationServices
 			if (service.queue.Post(std::move(a_toast)))
 				REX::DEBUG("DearModdingUI: notification queue full; dropped oldest queued toast");
 		}
-
-		[[nodiscard]] ImVec4 SeverityColor(DMUI_Severity a_severity) noexcept
-		{
-			switch (a_severity)
-			{
-			case DMUI_SEVERITY_INFO:
-				return FieldFeedback::SeverityColor(DMUI_SEVERITY_INFO);
-			case DMUI_SEVERITY_WARNING:
-				return FieldFeedback::SeverityColor(DMUI_SEVERITY_WARNING);
-			case DMUI_SEVERITY_ERROR:
-				return FieldFeedback::SeverityColor(DMUI_SEVERITY_ERROR);
-			default:
-				return Theme::StatusTextColor(a_severity);
-			}
-		}
 	}
 
 	DMUI_Result PostNotification(
@@ -248,7 +233,7 @@ namespace DearModdingUI::PresentationServices
 						maximum.y + look.shadowOffset.y * scale + spread },
 					ImGui::GetColorU32({ 0.0f, 0.0f, 0.0f, look.shadowOpacity }),
 					rounding + spread);
-				const auto severity = SeverityColor(toast.severity);
+				const auto severity = Theme::StatusTextColor(toast.severity);
 				draw->AddRectFilled(
 					minimum, maximum, ImGui::GetColorU32(Theme::SurfaceColor()), rounding);
 				draw->AddRect(minimum, maximum,

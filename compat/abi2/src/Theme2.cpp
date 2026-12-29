@@ -1,12 +1,13 @@
 #include "Theme2.h"
 
+#include <DearModdingUI/controls/FieldFeedback.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/settings/HostSettings.h>
 
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 
-// Stands in for the 0.2 Theme.cpp: the ABI 3 host owns fonts, style and accent.
+// Stands in for the 0.2 Theme.cpp: the ABI 3 host owns fonts, style and colors.
 namespace DearModdingUI::Theme
 {
 	namespace
@@ -16,6 +17,14 @@ namespace DearModdingUI::Theme
 		[[nodiscard]] const Abi2::Host3::RoleFont& Role(FontRole a_role) noexcept
 		{
 			return s_theme.roles[static_cast<size_t>(a_role)];
+		}
+
+		[[nodiscard]] uint32_t FeedbackColor(uint32_t a_rgba) noexcept
+		{
+			return FieldFeedback::PackColor(
+				static_cast<uint8_t>(a_rgba >> 24u),
+				static_cast<uint8_t>(a_rgba >> 16u),
+				static_cast<uint8_t>(a_rgba >> 8u));
 		}
 	}
 
@@ -85,6 +94,10 @@ namespace Abi2
 	{
 		using namespace DearModdingUI::Theme;
 		s_theme = a_theme;
+		DearModdingUI::FieldFeedback::SetAppearance({
+			.infoColor = FeedbackColor(a_theme.info),
+			.warningColor = FeedbackColor(a_theme.warning),
+			.errorColor = FeedbackColor(a_theme.error) });
 		const auto scale = ResolveStyleScale(FontSize(FontRole::kBody));
 		const LayoutStyle defaults;
 		Layout() = { ImTrunc(FontSize(FontRole::kBody)),

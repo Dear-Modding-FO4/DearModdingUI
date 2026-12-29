@@ -8,8 +8,6 @@
 #include <optional>
 #include <string_view>
 
-struct ImVec4;
-
 namespace DearModdingUI
 {
 	enum class FieldFeedbackPlacement : uint32_t
@@ -21,24 +19,6 @@ namespace DearModdingUI
 
 	namespace FieldFeedback
 	{
-		[[nodiscard]] constexpr uint32_t PackColor(
-			uint8_t a_red,
-			uint8_t a_green,
-			uint8_t a_blue) noexcept
-		{
-			return UINT32_C(0xFF000000) |
-				(static_cast<uint32_t>(a_blue) << 16u) |
-				(static_cast<uint32_t>(a_green) << 8u) |
-				static_cast<uint32_t>(a_red);
-		}
-
-		inline constexpr uint32_t kDefaultInfoColor =
-			PackColor(0x56, 0xB4, 0xE9);
-		inline constexpr uint32_t kDefaultWarningColor =
-			PackColor(0xE6, 0x9F, 0x00);
-		inline constexpr uint32_t kDefaultErrorColor =
-			PackColor(0xCC, 0x79, 0xA7);
-
 		enum class Region : uint32_t
 		{
 			kNone,
@@ -155,20 +135,8 @@ namespace DearModdingUI
 		inline constexpr size_t kMaximumMessageBytes =
 			DMUI_FIELD_FEEDBACK_MAX_MESSAGE_BYTES;
 
-		struct Appearance
-		{
-			FieldFeedbackPlacement placement{
-				DEFAULT_FIELD_FEEDBACK_LAYOUT
-			};
-			uint32_t infoColor{ kDefaultInfoColor };
-			uint32_t warningColor{ kDefaultWarningColor };
-			uint32_t errorColor{ kDefaultErrorColor };
-		};
-
-		void SetAppearance(const Appearance& a_appearance) noexcept;
+		void SetPlacement(FieldFeedbackPlacement a_placement) noexcept;
 		[[nodiscard]] FieldFeedbackPlacement EffectivePlacement() noexcept;
-		[[nodiscard]] ImVec4 SeverityColor(
-			DMUI_Severity a_severity) noexcept;
 		[[nodiscard]] const char* SeverityLabel(
 			DMUI_Severity a_severity) noexcept;
 		[[nodiscard]] float Measure(

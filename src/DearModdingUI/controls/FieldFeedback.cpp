@@ -18,20 +18,6 @@ namespace DearModdingUI::FieldFeedback
 		std::atomic<FieldFeedbackPlacement> s_placement{
 			DEFAULT_FIELD_FEEDBACK_LAYOUT
 		};
-		std::atomic<uint32_t> s_infoColor{ kDefaultInfoColor };
-		std::atomic<uint32_t> s_warningColor{ kDefaultWarningColor };
-		std::atomic<uint32_t> s_errorColor{ kDefaultErrorColor };
-
-		[[nodiscard]] ImVec4 DecodeColor(uint32_t a_color) noexcept
-		{
-			constexpr float inverseByte = 1.0f / 255.0f;
-			return {
-				static_cast<float>(a_color & 0xFFu) * inverseByte,
-				static_cast<float>((a_color >> 8u) & 0xFFu) * inverseByte,
-				static_cast<float>((a_color >> 16u) & 0xFFu) * inverseByte,
-				static_cast<float>((a_color >> 24u) & 0xFFu) * inverseByte
-			};
-		}
 
 		struct FormattedFeedbackText
 		{
@@ -83,7 +69,7 @@ namespace DearModdingUI::FieldFeedback
 			const auto text = FormatText(a_message, a_severity);
 			// Keep subsequent lines anchored to the padded feedback region.
 			ImGui::BeginGroup();
-			ImGui::PushStyleColor(ImGuiCol_Text, SeverityColor(a_severity));
+			ImGui::PushStyleColor(ImGuiCol_Text, Theme::StatusTextColor(a_severity));
 			ImGui::PushTextWrapPos(
 				ImGui::GetCursorPosX() +
 					(std::max)(a_width, ImGui::GetFontSize()));
@@ -113,40 +99,16 @@ namespace DearModdingUI::FieldFeedback
 		}
 	}
 
-	void SetAppearance(const Appearance& a_appearance) noexcept
+	void SetPlacement(FieldFeedbackPlacement a_placement) noexcept
 	{
 		s_placement.store(
-			NormalizeFieldFeedbackLayout(a_appearance.placement),
+			NormalizeFieldFeedbackLayout(a_placement),
 			std::memory_order_release);
-		s_infoColor.store(a_appearance.infoColor, std::memory_order_release);
-		s_warningColor.store(
-			a_appearance.warningColor,
-			std::memory_order_release);
-		s_errorColor.store(a_appearance.errorColor, std::memory_order_release);
 	}
 
 	FieldFeedbackPlacement EffectivePlacement() noexcept
 	{
 		return s_placement.load(std::memory_order_acquire);
-	}
-
-	ImVec4 SeverityColor(
-		DMUI_Severity a_severity) noexcept
-	{
-		switch (a_severity)
-		{
-		case DMUI_SEVERITY_SUCCESS:
-			return Theme::ToneColor(DMUI_TONE_SUCCESS);
-		case DMUI_SEVERITY_WARNING:
-			return DecodeColor(
-				s_warningColor.load(std::memory_order_acquire));
-		case DMUI_SEVERITY_ERROR:
-			return DecodeColor(
-				s_errorColor.load(std::memory_order_acquire));
-		default:
-			return DecodeColor(
-				s_infoColor.load(std::memory_order_acquire));
-		}
 	}
 
 	const char* SeverityLabel(
@@ -228,14 +190,14 @@ namespace DearModdingUI::FieldFeedback
 			origin.x + a_width,
 			origin.y + a_contentExtent
 		};
-		auto tint = SeverityColor(a_severity);
+		auto tint = Theme::StatusTextColor(a_severity);
 		tint.w = 0.10f;
 		auto* draw = ImGui::GetWindowDrawList();
 		draw->AddRectFilled(origin, end, ImGui::GetColorU32(tint));
 		draw->AddRectFilled(
 			origin,
 			{ origin.x + 2.0f * Theme::Scale(), end.y },
-			ImGui::GetColorU32(SeverityColor(a_severity)));
+			ImGui::GetColorU32(Theme::StatusTextColor(a_severity)));
 		ImGui::SetCursorScreenPos({
 			origin.x + padding,
 			origin.y + padding

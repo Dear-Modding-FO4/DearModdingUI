@@ -190,12 +190,12 @@ $DMUI_Settings_BlurStrengthHelp	Adjusts the per-frame blur sample spread without
 $DMUI_Settings_ReduceAnimations	Reduce animations
 $DMUI_Settings_ReduceAnimationsHelp	Shows every change at once instead of easing between states.
 $DMUI_Settings_FeedbackPlacement	Field feedback placement
-$DMUI_Settings_FeedbackInfo	Field feedback: info
-$DMUI_Settings_FeedbackInfoHelp	Color used only for informational field feedback.
-$DMUI_Settings_FeedbackWarning	Field feedback: warning
-$DMUI_Settings_FeedbackWarningHelp	Color used only for warning field feedback.
-$DMUI_Settings_FeedbackError	Field feedback: error
-$DMUI_Settings_FeedbackErrorHelp	Color used only for error field feedback.
+$DMUI_Settings_InfoColor	Info color
+$DMUI_Settings_InfoColorHelp	Used for information in rows, Health, and notifications.
+$DMUI_Settings_WarningColor	Warning color
+$DMUI_Settings_WarningColorHelp	Used for warnings in rows, Health, and notifications.
+$DMUI_Settings_ErrorColor	Error color
+$DMUI_Settings_ErrorColorHelp	Used for errors in rows, Health, and notifications.
 $DMUI_Settings_Readability	Readability
 $DMUI_Settings_UiScale	UI scale
 $DMUI_Settings_UiScaleHelp	Multiplies resolution-derived sizing. Takes effect when the slider is released.

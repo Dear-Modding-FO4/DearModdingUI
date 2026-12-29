@@ -292,12 +292,12 @@ namespace DearModdingUI
 			section["bSettingsMenuEntry"] = a_settings.settingsMenuEntry;
 			section["bToggleHintShown"] = a_settings.toggleHintShown;
 			section["sFieldFeedbackLayout"] = a_settings.feedbackPlacement;
-			section["sFieldFeedbackInfoColor"] =
-				a_settings.feedbackInfoColor;
-			section["sFieldFeedbackWarningColor"] =
-				a_settings.feedbackWarningColor;
-			section["sFieldFeedbackErrorColor"] =
-				a_settings.feedbackErrorColor;
+			section["sMenuInfoColor"] =
+				a_settings.infoColor;
+			section["sMenuWarningColor"] =
+				a_settings.warningColor;
+			section["sMenuErrorColor"] =
+				a_settings.errorColor;
 			const auto writeBindings = [&](const char* a_name, const auto& a_bindings) {
 				root[a_name] = toml::table{};
 				for (const auto& [id, chord] : a_bindings)
@@ -553,7 +553,7 @@ namespace DearModdingUI
 						Quoted(a_settings.feedbackPlacement),
 						Quoted(FieldFeedbackLayoutName(runtime.feedbackPlacement))));
 			}
-			const auto checkFeedbackColor =
+			const auto checkStatusColor =
 				[&](std::string_view a_key,
 					const std::string& a_value,
 					HostPaletteColor a_runtime) {
@@ -567,18 +567,18 @@ namespace DearModdingUI
 								EncodeHostAccentColor(a_runtime)));
 					}
 				};
-			checkFeedbackColor(
-				"sFieldFeedbackInfoColor",
-				a_settings.feedbackInfoColor,
-				runtime.feedbackInfoColor);
-			checkFeedbackColor(
-				"sFieldFeedbackWarningColor",
-				a_settings.feedbackWarningColor,
-				runtime.feedbackWarningColor);
-			checkFeedbackColor(
-				"sFieldFeedbackErrorColor",
-				a_settings.feedbackErrorColor,
-				runtime.feedbackErrorColor);
+			checkStatusColor(
+				"sMenuInfoColor",
+				a_settings.infoColor,
+				runtime.infoColor);
+			checkStatusColor(
+				"sMenuWarningColor",
+				a_settings.warningColor,
+				runtime.warningColor);
+			checkStatusColor(
+				"sMenuErrorColor",
+				a_settings.errorColor,
+				runtime.errorColor);
 			return runtime;
 		}
 
@@ -736,20 +736,20 @@ namespace DearModdingUI
 				"sFieldFeedbackLayout",
 				settings.feedbackPlacement,
 				result.corrections);
-			settings.feedbackInfoColor = ReadSetting<std::string>(
+			settings.infoColor = ReadSetting<std::string>(
 				section,
-				"sFieldFeedbackInfoColor",
-				settings.feedbackInfoColor,
+				"sMenuInfoColor",
+				settings.infoColor,
 				result.corrections);
-			settings.feedbackWarningColor = ReadSetting<std::string>(
+			settings.warningColor = ReadSetting<std::string>(
 				section,
-				"sFieldFeedbackWarningColor",
-				settings.feedbackWarningColor,
+				"sMenuWarningColor",
+				settings.warningColor,
 				result.corrections);
-			settings.feedbackErrorColor = ReadSetting<std::string>(
+			settings.errorColor = ReadSetting<std::string>(
 				section,
-				"sFieldFeedbackErrorColor",
-				settings.feedbackErrorColor,
+				"sMenuErrorColor",
+				settings.errorColor,
 				result.corrections);
 
 			const auto readBindings = [&](const char* a_name, auto& a_bindings) {
