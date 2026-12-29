@@ -1,14 +1,15 @@
 # MCM compatibility module
 
 `dmui-mcm` maps Mod Configuration Menu configurations to `MappedRow`s, and `dmui-mcm-adapter`
-draws them as host pages. Both are static libraries used by `dmui-preview` and the
-`DearModdingUI-MCM` plugin; `dmui-tests` uses `dmui-mcm`. The host links no MCM or JSON code.
+draws them as host pages. Both are static libraries linked into `DearModdingUI.dll` and `dmui-preview`;
+`dmui-tests` uses `dmui-mcm`. The bridge uses the host only through the client API, except for its
+Health row and the **MCM menus** setting.
 
 | Path | Owns |
 |---|---|
 | `include`, `src` | Pure parsing, mapping, value caches, conditions, and page binding; no game or F4SE headers |
 | `adapters` | Client registration and pages drawn through the client API |
-| `runtime` | The bridge plugin and game-facing adapters; the only F4SE dependency |
+| `runtime` | The bridge and its game-facing adapters; the only F4SE dependency |
 
 The MCM library does not depend on `src/Platform` or Scaleform.
 
@@ -20,7 +21,7 @@ The MCM library does not depend on `src/Platform` or Scaleform.
   translations first, then the config folder's translations and finally the game's translation table.
   The bridge's own text (fallback labels, availability reasons, page notes) is a `Support::Message`
   rendered through a `Support::TextCatalog` against the host owner `DearModdingUI`; the library
-  defaults to English and the runtime plugin passes the host catalog. Identities, bindings, stored
+  defaults to English and the runtime passes the host catalog. Identities, bindings, stored
   values, action arguments, diagnostics, and logs are never translated. Missing keys stay visible with
   bounded diagnostics.
 - **MCM fidelity.** Text markup, slider ranges and quantization, `dropdownFiles` enumeration, and
@@ -85,7 +86,12 @@ are disabled. An action with an unreadable argument is dropped rather than calle
 Its clear button removes the binding and Escape cancels the edit. The bridge checks the saved bindings as well as
 MCM's live registry so a mod that is currently disabled keeps its shortcuts.
 
-## Runtime plugin
+## Runtime
+
+The host's `src/Main.cpp` calls `Bridge::Initialize` while plugins load and forwards F4SE messages to
+`Bridge::HandleMessage`. The bridge does nothing when **MCM menus** is off. It also stands aside when
+the separate `DearModdingUI-MCM.dll` of 0.2 is loaded, because both would run the same hotkeys; Health
+then asks the player to remove it.
 
 When `mcm.dll` is absent, `Standalone` provides the `MCM` script functions, reads and writes the same
 `Settings\<mod>.ini` and `Keybinds.json` files, and runs hotkeys. When it is loaded, MCM owns all three. At

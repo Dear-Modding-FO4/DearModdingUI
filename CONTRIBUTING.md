@@ -33,12 +33,8 @@ xmake build -P "$projectRoot" -y
 xmake package-release -P "$projectRoot"
 ```
 
-Release builds produce two installable packages in `.Build/packages/`:
-
-| Package | Description |
-|---|---|
-| `DearModdingUI-<version>-release.zip` | Core host DLL, ABI 2 compatibility DLL, configuration, fonts, and translations. |
-| `DearModdingUI-MCM-<version>-release.zip` | Optional bridge DLL for legacy MCM menus. Requires the host. |
+Release builds produce `.Build/packages/DearModdingUI-<version>-release.zip`, with the host DLL,
+the ABI 2 compatibility DLL, fonts, translations, and the MCM script.
 
 Package versions come from `plugin_version` in `xmake.lua`.
 CI publishes each push to `main` as an `X.Y.Z-dev.N` prerelease and keeps only the newest;
@@ -51,7 +47,7 @@ Packaging reads runtime assets from the working tree under `data\F4SE\Plugins`, 
 The test plugin, test images, MCM test menus, and the ABI 2 test mods live in the
 gitignored `fixtures\` folder. When present, xmake includes them in local builds.
 With `--test-release=y`, packaging produces one `DearModdingUI-<version>-test.zip`
-containing the host, MCM bridge, test plugin, and test data. This option requires
+containing the host, test plugin, and test data. This option requires
 local fixtures. CI and public releases do not use them.
 
 ## Editor integration
@@ -72,7 +68,7 @@ Optional project generation, run from the repository root:
 | `src\Support\`, `include\Support\` | Shared runtime, bounded-string, task, and health primitives. |
 | `mcm\src\`, `mcm\include\` | Game-independent configuration decoding, mapping, and bindings. |
 | `mcm\adapters\` | Stable-UI rendering adapters shared by MCM consumers. |
-| `mcm\runtime\` | MCM bridge plugin entry point and game adapters. |
+| `mcm\runtime\` | MCM bridge inside the host DLL and its game adapters. |
 | `compat\abi2\` | Runs mods built for ABI 2; see its [README](compat/abi2/README.md). |
 | `tests\` | Subsystem suites under `host`, `presentation`, `platform`, and `mcm`; typed helpers under `support`. |
 | `tools\preview\` | Desktop host preview and capture support. |

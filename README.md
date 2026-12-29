@@ -24,7 +24,8 @@
 
 Install the core package from [Releases](https://github.com/Dear-Modding-FO4/DearModdingUI/releases/latest)
 with Mod Organizer 2 or Vortex, or extract it into Fallout 4's `Data` folder.
-Add the optional **DearModdingUI-MCM** companion package for legacy MCM menus. The original MCM is optional.
+It also shows menus made for Mod Configuration Menu (MCM), with or without MCM installed.
+Turn this off with **MCM menus** in Settings. Remove the separate DearModdingUI-MCM mod from older versions.
 
 Press **End** to toggle the menu. **Escape** cancels an active edit, dismisses a
 dialog, or closes the menu. The built-in Settings page controls appearance and
@@ -44,7 +45,7 @@ update with Merge in Mod Organizer 2, because Replace deletes them.
 |---|---|
 | **Host** | Shared menu, navigation, controls, rendering, input, fonts, and icons. |
 | **Client API** | Versioned C ABI with a header-only C++ wrapper for mods. |
-| **MCM bridge** | Optional companion that shows legacy MCM menus in the host. |
+| **MCM bridge** | Shows legacy MCM menus in the host. |
 | **Diagnostics** | Desktop host preview; optional local fixtures add an in-game test client. |
 
 ## Mod integration
