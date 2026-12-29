@@ -67,7 +67,7 @@ namespace DearModdingUI::Plugin
 		{
 			DearModdingUI::ModalCoordinator::BeginFrame();
 			DearModdingUI::DrawDemandedOverlays();
-			if (DearModdingUI::IsMenuVisible())
+			if (DearModdingUI::ShellNeedsFrame())
 			{
 				DearModdingUI::DrawShell();
 			}

@@ -302,7 +302,7 @@ namespace DearModdingUI
 	bool NeedsFrame() noexcept
 	{
 		auto& service = GetService();
-		return service.menuVisible.load(std::memory_order_acquire) ||
+		return ShellNeedsFrame() ||
 			service.registry.DemandedOverlayCount() != 0 ||
 			PresentationServices::HasFrameDemand();
 	}
@@ -315,6 +315,16 @@ namespace DearModdingUI
 	bool IsMenuVisible() noexcept
 	{
 		return GetService().menuVisible.load(std::memory_order_acquire);
+	}
+
+	bool ShellNeedsFrame() noexcept
+	{
+		return IsMenuVisible() || GetService().closingFrame.load(std::memory_order_acquire);
+	}
+
+	bool TakeClosingFrame() noexcept
+	{
+		return GetService().closingFrame.exchange(false, std::memory_order_acq_rel);
 	}
 
 	DMUI_HostState CurrentHostState() noexcept
@@ -457,7 +467,7 @@ namespace DearModdingUI
 	{
 		auto& service = GetService();
 		auto& registry = service.registry;
-		if (!service.menuVisible.load(std::memory_order_acquire))
+		if (!ShellNeedsFrame())
 			SetActivePageState(service, DMUI_INVALID_PAGE_HANDLE);
 		if (service.state.load(std::memory_order_acquire) != DMUI_HOST_STATE_READY)
 			return;

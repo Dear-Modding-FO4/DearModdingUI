@@ -450,7 +450,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 			auto& context = Context();
 			if (!DearModdingUI::Theme::PrepareFrame(a_target.height))
 				return;
-			const auto shellVisible = DearModdingUI::IsMenuVisible();
+			const auto shellVisible = DearModdingUI::ShellNeedsFrame();
 			DearModdingUI::BackgroundBlur::BeginFrame();
 			DearModdingUI::PresentationServices::BeginFrame();
 

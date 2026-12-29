@@ -366,7 +366,7 @@ namespace DearModdingUIPreview
 				ImGui::NewFrame();
 				ModalCoordinator::BeginFrame();
 				DrawDemandedOverlays();
-				if (IsMenuVisible())
+				if (ShellNeedsFrame())
 				{
 					DrawShell();
 				}

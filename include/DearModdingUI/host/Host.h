@@ -40,6 +40,9 @@ namespace DearModdingUI
 	[[nodiscard]] bool NeedsFrame() noexcept;
 	[[nodiscard]] bool HasSettingsPages() noexcept;
 	[[nodiscard]] bool IsMenuVisible() noexcept;
+	// Also true for one frame after the menu closes, which ends an open edit.
+	[[nodiscard]] bool ShellNeedsFrame() noexcept;
+	[[nodiscard]] bool TakeClosingFrame() noexcept;
 	[[nodiscard]] DMUI_HostState CurrentHostState() noexcept;
 	[[nodiscard]] HostInputMode CurrentInputMode() noexcept;
 	// Overlay focus owns world pointer input unless the shell is open.

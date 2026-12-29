@@ -35,7 +35,9 @@ namespace DearModdingUI::HostInternal
 
 	void SetMenuVisibleState(Service& a_service, bool a_visible) noexcept
 	{
-		a_service.menuVisible.store(a_visible, std::memory_order_release);
+		const auto wasVisible = a_service.menuVisible.exchange(a_visible, std::memory_order_acq_rel);
+		if (a_visible || wasVisible)
+			a_service.closingFrame.store(!a_visible, std::memory_order_release);
 		if (a_visible)
 			a_service.overlayFocus.End(DMUI_OVERLAY_FOCUS_END_SHELL_OPENED);
 

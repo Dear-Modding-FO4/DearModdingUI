@@ -731,6 +731,9 @@ namespace DearModdingUI
 	{
 		auto& state = State();
 		ControllerNavigation::BeginShell();
+		// Ended before the page draws, so the page hears that its edit completed.
+		if (TakeClosingFrame())
+			ImGui::ClearActiveID();
 		if (ControllerNavigation::TakeSearch())
 			state.palette.RequestOpen();
 		if (ControllerNavigation::TakeClose())
@@ -739,7 +742,7 @@ namespace DearModdingUI
 			return;
 		}
 		HostSettings::SetPageActive(
-			state.activeHostPage == HostPageKind::kSettings);
+			IsMenuVisible() && state.activeHostPage == HostPageKind::kSettings);
 		Theme::ApplyStyle();
 		const auto sidebarLayout = ResolveSidebarLayout(
 			HostSettings::EffectivePreview().sidebarLayout,
