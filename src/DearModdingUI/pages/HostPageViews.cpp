@@ -69,19 +69,36 @@ namespace DearModdingUI
 			(void)FieldRow::End();
 		}
 
+		[[nodiscard]] constexpr bool NeedsAttention(DMUI_Severity a_severity) noexcept
+		{
+			return a_severity == DMUI_SEVERITY_WARNING ||
+				a_severity == DMUI_SEVERITY_ERROR;
+		}
+
 		[[nodiscard]] size_t CountClientsNeedingAttention(
 			const std::vector<RegisteredClient>& a_clients,
-			std::span<const ClientStatus> a_statuses) noexcept
+			std::span<const ClientStatus> a_statuses,
+			std::span<const ClientDiagnosticSnapshot> a_diagnostics) noexcept
 		{
-			return static_cast<size_t>(std::ranges::count_if(
+			const auto reportedProblems = [&](DMUI_ClientHandle a_client) {
+				const auto reported = std::ranges::find(
+					a_diagnostics, a_client, &ClientDiagnosticSnapshot::client);
+				return reported == a_diagnostics.end() ?
+					std::ptrdiff_t{} :
+					std::ranges::count_if(
+						reported->records, &NeedsAttention, &ClientDiagnosticRecord::severity);
+			};
+			const auto registered = std::ranges::count_if(
 				a_clients,
 				[&](const RegisteredClient& a_client) {
-					const auto severity = EffectiveClientStatusSeverity(
-						a_client.callbackFailed,
-						FindClientStatus(a_statuses, a_client.handle));
-					return severity == DMUI_SEVERITY_WARNING ||
-						severity == DMUI_SEVERITY_ERROR;
-				}));
+					return NeedsAttention(EffectiveClientStatusSeverity(
+							a_client.callbackFailed,
+							FindClientStatus(a_statuses, a_client.handle))) ||
+						reportedProblems(a_client.handle) != 0;
+				});
+			// Refused mods share the invalid handle, with one record each.
+			return static_cast<size_t>(
+				registered + reportedProblems(DMUI_INVALID_CLIENT_HANDLE));
 		}
 
 		// Transient statuses expire by the second.
@@ -123,7 +140,8 @@ namespace DearModdingUI
 				RollupClientStatuses(CurrentClientStatuses());
 			const auto health = HostSubsystemHealthRegistry().Snapshots();
 			const auto attention =
-				CountClientsNeedingAttention(clients, statuses);
+				CountClientsNeedingAttention(
+					clients, statuses, CurrentClientDiagnostics());
 			a_model.registry = Localization::Render(Support::Message::Join(
 				{ ModCount(clients.size()),
 					PageCount(OrderedPages().size()),
