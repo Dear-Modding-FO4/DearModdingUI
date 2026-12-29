@@ -12,6 +12,24 @@
 
 namespace DearModdingUIPreview
 {
+	// One input step of a capture; the steps run in the order given.
+	struct PreviewInput
+	{
+		enum class Kind
+		{
+			kPoint,
+			kClick,
+			kType,
+			kKey
+		};
+
+		Kind kind{};
+		float x{};
+		float y{};
+		// What is typed, or the name of the key.
+		std::string text;
+	};
+
 	struct PreviewOptions
 	{
 		uint32_t width{ 3840 };
@@ -33,6 +51,7 @@ namespace DearModdingUIPreview
 		// A mod DLL built for ABI 2, loaded in place of the example.
 		std::optional<std::filesystem::path> abi2Mod;
 		std::vector<std::string> pressedActions;
+		std::vector<PreviewInput> inputs;
 		bool menuClosed{};
 		bool controllerNavigation{};
 		std::optional<std::string> hotkeyState;

@@ -5,6 +5,9 @@
 
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
+#include <DearModdingUI/host/Host.h>
+#include <DearModdingUI/host/MenuDismissal.h>
+#include <DearModdingUI/presentation/PresentationServices.h>
 #include <Support/KeyCatalog.h>
 
 #include <imgui/imgui.h>
@@ -47,6 +50,7 @@ namespace DearModdingUIPreview
 			if (a_options.syntheticHealth)
 				RegisterSyntheticHealth();
 			m_pressedActions = a_options.pressedActions;
+			m_inputs = a_options.inputs;
 			m_captureHotkey = a_options.hotkeyState == "capture";
 			if (a_options.hotkeyState)
 			{
@@ -65,12 +69,52 @@ namespace DearModdingUIPreview
 		}
 	}
 
+	void Scenarios::PlayInputs(uint32_t a_frame) const
+	{
+		constexpr uint32_t kFramesPerInput{ 10 };
+		auto& io = ImGui::GetIO();
+		for (size_t index = 0; index < m_inputs.size(); ++index)
+		{
+			const auto& input = m_inputs[index];
+			const auto start = static_cast<uint32_t>(index + 1) * kFramesPerInput;
+			const auto down = a_frame == start + 2;
+			const auto edge = down || a_frame == start + 4;
+			switch (input.kind)
+			{
+			case PreviewInput::Kind::kType:
+				if (a_frame == start)
+					io.AddInputCharactersUTF8(input.text.c_str());
+				break;
+			case PreviewInput::Kind::kKey:
+				// The window procedure captures Escape for a real key press.
+				if (down && input.text == ImGui::GetKeyName(ImGuiKey_Escape))
+					CaptureMenuEscapePress(
+						CurrentInputMode(),
+						PresentationServices::HasActiveDialog(),
+						PresentationServices::ActiveDialogPopupId());
+				if (edge)
+					for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; ++key)
+						if (input.text == ImGui::GetKeyName(static_cast<ImGuiKey>(key)))
+							io.AddKeyEvent(static_cast<ImGuiKey>(key), down);
+				break;
+			default:
+				// Repeated every frame, because the platform reports the real pointer.
+				if (a_frame >= start)
+					io.AddMousePosEvent(input.x, input.y);
+				if (edge && input.kind == PreviewInput::Kind::kClick)
+					io.AddMouseButtonEvent(ImGuiMouseButton_Left, down);
+			}
+		}
+	}
+
 	void Scenarios::PrepareInput(std::optional<uint32_t> a_frame) const
 	{
 		if (a_frame == 5u)
 			for (const auto& action : Actions::Registered())
 				if (std::ranges::contains(m_pressedActions, action.id))
 					Actions::Press(action.handle);
+		if (a_frame)
+			PlayInputs(*a_frame);
 		if (!m_captureHotkey)
 			return;
 		ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_HasGamepad;

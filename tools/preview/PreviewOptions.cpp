@@ -115,6 +115,10 @@ namespace DearModdingUIPreview
 			<< L"  --menu-closed            Show only overlays and notifications\n"
 			<< L"  --abi2-mod <dll>         Load an ABI 2 mod in place of the example\n"
 			<< L"  --press-action <id>      Press an action on frame 5; repeat for more\n"
+			<< L"  --point <x,y>            Move the pointer, 10 frames per step\n"
+			<< L"  --click <x,y>            Move the pointer and click\n"
+			<< L"  --type <text>            Type into the focused field\n"
+			<< L"  --key <name>             Press an ImGui key, such as Escape\n"
 			<< L"  --health-scenario <synthetic>  Add labeled synthetic Health states\n"
 			<< L"  --expand <client-id>      Expand a tree mod or enter a drill-down mod\n"
 			<< L"  --collapse-all            Collapse the tree or show the drill-down root\n"
@@ -343,6 +347,22 @@ namespace DearModdingUIPreview
 				a_options.abi2Mod = std::filesystem::absolute(value);
 			else if (argument == L"--press-action")
 				a_options.pressedActions.push_back(*WideToUtf8(value));
+			else if (argument == L"--point" || argument == L"--click")
+			{
+				PreviewInput input{ argument == L"--click" ?
+					PreviewInput::Kind::kClick : PreviewInput::Kind::kPoint };
+				if (swscanf_s(value.data(), L"%f,%f", &input.x, &input.y) != 2)
+				{
+					a_error = L"A pointer position must be x,y.";
+					return false;
+				}
+				a_options.inputs.push_back(std::move(input));
+			}
+			else if (argument == L"--type" || argument == L"--key")
+				a_options.inputs.push_back({
+					.kind = argument == L"--type" ?
+						PreviewInput::Kind::kType : PreviewInput::Kind::kKey,
+					.text = WideToUtf8(value).value_or(std::string{}) });
 			else if (argument == L"--health-scenario")
 			{
 				if (value != L"synthetic")
