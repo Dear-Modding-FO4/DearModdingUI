@@ -85,11 +85,11 @@ namespace DearModdingUI::MCM::Bridge
 			{
 				const auto reason = a_snapshot.reason.English();
 				if (a_snapshot.state == HealthState::kFailed)
-					REX::ERROR("MCM: {}"sv, reason);
+					REX::ERROR("[{}] {}"sv, a_snapshot.identity, reason);
 				else if (a_snapshot.state == HealthState::kDegraded)
-					REX::WARN("MCM: {}"sv, reason);
+					REX::WARN("[{}] {}"sv, a_snapshot.identity, reason);
 				else
-					REX::INFO("MCM: {}"sv, reason);
+					REX::INFO("[{}] {}"sv, a_snapshot.identity, reason);
 			}
 		};
 
@@ -503,6 +503,18 @@ namespace DearModdingUI::MCM::Bridge
 				return;
 			DiscoverAndRegister();
 		}
+
+		// The separate plugin usually loads first, but nothing guarantees it.
+		[[nodiscard]] bool StandAside() noexcept
+		{
+			if (!SeparatePluginLoaded())
+				return false;
+			s_enabled = false;
+			(void)s_health.Observe(HealthState::kDegraded, Support::Message{
+				Support::Phrase{ "$DMUI_MCM_SeparatePlugin",
+					"DearModdingUI now includes MCM support. Remove the old DearModdingUI-MCM mod." } });
+			return true;
+		}
 	}
 
 	void Initialize(bool a_enabled) noexcept
@@ -514,6 +526,8 @@ namespace DearModdingUI::MCM::Bridge
 				Support::Phrase{ "$DMUI_MCM_Off", "Turned off in Settings." } });
 			return;
 		}
+		if (StandAside())
+			return;
 		(void)s_health.Observe(HealthState::kWaiting, Support::Message{
 			Support::Phrase{ "$DMUI_MCM_Waiting", "Waiting for the game to load." } });
 		auto* scaleform = F4SE::GetScaleformInterface();
@@ -524,8 +538,7 @@ namespace DearModdingUI::MCM::Bridge
 
 	bool SeparatePluginLoaded() noexcept
 	{
-		static const auto loaded = GetModuleHandleW(L"DearModdingUI-MCM.dll") != nullptr;
-		return loaded;
+		return GetModuleHandleW(L"DearModdingUI-MCM.dll") != nullptr;
 	}
 
 	void HandleMessage(const F4SE::MessagingInterface::Message& a_message) noexcept
@@ -535,14 +548,8 @@ namespace DearModdingUI::MCM::Bridge
 		switch (a_message.type)
 		{
 		case F4SE::MessagingInterface::kPostPostLoad:
-			if (SeparatePluginLoaded())
-			{
-				s_enabled = false;
-				(void)s_health.Observe(HealthState::kDegraded, Support::Message{
-					Support::Phrase{ "$DMUI_MCM_SeparatePlugin",
-						"DearModdingUI now includes MCM support. Remove the old DearModdingUI-MCM mod." } });
+			if (StandAside())
 				return;
-			}
 			DetectMcmInstallation();
 			break;
 		case F4SE::MessagingInterface::kPreLoadGame:
