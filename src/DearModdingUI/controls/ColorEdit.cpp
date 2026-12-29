@@ -25,14 +25,18 @@ namespace DearModdingUI
 			return a_alpha ? a_rgba : (a_rgba & ~kAlphaMask) | (a_from & kAlphaMask);
 		}
 
-		[[nodiscard]] std::string PresetTooltip(const DMUI_ColorPreset& a_preset)
+		[[nodiscard]] std::string PresetTooltip(
+			const DMUI_ColorPreset& a_preset,
+			const char* a_presetsLabel)
 		{
-			std::string text{ a_preset.name ? a_preset.name : "" };
-			if (a_preset.tooltip && a_preset.tooltip[0] != '\0')
+			std::string text;
+			for (const auto* line : { a_preset.name, a_preset.tooltip, a_presetsLabel })
 			{
+				if (!line || line[0] == '\0')
+					continue;
 				if (!text.empty())
 					text += '\n';
-				text += a_preset.tooltip;
+				text += line;
 			}
 			return text;
 		}
@@ -45,8 +49,6 @@ namespace DearModdingUI
 		{
 			if (a_presets.empty())
 				return std::nullopt;
-			if (a_color.presetsLabel && a_color.presetsLabel[0] != '\0')
-				ImGui::TextDisabled("%s", a_color.presetsLabel);
 
 			const auto alpha = (a_color.flags & DMUI_COLOR_EDIT_ALPHA) != 0;
 			const auto& style = ImGui::GetStyle();
@@ -68,13 +70,14 @@ namespace DearModdingUI
 						(alpha ? ImGuiColorEditFlags_None : ImGuiColorEditFlags_NoAlpha),
 					{ size, size });
 				if (Tooltip::IsDueForLastItem())
-					Tooltip::Item(PresetTooltip(preset));
+					Tooltip::Item(PresetTooltip(preset, a_color.presetsLabel));
 				if (WithAlpha(preset.rgba, 0, alpha) == currentKey)
 				{
 					ImGui::GetWindowDrawList()->AddRect(
 						ImGui::GetItemRectMin(),
 						ImGui::GetItemRectMax(),
-						ImGui::GetColorU32(ImGuiCol_CheckMark),
+						// The accent would vanish on a swatch of the same color.
+						ImGui::GetColorU32(ImGuiCol_Text),
 						style.FrameRounding,
 						0,
 						2.0f);
