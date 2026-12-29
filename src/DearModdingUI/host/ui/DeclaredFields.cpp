@@ -22,7 +22,7 @@ namespace DearModdingUI::UI::Bindings
 	namespace
 	{
 		constexpr DMUI_FieldOptionFlags kKnownFlags{
-			DMUI_FIELD_OPTION_RESTART_REQUIRED | DMUI_FIELD_OPTION_VALUE_UNAVAILABLE |
+			DMUI_FIELD_OPTION_VALUE_UNAVAILABLE |
 			DMUI_FIELD_OPTION_NO_LABEL
 		};
 		constexpr char kControlId[]{ "Value" };
@@ -360,10 +360,7 @@ namespace DearModdingUI::UI::Bindings
 					.label = noLabel ? "" : label.CStr(),
 					.help = help.CStr(),
 					.layout = compact ? FieldRow::Layout::kCompact : FieldRow::Layout::kLabelValue,
-					.changed = changed,
-					.restartRequired =
-						(field.flags & DMUI_FIELD_DECLARATION_RESTART_REQUIRED) != 0 ||
-						(a_place.options.flags & DMUI_FIELD_OPTION_RESTART_REQUIRED) != 0
+					.changed = changed
 				}))
 				return DMUI_RESULT_OK;
 

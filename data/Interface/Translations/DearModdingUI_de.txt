@@ -16,7 +16,6 @@ $DMUI_Controls_OpenContainingFolder	Physischen Ordner öffnen
 $DMUI_Controls_OpenWithSystemDefault	Mit Systemstandard öffnen
 $DMUI_Controls_OpenWithSelectedApplication	Mit ausgewählter Anwendung öffnen
 $DMUI_Controls_Reset	Zurücksetzen
-$DMUI_Controls_RestartRequiredTooltip	Wird nach einem Neustart des Spiels wirksam.
 $DMUI_Controls_ResetSettingTooltip	Diese Einstellung auf ihren Standardwert zurücksetzen.
 $DMUI_Controller_Confirm	Bestätigen
 $DMUI_Controller_Select	Auswählen

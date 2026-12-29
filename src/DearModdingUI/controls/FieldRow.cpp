@@ -6,7 +6,6 @@
 #include <DearModdingUI/controls/Tooltip.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/localization/Localization.h>
-#include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/presentation/Theme.h>
 
 #include <imgui/imgui.h>
@@ -39,7 +38,6 @@ namespace DearModdingUI::FieldRow
 			DMUI_Severity feedbackSeverity{ DMUI_SEVERITY_INFO };
 			Layout layout{ Layout::kLabelValue };
 			bool changed{};
-			bool restartRequired{};
 			bool highlight{};
 			bool fullSpanClipPushed{};
 			// A compact row's Reset is drawn with its label, before the control.
@@ -132,10 +130,6 @@ namespace DearModdingUI::FieldRow
 				const Theme::FontGuard font{ Theme::FontRole::kSubheading };
 				ImGui::TextUnformatted(s_label.c_str());
 			}
-			if (s_row.restartRequired)
-				Tooltip::Item(Localization::Text(
-					"$DMUI_Controls_RestartRequiredTooltip",
-					"Takes effect after the game restarts."));
 			if (!s_help.empty())
 			{
 				const Theme::FontGuard font{ Theme::FontRole::kSubtext };
@@ -158,18 +152,6 @@ namespace DearModdingUI::FieldRow
 			ImGui::PopClipRect();
 			s_row.window->WorkRect.Max.x = s_row.savedWorkRectMaxX;
 			s_row.fullSpanClipPushed = false;
-		}
-
-		// The badge rides in the label so it wraps with it.
-		void AppendRestartBadge(std::string& a_label)
-		{
-			const auto glyph = FindPhosphorSlugGlyphOrZero("power");
-			if (!HasIconGlyph(glyph))
-				return;
-			char encoded[5]{};
-			(void)ImTextCharToUtf8(encoded, static_cast<unsigned int>(glyph));
-			a_label += "  ";
-			a_label += encoded;
 		}
 	}
 
@@ -261,8 +243,6 @@ namespace DearModdingUI::FieldRow
 		{
 			s_label = a_row.label ? a_row.label : "";
 			s_help = a_row.help ? a_row.help : "";
-			if (a_row.restartRequired && !s_label.empty())
-				AppendRestartBadge(s_label);
 		}
 		catch (...)
 		{
@@ -271,7 +251,6 @@ namespace DearModdingUI::FieldRow
 		}
 		s_row.layout = a_row.layout;
 		s_row.changed = a_row.changed;
-		s_row.restartRequired = a_row.restartRequired;
 		s_row.highlight = a_row.highlight;
 		if (s_row.layout == Layout::kCompact)
 		{

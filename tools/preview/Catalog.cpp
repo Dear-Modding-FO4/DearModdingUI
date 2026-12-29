@@ -79,8 +79,12 @@ namespace
 				.changed = g_state.strength != kDefaultStrength,
 				.onReset = [] { g_state.strength = kDefaultStrength; } } })
 			ui::Numeric("value", g_state.strength, { .min = 0, .max = 1 });
-		if (ui::Field field{ "restart", { .label = "Needs a restart", .restartRequired = true } })
+		if (ui::Field field{ "restart", { .label = "Read at startup" } })
+		{
 			ui::Toggle("value", g_state.labeled, { .label = "Labeled toggle" });
+			if (g_state.labeled)
+				field.Feedback(dmui::Severity::kWarning, "Restart the game to apply this change.");
+		}
 
 		ui::Text("A note between rows starts a new run.", { .tone = ui::Tone::kMuted });
 		if (ui::Field field{ "info", { .label = "Info feedback" } })

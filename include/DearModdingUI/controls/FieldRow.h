@@ -25,7 +25,6 @@ namespace DearModdingUI::FieldRow
 		Layout layout{ Layout::kLabelValue };
 		// Shows Reset.
 		bool changed{};
-		bool restartRequired{};
 		// Outlines the row, for one a reveal points at.
 		bool highlight{};
 		// Scrolls the row into view.

@@ -12,7 +12,7 @@ namespace DearModdingUI::UI::Bindings
 {
 	namespace
 	{
-		constexpr uint32_t kKnownFieldFlags{ DMUI_FIELD_CHANGED | DMUI_FIELD_RESTART_REQUIRED };
+		constexpr uint32_t kKnownFieldFlags{ DMUI_FIELD_CHANGED };
 		constexpr uint32_t kKnownSectionFlags{
 			DMUI_SECTION_HAS_COUNT | DMUI_SECTION_COLLAPSIBLE | DMUI_SECTION_COLLAPSED
 		};
@@ -66,8 +66,7 @@ namespace DearModdingUI::UI::Bindings
 					.layout = field->layout == DMUI_FIELD_LAYOUT_FULL_SPAN ?
 						FieldRow::Layout::kFullSpan :
 						FieldRow::Layout::kLabelValue,
-					.changed = (field->flags & DMUI_FIELD_CHANGED) != 0,
-					.restartRequired = (field->flags & DMUI_FIELD_RESTART_REQUIRED) != 0
+					.changed = (field->flags & DMUI_FIELD_CHANGED) != 0
 				}))
 				return OpenHiddenScope(Scope::kField);
 			const auto opened = OpenScope(Scope::kField, &CloseRow);

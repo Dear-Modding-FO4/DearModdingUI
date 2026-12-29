@@ -16,7 +16,6 @@ $DMUI_Controls_OpenContainingFolder	Открыть физическую папк
 $DMUI_Controls_OpenWithSystemDefault	Открыть в системе по умолчанию
 $DMUI_Controls_OpenWithSelectedApplication	Открыть в выбранном приложении
 $DMUI_Controls_Reset	Сбросить
-$DMUI_Controls_RestartRequiredTooltip	Вступит в силу после перезапуска игры.
 $DMUI_Controls_ResetSettingTooltip	Сбросить эту настройку на значение по умолчанию.
 $DMUI_Controller_Confirm	Подтвердить
 $DMUI_Controller_Select	Выбрать

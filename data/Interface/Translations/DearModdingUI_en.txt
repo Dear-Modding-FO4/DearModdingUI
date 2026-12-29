@@ -16,7 +16,6 @@ $DMUI_Controls_OpenContainingFolder	Open physical containing folder
 $DMUI_Controls_OpenWithSystemDefault	Open with system default
 $DMUI_Controls_OpenWithSelectedApplication	Open with selected application
 $DMUI_Controls_Reset	Reset
-$DMUI_Controls_RestartRequiredTooltip	Takes effect after the game restarts.
 $DMUI_Controls_ResetSettingTooltip	Reset this setting to its default.
 $DMUI_Controller_Confirm	Confirm
 $DMUI_Controller_Select	Select

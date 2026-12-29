@@ -16,7 +16,6 @@ $DMUI_Controls_OpenContainingFolder	Ouvrir le dossier conteneur physique
 $DMUI_Controls_OpenWithSystemDefault	Ouvrir avec l'application par défaut du système
 $DMUI_Controls_OpenWithSelectedApplication	Ouvrir avec l'application sélectionnée
 $DMUI_Controls_Reset	Réinitialiser
-$DMUI_Controls_RestartRequiredTooltip	Prend effet après le redémarrage du jeu.
 $DMUI_Controls_ResetSettingTooltip	Réinitialiser ce paramètre à sa valeur par défaut.
 $DMUI_Controller_Confirm	Confirmer
 $DMUI_Controller_Select	Sélectionner
