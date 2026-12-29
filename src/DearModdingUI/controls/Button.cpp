@@ -29,6 +29,15 @@ namespace DearModdingUI
 
 	ButtonColors ResolveButtonColors(DMUI_ButtonStyle a_style) noexcept
 	{
+		if (IsDisabledScope())
+		{
+			const auto gray = ImGui::GetStyleColorVec4(ImGuiCol_FrameBg);
+			return {
+				a_style == DMUI_BUTTON_STYLE_SUBTLE ? Theme::WithOpacity(gray, 0.0f) : gray,
+				gray,
+				gray
+			};
+		}
 		if (a_style == DMUI_BUTTON_STYLE_PRIMARY)
 		{
 			const auto accent = Theme::colors::Accent();

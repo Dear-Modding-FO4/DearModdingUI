@@ -85,6 +85,8 @@ namespace DearModdingUI
 
 	void PlaceRowContent(const ImVec2& a_position) noexcept;
 	[[nodiscard]] bool HasIconGlyph(char32_t a_glyph) noexcept;
+	// Disabled parts drop the accent so they do not look clickable.
+	[[nodiscard]] bool IsDisabledScope() noexcept;
 	[[nodiscard]] ImU32 IconColor(
 		ImU32 a_textColor,
 		float a_alpha = 1.0f) noexcept;

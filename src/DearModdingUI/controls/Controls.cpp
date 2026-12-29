@@ -167,10 +167,17 @@ namespace DearModdingUI
 		return font && font->IsGlyphInFont(static_cast<ImWchar>(a_glyph));
 	}
 
+	bool IsDisabledScope() noexcept
+	{
+		return (ImGui::GetCurrentContext()->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0;
+	}
+
 	ImU32 IconColor(ImU32 a_textColor, float a_alpha) noexcept
 	{
-		auto tint = Theme::IconTint();
-		tint.w *= ImGui::ColorConvertU32ToFloat4(a_textColor).w * a_alpha;
+		const auto text = ImGui::ColorConvertU32ToFloat4(a_textColor);
+		auto tint = IsDisabledScope() ?
+			ImVec4{ text.x, text.y, text.z, 1.0f } : Theme::IconTint();
+		tint.w *= text.w * a_alpha;
 		return ImGui::ColorConvertFloat4ToU32(tint);
 	}
 
