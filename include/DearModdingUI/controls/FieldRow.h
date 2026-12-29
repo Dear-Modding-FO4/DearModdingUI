@@ -25,6 +25,8 @@ namespace DearModdingUI::FieldRow
 		Layout layout{ Layout::kLabelValue };
 		// Shows Reset.
 		bool changed{};
+		// Never changes, so a compact row keeps no room for Reset.
+		bool noReset{};
 		// Outlines the row, for one a reveal points at.
 		bool highlight{};
 		// Scrolls the row into view.
@@ -38,4 +40,7 @@ namespace DearModdingUI::FieldRow
 	void SetFeedback(DMUI_Severity a_severity, std::string_view a_message) noexcept;
 	// True on the frame Reset is pressed.
 	bool End() noexcept;
+	// Sets the open row aside, so a popup begun inside it can hold rows.
+	[[nodiscard]] bool Suspend() noexcept;
+	void Resume() noexcept;
 }

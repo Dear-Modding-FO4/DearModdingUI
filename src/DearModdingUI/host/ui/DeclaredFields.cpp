@@ -357,10 +357,11 @@ namespace DearModdingUI::UI::Bindings
 			const auto noLabel = (a_place.options.flags & DMUI_FIELD_OPTION_NO_LABEL) != 0;
 			if (!BeginRow(a_place.call, { label.View(), help.View(), field.searchWords }, {
 					.id = field.id.c_str(),
-					.label = noLabel ? "" : label.CStr(),
+					.label = noLabel && compact ? "" : label.CStr(),
 					.help = help.CStr(),
 					.layout = compact ? FieldRow::Layout::kCompact : FieldRow::Layout::kLabelValue,
-					.changed = changed
+					.changed = changed,
+					.noReset = (field.flags & DMUI_FIELD_DECLARATION_NO_DEFAULT) != 0
 				}))
 				return DMUI_RESULT_OK;
 

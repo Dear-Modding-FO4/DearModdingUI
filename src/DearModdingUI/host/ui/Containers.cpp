@@ -218,7 +218,8 @@ namespace DearModdingUI::UI::Bindings
 		const auto page = RenderExecution::ActivePage();
 		if (page == DMUI_INVALID_PAGE_HANDLE)
 			return OpenHiddenScope(Scope::kPopup);
-		if (!call.draw)
+		// A row the filter shows can open its popup, wherever the page begins it.
+		if (!call.draw && !(call.probe && IsFiltering()))
 		{
 			ModalCoordinator::KeepPopup({ a_client, page }, id->data());
 			return OpenHiddenScope(Scope::kPopup);
@@ -234,8 +235,15 @@ namespace DearModdingUI::UI::Bindings
 			*a_open = open ? 1u : 0u;
 			if (!visible)
 				return OpenHiddenScope(Scope::kPopup);
-			const auto opened = OpenScope(
-				Scope::kPopup, [](uint64_t) noexcept { ModalCoordinator::EndPopup(); });
+			if (!FieldRow::Suspend())
+			{
+				ModalCoordinator::EndPopup();
+				return OpenHiddenScope(Scope::kPopup, DMUI_RESULT_RESOURCE_EXHAUSTED);
+			}
+			const auto opened = OpenScope(Scope::kPopup, [](uint64_t) noexcept {
+				ModalCoordinator::EndPopup();
+				FieldRow::Resume();
+			});
 			*a_visible = opened == DMUI_RESULT_OK ? 1u : 0u;
 			return opened;
 		});

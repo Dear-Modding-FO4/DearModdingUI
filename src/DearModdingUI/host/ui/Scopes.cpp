@@ -100,6 +100,14 @@ namespace DearModdingUI::UI
 				Holds(a_text.words, a_filter.search);
 		}
 
+		// A popup's contents are the player's own request, so no filter hides them.
+		[[nodiscard]] bool InPopup() noexcept
+		{
+			return std::ranges::any_of(s_scopes, [](const auto& a_scope) {
+				return a_scope.kind == Scope::kPopup && a_scope.mode == Mode::kDrawn;
+			});
+		}
+
 		// Counts the row and says what this page draw does with it.
 		[[nodiscard]] Fate Judge(
 			const Call& a_call,
@@ -239,7 +247,8 @@ namespace DearModdingUI::UI
 	bool IsFiltering() noexcept
 	{
 		return s_page &&
-			(!s_page->request.filter.search.empty() || s_page->request.filter.changedOnly);
+			(!s_page->request.filter.search.empty() || s_page->request.filter.changedOnly) &&
+			!InPopup();
 	}
 
 	bool IsRevealing() noexcept

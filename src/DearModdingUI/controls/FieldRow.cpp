@@ -15,6 +15,8 @@
 #include <cfloat>
 #include <cmath>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace DearModdingUI::FieldRow
 {
@@ -40,8 +42,19 @@ namespace DearModdingUI::FieldRow
 			bool changed{};
 			bool highlight{};
 			bool fullSpanClipPushed{};
+			// Room kept beside an unlabeled compact row's control.
+			bool resetReserved{};
+			float savedContentMaxX{};
 			// A compact row's Reset is drawn with its label, before the control.
 			bool resetPressed{};
+		};
+
+		struct SuspendedRow
+		{
+			RowState state;
+			std::string label;
+			std::string help;
+			std::string feedback;
 		};
 
 		// Where the last row ended, so the next one can sit flush under it.
@@ -59,6 +72,7 @@ namespace DearModdingUI::FieldRow
 		thread_local std::string s_label;
 		thread_local std::string s_help;
 		thread_local std::string s_feedback;
+		thread_local std::vector<SuspendedRow> s_suspended;
 
 		void Close() noexcept
 		{
@@ -179,7 +193,30 @@ namespace DearModdingUI::FieldRow
 				2.0f);
 		}
 
-		void BeginCompact(const char* a_id) noexcept
+		// Kept even while unchanged, or a slider would shrink under the pointer.
+		void ReserveReset() noexcept
+		{
+			auto* window = ImGui::GetCurrentWindow();
+			s_row.window = window;
+			s_row.savedWorkRectMaxX = window->WorkRect.Max.x;
+			s_row.savedContentMaxX = window->ContentRegionRect.Max.x;
+			s_row.resetReserved = true;
+			const auto width = ImGui::GetFontSize() +
+				ImGui::GetStyle().FramePadding.x * 2.0f + ImGui::GetStyle().ItemSpacing.x;
+			window->WorkRect.Max.x -= width;
+			window->ContentRegionRect.Max.x -= width;
+		}
+
+		void ReleaseReset() noexcept
+		{
+			if (!s_row.resetReserved)
+				return;
+			s_row.window->WorkRect.Max.x = s_row.savedWorkRectMaxX;
+			s_row.window->ContentRegionRect.Max.x = s_row.savedContentMaxX;
+			s_row.resetReserved = false;
+		}
+
+		void BeginCompact(const char* a_id, bool a_noReset) noexcept
 		{
 			ImGui::PushID(a_id);
 			ImGui::BeginGroup();
@@ -195,6 +232,12 @@ namespace DearModdingUI::FieldRow
 					s_row.resetPressed = DrawReset();
 				}
 			}
+			else
+			{
+				if (!a_noReset)
+					ReserveReset();
+				ImGui::BeginGroup();
+			}
 			ImGui::PushItemWidth(-FLT_MIN);
 			s_row.open = true;
 		}
@@ -203,11 +246,17 @@ namespace DearModdingUI::FieldRow
 		{
 			ImGui::PopItemWidth();
 			auto resetPressed = s_row.resetPressed;
-			// With no label line, Reset follows the control.
-			if (s_label.empty() && s_row.changed)
+			// With no label line, the control carries the help and Reset follows it.
+			if (s_label.empty())
 			{
-				ImGui::SameLine();
-				resetPressed = DrawReset();
+				ImGui::EndGroup();
+				ReleaseReset();
+				Tooltip::Item(s_help);
+				if (s_row.changed)
+				{
+					ImGui::SameLine();
+					resetPressed = DrawReset();
+				}
 			}
 			if (!s_feedback.empty())
 			{
@@ -217,6 +266,8 @@ namespace DearModdingUI::FieldRow
 				ImGui::PopStyleColor();
 			}
 			ImGui::EndGroup();
+			resetPressed |= ControllerNavigation::ResetFocusedRow(
+				s_row.changed, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
 			if (s_row.highlight)
 				DrawHighlight();
 			ImGui::PopID();
@@ -228,6 +279,32 @@ namespace DearModdingUI::FieldRow
 	bool IsOpen() noexcept
 	{
 		return s_row.open;
+	}
+
+	bool Suspend() noexcept
+	{
+		try
+		{
+			s_suspended.push_back({ s_row, s_label, s_help, s_feedback });
+		}
+		catch (...)
+		{
+			return false;
+		}
+		Close();
+		return true;
+	}
+
+	void Resume() noexcept
+	{
+		if (s_suspended.empty())
+			return;
+		auto row = std::move(s_suspended.back());
+		s_suspended.pop_back();
+		s_row = row.state;
+		s_label = std::move(row.label);
+		s_help = std::move(row.help);
+		s_feedback = std::move(row.feedback);
 	}
 
 	bool Begin(const Spec& a_row) noexcept
@@ -254,7 +331,7 @@ namespace DearModdingUI::FieldRow
 		s_row.highlight = a_row.highlight;
 		if (s_row.layout == Layout::kCompact)
 		{
-			BeginCompact(a_row.id);
+			BeginCompact(a_row.id, a_row.noReset);
 			return true;
 		}
 
