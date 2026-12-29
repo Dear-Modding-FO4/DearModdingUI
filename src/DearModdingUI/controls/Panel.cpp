@@ -1,5 +1,6 @@
 #include <DearModdingUI/controls/Panel.h>
 
+#include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/presentation/Theme.h>
 
 #include <imgui/imgui.h>
@@ -38,6 +39,7 @@ namespace DearModdingUI
 				ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 		ImGui::PopStyleVar();
 		ImGui::PopStyleColor(2);
+		MarkSectionContentStart();
 		return visible;
 	}
 

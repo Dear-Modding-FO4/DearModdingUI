@@ -31,6 +31,7 @@ namespace DearModdingUI
 	void EndSection() noexcept;
 	// A section that starts here gets no gap above it.
 	void MarkSectionContentStart() noexcept;
+	[[nodiscard]] bool IsSectionContentStart() noexcept;
 
 	class SectionScope
 	{

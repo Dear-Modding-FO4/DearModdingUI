@@ -1,6 +1,7 @@
 #include <DearModdingUI/controls/Layout.h>
 
 #include <DearModdingUI/controls/Cells.h>
+#include <DearModdingUI/controls/Section.h>
 #include <DearModdingUI/presentation/Units.h>
 
 #include <imgui/imgui.h>
@@ -52,6 +53,8 @@ namespace DearModdingUI::Layout
 			// How far below its line's top the open cell started, to center it.
 			float centering{};
 			float stretch{};
+			// The layout opened where a section gets no gap above it.
+			bool startsContent{};
 			ImRect savedWork;
 			ImRect savedContent;
 		};
@@ -236,6 +239,9 @@ namespace DearModdingUI::Layout
 		void OpenCellAt(Entry& a_entry, const ImVec2& a_position, uint32_t a_cell) noexcept
 		{
 			ImGui::SetCursorScreenPos(a_position);
+			// Cells side by side share the top, so none gets a gap the others lack.
+			if (a_entry.startsContent && a_entry.y == a_entry.origin.y)
+				MarkSectionContentStart();
 			if (!Fits(a_entry, a_cell))
 			{
 				Bound(a_entry, a_entry.vertical ?
@@ -268,6 +274,7 @@ namespace DearModdingUI::Layout
 
 		auto& entry = s_layouts.back();
 		entry.window = window;
+		entry.startsContent = IsSectionContentStart();
 		entry.vertical = a_direction == DMUI_LAYOUT_VERTICAL;
 		entry.count = static_cast<uint32_t>(a_cells.size());
 		for (uint32_t cell = 0; cell < entry.count; ++cell)

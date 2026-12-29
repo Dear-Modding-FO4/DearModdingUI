@@ -259,10 +259,16 @@ namespace DearModdingUI::Table
 			// The clipper counts in int; more rows than that cannot be told apart.
 			a_entry.clipper->Begin(
 				static_cast<int>((std::min)(a_rowCount, static_cast<uint32_t>(INT_MAX))), stride);
-			if (a_entry.clipper->Step())
+			const auto above = ImGui::GetCurrentWindow()->ClipRect.Min.y - a_entry.clipper->StartPosY;
+			const auto visible = static_cast<uint32_t>(
+				std::clamp(above / stride, 0.0, static_cast<double>(a_rowCount - 1)));
+			// A focused row above the visible ones comes first, in a range of its own.
+			while (a_entry.clipper->Step())
 			{
 				a_result.firstRow = static_cast<uint32_t>(a_entry.clipper->DisplayStart);
 				a_result.lastRow = static_cast<uint32_t>(a_entry.clipper->DisplayEnd);
+				if (a_result.lastRow > visible)
+					break;
 			}
 		}
 	}

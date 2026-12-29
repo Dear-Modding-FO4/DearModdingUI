@@ -56,7 +56,7 @@ namespace DearModdingUI
 			bool* a_expanded,
 			size_t a_depth) noexcept
 		{
-			if (std::abs(ImGui::GetCursorScreenPos().y - s_contentStartY) > 0.5f)
+			if (!IsSectionContentStart())
 				Theme::SectionSpacing();
 			if (a_title[0] == '\0' && a_glyph == 0 && !a_count)
 				ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, SeparatorThickness());
@@ -93,6 +93,11 @@ namespace DearModdingUI
 	void MarkSectionContentStart() noexcept
 	{
 		s_contentStartY = ImGui::GetCursorScreenPos().y;
+	}
+
+	bool IsSectionContentStart() noexcept
+	{
+		return std::abs(ImGui::GetCursorScreenPos().y - s_contentStartY) <= 0.5f;
 	}
 
 	bool BeginSection(const SectionSpec& a_section) noexcept
