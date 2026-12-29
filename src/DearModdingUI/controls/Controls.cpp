@@ -374,6 +374,17 @@ namespace DearModdingUI
 		bool* a_open,
 		ImGuiWindowFlags a_flags) noexcept
 	{
+		if ((a_flags & ImGuiWindowFlags_AlwaysAutoResize) != 0)
+		{
+			// Auto-sizing measures the content only and would cut a longer title.
+			const auto& style = ImGui::GetStyle();
+			const auto closeWidth = a_open ? ImGui::GetFontSize() + style.ItemInnerSpacing.x : 0.0f;
+			const auto width = ImGui::CalcTextSize(a_name, nullptr, true).x +
+				(style.FramePadding.x + closeWidth) * 2.0f;
+			ImGui::SetNextWindowSizeConstraints(
+				{ (std::min)(width, ImGui::GetMainViewport()->WorkSize.x * 0.9f), 0.0f },
+				{ FLT_MAX, FLT_MAX });
+		}
 		bool visible{};
 		{
 			const NativeTitleButtonGuard guard;
