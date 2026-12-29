@@ -9,6 +9,7 @@
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 
+#include <REX/REX.h>
 #include <imgui/imgui.h>
 
 #include <map>
@@ -123,6 +124,18 @@ namespace Abi2
 			return 0;
 		}
 
+		// The registry turns a failed callback off without a word.
+		[[nodiscard]] bool Succeeded(DMUI_Result a_result, std::string_view a_callback, uint64_t a_client) noexcept
+		{
+			if (a_result == DMUI_RESULT_OK)
+				return true;
+			for (const auto& client : GetService().registry.RegisteredClients())
+				if (client.handle == a_client)
+					REX::ERROR("DearModdingUI: client \"{}\" {} failed with {} and was disabled",
+						client.id, a_callback, DMUI_ResultToString(a_result));
+			return false;
+		}
+
 		bool DrawPage(uint64_t a_page, const Host3::Theme& a_theme) noexcept
 		{
 			const RenderExecution::Guard guard{ RenderExecution::Phase::kFrameDraw };
@@ -172,13 +185,13 @@ namespace Abi2
 			std::erase_if(s_presses, [&](const Press& a_press) {
 				if (a_press.client != a_client || a_press.frame == s_frame)
 					return false;
-				(void)registry.InvokeAction(a_press.action);
+				(void)Succeeded(registry.InvokeAction(a_press.action), "action", a_client);
 				return true;
 			});
 			for (const auto& observer : registry.OrderedFrameObservers())
 				// The ABI 3 host never sees the failure, so its dialog is freed here.
 				if (observer.client == a_client && !observer.callbackFailed &&
-					registry.InvokeFrameObserver(observer.handle) != DMUI_RESULT_OK)
+					!Succeeded(registry.InvokeFrameObserver(observer.handle), "frame observer", a_client))
 					(void)Host3::CancelDialog(Client(a_client), s_dialog);
 		}
 

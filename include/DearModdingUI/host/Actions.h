@@ -155,6 +155,9 @@ namespace DearModdingUI
 		IconSelection iconSelection;
 	};
 
+	// Told which client's action, by id, was turned off by a failed callback.
+	using ActionFailureReport = void (*)(DMUI_ClientHandle, std::string_view, DMUI_Result) noexcept;
+
 	// Every action a client registers: one id space, one callback, one queue.
 	class ActionRegistry
 	{
@@ -207,7 +210,7 @@ namespace DearModdingUI
 			uint32_t a_modifiers,
 			bool a_pressed,
 			bool a_repeat) noexcept;
-		void DispatchQueued() noexcept;
+		void DispatchQueued(ActionFailureReport a_report = nullptr) noexcept;
 		[[nodiscard]] std::vector<HotkeyActionSnapshot> Snapshot() const noexcept;
 		// Advances whenever Registered() or Snapshot() may change.
 		[[nodiscard]] uint64_t Revision() const noexcept;
@@ -341,7 +344,7 @@ namespace DearModdingUI
 			uint32_t a_modifiers,
 			bool a_pressed,
 			bool a_repeat) noexcept;
-		void DispatchQueued() noexcept;
+		void DispatchQueued(ActionFailureReport a_report = nullptr) noexcept;
 		[[nodiscard]] std::vector<HotkeyActionSnapshot> Snapshot() noexcept;
 		[[nodiscard]] uint64_t Revision() noexcept;
 		[[nodiscard]] std::map<std::string, std::string> Overrides(

@@ -471,7 +471,17 @@ namespace DearModdingUI
 			SetActivePageState(service, DMUI_INVALID_PAGE_HANDLE);
 		if (service.state.load(std::memory_order_acquire) != DMUI_HOST_STATE_READY)
 			return;
-		Actions::DispatchQueued();
+		Actions::DispatchQueued(
+			[](DMUI_ClientHandle a_client, std::string_view a_action, DMUI_Result a_result) noexcept {
+				REX::ERROR("DearModdingUI: action \"{}\" failed with {} and was disabled"sv,
+					a_action, DMUI_ResultToString(a_result));
+				ReportClientProblem(
+					a_client,
+					DMUI_SEVERITY_ERROR,
+					a_action,
+					"The action failed with {} and is off until the game restarts",
+					DMUI_ResultToString(a_result));
+			});
 		if (!registry.HasActiveFrameObservers())
 			return;
 		for (const auto& observer : registry.OrderedFrameObservers())

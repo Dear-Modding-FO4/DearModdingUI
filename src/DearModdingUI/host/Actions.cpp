@@ -760,7 +760,7 @@ namespace DearModdingUI
 		return HotkeyMessageResult::kConsumed;
 	}
 
-	void ActionRegistry::DispatchQueued() noexcept
+	void ActionRegistry::DispatchQueued(ActionFailureReport a_report) noexcept
 	{
 		for (;;)
 		{
@@ -793,12 +793,18 @@ namespace DearModdingUI
 			}();
 			if (result == DMUI_RESULT_OK)
 				continue;
-			const std::scoped_lock lock{ m_mutex };
-			if (auto* action = FindActionLocked(event.action))
+			std::string failed;
 			{
-				action->callbackFailed = true;
-				m_revision.Advance();
+				const std::scoped_lock lock{ m_mutex };
+				if (auto* action = FindActionLocked(event.action))
+				{
+					action->callbackFailed = true;
+					failed = action->id;
+					m_revision.Advance();
+				}
 			}
+			if (a_report && !failed.empty())
+				a_report(client, failed, result);
 		}
 	}
 
@@ -1057,9 +1063,9 @@ namespace DearModdingUI
 				a_keyCode, a_modifiers, a_pressed, a_repeat);
 		}
 
-		void DispatchQueued() noexcept
+		void DispatchQueued(ActionFailureReport a_report) noexcept
 		{
-			RegistryInstance().DispatchQueued();
+			RegistryInstance().DispatchQueued(a_report);
 		}
 
 		std::vector<HotkeyActionSnapshot> Snapshot() noexcept
