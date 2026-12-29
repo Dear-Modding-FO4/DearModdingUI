@@ -156,6 +156,7 @@ namespace DearModdingUI
 		bool mainMenuEntry{ false };
 		int32_t mainMenuEntryPosition{ kDefaultMenuEntryPosition };
 		bool settingsMenuEntry{ true };
+		bool mcmMenus{ true };
 
 		[[nodiscard]] bool operator==(
 			const HostInterfaceSettings&) const noexcept = default;
@@ -218,6 +219,7 @@ namespace DearModdingUI
 		bool mainMenuEntry{ false };
 		int32_t mainMenuEntryPosition{ kDefaultMenuEntryPosition };
 		bool settingsMenuEntry{ true };
+		bool mcmMenus{ true };
 		// Host state, not a preference; the Settings page never edits it.
 		bool toggleHintShown{ false };
 
@@ -435,7 +437,8 @@ namespace DearModdingUI
 			a_settings.pauseMenuEntryPosition,
 			a_settings.mainMenuEntry,
 			a_settings.mainMenuEntryPosition,
-			a_settings.settingsMenuEntry
+			a_settings.settingsMenuEntry,
+			a_settings.mcmMenus
 		});
 	}
 
@@ -468,7 +471,8 @@ namespace DearModdingUI
 			a_settings.pauseMenuEntryPosition,
 			a_settings.mainMenuEntry,
 			a_settings.mainMenuEntryPosition,
-			a_settings.settingsMenuEntry
+			a_settings.settingsMenuEntry,
+			a_settings.mcmMenus
 		};
 	}
 

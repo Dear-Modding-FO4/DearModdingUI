@@ -142,6 +142,7 @@ $DMUI_Health_SubsystemConfiguration	Konfiguration
 $DMUI_Health_SubsystemGameInput	Spieleingabe
 $DMUI_Health_SubsystemThreadTap	Texteingabe
 $DMUI_Health_SubsystemRenderer	Renderer
+$DMUI_Health_SubsystemMCM	MCM-Menüs
 $DMUI_Pages_SettingsResetTooltip	Alle Einstellungen auf dieser Seite auf ihre Standardwerte zurücksetzen.
 $DMUI_Dialog_Working	In Bearbeitung...
 $DMUI_Settings_SettingsSaved	Einstellungen gespeichert.
@@ -212,6 +213,8 @@ $DMUI_Settings_MenuToggleKeyboard	Menü-Umschalter (Tastatur)
 $DMUI_Settings_MenuToggleHelp	Öffnet und schließt das gemeinsame Menü.
 $DMUI_Settings_FallSoulsMode	FallSouls-Modus
 $DMUI_Settings_FallSoulsModeHelp	Spiel weiterlaufen lassen, während dieses Menü geöffnet ist. Wird beim nächsten Öffnen des Menüs angewendet.
+$DMUI_Settings_MCMMenus	MCM-Menüs
+$DMUI_Settings_MCMMenusHelp	Zeigt Menüs an, die für Mod Configuration Menu erstellt wurden. Wird nach einem Neustart des Spiels angewendet.
 $DMUI_Settings_PauseMenuEntry	Pausenmenü-Eintrag
 $DMUI_Settings_PauseMenuEntryHelp	Öffnet dieses Menü aus dem Pausenmenü. „MCM ersetzen“ blendet zusätzlich den MCM-Eintrag „Mod Config“ aus.
 $DMUI_Settings_PauseMenuEntryAdd	Hinzufügen
@@ -296,6 +299,13 @@ $DMUI_Config_PersistFailed	Das Speichern von {} ist fehlgeschlagen: {}
 $DMUI_Config_PersistFailedUnknown	Das Speichern von {} ist aus unbekanntem Grund fehlgeschlagen.
 $DMUI_Config_SavedAccepted	Übernommene Einstellungen in {} gespeichert.
 $DMUI_Config_SaveFailedActive	Die Einstellungen bleiben aktiv, aber das letzte Speichern ist fehlgeschlagen: {}
+$DMUI_MCM_Off	In den Einstellungen ausgeschaltet.
+$DMUI_MCM_Waiting	Wartet, bis das Spiel geladen ist.
+$DMUI_MCM_SeparatePlugin	DearModdingUI enthält jetzt die MCM-Unterstützung. Entferne die alte Mod DearModdingUI-MCM.
+$DMUI_MCM_NoMenus	Keine installierte Mod hat ein MCM-Menü.
+$DMUI_MCM_Loaded	Geladene MCM-Menüs: {}
+$DMUI_MCM_NoGameData	Die MCM-Menüs wurden nicht geladen, weil die Spieldaten fehlen.
+$DMUI_MCM_LoadFailed	Die MCM-Menüs wurden nicht geladen: {}
 $DMUI_MCM_General	Allgemein
 $DMUI_MCM_Action	Aktion
 $DMUI_MCM_ButtonNoAction	Diese Schaltfläche hat keine Aktion.

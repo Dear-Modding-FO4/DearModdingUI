@@ -712,6 +712,16 @@ namespace DearModdingUI
 					"Keep the game running while this menu is open. Applies the next time the menu opens."),
 				settings.fallSoulsMode,
 				defaults.fallSoulsMode);
+			DrawToggleRow(
+				"MCMMenus",
+				Localization::Text(
+					"$DMUI_Settings_MCMMenus",
+					"MCM menus"),
+				Localization::Text(
+					"$DMUI_Settings_MCMMenusHelp",
+					"Shows menus made for Mod Configuration Menu. Applies after you restart the game."),
+				settings.mcmMenus,
+				defaults.mcmMenus);
 			const auto drawPosition = [&](
 				const char* a_id,
 				const char* a_label,

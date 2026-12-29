@@ -1,3 +1,5 @@
+#include <DearModdingUI/MCM/Bridge.h>
+
 #include <DearModdingUI/MCM/Availability.h>
 #include <DearModdingUI/MCM/BridgeTextCatalog.h>
 #include <DearModdingUI/MCM/DiagnosticLogging.h>
@@ -23,7 +25,6 @@
 
 #include <DearModdingUI/Client.h>
 
-#include <F4SE/F4SE.h>
 #include <Platform/files/FileMove.h>
 #include <Platform/input/EngineKeys.h>
 #include <Platform/localization/TranslationFiles.h>
@@ -37,6 +38,7 @@
 #include <Scaleform/P/Ptr.h>
 #include <Support/ProcessLifetime.h>
 #include <Support/Revision.h>
+#include <Support/SubsystemHealth.h>
 #include <Support/Utf8.h>
 
 #include <Windows.h>
@@ -59,7 +61,7 @@ namespace RE::BSScript
 	IStackCallbackFunctor::~IStackCallbackFunctor() = default;
 }
 
-namespace DearModdingUI::MCM
+namespace DearModdingUI::MCM::Bridge
 {
 	using namespace std::literals;
 
@@ -76,6 +78,30 @@ namespace DearModdingUI::MCM
 			std::unique_ptr<BridgedMod> bridge;
 		};
 
+		class BridgeHealthReporter final : public HealthReporter
+		{
+		public:
+			void Report(HealthEvent, const HealthSnapshot& a_snapshot) noexcept override
+			{
+				const auto reason = a_snapshot.reason.English();
+				if (a_snapshot.state == HealthState::kFailed)
+					REX::ERROR("MCM: {}"sv, reason);
+				else if (a_snapshot.state == HealthState::kDegraded)
+					REX::WARN("MCM: {}"sv, reason);
+				else
+					REX::INFO("MCM: {}"sv, reason);
+			}
+		};
+
+		BridgeHealthReporter s_healthReporter;
+		SubsystemHealth s_health{
+			"dmui.mcm",
+			{ "$DMUI_Health_SubsystemMCM", "MCM menus" },
+			s_healthReporter,
+			HostSubsystemHealthRegistry()
+		};
+
+		bool s_enabled{};
 		std::atomic_bool s_runtimeReady{ false };
 		std::atomic_bool s_configsRegistered{ false };
 		Support::Revision s_valueRevision;
@@ -107,7 +133,7 @@ namespace DearModdingUI::MCM
 			};
 			if (!translator)
 			{
-				REX::ERROR("DearModdingUI-MCM: game translator unavailable; plugin-named translations are skipped"sv);
+				REX::ERROR("MCM: game translator unavailable; plugin-named translations are skipped"sv);
 				return translator;
 			}
 			// Adopt the reference GetTranslator added.
@@ -218,7 +244,7 @@ namespace DearModdingUI::MCM
 				if (!result.configuration)
 				{
 					REX::ERROR(
-						"DearModdingUI-MCM: {} could not be loaded ({} diagnostics)"sv,
+						"MCM: {} could not be loaded ({} diagnostics)"sv,
 						PathText(config),
 						result.diagnostics.size());
 					return;
@@ -319,7 +345,7 @@ namespace DearModdingUI::MCM
 					if (opened.connected != DMUI_RESULT_HOST_NOT_INITIALIZED)
 					{
 						REX::ERROR(
-							"DearModdingUI-MCM: client {} was rejected ({})"sv,
+							"MCM: client {} was rejected ({})"sv,
 							displayName,
 							opened.connected.Name());
 					}
@@ -361,21 +387,21 @@ namespace DearModdingUI::MCM
 						++registered;
 					else
 						REX::ERROR(
-							"DearModdingUI-MCM: page {} for {} was rejected"sv,
+							"MCM: page {} for {} was rejected"sv,
 							page.name,
 							displayName);
 				}
 				if (!opened.observer)
 				{
 					REX::ERROR(
-						"DearModdingUI-MCM: page activity observer for {} "
+						"MCM: page activity observer for {} "
 						"was rejected ({})"sv,
 						displayName,
 						opened.observer.Name());
 				}
 
 				REX::INFO(
-					"DearModdingUI-MCM: {} registered ({} pages, {} rows, {} diagnostics)"sv,
+					"MCM: {} registered ({} pages, {} rows, {} diagnostics)"sv,
 					displayName,
 					registered,
 					emittedRows,
@@ -385,27 +411,24 @@ namespace DearModdingUI::MCM
 			catch (const std::exception& error)
 			{
 				REX::ERROR(
-					"DearModdingUI-MCM: {} failed: {}"sv,
+					"MCM: {} failed: {}"sv,
 					PathText(a_folder.config),
 					error.what());
 			}
 			catch (...)
 			{
 				REX::ERROR(
-					"DearModdingUI-MCM: {} failed"sv,
+					"MCM: {} failed"sv,
 					PathText(a_folder.config));
 			}
 		}
 
 		void DetectMcmInstallation() noexcept
 		{
-			REX::INFO("DearModdingUI-MCM: settings and hotkeys belong to {}"sv,
-				Standalone::Active() ? "this bridge" : "mcm.dll");
+			REX::INFO("MCM: settings and hotkeys belong to {}"sv,
+				Standalone::Active() ? "DearModdingUI" : "mcm.dll");
 			REX::INFO(
-				"DearModdingUI-MCM: Papyrus runtime: not ready "
-				"(load a save to change mod settings and properties)"sv);
-			REX::INFO(
-				"DearModdingUI-MCM: Papyrus callable ABI: {}"sv,
+				"MCM: Papyrus callable ABI: {}"sv,
 				REX::FModule::IsRuntimeOG() ? "OG (legacy MSVC)" : "NG/AE (modern MSVC)");
 		}
 
@@ -426,7 +449,8 @@ namespace DearModdingUI::MCM
 				auto* data = RE::TESDataHandler::GetSingleton();
 				if (!data)
 				{
-					REX::ERROR("DearModdingUI-MCM: cannot check plugin requirements without game data"sv);
+					(void)s_health.Observe(HealthState::kFailed, Support::Message{
+						Support::Phrase{ "$DMUI_MCM_NoGameData", "MCM menus did not load because the game data is missing." } });
 					return;
 				}
 				RequirementContext context;
@@ -449,8 +473,8 @@ namespace DearModdingUI::MCM
 				});
 				if (!found)
 				{
-					REX::INFO(
-						"DearModdingUI-MCM: no MCM configuration directory was found"sv);
+					(void)s_health.Observe(HealthState::kReady, Support::Message{
+						Support::Phrase{ "$DMUI_MCM_NoMenus", "No installed mod has an MCM menu." } });
 					return;
 				}
 				if (Standalone::Active())
@@ -458,16 +482,18 @@ namespace DearModdingUI::MCM
 					Standalone::UseBindings(std::move(keybinds));
 					Standalone::ListenForHotkeys();
 				}
+				(void)s_health.Observe(HealthState::kReady, Support::Message{
+					Support::Phrase{ "$DMUI_MCM_Loaded", "MCM menus loaded: {}" }, s_mods.value.size() });
 			}
 			catch (const std::exception& error)
 			{
-				REX::ERROR(
-					"DearModdingUI-MCM: discovery failed: {}"sv,
-					error.what());
+				(void)s_health.Observe(HealthState::kFailed, Support::Message{
+					Support::Phrase{ "$DMUI_MCM_LoadFailed", "MCM menus did not load: {}" }, error.what() });
 			}
 			catch (...)
 			{
-				REX::ERROR("DearModdingUI-MCM: discovery failed"sv);
+				(void)s_health.Observe(HealthState::kFailed, Support::Message{
+					Support::Phrase{ "$DMUI_MCM_LoadFailed", "MCM menus did not load: {}" }, "unknown error" });
 			}
 		}
 
@@ -477,90 +503,69 @@ namespace DearModdingUI::MCM
 				return;
 			DiscoverAndRegister();
 		}
-
-		void MessageListener(
-			F4SE::MessagingInterface::Message* a_message) noexcept
-		{
-			if (!a_message)
-				return;
-			if (a_message->type == F4SE::MessagingInterface::kPostPostLoad)
-			{
-				DetectMcmInstallation();
-			}
-			else if (a_message->type ==
-					F4SE::MessagingInterface::kPreLoadGame)
-			{
-				s_runtimeReady.store(false, std::memory_order_release);
-			}
-			else if (a_message->type ==
-					F4SE::MessagingInterface::kGameDataReady)
-			{
-				if (a_message->data)
-					s_valueRevision.Advance();
-			}
-			else if (a_message->type ==
-						F4SE::MessagingInterface::kPostLoadGame ||
-					a_message->type == F4SE::MessagingInterface::kNewGame ||
-					a_message->type == F4SE::MessagingInterface::kGameLoaded)
-			{
-				const auto wasReady =
-					s_runtimeReady.exchange(true, std::memory_order_acq_rel);
-				if (!wasReady)
-					REX::INFO(
-						"DearModdingUI-MCM: Papyrus runtime: ready"sv);
-				if (a_message->type == F4SE::MessagingInterface::kGameLoaded)
-				{
-					ObserveMenuRefresh(s_menuRevision);
-					RegisterConfigsOnce();
-				}
-				s_valueRevision.Advance();
-			}
-		}
-
-		[[nodiscard]] bool InitializePlugin(
-			const F4SE::LoadInterface* a_f4se) noexcept
-		{
-			static std::once_flag once;
-			static bool initialized{ false };
-			std::call_once(once, [&]() noexcept {
-				F4SE::Init(a_f4se);
-				auto* scaleform = F4SE::GetScaleformInterface();
-				if (!scaleform || !scaleform->Register("dmui_mcm", ObserveMcmMovie))
-					REX::WARN("DearModdingUI-MCM: native MCM controls unavailable"sv);
-				Standalone::RegisterScripts();
-				auto* messaging = F4SE::GetMessagingInterface();
-				if (!messaging || !messaging->RegisterListener(MessageListener))
-				{
-					REX::ERROR(
-						"DearModdingUI-MCM: F4SE message listener registration failed"sv);
-					return;
-				}
-				initialized = true;
-				REX::INFO("DearModdingUI-MCM initialized"sv);
-			});
-			return initialized;
-		}
 	}
-}
 
-F4SE_PLUGIN_QUERY(
-	const F4SE::QueryInterface* a_f4se,
-	F4SE::PluginInfo* a_info)
-{
-	if (!a_f4se || !a_info ||
-		a_f4se->RuntimeVersion() < REL::Version(F4SE::RUNTIME_1_10_163))
-		return false;
-
-	if (const auto* data = F4SE::PluginVersionData::GetSingleton())
+	void Initialize(bool a_enabled) noexcept
 	{
-		a_info->infoVersion = F4SE::PluginInfo::kVersion;
-		a_info->name = data->GetPluginName().data();
-		a_info->version = data->GetPluginVersion().pack();
+		s_enabled = a_enabled;
+		if (!s_enabled)
+		{
+			(void)s_health.Observe(HealthState::kReady, Support::Message{
+				Support::Phrase{ "$DMUI_MCM_Off", "Turned off in Settings." } });
+			return;
+		}
+		(void)s_health.Observe(HealthState::kWaiting, Support::Message{
+			Support::Phrase{ "$DMUI_MCM_Waiting", "Waiting for the game to load." } });
+		auto* scaleform = F4SE::GetScaleformInterface();
+		if (!scaleform || !scaleform->Register("dmui_mcm", ObserveMcmMovie))
+			REX::WARN("MCM: native MCM controls unavailable"sv);
+		Standalone::RegisterScripts();
 	}
-	return true;
-}
 
-F4SE_PLUGIN_LOAD(const F4SE::LoadInterface* a_f4se)
-{
-	return DearModdingUI::MCM::InitializePlugin(a_f4se);
+	bool SeparatePluginLoaded() noexcept
+	{
+		static const auto loaded = GetModuleHandleW(L"DearModdingUI-MCM.dll") != nullptr;
+		return loaded;
+	}
+
+	void HandleMessage(const F4SE::MessagingInterface::Message& a_message) noexcept
+	{
+		if (!s_enabled)
+			return;
+		switch (a_message.type)
+		{
+		case F4SE::MessagingInterface::kPostPostLoad:
+			if (SeparatePluginLoaded())
+			{
+				s_enabled = false;
+				(void)s_health.Observe(HealthState::kDegraded, Support::Message{
+					Support::Phrase{ "$DMUI_MCM_SeparatePlugin",
+						"DearModdingUI now includes MCM support. Remove the old DearModdingUI-MCM mod." } });
+				return;
+			}
+			DetectMcmInstallation();
+			break;
+		case F4SE::MessagingInterface::kPreLoadGame:
+			s_runtimeReady.store(false, std::memory_order_release);
+			break;
+		case F4SE::MessagingInterface::kGameDataReady:
+			if (a_message.data)
+				s_valueRevision.Advance();
+			break;
+		case F4SE::MessagingInterface::kPostLoadGame:
+		case F4SE::MessagingInterface::kNewGame:
+		case F4SE::MessagingInterface::kGameLoaded:
+			if (!s_runtimeReady.exchange(true, std::memory_order_acq_rel))
+				REX::INFO("MCM: Papyrus runtime: ready"sv);
+			if (a_message.type == F4SE::MessagingInterface::kGameLoaded)
+			{
+				ObserveMenuRefresh(s_menuRevision);
+				RegisterConfigsOnce();
+			}
+			s_valueRevision.Advance();
+			break;
+		default:
+			break;
+		}
+	}
 }

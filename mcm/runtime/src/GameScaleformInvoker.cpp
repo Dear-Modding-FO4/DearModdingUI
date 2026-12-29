@@ -117,14 +117,14 @@ namespace DearModdingUI::MCM
 		if (status == ScaleformInvocationStatus::kSucceeded)
 		{
 			REX::INFO(
-				"[dmui.mcm.scaleform] DearModdingUI-MCM: invoked {}.{}"sv,
+				"[dmui.mcm.scaleform] MCM: invoked {}.{}"sv,
 				a_plugin,
 				a_function);
 		}
 		else
 		{
 			REX::WARN(
-				"[dmui.mcm.scaleform] DearModdingUI-MCM: {}.{} was not invoked: {}"sv,
+				"[dmui.mcm.scaleform] MCM: {}.{} was not invoked: {}"sv,
 				a_plugin,
 				a_function,
 				DescribeScaleformInvocation(status));

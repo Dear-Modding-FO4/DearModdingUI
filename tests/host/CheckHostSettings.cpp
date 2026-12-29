@@ -63,7 +63,8 @@ namespace vmm_tests
 				.pauseMenuEntryPosition = 3,
 				.mainMenuEntry = true,
 				.mainMenuEntryPosition = kMaxMenuEntryPosition,
-				.settingsMenuEntry = false
+				.settingsMenuEntry = false,
+				.mcmMenus = false
 			};
 			auto settings = EncodeHostInterfaceSettings(expected);
 			settings.hotkeys = { { "example.action", "Ctrl+H" } };

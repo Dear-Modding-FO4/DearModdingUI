@@ -1,6 +1,7 @@
 #include <DearModdingUI/MCM/Standalone.h>
 
 #include <DearModdingUI/MCM/AttachedScriptResolver.h>
+#include <DearModdingUI/MCM/Bridge.h>
 #include <DearModdingUI/MCM/PapyrusValue.h>
 
 #include <F4SE/F4SE.h>
@@ -66,7 +67,7 @@ namespace DearModdingUI::MCM::Standalone
 				CreateDirectoryA("./Data/MCM/Settings", nullptr);
 				if (WritePrivateProfileStringA(section.c_str(), key.c_str(), a_value.c_str(), saved.c_str()))
 					return true;
-				REX::ERROR("DearModdingUI-MCM: {} could not be saved to {} (Windows error {})", key, saved, GetLastError());
+				REX::ERROR("MCM: {} could not be saved to {} (Windows error {})", key, saved, GetLastError());
 				return false;
 			}
 		};
@@ -109,7 +110,7 @@ namespace DearModdingUI::MCM::Standalone
 
 		bool F4SEAPI BindScripts(RE::BSScript::IVirtualMachine* a_vm)
 		{
-			if (!Active())
+			if (!Active() || Bridge::SeparatePluginLoaded())
 				return true;
 			a_vm->BindNativeMethod("MCM", "IsInstalled", +[](std::monostate) { return true; });
 			a_vm->BindNativeMethod("MCM", "GetVersionCode",
@@ -141,7 +142,7 @@ namespace DearModdingUI::MCM::Standalone
 			const auto execute = [&](Action a_action) {
 				a_hotkey.executor->Execute({ std::move(a_action), {} }, [id = a_hotkey.id](ActionExecutionResult a_result) {
 					if (a_result.status != ActionExecutionStatus::kSucceeded)
-						REX::WARN("DearModdingUI-MCM: hotkey {} failed: {}", id, a_result.message.value_or(""));
+						REX::WARN("MCM: hotkey {} failed: {}", id, a_result.message.value_or(""));
 				});
 			};
 			const auto released = a_button.QReleased();
@@ -208,7 +209,7 @@ namespace DearModdingUI::MCM::Standalone
 	void RegisterScripts()
 	{
 		if (const auto* papyrus = F4SE::GetPapyrusInterface(); !papyrus || !papyrus->Register(BindScripts))
-			REX::ERROR("DearModdingUI-MCM: MCM script functions are unavailable");
+			REX::ERROR("MCM: script functions are unavailable");
 	}
 
 	bool DispatchSetting(

@@ -290,6 +290,7 @@ namespace DearModdingUI
 			section["bMainMenuEntry"] = a_settings.mainMenuEntry;
 			section["iMainMenuEntryPosition"] = a_settings.mainMenuEntryPosition;
 			section["bSettingsMenuEntry"] = a_settings.settingsMenuEntry;
+			section["bMCMMenus"] = a_settings.mcmMenus;
 			section["bToggleHintShown"] = a_settings.toggleHintShown;
 			section["sFieldFeedbackLayout"] = a_settings.feedbackPlacement;
 			section["sMenuInfoColor"] =
@@ -715,6 +716,11 @@ namespace DearModdingUI
 				section,
 				"bSettingsMenuEntry",
 				settings.settingsMenuEntry,
+				result.corrections);
+			settings.mcmMenus = ReadSetting<bool>(
+				section,
+				"bMCMMenus",
+				settings.mcmMenus,
 				result.corrections);
 			settings.toggleHintShown = ReadSetting<bool>(
 				section,

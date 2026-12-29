@@ -626,13 +626,15 @@ target(plugin_name, function()
         disable_commonlib_auto_install(target)
     end)
 
-    add_deps("imgui")
+    add_deps("imgui", "dmui-mcm", "dmui-mcm-adapter")
     add_source_sets("core", "ui", "runtime")
     add_shaders()
-    add_headerfiles("include/**.h", "src/**.h")
-    add_extrafiles("data/**", "README.md", "THIRD_PARTY_NOTICES.md")
+    add_files("mcm/runtime/shaders/*.hlsl", "mcm/runtime/src/**.cpp")
+    add_headerfiles("include/**.h", "src/**.h", "mcm/runtime/include/**.h")
+    add_extrafiles("data/**", "README.md", "THIRD_PARTY_NOTICES.md", "mcm/README.md")
     add_includedirs(
         "compat/abi2/include",
+        "mcm/runtime/include",
         "include",
         "Depends",
         "Depends/toml11/single_include"
@@ -641,46 +643,6 @@ target(plugin_name, function()
     add_syslinks("d3d11", "dxgi", "shell32", "windowscodecs", "ole32")
     set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 
-end)
-
-target("DearModdingUI-MCM", function()
-    set_default(false)
-    add_options("test-release")
-    configure_dmui_target()
-    set_symbols("debug")
-    set_exceptions("cxx")
-    set_targetdir(plugin_output_dir())
-    set_objectdir(plugin_object_dir("DearModdingUI-MCM"))
-    set_dependir(path.join(plugin_object_dir("DearModdingUI-MCM"), "deps"))
-
-    add_rules("commonlibf4.plugin", {
-        name = "DearModdingUI-MCM",
-        author = "Dear Modding FO4",
-        description = "Mod Configuration Menu compatibility client for DearModdingUI"
-    })
-
-    on_config(function(target)
-        disable_commonlib_auto_install(target)
-    end)
-
-    add_deps("dmui-mcm", "dmui-mcm-adapter")
-    add_rules("dmui.shaders")
-    add_files(
-        "mcm/runtime/shaders/*.hlsl",
-        "mcm/runtime/src/**.cpp",
-        "src/Platform/files/FileMove.cpp",
-        "src/Platform/input/EngineKeys.cpp",
-        "src/Platform/localization/TranslationFiles.cpp"
-    )
-    add_headerfiles("mcm/runtime/include/**.h")
-    add_extrafiles("mcm/README.md")
-    add_includedirs(
-        "mcm/runtime/include",
-        "Depends/commonlibf4/lib/dearmoddingui-api/include",
-        "include",
-        "Depends"
-    )
-    set_pcxxheader("Depends/commonlibf4/include/F4SE/Impl/PCH.h")
 end)
 
 if local_fixtures and has_config("test-release") then
@@ -734,7 +696,7 @@ end
 task("package-release", function()
     set_menu {
         usage = "xmake package-release",
-        description = "Build release component archives or one complete test bundle",
+        description = "Build the release or test archive",
         options = {
             { "P", "project-root", "kv", nil, "Absolute project root" }
         }
@@ -753,7 +715,7 @@ task("package-release", function()
         end
         local variant = config.read("test-release") and "test" or "release"
         local package_version = product_version(config.read("release-identity"))
-        local targets = { plugin_name, "DearModdingUI-MCM" }
+        local targets = { plugin_name }
         if variant == "test" then
             table.insert(targets, "dmui-test-client")
         end
@@ -769,77 +731,57 @@ task("package-release", function()
             os.files(project_dir("data/F4SE/Plugins/**")),
             os.files(project_dir("data/Interface/Translations/*.txt")))
         table.sort(runtime_assets)
-        local components = { plugin_name, "DearModdingUI-MCM" }
+        local folder = path.join(package_owner, variant, plugin_name)
+        local zip = path.join(
+            package_owner, plugin_name .. "-" .. package_version .. "-" .. variant .. ".zip")
+        local partial = zip:gsub("%.zip$", ".partial.zip")
+        if not path_is_within(folder, package_owner) or
+            canonical_path(folder) == canonical_path(package_owner) then
+            raise("package staging must remain inside the owned output directory")
+        end
+        if os.exists(folder) then
+            os.rm(folder)
+        end
+        if os.exists(partial) then
+            os.rm(partial)
+        end
+        local plugins = path.join(folder, "F4SE", "Plugins")
+        os.mkdir(plugins)
+        for _, name in ipairs(targets) do
+            os.cp(path.join(output_root, name .. ".dll"), plugins)
+        end
+        os.mkdir(path.join(plugins, "DearModdingUI"))
+        os.cp(path.join(output_root, "DearModdingUI", "DearModdingUI-ABI2.dll"),
+            path.join(plugins, "DearModdingUI") .. "/")
         if variant == "test" then
-            components = { plugin_name }
-            for _, obsolete in ipairs({
-                path.join(package_owner, "test", "DearModdingUI-MCM"),
-                path.join(package_owner, "DearModdingUI-MCM-" .. package_version .. "-test.zip"),
-                path.join(package_owner, "DearModdingUI-MCM-" .. package_version .. "-test.partial.zip")
-            }) do
-                if os.exists(obsolete) then
-                    os.rm(obsolete)
-                end
+            copy_mcm_fixture_data(folder, os)
+            local image_data = path.join(plugins, "dmui-test-client/images")
+            os.mkdir(image_data)
+            for _, name in ipairs({ "Tiles.png", "Tiles.dds" }) do
+                os.cp(project_dir(path.join("fixtures/images", name)), image_data)
             end
         end
-        for _, component in ipairs(components) do
-            local folder = path.join(package_owner, variant, component)
-            local zip = path.join(
-                package_owner, component .. "-" .. package_version .. "-" .. variant .. ".zip")
-            local partial = zip:gsub("%.zip$", ".partial.zip")
-            if not path_is_within(folder, package_owner) or
-                canonical_path(folder) == canonical_path(package_owner) then
-                raise("package staging must remain inside the owned output directory")
+        for _, source in ipairs(runtime_assets) do
+            local extension = path.extension(source):lower()
+            local relative = path.relative(source, data_root)
+            local translation = extension == ".txt" and
+                path.filename(path.directory(source)) == "Translations"
+            local font_license = path.filename(source) == "OFL.txt" or path.filename(source) == "LICENSE"
+            if extension == ".ttf" or translation or font_license then
+                local destination = path.join(folder, relative)
+                os.mkdir(path.directory(destination))
+                os.cp(source, destination)
             end
-            if os.exists(folder) then
-                os.rm(folder)
-            end
-            if os.exists(partial) then
-                os.rm(partial)
-            end
-            local plugins = path.join(folder, "F4SE", "Plugins")
-            os.mkdir(plugins)
-            local packaged_targets = variant == "test" and targets or { component }
-            for _, name in ipairs(packaged_targets) do
-                os.cp(path.join(output_root, name .. ".dll"), plugins)
-            end
-            if component == plugin_name then
-                os.mkdir(path.join(plugins, "DearModdingUI"))
-                os.cp(path.join(output_root, "DearModdingUI", "DearModdingUI-ABI2.dll"),
-                    path.join(plugins, "DearModdingUI") .. "/")
-                if variant == "test" then
-                    copy_mcm_fixture_data(folder, os)
-                    local image_data = path.join(plugins, "dmui-test-client/images")
-                    os.mkdir(image_data)
-                    for _, name in ipairs({ "Tiles.png", "Tiles.dds" }) do
-                        os.cp(project_dir(path.join("fixtures/images", name)), image_data)
-                    end
-                end
-                for _, source in ipairs(runtime_assets) do
-                    local extension = path.extension(source):lower()
-                    local relative = path.relative(source, data_root)
-                    local translation = extension == ".txt" and
-                        path.filename(path.directory(source)) == "Translations"
-                    local font_license = path.filename(source) == "OFL.txt" or path.filename(source) == "LICENSE"
-                    if extension == ".ttf" or translation or font_license then
-                        local destination = path.join(folder, relative)
-                        os.mkdir(path.directory(destination))
-                        os.cp(source, destination)
-                    end
-                end
-            end
-            if component ~= plugin_name or variant == "test" then
-                os.cp(path.join(data_root, "Scripts"), folder)
-            end
-            local previous = os.cd(folder)
-            local files = os.files("**")
-            os.cd(previous)
-            archive.archive(partial, files, { curdir = folder })
-            if not os.isfile(partial) then
-                raise("package archive was not produced: " .. partial)
-            end
-            os.mv(partial, zip)
-            cprint("${color.success}%s", zip)
         end
+        os.cp(path.join(data_root, "Scripts"), folder)
+        local previous = os.cd(folder)
+        local files = os.files("**")
+        os.cd(previous)
+        archive.archive(partial, files, { curdir = folder })
+        if not os.isfile(partial) then
+            raise("package archive was not produced: " .. partial)
+        end
+        os.mv(partial, zip)
+        cprint("${color.success}%s", zip)
     end)
 end)

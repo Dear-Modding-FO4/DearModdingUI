@@ -9,6 +9,7 @@
 #include <DearModdingUI/host/Shell.h>
 #include <DearModdingUI/host/ToggleHint.h>
 #include <DearModdingUI/localization/Localization.h>
+#include <DearModdingUI/MCM/Bridge.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Platform/input/EngineFocus.h>
 #include <Platform/input/GameInput.h>
@@ -157,6 +158,8 @@ namespace DearModdingUI::Plugin
 			default:
 				break;
 			}
+			// F4SE keeps one listener per plugin.
+			MCM::Bridge::HandleMessage(*a_message);
 		}
 
 		[[nodiscard]] bool InitializePlugin(
@@ -172,6 +175,7 @@ namespace DearModdingUI::Plugin
 				DearModdingUI::HostSettings::Initialize();
 				DearModdingUI::Initialize();
 				GameInput::InitializeHealth();
+				MCM::Bridge::Initialize(DearModdingUI::HostSettings::Current().mcmMenus);
 
 				auto* messaging = F4SE::GetMessagingInterface();
 				if (!messaging || !messaging->RegisterListener(MessageListener))

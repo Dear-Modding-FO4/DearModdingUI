@@ -156,6 +156,7 @@ $DMUI_Health_SubsystemConfiguration	Конфигурация
 $DMUI_Health_SubsystemGameInput	Ввод игры
 $DMUI_Health_SubsystemThreadTap	Ввод текста
 $DMUI_Health_SubsystemRenderer	Рендерер
+$DMUI_Health_SubsystemMCM	Меню MCM
 $DMUI_Pages_SettingsResetTooltip	Сбросить все настройки на этой странице до значений по умолчанию.
 $DMUI_Dialog_Working	Выполняется...
 $DMUI_Settings_SettingsSaved	Настройки сохранены.
@@ -226,6 +227,8 @@ $DMUI_Settings_MenuToggleKeyboard	Переключение меню (клави�
 $DMUI_Settings_MenuToggleHelp	Открывает и закрывает общее меню.
 $DMUI_Settings_FallSoulsMode	Режим FallSouls
 $DMUI_Settings_FallSoulsModeHelp	Игра продолжается, пока меню открыто. Применяется при следующем открытии меню.
+$DMUI_Settings_MCMMenus	Меню MCM
+$DMUI_Settings_MCMMenusHelp	Показывает меню, созданные для Mod Configuration Menu. Применяется после перезапуска игры.
 $DMUI_Settings_PauseMenuEntry	Пункт в меню паузы
 $DMUI_Settings_PauseMenuEntryHelp	Открывает это меню из меню паузы. «Заменить MCM» также скрывает пункт Mod Config из MCM.
 $DMUI_Settings_PauseMenuEntryAdd	Добавить
@@ -316,6 +319,13 @@ $DMUI_Config_PersistFailed	Не удалось сохранить {}: {}
 $DMUI_Config_PersistFailedUnknown	Не удалось сохранить {} по неизвестной причине.
 $DMUI_Config_SavedAccepted	Принятые настройки сохранены в {}.
 $DMUI_Config_SaveFailedActive	Настройки остаются активными, но последнее сохранение не удалось: {}
+$DMUI_MCM_Off	Выключено в настройках.
+$DMUI_MCM_Waiting	Ожидание загрузки игры.
+$DMUI_MCM_SeparatePlugin	DearModdingUI теперь включает поддержку MCM. Удалите старый мод DearModdingUI-MCM.
+$DMUI_MCM_NoMenus	Ни у одного установленного мода нет меню MCM.
+$DMUI_MCM_Loaded	Загружено меню MCM: {}
+$DMUI_MCM_NoGameData	Меню MCM не загружены: нет данных игры.
+$DMUI_MCM_LoadFailed	Меню MCM не загружены: {}
 $DMUI_MCM_General	Общие
 $DMUI_MCM_Action	Действие
 $DMUI_MCM_ButtonNoAction	У этой кнопки нет действия.

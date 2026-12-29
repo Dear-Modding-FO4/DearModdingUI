@@ -78,27 +78,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           xmake package-release -P "$projectRoot"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($component in @('DearModdingUI','DearModdingUI-MCM')) {
-            $zip = [IO.Compression.ZipFile]::OpenRead(
-              (Join-Path $projectRoot ".Build\packages\$component-$env:PRODUCT_VERSION-release.zip"))
-            try {
-              $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object FullName)
-              $expected = @("F4SE/Plugins/$component.dll")
-              if ($component -eq 'DearModdingUI') {
-                $assets = git ls-files 'data/F4SE/Plugins/*.ttf' `
-                  'data/F4SE/Plugins/*/OFL.txt' 'data/F4SE/Plugins/*/LICENSE' 'data/Interface/Translations/*.txt'
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-                $expected += $assets -replace '^data/', ''
-                $expected += 'F4SE/Plugins/DearModdingUI/DearModdingUI-ABI2.dll'
-              } else {
-                $expected += (git ls-files 'data/Scripts') -replace '^data/', ''
-              }
-              if (Compare-Object $expected $names -CaseSensitive) {
-                throw "$component archive does not match the expected files."
-              }
-            } finally {
-              $zip.Dispose()
+          $zip = [IO.Compression.ZipFile]::OpenRead(
+            (Join-Path $projectRoot ".Build\packages\DearModdingUI-$env:PRODUCT_VERSION-release.zip"))
+          try {
+            $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object FullName)
+            $assets = git ls-files 'data/F4SE/Plugins/*.ttf' `
+              'data/F4SE/Plugins/*/OFL.txt' 'data/F4SE/Plugins/*/LICENSE' 'data/Interface/Translations/*.txt' `
+              'data/Scripts'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $expected = @('F4SE/Plugins/DearModdingUI.dll', 'F4SE/Plugins/DearModdingUI/DearModdingUI-ABI2.dll') +
+              ($assets -replace '^data/', '')
+            if (Compare-Object $expected $names -CaseSensitive) {
+              throw 'The archive does not match the expected files.'
             }
+          } finally {
+            $zip.Dispose()
           }
           if (Test-Path '.Build/ci-no-deploy') {
             if (Get-ChildItem '.Build/ci-no-deploy' -Recurse -File) {
@@ -156,11 +150,6 @@ jobs:
           name: dearmoddingui-${{ steps.version.outputs.version }}-release-${{ github.sha }}
           path: .Build/packages/DearModdingUI-${{ steps.version.outputs.version }}-release.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v6
-        with:
-          name: dearmoddingui-mcm-${{ steps.version.outputs.version }}-release-${{ github.sha }}
-          path: .Build/packages/DearModdingUI-MCM-${{ steps.version.outputs.version }}-release.zip
-          if-no-files-found: error
   publish:
     if: github.event_name == 'push' || inputs.release_version != ''
     needs: build
@@ -180,10 +169,6 @@ jobs:
       - uses: actions/download-artifact@v6
         with:
           name: dearmoddingui-${{ needs.build.outputs.version }}-release-${{ github.sha }}
-          path: release-assets
-      - uses: actions/download-artifact@v6
-        with:
-          name: dearmoddingui-mcm-${{ needs.build.outputs.version }}-release-${{ github.sha }}
           path: release-assets
       - name: Publish release
         shell: pwsh
@@ -210,8 +195,7 @@ jobs:
           }
           if ($LASTEXITCODE -notin @(0,1)) { throw 'Could not inspect the release tag.' }
           $hostZip = "release-assets/DearModdingUI-$env:PRODUCT_VERSION-release.zip"
-          $mcmZip = "release-assets/DearModdingUI-MCM-$env:PRODUCT_VERSION-release.zip"
-          gh release create $tag $hostZip $mcmZip --repo "$env:REPOSITORY" `
+          gh release create $tag $hostZip --repo "$env:REPOSITORY" `
             --target "$env:GITHUB_SHA" --title "DearModdingUI $env:PRODUCT_VERSION" `
             --notes $notes --draft
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -142,6 +142,7 @@ $DMUI_Health_SubsystemConfiguration	Configuration
 $DMUI_Health_SubsystemGameInput	Entrée du jeu
 $DMUI_Health_SubsystemThreadTap	Saisie de texte
 $DMUI_Health_SubsystemRenderer	Moteur de rendu
+$DMUI_Health_SubsystemMCM	Menus MCM
 $DMUI_Pages_SettingsResetTooltip	Rétablir la valeur par défaut de tous les paramètres de cette page.
 $DMUI_Dialog_Working	Traitement...
 $DMUI_Settings_SettingsSaved	Paramètres enregistrés.
@@ -212,6 +213,8 @@ $DMUI_Settings_MenuToggleKeyboard	Basculement du menu (clavier)
 $DMUI_Settings_MenuToggleHelp	Ouvre et ferme le menu partagé.
 $DMUI_Settings_FallSoulsMode	Mode FallSouls
 $DMUI_Settings_FallSoulsModeHelp	Maintient le jeu en cours d'exécution lorsque ce menu est ouvert. S'applique à la prochaine ouverture du menu.
+$DMUI_Settings_MCMMenus	Menus MCM
+$DMUI_Settings_MCMMenusHelp	Affiche les menus conçus pour Mod Configuration Menu. S'applique après le redémarrage du jeu.
 $DMUI_Settings_PauseMenuEntry	Entrée du menu pause
 $DMUI_Settings_PauseMenuEntryHelp	Ouvre ce menu depuis le menu pause. Remplacer MCM masque aussi l'entrée Mod Config de MCM.
 $DMUI_Settings_PauseMenuEntryAdd	Ajouter
@@ -296,6 +299,13 @@ $DMUI_Config_PersistFailed	L'enregistrement de {} a échoué : {}
 $DMUI_Config_PersistFailedUnknown	L'enregistrement de {} a échoué pour une raison inconnue.
 $DMUI_Config_SavedAccepted	Paramètres acceptés enregistrés dans {}.
 $DMUI_Config_SaveFailedActive	Les paramètres restent actifs, mais le dernier enregistrement a échoué : {}
+$DMUI_MCM_Off	Désactivé dans les paramètres.
+$DMUI_MCM_Waiting	En attente du chargement du jeu.
+$DMUI_MCM_SeparatePlugin	DearModdingUI inclut désormais la prise en charge de MCM. Supprimez l'ancien mod DearModdingUI-MCM.
+$DMUI_MCM_NoMenus	Aucun mod installé n'a de menu MCM.
+$DMUI_MCM_Loaded	Menus MCM chargés : {}
+$DMUI_MCM_NoGameData	Les menus MCM n'ont pas été chargés, car les données du jeu sont absentes.
+$DMUI_MCM_LoadFailed	Les menus MCM n'ont pas été chargés : {}
 $DMUI_MCM_General	Général
 $DMUI_MCM_Action	Action
 $DMUI_MCM_ButtonNoAction	Ce bouton n'a aucune action.

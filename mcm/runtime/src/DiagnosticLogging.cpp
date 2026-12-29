@@ -24,10 +24,10 @@ namespace DearModdingUI::MCM
 		else
 		{
 			if (warning)
-				REX::WARN("DearModdingUI-MCM: {}: {}{}{}",
+				REX::WARN("MCM: {}: {}{}{}",
 					a_diagnostic.source, a_diagnostic.location, separator, a_diagnostic.message);
 			else
-				REX::ERROR("DearModdingUI-MCM: {}: {}{}{}",
+				REX::ERROR("MCM: {}: {}{}{}",
 					a_diagnostic.source, a_diagnostic.location, separator, a_diagnostic.message);
 		}
 	}

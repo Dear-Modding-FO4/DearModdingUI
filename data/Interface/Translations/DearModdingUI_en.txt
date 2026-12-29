@@ -142,6 +142,7 @@ $DMUI_Health_SubsystemConfiguration	Configuration
 $DMUI_Health_SubsystemGameInput	Game input
 $DMUI_Health_SubsystemThreadTap	Text input
 $DMUI_Health_SubsystemRenderer	Renderer
+$DMUI_Health_SubsystemMCM	MCM menus
 $DMUI_Pages_SettingsResetTooltip	Reset every setting on this page to its default.
 $DMUI_Dialog_Working	Working...
 $DMUI_Settings_SettingsSaved	Settings saved.
@@ -212,6 +213,8 @@ $DMUI_Settings_MenuToggleKeyboard	Menu toggle (keyboard)
 $DMUI_Settings_MenuToggleHelp	Opens and closes the shared menu.
 $DMUI_Settings_FallSoulsMode	FallSouls mode
 $DMUI_Settings_FallSoulsModeHelp	Keep the game running while this menu is open. Applies the next time the menu opens.
+$DMUI_Settings_MCMMenus	MCM menus
+$DMUI_Settings_MCMMenusHelp	Shows menus made for Mod Configuration Menu. Applies after you restart the game.
 $DMUI_Settings_PauseMenuEntry	Pause menu entry
 $DMUI_Settings_PauseMenuEntryHelp	Opens this menu from the pause menu. Replace MCM also hides MCM's Mod Config entry.
 $DMUI_Settings_PauseMenuEntryAdd	Add
@@ -296,6 +299,13 @@ $DMUI_Config_PersistFailed	Persisting {} failed: {}
 $DMUI_Config_PersistFailedUnknown	Persisting {} failed for an unknown reason.
 $DMUI_Config_SavedAccepted	Saved accepted settings to {}.
 $DMUI_Config_SaveFailedActive	Settings remain active, but the latest save failed: {}
+$DMUI_MCM_Off	Turned off in Settings.
+$DMUI_MCM_Waiting	Waiting for the game to load.
+$DMUI_MCM_SeparatePlugin	DearModdingUI now includes MCM support. Remove the old DearModdingUI-MCM mod.
+$DMUI_MCM_NoMenus	No installed mod has an MCM menu.
+$DMUI_MCM_Loaded	MCM menus loaded: {}
+$DMUI_MCM_NoGameData	MCM menus did not load because the game data is missing.
+$DMUI_MCM_LoadFailed	MCM menus did not load: {}
 $DMUI_MCM_General	General
 $DMUI_MCM_Action	Action
 $DMUI_MCM_ButtonNoAction	This button has no action.
