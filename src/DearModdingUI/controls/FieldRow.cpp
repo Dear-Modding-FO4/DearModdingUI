@@ -313,9 +313,7 @@ namespace DearModdingUI::FieldRow
 		const auto labelOrigin = ImGui::GetCursorScreenPos();
 		if (s_row.layout == Layout::kFullSpan)
 		{
-			const auto* table = ImGui::GetCurrentTable();
-			const auto finalCell = ImGui::TableGetCellBgRect(table, 1);
-			s_row.fullSpanMaxX = finalCell.Max.x - table->CellPaddingX;
+			s_row.fullSpanMaxX = ImGui::GetCurrentTable()->Columns[1].WorkMaxX;
 			s_row.savedWorkRectMaxX = window->WorkRect.Max.x;
 			window->WorkRect.Max.x = s_row.fullSpanMaxX;
 			const auto clip = window->ClipRect;

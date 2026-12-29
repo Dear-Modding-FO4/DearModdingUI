@@ -55,7 +55,8 @@ namespace DearModdingUI
 		const auto warning = Present(a_capture.warning) ? a_capture.warning : nullptr;
 		const auto width = ImGui::GetContentRegionAvail().x;
 		const auto height = ImGui::GetFrameHeight();
-		const auto clearWidth = height;
+		const auto clearable = bound && a_capture.allowClear && !capturing;
+		const auto clearWidth = clearable ? height : 0.0f;
 		const auto origin = ImGui::GetCursorScreenPos();
 		const auto display = hasDisplay || !IsBound(a_capture.binding) ?
 			std::string{} :
@@ -72,8 +73,11 @@ namespace DearModdingUI
 			Theme::StatusTextColor(DMUI_SEVERITY_WARNING) : ImGui::GetStyleColorVec4(
 			bound || capturing ? ImGuiCol_Text : ImGuiCol_TextDisabled));
 		ImGui::BeginDisabled(!a_capture.captureEnabled);
+		// Unbind sits inside the field, so the field gives up its hover there.
+		if (clearable)
+			ImGui::SetNextItemAllowOverlap();
 		if (DrawButtonFrame("##Capture",
-				{ (std::max)(width - clearWidth, 1.0f), height },
+				{ (std::max)(width, 1.0f), height },
 				{ ImGui::GetStyleColorVec4(ImGuiCol_FrameBg),
 					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered),
 					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive) }))
@@ -82,9 +86,10 @@ namespace DearModdingUI
 			captureTarget = id;
 		}
 		const ImRect bounds{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
+		const ImRect textClip{ bounds.Min, { bounds.Max.x - clearWidth, bounds.Max.y } };
 		ImGui::RenderTextClipped(
 			bounds.Min, bounds.Max, text, text + std::strlen(text), nullptr,
-			{ 0.5f, 0.5f }, &bounds);
+			{ 0.5f, 0.5f }, &textClip);
 		ImGui::EndDisabled();
 		ImGui::PopStyleColor();
 		if (capturing)
@@ -108,14 +113,14 @@ namespace DearModdingUI
 						"Release to bind. Esc / B cancels.") :
 					"");
 		}
-		if (bound && a_capture.allowClear && !capturing)
+		if (clearable)
 		{
 			ImGui::SameLine(0.0f, 0.0f);
 			if (DrawCompactChromeButton("##Clear",
 					{ origin.x + width - clearWidth, origin.y }, { clearWidth, height },
-					PhosphorGlyph::kX, "x",
+					PhosphorGlyph::kXCircle, "x",
 					Localization::Text("$DMUI_Controls_Unbind", "Unbind"),
-					ImGui::GetColorU32(ImGuiCol_TextDisabled)))
+					ImGui::GetColorU32(ImGuiCol_Text)))
 			{
 				(void)Actions::CancelCapture();
 				captureTarget = 0;

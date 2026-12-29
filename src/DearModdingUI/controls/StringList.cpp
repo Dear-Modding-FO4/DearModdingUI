@@ -100,14 +100,17 @@ namespace DearModdingUI
 			if (ImGui::CalcTextSize(a_item).x > textWidth)
 				Tooltip::Item(a_item);
 
-			ImGui::SetCursorScreenPos({ origin.x + textWidth + style.ItemSpacing.x, origin.y });
-			return DrawButton({
-				.id = "Remove",
-				.label = HasIconGlyph(PhosphorGlyph::kTrash) ? "" : "x",
-				.glyph = PhosphorGlyph::kTrash,
-				.tooltip = Localization::Text("$DMUI_Controls_RemoveItem", "Remove"),
-				.width = height
-			});
+			const auto pressed = DrawCompactChromeButton(
+				"Remove",
+				{ origin.x + textWidth + style.ItemSpacing.x, origin.y },
+				{ height, height },
+				PhosphorGlyph::kTrash,
+				"x",
+				Localization::Text("$DMUI_Controls_RemoveItem", "Remove"),
+				ImGui::GetColorU32(Theme::StatusTextColor(DMUI_SEVERITY_ERROR)));
+			ImGui::SetCursorScreenPos(origin);
+			ImGui::Dummy({ textWidth + style.ItemSpacing.x + height, height });
+			return pressed;
 		}
 	}
 

@@ -14,6 +14,8 @@ namespace DearModdingUI
 		inline constexpr char32_t kArchive{ 0xE00C };
 		inline constexpr char32_t kArrowCounterClockwise{ 0xE038 };
 		inline constexpr char32_t kArrowsClockwise{ 0xE094 };
+		inline constexpr char32_t kCaretDown{ 0xE136 };
+		inline constexpr char32_t kCaretUp{ 0xE13C };
 		inline constexpr char32_t kClipboardText{ 0xE198 };
 		inline constexpr char32_t kDotsThreeCircle{ 0xE200 };
 		inline constexpr char32_t kFloppyDisk{ 0xE248 };
@@ -27,6 +29,7 @@ namespace DearModdingUI
 		inline constexpr char32_t kSun{ 0xE472 };
 		inline constexpr char32_t kTrash{ 0xE4A6 };
 		inline constexpr char32_t kX{ 0xE4F6 };
+		inline constexpr char32_t kXCircle{ 0xE4F8 };
 		inline constexpr char32_t kPuzzlePiece{ 0xE596 };
 		inline constexpr char32_t kGauge{ 0xE628 };
 		inline constexpr char32_t kMagicWand{ 0xE6B6 };

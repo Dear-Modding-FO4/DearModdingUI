@@ -25,7 +25,8 @@ namespace DearModdingUI
 		const auto textWidth = a_textWidth > 0.0f ? a_textWidth : 0.0f;
 		const auto textHeight = a_textHeight > 0.0f ? a_textHeight : 0.0f;
 		const auto iconSize = a_hasIcon && a_fontSize > 0.0f ? a_fontSize : 0.0f;
-		const auto spacing = iconSize > 0.0f && a_spacing > 0.0f ? a_spacing : 0.0f;
+		const auto spacing =
+			iconSize > 0.0f && textWidth > 0.0f && a_spacing > 0.0f ? a_spacing : 0.0f;
 		return {
 			iconSize > 0.0f,
 			iconSize,
