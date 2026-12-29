@@ -228,7 +228,6 @@ namespace DearModdingUI
 			const RegisteredClient* client{};
 			std::string id;
 			std::string description;
-			std::string version;
 			std::string status;
 			DMUI_Severity severity{ DMUI_SEVERITY_INFO };
 		};
@@ -275,17 +274,16 @@ namespace DearModdingUI
 						client,
 						"Client/" + client->id,
 						Localization::Render(Support::Message::Join(
-							{ Support::Message::Text(client->id),
+							{ Support::Message{
+									Support::Phrase{ "$DMUI_Health_ClientVersion", "Version {}.{}" },
+									client->version >> 16,
+									client->version & 0xFFFFu },
+								Support::Message::Text(client->id),
 								PageCount(static_cast<uint64_t>(
 									std::ranges::count(pages, client->handle, &RegisteredPage::client))),
 								ActionCount(static_cast<uint64_t>(
 									std::ranges::count(actions, client->handle, &RegisteredAction::client))) },
 							" | ")),
-						Localization::Format(
-							"$DMUI_Health_ClientVersion",
-							"Version {}.{}",
-							client->version >> 16,
-							client->version & 0xFFFFu),
 						std::string{ ClientStatusLabel(client->callbackFailed, status) },
 						EffectiveClientStatusSeverity(client->callbackFailed, status)
 					});
@@ -459,8 +457,6 @@ namespace DearModdingUI
 						row.client->displayName.c_str(),
 						row.description.c_str(),
 						[&]() noexcept {
-							ImGui::TextUnformatted(row.version.c_str());
-							ImGui::SameLine();
 							ImGui::TextColored(
 								Theme::StatusTextColor(row.severity),
 								"%s",
