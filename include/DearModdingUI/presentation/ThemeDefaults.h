@@ -37,6 +37,8 @@ namespace DearModdingUI::Theme
 	inline constexpr float kSeparatorThickness{ 1.0f };
 	// The rules that close off the header and the footer.
 	inline constexpr float kChromeSeparatorThickness{ 2.0f };
+	// How strongly a slider shows the grab color from its start to the grab.
+	inline constexpr float kSliderFillOpacity{ 0.33f };
 	inline constexpr float kFeatureTitleScale{ 1.5f };
 	inline constexpr float kVersionTextOpacity{ 0.6f };
 	inline constexpr float kSearchIconSize{ 20.0f };

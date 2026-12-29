@@ -3,6 +3,7 @@
 #include <Support/SizedStruct.h>
 
 #include <DearModdingUI/controls/Motion.h>
+#include <DearModdingUI/presentation/ThemeDefaults.h>
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 
@@ -428,7 +429,7 @@ namespace DearModdingUI
 				0.0f, 1.0f);
 		}
 
-		// ImGui's slider with a grab that glides and stays under the number.
+		// ImGui's slider, filled up to a gliding grab, all under the number.
 		template <class T>
 		[[nodiscard]] bool DrawSlider(const Widget& a_widget) noexcept
 		{
@@ -459,10 +460,9 @@ namespace DearModdingUI
 				const auto id = ImGui::GetItemID();
 				const auto active = ImGui::IsItemActive();
 				const ImRect frame{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
+				// The tinted hover and active frames would read as part of the fill.
 				list->AddRectFilled(frame.Min, frame.Max,
-					ImGui::GetColorU32(active ? ImGuiCol_FrameBgActive :
-						ImGui::IsItemHovered() ? ImGuiCol_FrameBgHovered : ImGuiCol_FrameBg),
-					style.FrameRounding);
+					ImGui::GetColorU32(ImGuiCol_FrameBg), style.FrameRounding);
 				if (!ImGui::TempInputIsActive(id))
 				{
 					constexpr auto padding = 2.0f;
@@ -478,11 +478,17 @@ namespace DearModdingUI
 						id, GrabPosition<T>(a_widget, travel),
 						active ? Motion::kDragRate : Motion::kSliderRate);
 					const auto left = frame.Min.x + padding + position * travel;
-					list->AddRectFilled(
-						{ left, frame.Min.y + padding },
-						{ left + grab, frame.Max.y - padding },
-						ImGui::GetColorU32(active ? ImGuiCol_SliderGrabActive : ImGuiCol_SliderGrab),
-						style.GrabRounding);
+					const auto color = active || ImGui::IsItemHovered() ?
+						ImGuiCol_SliderGrabActive : ImGuiCol_SliderGrab;
+					const auto fill = [&](float a_minX, float a_opacity) {
+						list->AddRectFilled(
+							{ a_minX, frame.Min.y + padding },
+							{ left + grab, frame.Max.y - padding },
+							ImGui::GetColorU32(color, a_opacity),
+							style.GrabRounding);
+					};
+					fill(frame.Min.x + padding, Theme::kSliderFillOpacity);
+					fill(left, 1.0f);
 				}
 			}
 			layers.Merge(list);
