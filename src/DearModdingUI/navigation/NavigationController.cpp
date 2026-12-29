@@ -22,7 +22,6 @@ namespace DearModdingUI
 				previousClient != a_state.activeClient ||
 					previousPage != a_state.activePage ||
 					previousHost != a_state.activeHostPage,
-				true,
 				a_state.activeClient,
 				a_state.activePage,
 				a_state.activeHostPage
@@ -52,14 +51,12 @@ namespace DearModdingUI
 			return {};
 		}
 		a_state.activeHostPage.reset();
-		a_state.activeHostPage.reset();
 		RecordRecentPage(a_model, a_state.activePage, a_state);
 		return {
 			true,
 			previousClient != a_state.activeClient ||
 				previousPage != a_state.activePage ||
 				previousHost != a_state.activeHostPage,
-			true,
 			a_state.activeClient,
 			a_state.activePage,
 			std::nullopt

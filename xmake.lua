@@ -231,9 +231,6 @@ local source_sets = {
         "src/Platform/menus/StartMenuEntry.cpp",
         "src/Platform/rendering/**.cpp",
         "src/Support/Detours.cpp",
-    },
-    navigation_preview = {
-        "tools/preview/navigation/NavigationPreview.cpp"
     }
 }
 
@@ -435,14 +432,13 @@ target("dmui-tests", function()
     set_dependir(".LinkConf/xmake/dmui-tests/deps")
 
     add_deps("imgui", "dmui-mcm")
-    add_source_sets("core", "navigation_preview")
+    add_source_sets("core")
     add_shaders()
     add_files(
         "tests/**.cpp",
         "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileHostAPILayout.cpp"
     )
     add_includedirs(
-        "tools/preview/include",
         "tools/build-support/include",
         "tests",
         "src",
@@ -473,7 +469,7 @@ target("dmui-preview", function()
 
     add_deps("imgui", "dmui-mcm", "dmui-mcm-adapter")
     add_deps("DearModdingUI-ABI2", { inherit = false })
-    add_source_sets("core", "ui", "navigation_preview")
+    add_source_sets("core", "ui")
     add_shaders()
     add_files(
         "tools/preview/*.cpp",
@@ -481,9 +477,7 @@ target("dmui-preview", function()
     )
     add_includedirs(
         "compat/abi2/include",
-        "tools/preview/include",
         "tools/preview",
-        "tools/preview/navigation",
         "tools/build-support/include",
         "src",
         "include",
@@ -524,8 +518,7 @@ target("dmui-preview", function()
     end)
 end)
 
--- Serves mods built for ABI 2: the 0.2.7 host's own code, with fonts, input,
--- overlays and dialogs handed to the ABI 3 host.
+-- Runs ABI 2 mods on 0.2.7 code; the ABI 3 host owns what is shared.
 target("DearModdingUI-ABI2", function()
     set_kind("shared")
     configure_dmui_target()

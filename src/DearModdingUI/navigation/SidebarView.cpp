@@ -18,7 +18,6 @@
 #include <cfloat>
 #include <optional>
 #include <ranges>
-#include <vector>
 
 namespace DearModdingUI
 {
@@ -255,7 +254,7 @@ namespace DearModdingUI
 		void DrawTreeNavigation(
 			const SidebarViewContext& a_context) noexcept
 		{
-			DrawPresentedSidebarClients(
+			DrawSidebarClients(
 				a_context,
 				SidebarClientRowKind::kTree);
 		}
@@ -283,7 +282,7 @@ namespace DearModdingUI
 						"##DearModdingModsPane",
 						{ 0.0f, -FLT_MIN }))
 				{
-					DrawPresentedSidebarClients(
+					DrawSidebarClients(
 						a_context,
 						SidebarClientRowKind::kList);
 				}
@@ -334,7 +333,7 @@ namespace DearModdingUI
 						"##DearModdingIconRail",
 						{ geometry.railWidth + style.ScrollbarSize, -FLT_MIN }))
 				{
-					DrawPresentedSidebarClients(
+					DrawSidebarClients(
 						a_context,
 						SidebarClientRowKind::kRail);
 				}
@@ -374,27 +373,12 @@ namespace DearModdingUI
 					a_context.model.FindClient(
 						a_context.browsing.drillDown.client) :
 					nullptr;
-			const auto* section = selectedClient ?
-				a_context.model.FindSectionForClient(
-					selectedClient->handle) :
-				nullptr;
-			const auto visible = section &&
-				std::ranges::any_of(
-					a_context.presentation.sections,
-					[&](const auto& a_presented) {
-						return a_presented.sectionIndex <
-								a_context.model.sections.size() &&
-							&a_context.model.sections[
-								a_presented.sectionIndex] == section;
-					});
-			if (!visible)
-				selectedClient = nullptr;
 			if (!selectedClient)
 			{
 				a_context.browsing.drillDown = TransitionDrillDown(
 					a_context.browsing.drillDown,
 					DrillDownEvent::Back);
-				DrawPresentedSidebarClients(
+				DrawSidebarClients(
 					a_context,
 					SidebarClientRowKind::kList);
 				return;
@@ -501,46 +485,6 @@ namespace DearModdingUI
 				&textSize);
 			return pressed;
 		}
-
-		[[nodiscard]] bool DrawSourceControls(
-			const NavigationModel& a_model,
-			const NavigationPresentation& a_presentation,
-			const ClientSelectionState& a_selection,
-			NavigationPresentationKind a_kind,
-			NavigationPresentationState& a_state,
-			SidebarNavigationIntent& a_intent) noexcept
-		{
-			if (a_presentation.sourceControls.empty())
-				return false;
-			std::vector<Segment> segments;
-			std::optional<size_t> selected;
-			for (const auto& control : a_presentation.sourceControls)
-			{
-				if (control.selected)
-					selected = segments.size();
-				segments.push_back({ .label = control.label.data() });
-			}
-			auto changed = false;
-			const auto pressed =
-				DrawSegments("NavigationSources", segments, selected);
-			if (pressed &&
-				ResolveControlledNavigationControlDecision(pressed == selected, true) ==
-					ControlledNavigationControlDecision::Activate)
-			{
-				const auto transition = ActivateNavigationSourceControl(
-					a_kind,
-					a_model,
-					a_presentation.sourceControls[*pressed].id,
-					a_selection,
-					a_state);
-				assert(transition.accepted);
-				changed = transition.presentationChanged;
-				if (transition.navigation)
-					a_intent.Offer(*transition.navigation);
-			}
-			ImGui::Spacing();
-			return changed;
-		}
 	}
 
 	void DrawSidebarPageList(
@@ -581,23 +525,20 @@ namespace DearModdingUI
 		}
 	}
 
-	void DrawPresentedSidebarClients(
+	void DrawSidebarClients(
 		const SidebarViewContext& a_context,
 		SidebarClientRowKind a_kind) noexcept
 	{
 		bool firstSection = true;
-		for (const auto& presented : a_context.presentation.sections)
+		for (const auto& section : a_context.model.sections)
 		{
-			assert(presented.sectionIndex < a_context.model.sections.size());
-			const auto& section =
-				a_context.model.sections[presented.sectionIndex];
 			auto sectionExpanded = true;
 			if (a_kind == SidebarClientRowKind::kRail)
 			{
 				if (!firstSection)
 					ImGui::Separator();
 			}
-			else if (presented.showHeading)
+			else
 			{
 				auto state =
 					a_context.browsing.originExpansion
@@ -648,8 +589,6 @@ namespace DearModdingUI
 		std::span<const ClientStatus> a_statuses,
 		const ClientSelectionState& a_selection,
 		SidebarLayoutKind a_layout,
-		NavigationPresentationKind a_presentationKind,
-		NavigationPresentationState& a_presentationState,
 		SidebarViewState& a_state) noexcept
 	{
 		SidebarNavigationIntent intent;
@@ -669,28 +608,9 @@ namespace DearModdingUI
 			DrawHostPages(a_selection, intent);
 			ImGui::Spacing();
 
-			auto presentation = BuildNavigationPresentation(
-				a_presentationKind,
-				a_model,
-				a_presentationState);
-			const auto presentationChanged = DrawSourceControls(
-				a_model,
-				presentation,
-				a_selection,
-				a_presentationKind,
-				a_presentationState,
-				intent);
-			if (presentationChanged)
-			{
-				presentation = BuildNavigationPresentation(
-					a_presentationKind,
-					a_model,
-					a_presentationState);
-			}
 			const SidebarViewContext context{
 				a_model,
 				a_statuses,
-				presentation,
 				a_selection,
 				a_state,
 				intent

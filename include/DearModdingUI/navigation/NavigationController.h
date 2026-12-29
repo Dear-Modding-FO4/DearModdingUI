@@ -52,7 +52,6 @@ namespace DearModdingUI
 	{
 		bool accepted{ false };
 		bool selectionChanged{ false };
-		bool revealSelection{ false };
 		DMUI_ClientHandle client{ DMUI_INVALID_CLIENT_HANDLE };
 		DMUI_PageHandle page{ DMUI_INVALID_PAGE_HANDLE };
 		std::optional<HostPageKind> hostPage;

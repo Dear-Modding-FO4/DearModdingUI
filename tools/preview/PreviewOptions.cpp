@@ -2,7 +2,7 @@
 
 #include "Scenarios.h"
 
-#include <DearModdingUI/navigation/SidebarComparison.h>
+#include <DearModdingUI/navigation/Sidebar.h>
 
 #include <Windows.h>
 
@@ -110,8 +110,7 @@ namespace DearModdingUIPreview
 			<< L"  --changed-only           Show only the page's changed rows\n"
 			<< L"  --reveal <row-id>        Reveal one row of the page\n"
 			<< L"  --sidebar <tree|twopane|drilldown|iconrail>  Select the sidebar layout\n"
-			<< L"  --navigation <grouped|destinations>  Enable a preview-only navigation comparison\n"
-			<< L"  --origin <native|bridged>  Select the destinations comparison tab\n"
+			<< L"  --navigation-stress      Add many mods and long names to the sidebar\n"
 			<< L"  --menu-closed            Show only overlays and notifications\n"
 			<< L"  --backdrop <image>       Show a game screenshot behind the menu\n"
 			<< L"  --abi2-mod <dll>         Load an ABI 2 mod in place of the example\n"
@@ -152,6 +151,11 @@ namespace DearModdingUIPreview
 			if (argument == L"--menu-closed")
 			{
 				a_options.menuClosed = true;
+				continue;
+			}
+			if (argument == L"--navigation-stress")
+			{
+				a_options.navigationStress = true;
 				continue;
 			}
 			if (argument == L"--changed-only")
@@ -289,43 +293,6 @@ namespace DearModdingUIPreview
 				}
 				a_options.sidebarOverride = *layout;
 			}
-			else if (argument == L"--navigation")
-			{
-				const auto name = WideToUtf8(value);
-				const auto navigation = name ?
-					ParsePreviewNavigationKind(*name) :
-					std::nullopt;
-				if (!navigation)
-				{
-					a_error =
-						L"Navigation comparison must be grouped or destinations.";
-					return false;
-				}
-				if (a_options.navigationOverride)
-				{
-					a_error = L"Navigation comparison was specified more than once.";
-					return false;
-				}
-				a_options.navigationOverride = *navigation;
-			}
-			else if (argument == L"--origin")
-			{
-				const auto name = WideToUtf8(value);
-				const auto origin = name ?
-					ParsePreviewNavigationOrigin(*name) :
-					std::nullopt;
-				if (!origin)
-				{
-					a_error = L"Navigation origin must be native or bridged.";
-					return false;
-				}
-				if (a_options.navigationOrigin)
-				{
-					a_error = L"Navigation origin was specified more than once.";
-					return false;
-				}
-				a_options.navigationOrigin = *origin;
-			}
 			else if (argument == L"--hotkey-state")
 			{
 				if (value != L"capture" && value != L"conflict")
@@ -393,31 +360,28 @@ namespace DearModdingUIPreview
 				return false;
 			}
 		}
-		if (a_options.navigationOrigin &&
-			a_options.navigationOverride !=
-				NavigationPresentationKind::Destinations)
-		{
-			a_error = L"--origin requires --navigation destinations.";
-			return false;
-		}
 		if (a_options.hotkeyState && (!a_options.screenshot ||
 			a_options.hostPage != HostPageKind::kSettings))
 		{
 			a_error = L"--hotkey-state requires --screenshot and --host-page settings.";
 			return false;
 		}
+		if (!a_options.screenshot &&
+			(!a_options.inputs.empty() || !a_options.pressedActions.empty()))
+		{
+			a_error = L"--point, --click, --type, --key, and --press-action require --screenshot.";
+			return false;
+		}
+		// The last step needs its own frames, and one more to show its effect.
+		if (!a_options.inputs.empty())
+			a_options.frames = (std::max)(a_options.frames,
+				static_cast<uint32_t>(a_options.inputs.size() + 1) * Scenarios::kFramesPerInput);
+		if (!a_options.pressedActions.empty())
+			a_options.frames = (std::max)(a_options.frames, Scenarios::kActionFrame + 3);
 		if (a_options.hotkeyState == "capture")
 		{
 			a_options.controllerNavigation = true;
 			a_options.frames = (std::max)(a_options.frames, Scenarios::kHotkeyInputFrames + 2);
-		}
-		if (a_options.navigationOverride ==
-				NavigationPresentationKind::Destinations &&
-			!a_options.navigationOrigin)
-		{
-			a_error =
-				L"--navigation destinations requires --origin native or bridged.";
-			return false;
 		}
 		return true;
 	}

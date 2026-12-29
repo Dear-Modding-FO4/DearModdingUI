@@ -21,8 +21,7 @@ namespace DearModdingUI
 		size_t matchEnd{};
 	};
 
-	// Empty-query rows list recent pages, which may change while open. The rows
-	// point into the model's search index, so they end with that build of it.
+	// Rows list recent pages and point into this build's search index.
 	struct CommandPaletteRowsKey
 	{
 		struct View

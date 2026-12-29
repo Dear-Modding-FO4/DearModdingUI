@@ -18,7 +18,6 @@
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/host/Shell.h>
-#include <DearModdingUI/navigation/SidebarComparison.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Support/Runtime.h>
 #include <Support/Utf8.h>
@@ -151,9 +150,7 @@ namespace DearModdingUIPreview
 			}
 			window.SetImguiBackendReady(true);
 			{
-				RenderExecution::Guard execution{
-					RenderExecution::Phase::kBackendInitialization
-				};
+				RenderExecution::Guard execution;
 				PresentationServices::SetDevice(renderer.Device());
 
 				if (!BeginBackendInitialization())
@@ -189,15 +186,7 @@ namespace DearModdingUIPreview
 					}
 				}
 			}
-			ConfigurePreviewSidebarComparison(
-				options.sidebarOverride,
-				options.expandedMods.has_value(),
-				options.expandedMods ?
-					std::span<const std::string>{ *options.expandedMods } :
-					std::span<const std::string>{},
-				options.navigationOverride,
-				options.navigationOrigin.value_or(
-					DMUI_CLIENT_ORIGIN_NATIVE));
+			ConfigurePreviewSidebar(options.sidebarOverride, options.expandedMods);
 			return true;
 		}
 
@@ -235,41 +224,6 @@ namespace DearModdingUIPreview
 				{
 					if (options.hostPage)
 						ConfigurePreviewHostPage(*options.hostPage);
-					else if (options.navigationOrigin)
-					{
-						const auto presentation =
-							BuildNavigationPresentation(
-								NavigationPresentationKind::Destinations,
-								Navigation(),
-								{
-									.destinations = { *options.navigationOrigin }
-								});
-						if (presentation.sections.empty())
-						{
-							a_error =
-								L"No settings client matched the requested origin.";
-							return false;
-						}
-						const auto& section = Navigation().sections[
-							presentation.sections.front().sectionIndex];
-						if (section.clientIndices.empty())
-						{
-							a_error =
-								L"No settings client matched the requested origin.";
-							return false;
-						}
-						const auto* client = &Navigation().clients[
-							section.clientIndices.front()];
-						const auto page = ResolveLandingPage(*client);
-						if (HostAPI().selectPage(
-								client->handle,
-								page) != DMUI_RESULT_OK)
-						{
-							a_error =
-								L"Could not select the requested origin's initial page.";
-							return false;
-						}
-					}
 					return true;
 				}
 				a_error = L"Could not open the host menu.";
@@ -297,15 +251,6 @@ namespace DearModdingUIPreview
 				a_error = L"Requested page was not registered.";
 				return false;
 			}
-			if (options.navigationOrigin)
-			{
-				const auto* client = Navigation().FindClient(page->client);
-				if (!client || client->origin != *options.navigationOrigin)
-				{
-					a_error = L"Requested page does not match --origin.";
-					return false;
-				}
-			}
 			const auto result = HostAPI().selectPage(
 				page->client,
 				page->handle);
@@ -322,9 +267,7 @@ namespace DearModdingUIPreview
 			std::optional<uint32_t> a_captureFrame = std::nullopt)
 		{
 			{
-				RenderExecution::Guard execution{
-					RenderExecution::Phase::kFrameDraw
-				};
+				RenderExecution::Guard execution;
 				if (!renderer.ApplyResize(a_error) ||
 					!Theme::PrepareFrame(renderer.Height()))
 				{
@@ -389,9 +332,7 @@ namespace DearModdingUIPreview
 				PresentationServices::CompleteRenderSubmission();
 			}
 			{
-				RenderExecution::Guard execution{
-					RenderExecution::Phase::kFrameObservation
-				};
+				RenderExecution::Guard execution;
 				ObserveFrame();
 			}
 			return true;

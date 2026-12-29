@@ -45,7 +45,7 @@ namespace DearModdingUIPreview
 				InitializeDearModdingUI();
 			RegisterPreviewCatalog();
 			RegisterMCM(a_options);
-			if (a_options.navigationOverride)
+			if (a_options.navigationStress)
 				RegisterNavigationStress();
 			if (a_options.syntheticHealth)
 				RegisterSyntheticHealth();
@@ -71,7 +71,6 @@ namespace DearModdingUIPreview
 
 	void Scenarios::PlayInputs(uint32_t a_frame) const
 	{
-		constexpr uint32_t kFramesPerInput{ 10 };
 		auto& io = ImGui::GetIO();
 		for (size_t index = 0; index < m_inputs.size(); ++index)
 		{
@@ -109,7 +108,7 @@ namespace DearModdingUIPreview
 
 	void Scenarios::PrepareInput(std::optional<uint32_t> a_frame) const
 	{
-		if (a_frame == 5u)
+		if (a_frame == kActionFrame)
 			for (const auto& action : Actions::Registered())
 				if (std::ranges::contains(m_pressedActions, action.id))
 					Actions::Press(action.handle);

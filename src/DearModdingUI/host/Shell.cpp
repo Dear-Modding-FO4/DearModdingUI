@@ -13,10 +13,6 @@
 #include <DearModdingUI/host/PageFilter.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/navigation/NavigationController.h>
-#include <DearModdingUI/navigation/NavigationPresentation.h>
-#if defined(DMUI_PREVIEW)
-#include <DearModdingUI/navigation/SidebarComparison.h>
-#endif
 #include <DearModdingUI/host/Status.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/Theme.h>
@@ -61,15 +57,12 @@ namespace DearModdingUI
 			SidebarViewState sidebar;
 			CommandPaletteState palette;
 			HostPageViewState hostPages;
-			NavigationPresentationState presentation;
 			std::optional<StatusMessage> statusDetails;
 			// Every page shares one content window, so a new page must not inherit the previous scroll.
 			bool resetContentScroll{};
 			SidebarLayoutKind sidebarLayout{ DEFAULT_SIDEBAR_LAYOUT };
 #if defined(DMUI_PREVIEW)
 			std::optional<SidebarLayoutKind> previewSidebarLayoutOverride;
-			std::optional<NavigationPresentationKind>
-				previewPresentationOverride;
 #endif
 		};
 
@@ -82,18 +75,6 @@ namespace DearModdingUI
 #if defined(DMUI_PREVIEW)
 		std::optional<float> s_previewContentScrollY;
 #endif
-
-		[[nodiscard]] NavigationPresentationKind ActivePresentationKind(
-			const ShellState& a_state) noexcept
-		{
-#if defined(DMUI_PREVIEW)
-			return a_state.previewPresentationOverride.value_or(
-				NavigationPresentationKind::Grouped);
-#else
-			(void)a_state;
-			return NavigationPresentationKind::Grouped;
-#endif
-		}
 
 		[[nodiscard]] NavigationResult ApplyShellNavigationRequest(
 			const NavigationModel& a_model,
@@ -116,15 +97,6 @@ namespace DearModdingUI
 			HostSettings::SetPageActive(
 				result.hostPage == HostPageKind::kSettings);
 			a_state.resetContentScroll |= result.selectionChanged;
-			if (result.revealSelection &&
-				result.client != DMUI_INVALID_CLIENT_HANDLE)
-			{
-				RevealNavigationClient(
-					ActivePresentationKind(a_state),
-					a_model,
-					result.client,
-					a_state.presentation);
-			}
 			RevealSidebarSelection(
 				a_state.sidebarLayout,
 				a_model,
@@ -561,7 +533,7 @@ namespace DearModdingUI
 			const auto host = Localization::Format(
 				"$DMUI_Shell_HostFooter",
 				"Host: {}",
-				"Evil Modding");
+				kHostDisplayName);
 			ImGui::TextUnformatted(host.c_str());
 			if (const auto* client = a_model.FindClient(a_state.activeClient))
 			{
@@ -702,26 +674,14 @@ namespace DearModdingUI
 		s_previewContentScrollY = (std::max)(a_scrollY, 0.0f);
 	}
 
-	void ConfigurePreviewSidebarComparison(
-		std::optional<SidebarLayoutKind> a_layoutOverride,
-		bool a_overrideExpandedClients,
-		std::span<const std::string> a_expandedClients,
-		std::optional<NavigationPresentationKind> a_presentationOverride,
-		DMUI_ClientOrigin a_destinationOrigin)
+	void ConfigurePreviewSidebar(
+		std::optional<SidebarLayoutKind> a_layout,
+		std::optional<std::vector<std::string>> a_expandedClients) noexcept
 	{
 		auto& state = State();
-		state.previewSidebarLayoutOverride = a_layoutOverride;
-		state.previewPresentationOverride = a_presentationOverride;
-		state.presentation.destinations.selectedOrigin = a_destinationOrigin;
+		state.previewSidebarLayoutOverride = a_layout;
 		state.sidebar.drillDown = {};
-		if (a_overrideExpandedClients)
-		{
-			state.sidebar.previewExpandedClients.emplace(
-				a_expandedClients.begin(),
-				a_expandedClients.end());
-		}
-		else
-			state.sidebar.previewExpandedClients.reset();
+		state.sidebar.previewExpandedClients = std::move(a_expandedClients);
 	}
 #endif
 
@@ -814,8 +774,9 @@ namespace DearModdingUI
 		static bool wasDocked = false;
 		if (!wasDocked)
 			windowFlags |= ImGuiWindowFlags_NoTitleBar;
+		static const auto title = std::format("{}###DearModdingUI.Host", kHostDisplayName);
 		const auto visible = BeginWithRoundedTitleBarButtons(
-			"Evil Modding###DearModdingUI.Host",
+			title.c_str(),
 			&open,
 			windowFlags);
 		wasDocked = ImGui::IsWindowDocked();
@@ -866,8 +827,6 @@ namespace DearModdingUI
 					statuses,
 					state,
 					state.sidebarLayout,
-					ActivePresentationKind(state),
-					state.presentation,
 					state.sidebar);
 				if (sidebar.openPalette)
 					state.palette.RequestOpen();

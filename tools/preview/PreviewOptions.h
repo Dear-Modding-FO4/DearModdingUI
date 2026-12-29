@@ -2,7 +2,7 @@
 
 #include <DearModdingUI/MCM/Availability.h>
 #include <DearModdingUI/host/Host.h>
-#include <DearModdingUI/navigation/SidebarComparison.h>
+#include <DearModdingUI/navigation/Sidebar.h>
 
 #include <cstdint>
 #include <filesystem>
@@ -44,9 +44,7 @@ namespace DearModdingUIPreview
 		bool changedOnly{};
 		std::optional<std::vector<std::string>> expandedMods;
 		std::optional<DearModdingUI::SidebarLayoutKind> sidebarOverride;
-		std::optional<DearModdingUI::NavigationPresentationKind>
-			navigationOverride;
-		std::optional<DMUI_ClientOrigin> navigationOrigin;
+		bool navigationStress{};
 		bool syntheticHealth{};
 		// A mod DLL built for ABI 2, loaded in place of the example.
 		std::optional<std::filesystem::path> abi2Mod;

@@ -17,6 +17,8 @@ namespace DearModdingUIPreview
 		static constexpr uint32_t kDownPresses{ 48 };
 		// RB, the Downs, and A, each a press frame and a release frame.
 		static constexpr uint32_t kHotkeyInputFrames{ (kDownPresses + 2) * 2 };
+		static constexpr uint32_t kFramesPerInput{ 10 };
+		static constexpr uint32_t kActionFrame{ 5 };
 
 		[[nodiscard]] bool Register(
 			const PreviewOptions& a_options,

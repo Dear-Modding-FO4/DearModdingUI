@@ -1,11 +1,13 @@
 #pragma once
 
-#include <DearModdingUI/navigation/NavigationPresentation.h>
+#include <DearModdingUI/navigation/NavigationController.h>
 #include <DearModdingUI/navigation/Sidebar.h>
 #include <DearModdingUI/host/Status.h>
 
 #include <optional>
 #include <span>
+#include <string>
+#include <vector>
 
 namespace DearModdingUI
 {
@@ -44,13 +46,12 @@ namespace DearModdingUI
 	{
 		const NavigationModel& model;
 		std::span<const ClientStatus> statuses;
-		const NavigationPresentation& presentation;
 		const ClientSelectionState& selection;
 		SidebarViewState& browsing;
 		SidebarNavigationIntent& intent;
 	};
 
-	void DrawPresentedSidebarClients(
+	void DrawSidebarClients(
 		const SidebarViewContext& a_context,
 		SidebarClientRowKind a_kind) noexcept;
 	void DrawSidebarPageList(
@@ -62,7 +63,5 @@ namespace DearModdingUI
 		std::span<const ClientStatus> a_statuses,
 		const ClientSelectionState& a_selection,
 		SidebarLayoutKind a_layout,
-		NavigationPresentationKind a_presentationKind,
-		NavigationPresentationState& a_presentationState,
 		SidebarViewState& a_state) noexcept;
 }
