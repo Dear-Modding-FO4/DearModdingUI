@@ -101,9 +101,6 @@ $DMUI_Health_InfoCount	{} info
 $DMUI_Health_DroppedReportOne	{} further diagnostic report was not retained.
 $DMUI_Health_DroppedReportOther	{} further diagnostic reports were not retained.
 $DMUI_Health_ScopeLabel	Scope: {}
-$DMUI_Health_DurationSeconds	{}s
-$DMUI_Health_DurationMinutes	{}m {}s
-$DMUI_Health_DurationHours	{}h {}m
 $DMUI_Health_RegisteredMods	Registered mods
 $DMUI_Health_BridgedMods	Bridged mods
 $DMUI_Health_SourceMods	{} mods
@@ -138,10 +135,8 @@ $DMUI_Health_CopyReport	Copy report
 $DMUI_Health_CopyReportTooltip	Copy a diagnostics report to the clipboard.
 $DMUI_Health_HostSubsystemsHeader	Host subsystems
 $DMUI_Health_NoSubsystemObservations	No host subsystem observations are available.
-$DMUI_Health_SubsystemStatus	Status: {} | {} in state
 $DMUI_Health_NoClientMods	No client mods registered this session.
 $DMUI_Health_ClientVersion	Version {}.{}
-$DMUI_Health_ClientStatus	Status: {}
 $DMUI_Health_ReportedProblemsHeader	Reported problems
 $DMUI_Health_NoDiagnostics	No client diagnostics have been reported.
 $DMUI_Health_SubsystemTypography	Typography

@@ -4,7 +4,6 @@
 #include <Support/Revision.h>
 
 #include <algorithm>
-#include <chrono>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -13,8 +12,6 @@
 
 namespace DearModdingUI
 {
-	using HealthClock = std::chrono::steady_clock;
-
 	class SubsystemHealth;
 
 	enum class HealthState
@@ -118,7 +115,6 @@ namespace DearModdingUI
 	{
 		std::string identity;
 		HealthState state{ HealthState::kWaiting };
-		HealthClock::time_point enteredAt{};
 		Support::Message reason;
 		// Empty key means the identity is the display name.
 		Support::Phrase name{};
@@ -180,24 +176,21 @@ namespace DearModdingUI
 		SubsystemHealth(
 			std::string_view a_identity,
 			const Support::Phrase& a_name,
-			HealthReporter& a_reporter,
-			HealthClock::time_point a_now = HealthClock::now()) :
+			HealthReporter& a_reporter) :
 			reporter_(a_reporter)
 		{
 			identity_ = a_identity;
 			name_ = a_name;
 			snapshot_.identity = identity_;
 			snapshot_.name = name_;
-			snapshot_.enteredAt = a_now;
 		}
 
 		SubsystemHealth(
 			std::string_view a_identity,
 			const Support::Phrase& a_name,
 			HealthReporter& a_reporter,
-			SubsystemHealthRegistry& a_registry,
-			HealthClock::time_point a_now = HealthClock::now()) :
-			SubsystemHealth(a_identity, a_name, a_reporter, a_now)
+			SubsystemHealthRegistry& a_registry) :
+			SubsystemHealth(a_identity, a_name, a_reporter)
 		{
 			registry_ = &a_registry;
 			registry_->Register(*this);
@@ -205,17 +198,15 @@ namespace DearModdingUI
 
 		SubsystemHealth(
 			std::string_view a_identity,
-			HealthReporter& a_reporter,
-			HealthClock::time_point a_now = HealthClock::now()) :
-			SubsystemHealth(a_identity, Support::Phrase{}, a_reporter, a_now)
+			HealthReporter& a_reporter) :
+			SubsystemHealth(a_identity, Support::Phrase{}, a_reporter)
 		{}
 
 		SubsystemHealth(
 			std::string_view a_identity,
 			HealthReporter& a_reporter,
-			SubsystemHealthRegistry& a_registry,
-			HealthClock::time_point a_now = HealthClock::now()) :
-			SubsystemHealth(a_identity, Support::Phrase{}, a_reporter, a_registry, a_now)
+			SubsystemHealthRegistry& a_registry) :
+			SubsystemHealth(a_identity, Support::Phrase{}, a_reporter, a_registry)
 		{}
 
 		~SubsystemHealth()
@@ -226,8 +217,7 @@ namespace DearModdingUI
 
 		bool Observe(
 			HealthState a_state,
-			const Support::Message& a_reason,
-			HealthClock::time_point a_now = HealthClock::now()) noexcept
+			const Support::Message& a_reason) noexcept
 		{
 			HealthSnapshot candidate;
 			HealthSnapshot reportedSnapshot;
@@ -236,7 +226,6 @@ namespace DearModdingUI
 				candidate.identity = identity_;
 				candidate.name = name_;
 				candidate.state = a_state;
-				candidate.enteredAt = a_now;
 				candidate.reason = a_reason;
 				reportedSnapshot = candidate;
 			}

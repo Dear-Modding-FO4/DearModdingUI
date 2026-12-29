@@ -101,9 +101,6 @@ $DMUI_Health_InfoCount	{} Info
 $DMUI_Health_DroppedReportOne	{} weiterer Diagnosebericht wurde nicht gespeichert.
 $DMUI_Health_DroppedReportOther	{} weitere Diagnoseberichte wurden nicht gespeichert.
 $DMUI_Health_ScopeLabel	Bereich: {}
-$DMUI_Health_DurationSeconds	{}s
-$DMUI_Health_DurationMinutes	{}m {}s
-$DMUI_Health_DurationHours	{}h {}m
 $DMUI_Health_RegisteredMods	Registrierte Mods
 $DMUI_Health_BridgedMods	Überbrückte Mods
 $DMUI_Health_SourceMods	{} Mods
@@ -138,10 +135,8 @@ $DMUI_Health_CopyReport	Bericht kopieren
 $DMUI_Health_CopyReportTooltip	Einen Diagnosebericht in die Zwischenablage kopieren.
 $DMUI_Health_HostSubsystemsHeader	Host-Subsysteme
 $DMUI_Health_NoSubsystemObservations	Keine Host-Subsystembeobachtungen verfügbar.
-$DMUI_Health_SubsystemStatus	Status: {} | {} im Zustand
 $DMUI_Health_NoClientMods	Diese Sitzung wurden keine Client-Mods registriert.
 $DMUI_Health_ClientVersion	Version {}.{}
-$DMUI_Health_ClientStatus	Status: {}
 $DMUI_Health_ReportedProblemsHeader	Gemeldete Probleme
 $DMUI_Health_NoDiagnostics	Keine Client-Diagnosen wurden gemeldet.
 $DMUI_Health_SubsystemTypography	Typografie

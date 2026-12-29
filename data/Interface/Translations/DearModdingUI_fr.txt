@@ -101,9 +101,6 @@ $DMUI_Health_InfoCount	{} info
 $DMUI_Health_DroppedReportOne	{} autre rapport de diagnostic n'a pas été conservé.
 $DMUI_Health_DroppedReportOther	{} autres rapports de diagnostic n'ont pas été conservés.
 $DMUI_Health_ScopeLabel	Portée : {}
-$DMUI_Health_DurationSeconds	{}s
-$DMUI_Health_DurationMinutes	{}m {}s
-$DMUI_Health_DurationHours	{}h {}m
 $DMUI_Health_RegisteredMods	Mods enregistrés
 $DMUI_Health_BridgedMods	Mods pontés
 $DMUI_Health_SourceMods	{} mods
@@ -138,10 +135,8 @@ $DMUI_Health_CopyReport	Copier le rapport
 $DMUI_Health_CopyReportTooltip	Copier un rapport de diagnostic dans le presse-papiers.
 $DMUI_Health_HostSubsystemsHeader	Sous-systèmes de l'hôte
 $DMUI_Health_NoSubsystemObservations	Aucune observation de sous-système de l'hôte n'est disponible.
-$DMUI_Health_SubsystemStatus	Statut : {} | {} dans l'état
 $DMUI_Health_NoClientMods	Aucun mod client enregistré cette session.
 $DMUI_Health_ClientVersion	Version {}.{}
-$DMUI_Health_ClientStatus	Statut : {}
 $DMUI_Health_ReportedProblemsHeader	Problèmes signalés
 $DMUI_Health_NoDiagnostics	Aucun diagnostic client n'a été signalé.
 $DMUI_Health_SubsystemTypography	Typographie

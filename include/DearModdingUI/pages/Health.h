@@ -27,7 +27,6 @@ namespace DearModdingUI
 		std::string displayName;
 		HealthState state{ HealthState::kWaiting };
 		std::string stateLabel;
-		std::string durationLabel;
 		std::string reason;
 		HealthSeverity severity{ HealthSeverity::kNeutral };
 	};
@@ -75,8 +74,7 @@ namespace DearModdingUI
 	[[nodiscard]] std::vector<HealthClientSection> BuildHealthClientSections(
 		const std::vector<RegisteredClient>& a_clients);
 	[[nodiscard]] std::vector<HealthSubsystemRow> BuildHealthSubsystemRows(
-		std::span<const HealthSnapshot> a_snapshots,
-		HealthClock::time_point a_now = HealthClock::now());
+		std::span<const HealthSnapshot> a_snapshots);
 	[[nodiscard]] std::vector<HealthDiagnosticSection>
 		BuildHealthDiagnosticSections(
 			const std::vector<RegisteredClient>& a_clients,

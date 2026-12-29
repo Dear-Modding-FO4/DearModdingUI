@@ -109,9 +109,6 @@ $DMUI_Health_DroppedReportFew	{} дополнительных диагности
 $DMUI_Health_DroppedReportMany	{} дополнительных диагностических отчётов не сохранено.
 $DMUI_Health_DroppedReportOther	{} дополнительных диагностических отчётов не сохранено.
 $DMUI_Health_ScopeLabel	Область: {}
-$DMUI_Health_DurationSeconds	{}с
-$DMUI_Health_DurationMinutes	{}м {}с
-$DMUI_Health_DurationHours	{}ч {}м
 $DMUI_Health_RegisteredMods	Зарегистрированные моды
 $DMUI_Health_BridgedMods	Связанные моды
 $DMUI_Health_SourceMods	{} модов
@@ -152,10 +149,8 @@ $DMUI_Health_CopyReport	Скопировать отчёт
 $DMUI_Health_CopyReportTooltip	Скопировать диагностический отчёт в буфер обмена.
 $DMUI_Health_HostSubsystemsHeader	Подсистемы хоста
 $DMUI_Health_NoSubsystemObservations	Данные о подсистемах хоста недоступны.
-$DMUI_Health_SubsystemStatus	Статус: {} | {} в состоянии
 $DMUI_Health_NoClientMods	В этой сессии клиентские моды не зарегистрированы.
 $DMUI_Health_ClientVersion	Версия {}.{}
-$DMUI_Health_ClientStatus	Статус: {}
 $DMUI_Health_ReportedProblemsHeader	Зарегистрированные проблемы
 $DMUI_Health_NoDiagnostics	Клиентская диагностика не зарегистрирована.
 $DMUI_Health_SubsystemTypography	Типографика

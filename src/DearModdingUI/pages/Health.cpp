@@ -126,35 +126,6 @@ namespace DearModdingUI
 			}
 			return description;
 		}
-
-		[[nodiscard]] std::string FormatHealthDuration(
-			HealthClock::duration a_duration)
-		{
-			const auto seconds = (std::max)(
-				int64_t{},
-				std::chrono::duration_cast<std::chrono::seconds>(
-					a_duration).count());
-			if (seconds < 60)
-			{
-				return Localization::Format(
-					"$DMUI_Health_DurationSeconds",
-					"{}s",
-					seconds);
-			}
-			if (seconds < 3600)
-			{
-				return Localization::Format(
-					"$DMUI_Health_DurationMinutes",
-					"{}m {}s",
-					seconds / 60,
-					seconds % 60);
-			}
-			return Localization::Format(
-				"$DMUI_Health_DurationHours",
-				"{}h {}m",
-				seconds / 3600,
-				(seconds % 3600) / 60);
-		}
 	}
 
 	std::vector<HealthClientSection> BuildHealthClientSections(
@@ -210,8 +181,7 @@ namespace DearModdingUI
 	}
 
 	std::vector<HealthSubsystemRow> BuildHealthSubsystemRows(
-		std::span<const HealthSnapshot> a_snapshots,
-		HealthClock::time_point a_now)
+		std::span<const HealthSnapshot> a_snapshots)
 	{
 		std::vector<HealthSubsystemRow> rows;
 		rows.reserve(a_snapshots.size());
@@ -222,7 +192,6 @@ namespace DearModdingUI
 				SubsystemDisplayName(snapshot),
 				snapshot.state,
 				Localization::Text(StatePhrase(snapshot.state)),
-				FormatHealthDuration(a_now - snapshot.enteredAt),
 				Localization::Render(snapshot.reason),
 				HealthStateSeverity(snapshot.state)
 			});

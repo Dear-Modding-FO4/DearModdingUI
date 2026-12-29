@@ -83,7 +83,7 @@ namespace DearModdingUI
 				}));
 		}
 
-		// Durations and transient statuses advance by the second.
+		// Transient statuses expire by the second.
 		struct HostPageInputs
 		{
 			HostStateRevision host;
@@ -101,7 +101,7 @@ namespace DearModdingUI
 				HostSubsystemHealthRegistry().Revision(),
 				HostSettings::Revision(),
 				std::chrono::duration_cast<std::chrono::seconds>(
-					HealthClock::now().time_since_epoch()).count()
+					std::chrono::steady_clock::now().time_since_epoch()).count()
 			};
 		}
 
@@ -221,7 +221,6 @@ namespace DearModdingUI
 		{
 			std::string id;
 			HealthSubsystemRow row;
-			std::string status;
 		};
 
 		struct HealthClientView
@@ -255,19 +254,13 @@ namespace DearModdingUI
 			const auto& actions = OrderedActions();
 			const auto statuses =
 				RollupClientStatuses(CurrentClientStatuses());
-			const auto now = HealthClock::now();
 
 			a_model.subsystems.clear();
 			for (auto& row : BuildHealthSubsystemRows(
-					HostSubsystemHealthRegistry().Snapshots(), now))
+					HostSubsystemHealthRegistry().Snapshots()))
 			{
 				auto id = "Subsystem/" + row.identity;
-				auto status = Localization::Format(
-					"$DMUI_Health_SubsystemStatus",
-					"Status: {} | {} in state",
-					row.stateLabel,
-					row.durationLabel);
-				a_model.subsystems.push_back({ std::move(id), std::move(row), std::move(status) });
+				a_model.subsystems.push_back({ std::move(id), std::move(row) });
 			}
 
 			a_model.clientGroups.clear();
@@ -293,10 +286,7 @@ namespace DearModdingUI
 							"Version {}.{}",
 							client->version >> 16,
 							client->version & 0xFFFFu),
-						Localization::Format(
-							"$DMUI_Health_ClientStatus",
-							"Status: {}",
-							ClientStatusLabel(client->callbackFailed, status)),
+						std::string{ ClientStatusLabel(client->callbackFailed, status) },
 						EffectiveClientStatusSeverity(client->callbackFailed, status)
 					});
 				}
@@ -318,110 +308,17 @@ namespace DearModdingUI
 			ImGui::SetClipboardText(report.c_str());
 		}
 
-		void DrawHealth(HostPageViewState& a_state) noexcept
+		void DrawHealthProblems(
+			std::span<const HealthDiagnosticSection> a_sections,
+			HostPageViewState& a_state) noexcept
 		{
-			static Support::Derived<HostPageInputs, HealthModel> cache;
-			const auto& model = cache.Get(CurrentHostPageInputs(), &BuildHealth);
-			constexpr auto extentPolicy =
-				TitleRowButtonExtentPolicy::kTitleBar;
-			const auto extent = ResolveTitleRowButtonExtent(
-				extentPolicy,
-				ImGui::GetFontSize(),
-				TitleBarButtonPadding());
-			const std::array buttons{
-				TitleRowButton{
-					"##DearModdingUI.CopyHealthReport",
-					extent,
-					PhosphorGlyph::kClipboardText,
-					Localization::Text("$DMUI_Health_CopyReport", "Copy report"),
-					Localization::Text(
-						"$DMUI_Health_CopyReportTooltip",
-						"Copy a diagnostics report to the clipboard.")
-				}
-			};
-			if (DrawPageTitle({
-					.title = HostPageName(HostPageKind::kHealth),
-					.titleScale = Theme::kFeatureTitleScale,
-					.buttons = buttons,
-					.buttonExtentPolicy = extentPolicy,
-					.summary = HostPageSummary(HostPageKind::kHealth)
-				}))
-				CopyHealthReport();
-
-			{
-				const SectionScope subsystems{ {
-					.id = "Subsystems",
-					.title = Localization::Text(
-						"$DMUI_Health_HostSubsystemsHeader", "Host subsystems"),
-					.glyph = FindPhosphorSlugGlyphOrZero(kHostHealthPage.iconName)
-				} };
-				if (model.subsystems.empty())
-					DrawBulletText(Localization::Text(
-						"$DMUI_Health_NoSubsystemObservations",
-						"No host subsystem observations are available."));
-				else
-				{
-					for (const auto& subsystem : model.subsystems)
-					{
-						DrawHostDetailRow(
-							subsystem.id.c_str(),
-							subsystem.row.displayName.c_str(),
-							subsystem.row.reason.c_str(),
-							[&]() noexcept {
-								ImGui::TextColored(
-									Theme::StatusTextColor(
-										HealthStatusSeverity(subsystem.row.severity)),
-									"%s",
-									subsystem.status.c_str());
-							});
-					}
-				}
-			}
-
-			for (size_t sectionIndex = 0;
-				sectionIndex < model.clientGroups.size();
-				++sectionIndex)
-			{
-				const auto& section = model.clientGroups[sectionIndex];
-				const SectionScope group{ {
-					.id = section.heading.c_str(),
-					.title = section.heading.c_str(),
-					.glyph = section.glyph
-				} };
-				if (section.clients.empty())
-				{
-					DrawBulletText(Localization::Text(
-					"$DMUI_Health_NoClientMods",
-					"No client mods registered this session."));
-					continue;
-				}
-				ImGui::PushID(static_cast<int>(sectionIndex));
-				for (const auto& row : section.clients)
-				{
-					DrawHostDetailRow(
-						row.id.c_str(),
-						row.client->displayName.c_str(),
-						row.description.c_str(),
-						[&]() noexcept {
-							ImGui::TextUnformatted(row.version.c_str());
-							ImGui::SameLine();
-							ImGui::TextColored(
-								Theme::StatusTextColor(row.severity),
-								"%s",
-								row.status.c_str());
-						});
-				}
-				ImGui::PopID();
-			}
-
 			const SectionScope problems{ {
 				.id = "Problems",
 				.title = Localization::Text(
 					"$DMUI_Health_ReportedProblemsHeader", "Reported problems"),
 				.glyph = FindPhosphorSlugGlyphOrZero("warning-circle")
 			} };
-			const auto& diagnosticSections = model.diagnostics;
-			if (diagnosticSections.empty())
+			if (a_sections.empty())
 			{
 				DrawBulletText(Localization::Text(
 				"$DMUI_Health_NoDiagnostics",
@@ -429,7 +326,7 @@ namespace DearModdingUI
 				return;
 			}
 			ImGui::Indent();
-			for (const auto& section : diagnosticSections)
+			for (const auto& section : a_sections)
 			{
 				auto expanded = a_state.diagnosticExpansion.try_emplace(
 					section.clientId,
@@ -474,6 +371,104 @@ namespace DearModdingUI
 				ImGui::Spacing();
 			}
 			ImGui::Unindent();
+		}
+
+		void DrawHealth(HostPageViewState& a_state) noexcept
+		{
+			static Support::Derived<HostPageInputs, HealthModel> cache;
+			const auto& model = cache.Get(CurrentHostPageInputs(), &BuildHealth);
+			constexpr auto extentPolicy =
+				TitleRowButtonExtentPolicy::kTitleBar;
+			const auto extent = ResolveTitleRowButtonExtent(
+				extentPolicy,
+				ImGui::GetFontSize(),
+				TitleBarButtonPadding());
+			const std::array buttons{
+				TitleRowButton{
+					"##DearModdingUI.CopyHealthReport",
+					extent,
+					PhosphorGlyph::kClipboardText,
+					Localization::Text("$DMUI_Health_CopyReport", "Copy report"),
+					Localization::Text(
+						"$DMUI_Health_CopyReportTooltip",
+						"Copy a diagnostics report to the clipboard.")
+				}
+			};
+			if (DrawPageTitle({
+					.title = HostPageName(HostPageKind::kHealth),
+					.titleScale = Theme::kFeatureTitleScale,
+					.buttons = buttons,
+					.buttonExtentPolicy = extentPolicy,
+					.summary = HostPageSummary(HostPageKind::kHealth)
+				}))
+				CopyHealthReport();
+
+			DrawHealthProblems(model.diagnostics, a_state);
+			{
+				const SectionScope subsystems{ {
+					.id = "Subsystems",
+					.title = Localization::Text(
+						"$DMUI_Health_HostSubsystemsHeader", "Host subsystems"),
+					.glyph = FindPhosphorSlugGlyphOrZero(kHostHealthPage.iconName)
+				} };
+				if (model.subsystems.empty())
+					DrawBulletText(Localization::Text(
+						"$DMUI_Health_NoSubsystemObservations",
+						"No host subsystem observations are available."));
+				else
+				{
+					for (const auto& subsystem : model.subsystems)
+					{
+						DrawHostDetailRow(
+							subsystem.id.c_str(),
+							subsystem.row.displayName.c_str(),
+							subsystem.row.reason.c_str(),
+							[&]() noexcept {
+								ImGui::TextColored(
+									Theme::StatusTextColor(
+										HealthStatusSeverity(subsystem.row.severity)),
+									"%s",
+									subsystem.row.stateLabel.c_str());
+							});
+					}
+				}
+			}
+
+			for (size_t sectionIndex = 0;
+				sectionIndex < model.clientGroups.size();
+				++sectionIndex)
+			{
+				const auto& section = model.clientGroups[sectionIndex];
+				const SectionScope group{ {
+					.id = section.heading.c_str(),
+					.title = section.heading.c_str(),
+					.glyph = section.glyph
+				} };
+				if (section.clients.empty())
+				{
+					DrawBulletText(Localization::Text(
+					"$DMUI_Health_NoClientMods",
+					"No client mods registered this session."));
+					continue;
+				}
+				ImGui::PushID(static_cast<int>(sectionIndex));
+				for (const auto& row : section.clients)
+				{
+					DrawHostDetailRow(
+						row.id.c_str(),
+						row.client->displayName.c_str(),
+						row.description.c_str(),
+						[&]() noexcept {
+							ImGui::TextUnformatted(row.version.c_str());
+							ImGui::SameLine();
+							ImGui::TextColored(
+								Theme::StatusTextColor(row.severity),
+								"%s",
+								row.status.c_str());
+						});
+				}
+				ImGui::PopID();
+			}
 		}
 
 		void DrawSettings() noexcept
