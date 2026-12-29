@@ -190,10 +190,6 @@ $DMUI_Settings_LogoOriginalColors	Couleurs d'origine
 $DMUI_Settings_LogoAccent	Accent
 $DMUI_Settings_WindowBackgroundOpacity	Opacité de l'arrière-plan de la fenêtre
 $DMUI_Settings_WindowBackgroundOpacityHelp	Augmente ou diminue l'obscurité de la fenêtre hôte sans modifier le contenu du client.
-$DMUI_Settings_PaletteBackground	Arrière-plan de la palette de commandes
-$DMUI_Settings_PaletteBackgroundHelp	Définit la couleur de surface surélevée utilisée par la palette de commandes.
-$DMUI_Settings_PaletteOpacity	Opacité de la palette de commandes
-$DMUI_Settings_PaletteOpacityHelp	Contrôle la transparence du panneau hôte atténué visible à travers la palette.
 $DMUI_Settings_BackgroundBlur	Flou d'arrière-plan
 $DMUI_Settings_BackgroundBlurHelp	Floute le jeu derrière la fenêtre hôte ; le désactiver évite les passes de flou.
 $DMUI_Settings_BlurStrength	Intensité du flou

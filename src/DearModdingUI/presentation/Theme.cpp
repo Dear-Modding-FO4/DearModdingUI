@@ -477,13 +477,9 @@ namespace DearModdingUI::Theme
 			ToFieldFeedbackColor(settings.feedbackWarningColor),
 			ToFieldFeedbackColor(settings.feedbackErrorColor)
 		});
-		auto paletteBackground =
-			HostAccentToImVec4(settings.paletteBackgroundColor);
-		paletteBackground.w = settings.paletteBackgroundOpacity;
-		const auto palette = MakeHostPalette(
+		const auto palette = MakeEffectivePalette(
 			HostAccentToImVec4(settings.accentColor),
-			settings.windowBackgroundOpacity,
-			paletteBackground);
+			settings.windowBackgroundOpacity);
 		for (size_t index = 0; index < palette.size(); ++index)
 			style.Colors[index] = palette[index];
 		ImGui::GetStyle() = style;

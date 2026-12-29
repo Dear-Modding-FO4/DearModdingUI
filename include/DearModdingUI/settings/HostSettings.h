@@ -117,17 +117,11 @@ namespace DearModdingUI
 		ToHostPaletteColor(FieldFeedback::kDefaultWarningColor);
 	inline constexpr HostPaletteColor kDefaultFeedbackErrorColor =
 		ToHostPaletteColor(FieldFeedback::kDefaultErrorColor);
-	inline constexpr HostPaletteColor kDefaultPaletteBackgroundColor{
-		0x20, 0x20, 0x20
-	};
 	inline constexpr int32_t kDefaultMenuEntryPosition{ 1 };
 	inline constexpr int32_t kMaxMenuEntryPosition{ 16 };
 	inline constexpr float kDefaultWindowBackgroundOpacity{ 0.75f };
 	inline constexpr float kMinWindowBackgroundOpacity{ 0.20f };
 	inline constexpr float kMaxWindowBackgroundOpacity{ 1.0f };
-	inline constexpr float kDefaultPaletteBackgroundOpacity{ 0.97f };
-	inline constexpr float kMinPaletteBackgroundOpacity{ 0.20f };
-	inline constexpr float kMaxPaletteBackgroundOpacity{ 1.0f };
 	inline constexpr float kDefaultBackgroundBlurStrength{ 0.50f };
 	inline constexpr float kMinBackgroundBlurStrength{ 0.10f };
 	inline constexpr float kMaxBackgroundBlurStrength{ 1.0f };
@@ -139,10 +133,6 @@ namespace DearModdingUI
 		SidebarLayoutKind sidebarLayout{ DEFAULT_SIDEBAR_LAYOUT };
 		HostAccentColor accentColor{};
 		float windowBackgroundOpacity{ kDefaultWindowBackgroundOpacity };
-		HostPaletteColor paletteBackgroundColor{
-			kDefaultPaletteBackgroundColor
-		};
-		float paletteBackgroundOpacity{ kDefaultPaletteBackgroundOpacity };
 		bool backgroundBlur{ true };
 		float backgroundBlurStrength{ kDefaultBackgroundBlurStrength };
 		bool reduceAnimations{ false };
@@ -180,10 +170,6 @@ namespace DearModdingUI
 		SidebarLayoutKind sidebarLayout{ DEFAULT_SIDEBAR_LAYOUT };
 		HostAccentColor accentColor{};
 		float windowBackgroundOpacity{ kDefaultWindowBackgroundOpacity };
-		HostPaletteColor paletteBackgroundColor{
-			kDefaultPaletteBackgroundColor
-		};
-		float paletteBackgroundOpacity{ kDefaultPaletteBackgroundOpacity };
 		bool backgroundBlur{ true };
 		float backgroundBlurStrength{ kDefaultBackgroundBlurStrength };
 		bool reduceAnimations{ false };
@@ -213,10 +199,6 @@ namespace DearModdingUI
 		};
 		std::string accentColor{ EncodeHostAccentColor(kDefaultHostAccentColor) };
 		float windowBackgroundOpacity{ kDefaultWindowBackgroundOpacity };
-		std::string paletteBackgroundColor{
-			EncodeHostAccentColor(kDefaultPaletteBackgroundColor)
-		};
-		float paletteBackgroundOpacity{ kDefaultPaletteBackgroundOpacity };
 		bool backgroundBlur{ true };
 		float backgroundBlurStrength{ kDefaultBackgroundBlurStrength };
 		bool reduceAnimations{ false };
@@ -402,11 +384,6 @@ namespace DearModdingUI
 			kMinWindowBackgroundOpacity,
 			kMaxWindowBackgroundOpacity,
 			kDefaultWindowBackgroundOpacity);
-		a_settings.paletteBackgroundOpacity = ClampHostSetting(
-			a_settings.paletteBackgroundOpacity,
-			kMinPaletteBackgroundOpacity,
-			kMaxPaletteBackgroundOpacity,
-			kDefaultPaletteBackgroundOpacity);
 		a_settings.backgroundBlurStrength = ClampHostSetting(
 			a_settings.backgroundBlurStrength,
 			kMinBackgroundBlurStrength,
@@ -436,10 +413,6 @@ namespace DearModdingUI
 			DecodeUserSidebarLayout(a_settings.sidebarLayout),
 			DecodeHostAccentColor(a_settings.accentColor),
 			a_settings.windowBackgroundOpacity,
-			DecodeHostColor(
-				a_settings.paletteBackgroundColor,
-				kDefaultPaletteBackgroundColor),
-			a_settings.paletteBackgroundOpacity,
 			a_settings.backgroundBlur,
 			a_settings.backgroundBlurStrength,
 			a_settings.reduceAnimations,
@@ -478,8 +451,6 @@ namespace DearModdingUI
 			std::string{ SidebarLayoutKindName(a_settings.sidebarLayout) },
 			EncodeHostAccentColor(a_settings.accentColor),
 			a_settings.windowBackgroundOpacity,
-			EncodeHostAccentColor(a_settings.paletteBackgroundColor),
-			a_settings.paletteBackgroundOpacity,
 			a_settings.backgroundBlur,
 			a_settings.backgroundBlurStrength,
 			a_settings.reduceAnimations,
@@ -524,8 +495,6 @@ namespace DearModdingUI
 			a_settings.sidebarLayout,
 			a_settings.accentColor,
 			a_settings.windowBackgroundOpacity,
-			a_settings.paletteBackgroundColor,
-			a_settings.paletteBackgroundOpacity,
 			a_settings.backgroundBlur,
 			a_settings.backgroundBlurStrength,
 			a_settings.reduceAnimations,

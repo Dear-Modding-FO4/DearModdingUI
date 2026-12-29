@@ -54,16 +54,6 @@ namespace DearModdingUI::Theme
 			channel(a_color.z) << 8u | channel(a_color.w);
 	}
 
-	[[nodiscard]] inline std::array<ImVec4, ImGuiCol_COUNT> MakeHostPalette(
-		const ImVec4& a_accent,
-		float a_windowOpacity,
-		const ImVec4& a_popupBackground) noexcept
-	{
-		auto palette = MakeEffectivePalette(a_accent, a_windowOpacity);
-		palette[ImGuiCol_PopupBg] = a_popupBackground;
-		return palette;
-	}
-
 	void Initialize(void* a_window) noexcept;
 	[[nodiscard]] bool PrepareFrame(uint32_t a_backBufferHeight) noexcept;
 	void ApplyStyle() noexcept;

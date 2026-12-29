@@ -276,10 +276,6 @@ namespace DearModdingUI
 			section["sMenuAccentColor"] = a_settings.accentColor;
 			section["fMenuWindowOpacity"] = static_cast<double>(
 				a_settings.windowBackgroundOpacity);
-			section["sMenuPaletteBackgroundColor"] =
-				a_settings.paletteBackgroundColor;
-			section["fMenuPaletteOpacity"] = static_cast<double>(
-				a_settings.paletteBackgroundOpacity);
 			section["bMenuBackgroundBlur"] = a_settings.backgroundBlur;
 			section["fMenuBackgroundBlurStrength"] = static_cast<double>(
 				a_settings.backgroundBlurStrength);
@@ -502,25 +498,6 @@ namespace DearModdingUI
 						a_settings.windowBackgroundOpacity,
 						runtime.windowBackgroundOpacity));
 			}
-			if (!TryDecodeHostColor(a_settings.paletteBackgroundColor))
-			{
-				AppendCorrection(
-					a_corrections,
-					Replacement(
-						"sMenuPaletteBackgroundColor",
-						Quoted(a_settings.paletteBackgroundColor),
-						EncodeHostAccentColor(runtime.paletteBackgroundColor)));
-			}
-			if (runtime.paletteBackgroundOpacity !=
-				a_settings.paletteBackgroundOpacity)
-			{
-				AppendCorrection(
-					a_corrections,
-					Replacement(
-						"fMenuPaletteOpacity",
-						a_settings.paletteBackgroundOpacity,
-						runtime.paletteBackgroundOpacity));
-			}
 			if (runtime.backgroundBlurStrength !=
 				a_settings.backgroundBlurStrength)
 			{
@@ -683,16 +660,6 @@ namespace DearModdingUI
 				section,
 				"fMenuWindowOpacity",
 				settings.windowBackgroundOpacity,
-				result.corrections);
-			settings.paletteBackgroundColor = ReadSetting<std::string>(
-				section,
-				"sMenuPaletteBackgroundColor",
-				settings.paletteBackgroundColor,
-				result.corrections);
-			settings.paletteBackgroundOpacity = ReadSetting<float>(
-				section,
-				"fMenuPaletteOpacity",
-				settings.paletteBackgroundOpacity,
 				result.corrections);
 			settings.backgroundBlur = ReadSetting<bool>(
 				section,

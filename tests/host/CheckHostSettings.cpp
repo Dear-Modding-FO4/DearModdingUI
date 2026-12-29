@@ -46,8 +46,6 @@ namespace vmm_tests
 				.sidebarLayout = SidebarLayoutKind::TwoPane,
 				.accentColor = { 0x00, 0x72, 0xB2 },
 				.windowBackgroundOpacity = 0.80f,
-				.paletteBackgroundColor = { 0x12, 0x12, 0x12 },
-				.paletteBackgroundOpacity = 0.70f,
 				.backgroundBlur = false,
 				.backgroundBlurStrength = 0.75f,
 				.reduceAnimations = true,
@@ -189,14 +187,12 @@ namespace vmm_tests
 		runner.test("host settings bound unsafe render values and menu positions", [] {
 			PersistedHostInterfaceSettings settings;
 			settings.windowBackgroundOpacity = -5.0f;
-			settings.paletteBackgroundOpacity = std::numeric_limits<float>::infinity();
 			settings.backgroundBlurStrength = std::numeric_limits<float>::infinity();
 			settings.uiScale = 99.0f;
 			settings.pauseMenuEntryPosition = 99;
 			settings.mainMenuEntryPosition = -4;
 			const auto decoded = DecodeHostInterfaceSettings(settings);
 			require(decoded.windowBackgroundOpacity == kMinWindowBackgroundOpacity &&
-					decoded.paletteBackgroundOpacity == kDefaultPaletteBackgroundOpacity &&
 					decoded.backgroundBlurStrength == kDefaultBackgroundBlurStrength &&
 					decoded.uiScale == Theme::kMaxUserScale,
 				"unsafe rendering values escaped normalization");

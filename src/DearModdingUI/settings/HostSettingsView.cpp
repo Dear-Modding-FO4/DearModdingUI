@@ -498,29 +498,6 @@ namespace DearModdingUI
 				defaults.windowBackgroundOpacity,
 				{ kMinWindowBackgroundOpacity, kMaxWindowBackgroundOpacity, "%.0f%%", 100.0f });
 
-			DrawColorSettingRow(
-				"PaletteBackgroundColor",
-				Localization::Text(
-					"$DMUI_Settings_PaletteBackground",
-					"Command palette background"),
-				Localization::Text(
-					"$DMUI_Settings_PaletteBackgroundHelp",
-					"Sets the elevated surface color used by the command palette."),
-				settings.paletteBackgroundColor,
-				defaults.paletteBackgroundColor);
-
-			DrawSliderRow<float>(
-				"PaletteBackgroundOpacity",
-				Localization::Text(
-					"$DMUI_Settings_PaletteOpacity",
-					"Command palette opacity"),
-				Localization::Text(
-					"$DMUI_Settings_PaletteOpacityHelp",
-					"Controls how faintly the dimmed host panel shows through the palette."),
-				settings.paletteBackgroundOpacity,
-				defaults.paletteBackgroundOpacity,
-				{ kMinPaletteBackgroundOpacity, kMaxPaletteBackgroundOpacity, "%.0f%%", 100.0f });
-
 			DrawToggleRow(
 				"BackgroundBlur",
 				Localization::Text(

@@ -204,10 +204,6 @@ $DMUI_Settings_LogoOriginalColors	Исходные цвета
 $DMUI_Settings_LogoAccent	Акцент
 $DMUI_Settings_WindowBackgroundOpacity	Непрозрачность фона окна
 $DMUI_Settings_WindowBackgroundOpacityHelp	Увеличивает или уменьшает затемнение окна хоста, не меняя содержимое клиента.
-$DMUI_Settings_PaletteBackground	Фон палитры команд
-$DMUI_Settings_PaletteBackgroundHelp	Задаёт приподнятый цвет поверхности для палитры команд.
-$DMUI_Settings_PaletteOpacity	Непрозрачность палитры команд
-$DMUI_Settings_PaletteOpacityHelp	Определяет, насколько затемнённая панель хоста просвечивает сквозь палитру.
 $DMUI_Settings_BackgroundBlur	Размытие фона
 $DMUI_Settings_BackgroundBlurHelp	Размывает игру за окном хоста; отключение убирает проходы размытия.
 $DMUI_Settings_BlurStrength	Сила размытия

@@ -190,10 +190,6 @@ $DMUI_Settings_LogoOriginalColors	Original colors
 $DMUI_Settings_LogoAccent	Accent
 $DMUI_Settings_WindowBackgroundOpacity	Window background opacity
 $DMUI_Settings_WindowBackgroundOpacityHelp	Raises or lowers the darkness of the host window without changing client content.
-$DMUI_Settings_PaletteBackground	Command palette background
-$DMUI_Settings_PaletteBackgroundHelp	Sets the elevated surface color used by the command palette.
-$DMUI_Settings_PaletteOpacity	Command palette opacity
-$DMUI_Settings_PaletteOpacityHelp	Controls how faintly the dimmed host panel shows through the palette.
 $DMUI_Settings_BackgroundBlur	Background blur
 $DMUI_Settings_BackgroundBlurHelp	Blurs the game behind the host window; disabling it avoids the blur passes.
 $DMUI_Settings_BlurStrength	Blur strength

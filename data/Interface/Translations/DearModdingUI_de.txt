@@ -190,10 +190,6 @@ $DMUI_Settings_LogoOriginalColors	Originalfarben
 $DMUI_Settings_LogoAccent	Akzent
 $DMUI_Settings_WindowBackgroundOpacity	Fensterhintergrund-Deckkraft
 $DMUI_Settings_WindowBackgroundOpacityHelp	Erhöht oder verringert die Dunkelheit des Host-Fensters, ohne den Client-Inhalt zu verändern.
-$DMUI_Settings_PaletteBackground	Befehlspalette-Hintergrund
-$DMUI_Settings_PaletteBackgroundHelp	Legt die erhöhte Oberflächenfarbe der Befehlspalette fest.
-$DMUI_Settings_PaletteOpacity	Befehlspalette-Deckkraft
-$DMUI_Settings_PaletteOpacityHelp	Steuert, wie durchscheinend das abgedunkelte Host-Panel durch die Palette sichtbar ist.
 $DMUI_Settings_BackgroundBlur	Hintergrundunschärfe
 $DMUI_Settings_BackgroundBlurHelp	Verwischt das Spiel hinter dem Host-Fenster; Deaktivieren vermeidet die Unschärfe-Durchläufe.
 $DMUI_Settings_BlurStrength	Unschärfestärke
