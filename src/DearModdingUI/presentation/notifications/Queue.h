@@ -18,6 +18,8 @@ namespace DearModdingUI::PresentationServices::Notifications
 	{
 		DMUI_ClientHandle owner{};
 		DMUI_Severity severity{};
+		// Text is kept as passed: it may be posted before the language is known.
+		std::string clientId;
 		std::string clientName;
 		std::string title;
 		std::string message;

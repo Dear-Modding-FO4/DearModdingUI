@@ -56,7 +56,7 @@ namespace vmm_tests
 				65);
 			DMUI_DialogHandle dialog{};
 			require(PresentationServices::RequestDialog(
-						16, &descriptor, &dialog, true) == DMUI_RESULT_OK,
+						16, {}, &descriptor, &dialog, true) == DMUI_RESULT_OK,
 				"submission dialog request failed");
 			DMUI_DialogEvent event{};
 			require(PresentationServices::SubmitDialog(dialog) == DMUI_RESULT_OK,
@@ -138,7 +138,7 @@ namespace vmm_tests
 				"completed dialog handle remained live");
 
 			require(PresentationServices::RequestDialog(
-						16, &descriptor, &dialog, true) == DMUI_RESULT_OK &&
+						16, {}, &descriptor, &dialog, true) == DMUI_RESULT_OK &&
 					PresentationServices::SubmitDialog(dialog) == DMUI_RESULT_OK,
 				"canceled dialog setup failed");
 			PresentationServices::NotifyMenuClosed();
@@ -163,7 +163,7 @@ namespace vmm_tests
 			char text[2]{};
 			DMUI_DialogHandle submitted{};
 			require(PresentationServices::RequestDialog(
-						17, &descriptor, &submitted, true) == DMUI_RESULT_OK &&
+						17, {}, &descriptor, &submitted, true) == DMUI_RESULT_OK &&
 					PresentationServices::SubmitDialog(submitted) ==
 						DMUI_RESULT_OK,
 				"submitted Escape dialog setup failed");
@@ -224,7 +224,7 @@ namespace vmm_tests
 
 			DMUI_DialogHandle completedBetweenFrames{};
 			require(PresentationServices::RequestDialog(
-						17,
+						17, {},
 						&descriptor,
 						&completedBetweenFrames,
 						true) == DMUI_RESULT_OK &&

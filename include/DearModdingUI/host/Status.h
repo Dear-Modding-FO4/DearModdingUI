@@ -31,6 +31,7 @@ namespace DearModdingUI
 		uint64_t generation{ 0 };
 		StatusOwnerKind ownerKind{ StatusOwnerKind::kHost };
 		DMUI_Severity severity{ DMUI_SEVERITY_INFO };
+		std::string clientId;
 		std::string owner;
 		std::string message;
 		std::string attributedText;
@@ -162,10 +163,12 @@ namespace DearModdingUI
 			StatusClock::time_point a_now = StatusClock::now()) noexcept;
 		[[nodiscard]] DMUI_Result SetClient(
 			DMUI_ClientHandle a_client,
+			std::string_view a_clientId,
 			std::string_view a_owner,
 			DMUI_Severity a_severity,
 			std::string_view a_message,
 			StatusClock::time_point a_now = StatusClock::now()) noexcept;
+		// Translated here: a status may be set before the language is known.
 		[[nodiscard]] std::optional<StatusMessage> Snapshot(
 			StatusClock::time_point a_now = StatusClock::now()) noexcept;
 		[[nodiscard]] std::vector<ClientStatus> SnapshotClientStatuses(
@@ -178,6 +181,7 @@ namespace DearModdingUI
 		[[nodiscard]] DMUI_Result SetImpl(
 			StatusOwnerKind a_ownerKind,
 			DMUI_ClientHandle a_client,
+			std::string_view a_clientId,
 			std::string_view a_owner,
 			DMUI_Severity a_severity,
 			std::string_view a_message,

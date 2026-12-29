@@ -34,11 +34,14 @@ namespace DearModdingUI::HostAPIInternal
 		const auto descriptor = Support::ReadSized(a_descriptor);
 		if (!descriptor || !a_dialog)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		const auto validation = ValidateReadyClient(a_client);
+		std::string clientId;
+		auto validation = ValidateReadyClient(a_client);
+		if (validation == DMUI_RESULT_OK)
+			validation = GetService().registry.CopyClientId(a_client, clientId);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
 		return PresentationServices::RequestDialog(
-			a_client, &*descriptor, a_dialog, IsMenuVisible());
+			a_client, clientId, &*descriptor, a_dialog, IsMenuVisible());
 	}
 
 	DMUI_Result DMUI_CALL ApiPollDialogEvent(

@@ -12,7 +12,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <deque>
 #include <span>
 #include <vector>
 
@@ -116,10 +115,9 @@ namespace DearModdingUI::UI::Bindings
 			if (!call.draw)
 				return OpenHiddenScope(Scope::kTable);
 
-			std::deque<Translated> labels;
 			std::vector<DMUI_TableColumn> shown{ columns->View().begin(), columns->View().end() };
 			for (auto& column : shown)
-				column.label = labels.emplace_back(column.label).CStr();
+				column.label = Translated{ column.label }.CStr();
 			const auto height = table->heightUnits > 0.0f ?
 				UnitsToPixels(table->heightUnits) :
 				FillHeight();

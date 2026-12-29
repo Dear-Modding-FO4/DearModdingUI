@@ -80,7 +80,8 @@ namespace DearModdingUI
 	[[nodiscard]] std::vector<HealthDiagnosticSection>
 		BuildHealthDiagnosticSections(
 			const std::vector<RegisteredClient>& a_clients,
-			std::span<const ClientDiagnosticSnapshot> a_diagnostics);
+			std::span<const ClientDiagnosticSnapshot> a_diagnostics,
+			bool a_localized = true);
 	[[nodiscard]] std::string BuildHealthDiagnosticsReport(
 		std::string_view a_hostName,
 		std::string_view a_hostVersion,

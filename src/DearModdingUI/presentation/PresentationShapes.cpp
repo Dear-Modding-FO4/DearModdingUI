@@ -2,6 +2,7 @@
 
 #include "PresentationServiceOwners.h"
 
+#include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Support/Utf8.h>
 
@@ -28,6 +29,7 @@ namespace DearModdingUI::PresentationServices
 		struct Pass
 		{
 			DMUI_ClientHandle client{};
+			std::string_view clientId;
 			ImDrawList* list{};
 			// What a WINDOW draw may never clip wider than.
 			std::optional<ImRect> window;
@@ -120,14 +122,18 @@ namespace DearModdingUI::PresentationServices
 			const auto* begin = reinterpret_cast<const char*>(a_command.data()) + sizeof(DMUI_DrawText);
 			if (!Support::IsValidUtf8(begin, text->textLength))
 				return DMUI_RESULT_INVALID_ARGUMENT;
-			if (a_pass.list && text->textLength != 0)
-				a_pass.list->AddText(
-					ImGui::GetFont(),
-					text->fontSize > 0.0f ? text->fontSize : ImGui::GetFontSize(),
-					Native(text->position),
-					Color(text->color),
-					begin,
-					begin + text->textLength);
+			if (!a_pass.list || text->textLength == 0)
+				return DMUI_RESULT_OK;
+			std::string_view shown{ begin, text->textLength };
+			if (const auto* translated = Localization::FindTranslation(a_pass.clientId, shown))
+				shown = *translated;
+			a_pass.list->AddText(
+				ImGui::GetFont(),
+				text->fontSize > 0.0f ? text->fontSize : ImGui::GetFontSize(),
+				Native(text->position),
+				Color(text->color),
+				shown.data(),
+				shown.data() + shown.size());
 			return DMUI_RESULT_OK;
 		}
 
@@ -324,6 +330,7 @@ namespace DearModdingUI::PresentationServices
 
 	DMUI_Result DrawShapes(
 		DMUI_ClientHandle a_client,
+		std::string_view a_clientId,
 		DMUI_DrawTarget a_target,
 		std::span<const std::byte> a_commands,
 		bool a_draw)
@@ -332,7 +339,7 @@ namespace DearModdingUI::PresentationServices
 			reinterpret_cast<uintptr_t>(a_commands.data()) % 8u != 0 ||
 			a_target < DMUI_DRAW_TARGET_WINDOW || a_target > DMUI_DRAW_TARGET_BACKGROUND)
 			return DMUI_RESULT_INVALID_ARGUMENT;
-		Pass pass{ .client = a_client };
+		Pass pass{ .client = a_client, .clientId = a_clientId };
 		if (const auto result = Run(a_commands, pass); result != DMUI_RESULT_OK || !a_draw)
 			return result;
 

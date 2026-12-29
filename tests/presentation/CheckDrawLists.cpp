@@ -24,7 +24,7 @@ namespace vmm_tests
 		{
 			const std::span words{ dmui::ui::detail::ShapesAccess::Words(a_shapes) };
 			return PresentationServices::DrawShapes(
-				1, DMUI_DRAW_TARGET_WINDOW, std::as_bytes(words), true);
+				1, {}, DMUI_DRAW_TARGET_WINDOW, std::as_bytes(words), true);
 		}
 
 		// A kind no host knows, which no kit call can produce.

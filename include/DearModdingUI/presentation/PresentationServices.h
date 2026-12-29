@@ -111,6 +111,7 @@ namespace DearModdingUI::PresentationServices
 	// Checks the whole draw() buffer first; a_draw false stops there. May throw.
 	[[nodiscard]] DMUI_Result DrawShapes(
 		DMUI_ClientHandle a_client,
+		std::string_view a_clientId,
 		DMUI_DrawTarget a_target,
 		std::span<const std::byte> a_commands,
 		bool a_draw);
@@ -127,6 +128,7 @@ namespace DearModdingUI::PresentationServices
 
 	[[nodiscard]] DMUI_Result RequestDialog(
 		DMUI_ClientHandle a_client,
+		std::string_view a_clientId,
 		const DMUI_DialogDescriptor* a_descriptor,
 		DMUI_DialogHandle* a_dialog,
 		bool a_menuVisible) noexcept;

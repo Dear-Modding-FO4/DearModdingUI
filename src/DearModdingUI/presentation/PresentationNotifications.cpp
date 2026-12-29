@@ -3,6 +3,7 @@
 #include <DearModdingUI/controls/FieldFeedback.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/Registry.h>
+#include <DearModdingUI/localization/Localization.h>
 #include <Support/BoundedString.h>
 #include <Support/PublishingLock.h>
 #include "PresentationServiceOwners.h"
@@ -88,8 +89,10 @@ namespace DearModdingUI::PresentationServices
 			const auto textWidth = width - padding * 2.0f;
 			const auto right = viewport->WorkPos.x + viewport->WorkSize.x - fontSize;
 			auto y = viewport->WorkPos.y + viewport->WorkSize.y - fontSize;
-			for (const auto& toast : a_queue.Visible() | std::views::reverse)
+			for (auto toast : a_queue.Visible() | std::views::reverse)
 			{
+				for (auto* text : { &toast.clientName, &toast.title, &toast.message })
+					Localization::Translate(*text, toast.clientId);
 				const auto layout = Measure(toast, textWidth,
 					viewport->WorkSize.y - fontSize * 2.0f - padding * 2.0f);
 				const auto height = layout.height + padding * 2.0f;
@@ -153,7 +156,9 @@ namespace DearModdingUI::PresentationServices
 		try
 		{
 			Notifications::Toast toast;
-			const auto ownerResult = a_registry.CopyClientDisplayName(a_client, toast.clientName);
+			auto ownerResult = a_registry.CopyClientDisplayName(a_client, toast.clientName);
+			if (ownerResult == DMUI_RESULT_OK)
+				ownerResult = a_registry.CopyClientId(a_client, toast.clientId);
 			if (ownerResult != DMUI_RESULT_OK)
 				return ownerResult;
 			toast.owner = a_client;

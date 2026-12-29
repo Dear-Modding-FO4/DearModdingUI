@@ -45,14 +45,19 @@ namespace DearModdingUI::UI::Bindings
 				return DMUI_RESULT_INVALID_ARGUMENT;
 			if (!call.draw)
 				return DMUI_RESULT_OK;
-			// Spans index the text as passed, so only unstyled text is translated.
-			if (spans->View().empty())
+			const Translated translated{ *text };
+			const auto styled = spans->View();
+			if (!translated.Changed() || styled.empty())
+				DrawTextSpans(translated.View(), styled, *options);
+			else if (styled.size() == 1 && styled[0].length == text->size())
 			{
-				const Translated translated{ *text };
-				DrawTextSpans(translated.View(), {}, *options);
+				auto whole = styled[0];
+				whole.length = translated.View().size();
+				DrawTextSpans(translated.View(), { &whole, 1 }, *options);
 			}
 			else
-				DrawTextSpans(*text, spans->View(), *options);
+				// Spans inside a key style no part of its translation.
+				DrawTextSpans(translated.View(), {}, *options);
 			return DMUI_RESULT_OK;
 		});
 	}

@@ -11,7 +11,6 @@
 #include <Support/SizedStruct.h>
 
 #include <algorithm>
-#include <deque>
 #include <optional>
 #include <span>
 #include <string>
@@ -96,19 +95,18 @@ namespace DearModdingUI::UI::Bindings
 			return a_text.empty() ? nullptr : a_translated.CStr();
 		}
 
-		// Copies of the entries that point at translations, which a_texts keeps alive.
+		// Copies of the entries that point at translations.
 		template <class Entry>
 		[[nodiscard]] std::vector<Entry> Shown(
 			std::span<const Entry> a_entries,
-			const char* Entry::* a_name,
-			std::deque<Translated>& a_texts)
+			const char* Entry::* a_name)
 		{
 			std::vector<Entry> shown{ a_entries.begin(), a_entries.end() };
 			for (auto& entry : shown)
 			{
-				entry.*a_name = a_texts.emplace_back(entry.*a_name ? entry.*a_name : "").CStr();
+				entry.*a_name = Translated{ entry.*a_name ? entry.*a_name : "" }.CStr();
 				entry.tooltip = entry.tooltip && entry.tooltip[0] != '\0' ?
-					a_texts.emplace_back(entry.tooltip).CStr() :
+					Translated{ entry.tooltip }.CStr() :
 					nullptr;
 			}
 			return shown;
@@ -173,7 +171,7 @@ namespace DearModdingUI::UI::Bindings
 				return DMUI_RESULT_OK;
 			numeric->id = id->data();
 			numeric->format = format->data();
-			numeric->unit = unit->data();
+			numeric->unit = Translated{ *unit }.CStr();
 			return Finish(a_result, DrawNumeric(*numeric));
 		});
 	}
@@ -203,7 +201,7 @@ namespace DearModdingUI::UI::Bindings
 				return DMUI_RESULT_OK;
 			vector->id = id->data();
 			vector->format = format->data();
-			vector->unit = unit->data();
+			vector->unit = Translated{ *unit }.CStr();
 			return Finish(a_result, DrawVector(*vector));
 		});
 	}
@@ -237,8 +235,7 @@ namespace DearModdingUI::UI::Bindings
 			if (!call.draw)
 				return DMUI_RESULT_OK;
 
-			std::deque<Translated> texts;
-			const auto shown = Shown(options->View(), &DMUI_ChoiceOption::label, texts);
+			const auto shown = Shown(options->View(), &DMUI_ChoiceOption::label);
 			const Translated unmatchedText{ *unmatched };
 			choice->id = id->data();
 			choice->unmatchedLabel = Shown(*unmatched, unmatchedText);
@@ -277,8 +274,7 @@ namespace DearModdingUI::UI::Bindings
 			if (!call.draw)
 				return DMUI_RESULT_OK;
 
-			std::deque<Translated> texts;
-			const auto shown = Shown(presets->View(), &DMUI_ColorPreset::name, texts);
+			const auto shown = Shown(presets->View(), &DMUI_ColorPreset::name);
 			const Translated labelText{ *label };
 			color->id = id->data();
 			color->presetsLabel = Shown(*label, labelText);

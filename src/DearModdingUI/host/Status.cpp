@@ -83,6 +83,7 @@ namespace DearModdingUI
 		return SetImpl(
 			a_ownerKind,
 			DMUI_INVALID_CLIENT_HANDLE,
+			{},
 			a_owner,
 			a_severity,
 			a_message,
@@ -91,6 +92,7 @@ namespace DearModdingUI
 
 	DMUI_Result StatusModel::SetClient(
 		DMUI_ClientHandle a_client,
+		std::string_view a_clientId,
 		std::string_view a_owner,
 		DMUI_Severity a_severity,
 		std::string_view a_message,
@@ -101,6 +103,7 @@ namespace DearModdingUI
 		return SetImpl(
 			StatusOwnerKind::kClient,
 			a_client,
+			a_clientId,
 			a_owner,
 			a_severity,
 			a_message,
@@ -110,6 +113,7 @@ namespace DearModdingUI
 	DMUI_Result StatusModel::SetImpl(
 		StatusOwnerKind a_ownerKind,
 		DMUI_ClientHandle a_client,
+		std::string_view a_clientId,
 		std::string_view a_owner,
 		DMUI_Severity a_severity,
 		std::string_view a_message,
@@ -125,13 +129,9 @@ namespace DearModdingUI
 			StatusMessage next;
 			next.ownerKind = a_ownerKind;
 			next.severity = a_severity;
+			next.clientId.assign(a_clientId);
 			next.owner.assign(a_owner);
 			next.message.assign(a_message);
-			next.attributedText.reserve(
-				next.owner.size() + next.message.size() + 2);
-			next.attributedText.append(next.owner);
-			next.attributedText.append(": ");
-			next.attributedText.append(next.message);
 			next.createdAt = a_now;
 			next.persistent = IsPersistentStatus(a_severity);
 
@@ -182,7 +182,14 @@ namespace DearModdingUI
 				m_current.reset();
 				m_revision.Advance();
 			}
-			return m_current;
+			auto shown = m_current;
+			if (shown)
+			{
+				Localization::Translate(shown->owner, shown->clientId);
+				Localization::Translate(shown->message, shown->clientId);
+				shown->attributedText = shown->owner + ": " + shown->message;
+			}
+			return shown;
 		}
 		catch (...)
 		{

@@ -236,7 +236,8 @@ namespace DearModdingUI
 
 	std::vector<HealthDiagnosticSection> BuildHealthDiagnosticSections(
 		const std::vector<RegisteredClient>& a_clients,
-		std::span<const ClientDiagnosticSnapshot> a_diagnostics)
+		std::span<const ClientDiagnosticSnapshot> a_diagnostics,
+		bool a_localized)
 	{
 		std::vector<HealthDiagnosticSection> sections;
 		sections.reserve(a_diagnostics.size());
@@ -268,8 +269,13 @@ namespace DearModdingUI
 			uint64_t warnings{};
 			uint64_t successes{};
 			uint64_t info{};
-			for (const auto& record : diagnostic.records)
+			for (auto record : diagnostic.records)
 			{
+				for (auto* text : { &record.scope, &record.summary, &record.detail })
+					if (a_localized)
+						Localization::Translate(*text, section.clientId);
+					else
+						*text = Localization::English(*text, section.clientId);
 				switch (record.severity)
 				{
 				case DMUI_SEVERITY_ERROR:
@@ -431,7 +437,7 @@ namespace DearModdingUI
 
 		report.append("\nReported diagnostics\n");
 		const auto sections =
-			BuildHealthDiagnosticSections(a_clients, a_diagnostics);
+			BuildHealthDiagnosticSections(a_clients, a_diagnostics, false);
 		if (sections.empty())
 		{
 			report.append("- None\n");

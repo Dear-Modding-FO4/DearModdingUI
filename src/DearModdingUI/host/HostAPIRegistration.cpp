@@ -295,12 +295,14 @@ namespace DearModdingUI::HostAPIInternal
 		const char* a_message) noexcept
 	{
 		auto& service = GetService();
-		std::string owner;
-		const auto validation = ValidateStatusRequest(
-			service.registry.CopyClientDisplayName(a_client, owner), a_severity, a_message);
+		std::string owner, clientId;
+		auto client = service.registry.CopyClientDisplayName(a_client, owner);
+		if (client == DMUI_RESULT_OK)
+			client = service.registry.CopyClientId(a_client, clientId);
+		const auto validation = ValidateStatusRequest(client, a_severity, a_message);
 		if (validation != DMUI_RESULT_OK)
 			return validation;
-		return service.status.SetClient(a_client, owner, a_severity, a_message);
+		return service.status.SetClient(a_client, clientId, owner, a_severity, a_message);
 	}
 
 	DMUI_Result DMUI_CALL ApiReportDiagnostic(

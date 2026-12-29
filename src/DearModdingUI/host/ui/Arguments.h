@@ -100,29 +100,24 @@ namespace DearModdingUI::UI
 	public:
 		explicit Translated(std::string_view a_text);
 
-		Translated(const Translated&) = delete;
-		Translated& operator=(const Translated&) = delete;
-
 		[[nodiscard]] std::string_view View() const noexcept { return m_view; }
+		[[nodiscard]] bool Changed() const noexcept { return m_changed; }
 		// Only for text that was NUL-terminated as passed; never null.
 		[[nodiscard]] const char* CStr() const noexcept
 		{
-			if (!m_owned.empty())
-				return m_owned.c_str();
 			return m_view.data() ? m_view.data() : "";
 		}
 
 		// The English of a "$key", so the icon ignores the language.
 		[[nodiscard]] std::string_view IconTitle() const noexcept
 		{
-			return m_english.empty() ? m_original : std::string_view{ m_english };
+			return m_iconTitle;
 		}
 
 	private:
-		std::string m_owned;
-		std::string m_english;
-		std::string_view m_original;
 		std::string_view m_view;
+		std::string_view m_iconTitle;
+		bool m_changed{};
 	};
 
 	// "none" is no icon; an empty or unknown name is picked from a_title.

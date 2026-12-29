@@ -61,6 +61,7 @@ namespace DearModdingUI::UI::Bindings
 		return Guarded([&] {
 			return PresentationServices::DrawShapes(
 				a_client,
+				PageClientId(),
 				a_target,
 				{ static_cast<const std::byte*>(a_commands), a_byteCount },
 				call.draw);

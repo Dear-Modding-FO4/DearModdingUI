@@ -31,6 +31,7 @@ namespace DearModdingUI::PresentationServices
 		{
 			DMUI_DialogHandle handle{ DMUI_INVALID_DIALOG_HANDLE };
 			DMUI_ClientHandle owner{ DMUI_INVALID_CLIENT_HANDLE };
+			std::string clientId;
 			DMUI_PageHandle page{ DMUI_INVALID_PAGE_HANDLE };
 			DMUI_DialogKind kind{ DMUI_DIALOG_KIND_CONFIRM };
 			std::string title;
@@ -100,6 +101,7 @@ namespace DearModdingUI::PresentationServices
 
 	DMUI_Result RequestDialog(
 		DMUI_ClientHandle a_client,
+		std::string_view a_clientId,
 		const DMUI_DialogDescriptor* a_descriptor,
 		DMUI_DialogHandle* a_dialog,
 		bool a_menuVisible) noexcept
@@ -158,6 +160,7 @@ namespace DearModdingUI::PresentationServices
 			dialog.text.assign(maxBytes + 1u, '\0');
 			std::copy(initial.begin(), initial.end(), dialog.text.begin());
 			dialog.owner = a_client;
+			dialog.clientId = a_clientId;
 			dialog.page = RenderExecution::ActivePage();
 			dialog.kind = a_descriptor->kind;
 			auto& service = GetDialogService();
@@ -314,6 +317,9 @@ namespace DearModdingUI::PresentationServices
 				}
 				snapshot = dialog;
 			}
+			for (auto* text : { &snapshot.title, &snapshot.body, &snapshot.acceptLabel,
+					 &snapshot.cancelLabel, &snapshot.hint, &snapshot.error })
+				Localization::Translate(*text, snapshot.clientId);
 
 			bool open{ true };
 			if (!ModalCoordinator::BeginDialog(

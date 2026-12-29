@@ -7,24 +7,16 @@
 namespace DearModdingUI::UI
 {
 	Translated::Translated(std::string_view a_text) :
-		m_original(a_text),
-		m_view(a_text)
+		m_view(a_text),
+		m_iconTitle(a_text)
 	{
-		if (!Localization::IsTextKey(a_text))
-			return;
-		const auto owner = PageClientId();
-		const auto* found = Localization::FindTranslation(owner, a_text);
+		const auto* found = Localization::FindTranslation(PageClientId(), a_text);
 		if (!found)
-			found = Localization::FindTranslation(Localization::kHostOwner, a_text);
-		if (!found || found->empty())
 			return;
-		m_owned = *found;
-		m_view = m_owned;
-		const auto* english = Localization::FindEnglish(owner, a_text);
-		if (!english)
-			english = Localization::FindEnglish(Localization::kHostOwner, a_text);
-		if (english)
-			m_english = *english;
+		m_view = *found;
+		m_changed = true;
+		if (const auto* english = Localization::FindEnglish(PageClientId(), a_text))
+			m_iconTitle = *english;
 	}
 
 	char32_t ResolveIcon(std::string_view a_name, std::string_view a_title)

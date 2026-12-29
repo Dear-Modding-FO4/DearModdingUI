@@ -165,27 +165,32 @@ namespace DearModdingUI::Localization
 			{
 				auto& catalog = Instance();
 				const std::scoped_lock lock{ catalog.mutex };
-				if (!ValidOwner(a_owner) || !IsTextKey(a_key))
+				if (!IsTextKey(a_key))
 					return nullptr;
 				// English needs no language, which is unknown while mods register.
 				if (a_tables != Tables::kEnglish && !EnsureLanguageLocked(catalog))
 					return nullptr;
-				const auto english = [&] {
-					return TableLocked(catalog, catalog.english, a_owner, "en"sv);
-				};
-				std::array<const TranslationTable*, 2> tables{};
-				if (a_tables != Tables::kEnglish)
-					tables[0] = catalog.language == "en"sv ?
-						english() :
-						TableLocked(catalog, catalog.translated, a_owner, catalog.language);
-				if (a_tables != Tables::kTranslated)
-					tables[1] = english();
-				for (const auto* table : tables)
+				for (const auto owner : { a_owner, a_owner == kHostOwner ? std::string_view{} : kHostOwner })
 				{
-					if (!table)
+					if (!ValidOwner(owner))
 						continue;
-					if (const auto found = table->find(a_key); found != table->end())
-						return &found->second;
+					const auto english = [&] {
+						return TableLocked(catalog, catalog.english, owner, "en"sv);
+					};
+					std::array<const TranslationTable*, 2> tables{};
+					if (a_tables != Tables::kEnglish)
+						tables[0] = catalog.language == "en"sv ?
+							english() :
+							TableLocked(catalog, catalog.translated, owner, catalog.language);
+					if (a_tables != Tables::kTranslated)
+						tables[1] = english();
+					for (const auto* table : tables)
+					{
+						if (!table)
+							continue;
+						if (const auto found = table->find(a_key); found != table->end())
+							return &found->second;
+					}
 				}
 				return nullptr;
 			}
@@ -210,6 +215,12 @@ namespace DearModdingUI::Localization
 	{
 		if (const auto* translated = FindTranslation(a_owner, a_text))
 			a_text = *translated;
+	}
+
+	std::string English(std::string_view a_text, std::string_view a_owner)
+	{
+		const auto* english = FindEnglish(a_owner, a_text);
+		return english ? *english : std::string{ a_text };
 	}
 
 	const char* Text(std::string_view a_key, const char* a_english) noexcept
