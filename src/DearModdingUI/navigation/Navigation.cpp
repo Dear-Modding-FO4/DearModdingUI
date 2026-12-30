@@ -178,6 +178,8 @@ namespace DearModdingUI
 			return Localization::Text("$DMUI_Nav_HealthPage", "Health");
 		case HostPageKind::kSettings:
 			return Localization::Text("$DMUI_Nav_SettingsPage", "Settings");
+		case HostPageKind::kChangelog:
+			return Localization::Text("$DMUI_Nav_ChangelogPage", "Changelog");
 		default:
 			return Localization::Text("$DMUI_Nav_HomePage", "Home");
 		}
@@ -195,6 +197,10 @@ namespace DearModdingUI
 			return Localization::Text(
 				"$DMUI_Nav_SettingsPageSummary",
 				"Configure the shared menu interface, readability, and input.");
+		case HostPageKind::kChangelog:
+			return Localization::Text(
+				"$DMUI_Nav_ChangelogPageSummary",
+				"What changed in each version of DearModdingUI.");
 		default:
 			return Localization::Text(
 				"$DMUI_Nav_HomePageSummary",

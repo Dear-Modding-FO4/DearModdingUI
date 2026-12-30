@@ -67,9 +67,11 @@ $DMUI_Palette_Open	Открыть
 $DMUI_Palette_Close	Закрыть
 $DMUI_Nav_HealthPage	Состояние
 $DMUI_Nav_SettingsPage	Настройки
+$DMUI_Nav_ChangelogPage	Список изменений
 $DMUI_Nav_HomePage	Главная
 $DMUI_Nav_HealthPageSummary	Подробный статус подсистем хоста и зарегистрированных модов.
 $DMUI_Nav_SettingsPageSummary	Настройка интерфейса общего меню, читаемости и ввода.
+$DMUI_Nav_ChangelogPageSummary	Что изменилось в каждой версии DearModdingUI.
 $DMUI_Nav_HomePageSummary	Краткий статус хоста общего меню.
 $DMUI_Nav_Bridged	Связанные
 $DMUI_Nav_Mods	Моды
@@ -142,7 +144,17 @@ $DMUI_Count_ActionsOne	{} действие
 $DMUI_Count_ActionsFew	{} действия
 $DMUI_Count_ActionsMany	{} действий
 $DMUI_Count_ActionsOther	{} действий
+$DMUI_Count_ChangesOne	{} изменение
+$DMUI_Count_ChangesFew	{} изменения
+$DMUI_Count_ChangesMany	{} изменений
+$DMUI_Count_ChangesOther	{} изменений
 $DMUI_Home_QuickLinksHeader	Быстрые ссылки
+$DMUI_Home_WhatsNew	Что нового
+$DMUI_Changelog_Added	Добавлено
+$DMUI_Changelog_Changed	Изменено
+$DMUI_Changelog_Fixed	Исправлено
+$DMUI_Changelog_Removed	Удалено
+$DMUI_Changelog_Unreleased	Не выпущено
 $DMUI_Home_FaqHeader	ЧАВО
 $DMUI_Health_CopyReport	Скопировать отчёт
 $DMUI_Health_CopyReportTooltip	Скопировать диагностический отчёт в буфер обмена.

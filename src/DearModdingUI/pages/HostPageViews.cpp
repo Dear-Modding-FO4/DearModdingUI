@@ -1,7 +1,9 @@
 #include <DearModdingUI/pages/HostPageViews.h>
 
+#include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Faq.h>
+#include <DearModdingUI/pages/Changelog.h>
 #include <DearModdingUI/pages/Health.h>
 #include <DearModdingUI/pages/Home.h>
 #include <DearModdingUI/host/Host.h>
@@ -25,6 +27,7 @@
 #include <chrono>
 #include <cstdio>
 #include <format>
+#include <optional>
 #include <ranges>
 #include <vector>
 
@@ -180,8 +183,9 @@ namespace DearModdingUI
 			return rows;
 		}
 
-		void DrawHome() noexcept
+		[[nodiscard]] std::optional<HostPageKind> DrawHome() noexcept
 		{
+			std::optional<HostPageKind> opened;
 			static Support::Derived<HostPageInputs, HomeModel> cache;
 			const auto& model = cache.Get(CurrentHostPageInputs(), &BuildHome);
 			(void)DrawPageTitle({
@@ -226,7 +230,19 @@ namespace DearModdingUI
 					.title = Localization::Text("$DMUI_Home_QuickLinksHeader", "Quick Links"),
 					.glyph = FindPhosphorSlugGlyphOrZero("link")
 				} };
-				(void)DrawLinkRow("##DearModdingUI.HomeQuickLinks", HomeQuickLinkRows());
+				// One column of the row, so the links share the rest evenly.
+				const auto& links = HomeQuickLinkRows();
+				const auto gap = ImGui::GetStyle().ItemSpacing.x;
+				const auto columns = static_cast<float>(links.size() + 1);
+				if (DrawButton({
+						.id = "Changelog",
+						.label = Localization::Text("$DMUI_Home_WhatsNew", "What's new"),
+						.glyph = FindPhosphorSlugGlyphOrZero(kHostChangelogPage.iconName),
+						.width = (ImGui::GetContentRegionAvail().x - gap * (columns - 1.0f)) / columns
+					}))
+					opened = HostPageKind::kChangelog;
+				ImGui::SameLine();
+				(void)DrawLinkRow("##DearModdingUI.HomeQuickLinks", links);
 			}
 			const SectionScope section{ {
 				.id = "Faq",
@@ -234,6 +250,7 @@ namespace DearModdingUI
 				.glyph = PhosphorGlyph::kQuestion
 			} };
 			DrawFaq("##DearModdingUI.HomeFaq", model.faqRows);
+			return opened;
 		}
 
 		struct HealthSubsystemView
@@ -515,9 +532,19 @@ namespace DearModdingUI
 			});
 			DrawHostSettingsControls(pressed.has_value());
 		}
+
+		void DrawChangelog() noexcept
+		{
+			(void)DrawPageTitle({
+				.title = HostPageName(HostPageKind::kChangelog),
+				.titleScale = Theme::kFeatureTitleScale,
+				.summary = HostPageSummary(HostPageKind::kChangelog)
+			});
+			DrawChangelogReleases();
+		}
 	}
 
-	void DrawHostPage(
+	std::optional<HostPageKind> DrawHostPage(
 		HostPageKind a_page,
 		HostPageViewState& a_state) noexcept
 	{
@@ -529,9 +556,12 @@ namespace DearModdingUI
 		case HostPageKind::kSettings:
 			DrawSettings();
 			break;
-		default:
-			DrawHome();
+		case HostPageKind::kChangelog:
+			DrawChangelog();
 			break;
+		default:
+			return DrawHome();
 		}
+		return std::nullopt;
 	}
 }

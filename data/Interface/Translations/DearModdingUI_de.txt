@@ -67,9 +67,11 @@ $DMUI_Palette_Open	Öffnen
 $DMUI_Palette_Close	Schließen
 $DMUI_Nav_HealthPage	Integrität
 $DMUI_Nav_SettingsPage	Einstellungen
+$DMUI_Nav_ChangelogPage	Änderungen
 $DMUI_Nav_HomePage	Start
 $DMUI_Nav_HealthPageSummary	Detaillierter Status der Host-Subsysteme und registrierten Mods.
 $DMUI_Nav_SettingsPageSummary	Gemeinsame Menüoberfläche, Lesbarkeit und Eingabe konfigurieren.
+$DMUI_Nav_ChangelogPageSummary	Was sich in jeder Version von DearModdingUI geändert hat.
 $DMUI_Nav_HomePageSummary	Überblick über den Status des gemeinsamen Menü-Hosts.
 $DMUI_Nav_Bridged	Überbrückt
 $DMUI_Nav_Mods	Mods
@@ -128,7 +130,15 @@ $DMUI_Count_PagesOne	{} Seite
 $DMUI_Count_PagesOther	{} Seiten
 $DMUI_Count_ActionsOne	{} Aktion
 $DMUI_Count_ActionsOther	{} Aktionen
+$DMUI_Count_ChangesOne	{} Änderung
+$DMUI_Count_ChangesOther	{} Änderungen
 $DMUI_Home_QuickLinksHeader	Schnelllinks
+$DMUI_Home_WhatsNew	Neuerungen
+$DMUI_Changelog_Added	Neu
+$DMUI_Changelog_Changed	Geändert
+$DMUI_Changelog_Fixed	Behoben
+$DMUI_Changelog_Removed	Entfernt
+$DMUI_Changelog_Unreleased	Unveröffentlicht
 $DMUI_Home_FaqHeader	FAQ
 $DMUI_Health_CopyReport	Bericht kopieren
 $DMUI_Health_CopyReportTooltip	Einen Diagnosebericht in die Zwischenablage kopieren.

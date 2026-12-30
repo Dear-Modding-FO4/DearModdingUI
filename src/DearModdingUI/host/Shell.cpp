@@ -296,7 +296,8 @@ namespace DearModdingUI
 				const Motion::FadeScope fade{
 					ImGui::GetID(HostPageName(*a_state.activeHostPage)), Motion::kPageSeconds
 				};
-				DrawHostPage(*a_state.activeHostPage, a_state.hostPages);
+				if (const auto opened = DrawHostPage(*a_state.activeHostPage, a_state.hostPages))
+					NavigateToHostPage(*opened, a_state);
 				return;
 			}
 			const auto* page = a_model.FindPage(a_state.activePage);

@@ -415,20 +415,23 @@ namespace DearModdingUI
 			const ClientSelectionState& a_selection,
 			SidebarNavigationIntent& a_intent) noexcept
 		{
-			std::array<Segment, kHostNavigationPages.size()> segments;
+			std::array<Segment, kHostTabPages.size()> segments;
 			std::optional<size_t> selected;
+			const auto* active = a_selection.activeHostPage ?
+				FindHostNavigationPage(*a_selection.activeHostPage) :
+				nullptr;
 			for (size_t index = 0; index < segments.size(); ++index)
 			{
-				const auto& page = kHostNavigationPages[index];
+				const auto& page = kHostTabPages[index];
 				segments[index] = {
 					.label = HostPageName(page.kind),
 					.glyph = FindPhosphorSlugGlyphOrZero(page.iconName)
 				};
-				if (a_selection.activeHostPage == page.kind)
+				if (active && active->tab == page.kind)
 					selected = index;
 			}
 			if (const auto pressed = DrawSegments("HostPages", segments, selected))
-				a_intent.Offer(NavigationRequest::Host(kHostNavigationPages[*pressed].kind));
+				a_intent.Offer(NavigationRequest::Host(kHostTabPages[*pressed].kind));
 		}
 
 		[[nodiscard]] bool DrawPaletteAffordance() noexcept

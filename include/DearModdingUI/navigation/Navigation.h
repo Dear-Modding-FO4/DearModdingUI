@@ -188,7 +188,8 @@ namespace DearModdingUI
 	{
 		kHome,
 		kHealth,
-		kSettings
+		kSettings,
+		kChangelog
 	};
 
 	struct HostNavigationPage
@@ -196,6 +197,8 @@ namespace DearModdingUI
 		HostPageKind kind{ HostPageKind::kHome };
 		std::string_view id;
 		std::string_view iconName;
+		// The sidebar tab that is lit while the page is open.
+		HostPageKind tab{ kind };
 	};
 
 	inline constexpr HostNavigationPage kHostHomePage{
@@ -216,10 +219,24 @@ namespace DearModdingUI
 		"sliders-horizontal"
 	};
 
-	inline constexpr std::array kHostNavigationPages{
+	inline constexpr HostNavigationPage kHostChangelogPage{
+		HostPageKind::kChangelog,
+		"changelog",
+		"sparkle",
+		HostPageKind::kHome
+	};
+
+	inline constexpr std::array kHostTabPages{
 		kHostHomePage,
 		kHostHealthPage,
 		kHostSettingsPage
+	};
+
+	inline constexpr std::array kHostNavigationPages{
+		kHostHomePage,
+		kHostHealthPage,
+		kHostSettingsPage,
+		kHostChangelogPage
 	};
 
 	[[nodiscard]] const char* HostPageName(HostPageKind a_kind) noexcept;

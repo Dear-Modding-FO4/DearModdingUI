@@ -111,7 +111,7 @@ Useful arguments:
 - `--screenshot <path>`: Captures a PNG image headlessly and exits.
 - `--scroll-y <pixels>`: Scrolls page content before capture.
 - `--page <client-id/page-id>`: Navigates directly to a registered settings page.
-- `--host-page <home|health|settings>`: Opens a host page.
+- `--host-page <home|health|settings|changelog>`: Opens a host page.
 - `--sidebar <tree|twopane|drilldown|iconrail>`: Selects a sidebar presentation layout.
 - `--menu-closed`: Hides the shell for overlay-only notification captures.
 - `--frames <count>`: Renders more frames before capture if a page needs time to load.

@@ -104,7 +104,7 @@ namespace DearModdingUIPreview
 			<< L"  --width <n>              Backbuffer width (default 3840)\n"
 			<< L"  --height <n>             Backbuffer height (default 2160)\n"
 			<< L"  --page <client-id/page-id>  Open a registered settings page\n"
-			<< L"  --host-page <home|health|settings>  Open a host page\n"
+			<< L"  --host-page <home|health|settings|changelog>  Open a host page\n"
 			<< L"  --scroll-y <pixels>      Scroll the page content before capture\n"
 			<< L"  --page-search <text>     Filter the page's rows by text\n"
 			<< L"  --changed-only           Show only the page's changed rows\n"
@@ -249,9 +249,11 @@ namespace DearModdingUIPreview
 					a_options.hostPage = HostPageKind::kHealth;
 				else if (*page == "settings")
 					a_options.hostPage = HostPageKind::kSettings;
+				else if (*page == "changelog")
+					a_options.hostPage = HostPageKind::kChangelog;
 				else
 				{
-					a_error = L"Host page must be home, health, or settings.";
+					a_error = L"Host page must be home, health, settings, or changelog.";
 					return false;
 				}
 			}

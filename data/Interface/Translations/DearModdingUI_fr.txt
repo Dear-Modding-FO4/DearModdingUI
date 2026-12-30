@@ -67,9 +67,11 @@ $DMUI_Palette_Open	Ouvrir
 $DMUI_Palette_Close	Fermer
 $DMUI_Nav_HealthPage	Santé
 $DMUI_Nav_SettingsPage	Paramètres
+$DMUI_Nav_ChangelogPage	Nouveautés
 $DMUI_Nav_HomePage	Accueil
 $DMUI_Nav_HealthPageSummary	Statut détaillé des sous-systèmes de l'hôte et des mods enregistrés.
 $DMUI_Nav_SettingsPageSummary	Configurer l'interface du menu partagé, la lisibilité et la saisie.
+$DMUI_Nav_ChangelogPageSummary	Ce qui a changé dans chaque version de DearModdingUI.
 $DMUI_Nav_HomePageSummary	Aperçu du statut de l'hôte du menu partagé.
 $DMUI_Nav_Bridged	Ponté
 $DMUI_Nav_Mods	Mods
@@ -128,7 +130,15 @@ $DMUI_Count_PagesOne	{} page
 $DMUI_Count_PagesOther	{} pages
 $DMUI_Count_ActionsOne	{} action
 $DMUI_Count_ActionsOther	{} actions
+$DMUI_Count_ChangesOne	{} changement
+$DMUI_Count_ChangesOther	{} changements
 $DMUI_Home_QuickLinksHeader	Liens rapides
+$DMUI_Home_WhatsNew	Nouveautés
+$DMUI_Changelog_Added	Ajouté
+$DMUI_Changelog_Changed	Modifié
+$DMUI_Changelog_Fixed	Corrigé
+$DMUI_Changelog_Removed	Supprimé
+$DMUI_Changelog_Unreleased	Non publié
 $DMUI_Home_FaqHeader	FAQ
 $DMUI_Health_CopyReport	Copier le rapport
 $DMUI_Health_CopyReportTooltip	Copier un rapport de diagnostic dans le presse-papiers.
