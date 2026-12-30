@@ -79,7 +79,8 @@ namespace DearModdingUI::FieldRow
 
 		[[nodiscard]] bool IsMenuRow() noexcept
 		{
-			return Theme::ActiveLook().shape.menuRows && s_row.layout == Layout::kLabelValue;
+			return Theme::ActiveLook().shape.layout == Theme::MenuLayout::kBoxes &&
+				s_row.layout == Layout::kLabelValue;
 		}
 
 		// The row's height is last frame's, since its fill is drawn before it.

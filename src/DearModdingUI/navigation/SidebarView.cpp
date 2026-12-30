@@ -35,7 +35,7 @@ namespace DearModdingUI
 
 		[[nodiscard]] bool IsMenuList() noexcept
 		{
-			return Theme::ActiveLook().shape.menuList;
+			return Theme::ActiveLook().shape.layout == Theme::MenuLayout::kBoxes;
 		}
 
 		[[nodiscard]] std::string RowName(std::string_view a_name)
@@ -738,7 +738,7 @@ namespace DearModdingUI
 			ControllerNavigation::BeginPane(ControllerNavigation::Pane::kSidebar);
 			openPalette = DrawPaletteAffordance();
 			ImGui::Spacing();
-			if (!Theme::ActiveLook().shape.titleTabs)
+			if (Theme::ActiveLook().shape.layout != Theme::MenuLayout::kTabs)
 			{
 				DrawHostPages(a_selection, intent);
 				if (IsMenuList())

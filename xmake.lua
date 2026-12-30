@@ -223,7 +223,7 @@ local source_sets = {
         "src/DearModdingUI/settings/HostSettings.cpp",
         "src/DearModdingUI/settings/HostSettingsView.cpp",
         "src/DearModdingUI/presentation/BackgroundBlur.cpp",
-        "src/DearModdingUI/presentation/TextShadow.cpp",
+        "src/DearModdingUI/presentation/ScreenEffects.cpp",
         "src/DearModdingUI/presentation/Theme.cpp",
         "src/Platform/fonts/SystemFonts.cpp"
     },

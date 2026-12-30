@@ -204,7 +204,7 @@ $DMUI_Preset_Light	Светлый
 $DMUI_Preset_LightHelp	Тёмный текст на светлом фоне.
 $DMUI_Preset_PipBoyHelp	Выглядит как экран Пип-боя и использует его цвет.
 $DMUI_Preset_Unreadable	Не удалось прочитать {}: {}
-$DMUI_Preset_UnknownColor	{} не является цветом меню
+$DMUI_Preset_UnknownKey	{} не является ключом пресета
 $DMUI_Preset_Problems	В некоторых файлах пресетов есть ошибки: {}
 $DMUI_Health_SubsystemPresets	Пресеты
 $DMUI_Settings_SidebarLayout	Макет боковой панели

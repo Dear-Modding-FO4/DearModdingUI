@@ -400,6 +400,11 @@ namespace DearModdingUI::HostSettings
 		return FindPreset(s_presets, a_preset).settings;
 	}
 
+	const Theme::Look& PresetLook(std::string_view a_preset) noexcept
+	{
+		return FindPreset(Presets(), a_preset).look;
+	}
+
 	void RefreshGameColors() noexcept
 	{
 		EnsureLoaded();

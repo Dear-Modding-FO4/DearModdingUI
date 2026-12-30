@@ -94,9 +94,9 @@ namespace vmm_tests
 			std::ofstream(fixture.path / "Presets" / "Broken.toml") << "[Settings";
 			auto loaded = LoadPresets(fixture.path / "Presets");
 			require(loaded.presets.size() == 2 && loaded.presets[1].name == "Amber" &&
-					loaded.problems.size() == 2 &&
+					loaded.problems.size() == 3 &&
 					loaded.presets[1].look.palette[ImGuiCol_Text].accent == 1.0f,
-				"a broken preset or color was not reported, or took a good preset with it");
+				"a broken preset or key was not reported, or took a good preset with it");
 			auto& amber = loaded.presets[1];
 			require(amber.settings.menuToggleKey == HostInterfaceSettings{}.menuToggleKey,
 				"a preset changed a setting that is the player's alone");

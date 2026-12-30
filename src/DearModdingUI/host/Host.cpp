@@ -362,8 +362,6 @@ namespace DearModdingUI
 		const auto state = service.state.load(std::memory_order_acquire);
 		if (state != DMUI_HOST_STATE_READY)
 			return StateResult(state);
-		if (a_visible)
-			HostSettings::RefreshGameColors();
 		SetMenuVisibleState(service, a_visible);
 		return DMUI_RESULT_OK;
 	}

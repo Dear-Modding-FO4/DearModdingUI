@@ -19,7 +19,7 @@
 #include <DearModdingUI/navigation/NavigationController.h>
 #include <DearModdingUI/host/Status.h>
 #include <DearModdingUI/localization/Localization.h>
-#include <DearModdingUI/presentation/TextShadow.h>
+#include <DearModdingUI/presentation/ScreenEffects.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/presentation/VisualDecisions.h>
 #include <DearModdingUI/navigation/CommandPalette.h>
@@ -327,8 +327,8 @@ namespace DearModdingUI
 			bool a_drawClose) noexcept
 		{
 			const auto& shape = Theme::ActiveLook().shape;
-			const auto titleTabs = shape.titleTabs;
-			const auto plain = titleTabs || shape.framedPanes;
+			const auto titleTabs = shape.layout == Theme::MenuLayout::kTabs;
+			const auto plain = titleTabs || shape.layout == Theme::MenuLayout::kBoxes;
 			const auto* client = a_model.FindClient(a_state.activeClient);
 			const auto* hostPage = a_state.activeHostPage ?
 				FindHostNavigationPage(*a_state.activeHostPage) :
@@ -513,7 +513,7 @@ namespace DearModdingUI
 		[[nodiscard]] float RowHelpHeight() noexcept
 		{
 			// Three lines, which the longest help needs on a small screen.
-			return Theme::ActiveLook().shape.menuRows ?
+			return Theme::ActiveLook().shape.layout == Theme::MenuLayout::kBoxes ?
 				Theme::FontSize(Theme::FontRole::kTitle) * Theme::kRowHelpScale * 3.0f : 0.0f;
 		}
 
@@ -581,7 +581,7 @@ namespace DearModdingUI
 		{
 		public:
 			explicit FooterBlocks(const ImRect& a_row) noexcept :
-				m_enabled(Theme::ActiveLook().shape.footerBlocks),
+				m_enabled(Theme::ActiveLook().shape.layout == Theme::MenuLayout::kTabs),
 				m_row(a_row),
 				m_minX(a_row.Min.x),
 				m_gap(ImTrunc(Theme::kSeparatorThickness * 4.0f * Theme::Scale()))
@@ -749,7 +749,7 @@ namespace DearModdingUI
 		// What the footer takes from the panes above it.
 		[[nodiscard]] float FooterHeight() noexcept
 		{
-			if (!Theme::ActiveLook().shape.framedPanes)
+			if (Theme::ActiveLook().shape.layout != Theme::MenuLayout::kBoxes)
 				return BottomBarHeight(FooterRowHeight(), Theme::kChromeSeparatorThickness);
 			// As far below the panes, whose cells have padding, as they are apart.
 			const auto& padding = ImGui::GetStyle().CellPadding;
@@ -758,7 +758,7 @@ namespace DearModdingUI
 
 		[[nodiscard]] ImRect PlaceFooter() noexcept
 		{
-			if (!Theme::ActiveLook().shape.framedPanes)
+			if (Theme::ActiveLook().shape.layout != Theme::MenuLayout::kBoxes)
 				return PlaceBottomBar(FooterRowHeight(), Theme::kChromeSeparatorThickness);
 			const auto& area = ImGui::GetCurrentWindow()->WorkRect;
 			const auto inset = FooterInset();
@@ -774,7 +774,7 @@ namespace DearModdingUI
 			ShellState& a_state) noexcept
 		{
 			const auto status = CurrentStatus();
-			const auto framed = Theme::ActiveLook().shape.framedPanes;
+			const auto framed = Theme::ActiveLook().shape.layout == Theme::MenuLayout::kBoxes;
 			const auto row = PlaceFooter();
 			const auto start = row.Min;
 			const auto maxX = row.Max.x;
@@ -946,42 +946,6 @@ namespace DearModdingUI
 			return close;
 		}
 
-		// Scan lines and dark edges over the window, under the notifications.
-		void DrawScreen() noexcept
-		{
-			const auto& look = Theme::ActiveLook().screen;
-			const auto black = [](float a_opacity) {
-				return ImGui::GetColorU32(ImVec4{ 0.0f, 0.0f, 0.0f, a_opacity });
-			};
-			auto* list = ImGui::GetForegroundDrawList();
-			const ImRect rect = ImGui::GetCurrentWindow()->Rect();
-			list->PushClipRect(rect.Min, rect.Max);
-			if (look.vignette > 0.0f)
-			{
-				const auto dark = black(look.vignette);
-				const auto clear = black(0.0f);
-				const auto width = rect.GetWidth() * 0.16f;
-				const auto height = rect.GetHeight() * 0.18f;
-				list->AddRectFilledMultiColor(
-					rect.Min, { rect.Min.x + width, rect.Max.y }, dark, clear, clear, dark);
-				list->AddRectFilledMultiColor(
-					{ rect.Max.x - width, rect.Min.y }, rect.Max, clear, dark, dark, clear);
-				list->AddRectFilledMultiColor(
-					rect.Min, { rect.Max.x, rect.Min.y + height }, dark, dark, clear, clear);
-				list->AddRectFilledMultiColor(
-					{ rect.Min.x, rect.Max.y - height }, rect.Max, clear, clear, dark, dark);
-			}
-			if (look.scanLines > 0.0f)
-			{
-				const auto pitch = (std::max)(ImTrunc(4.0f * Theme::Scale()), 3.0f);
-				const auto line = ImTrunc(pitch * 0.5f);
-				for (auto y = rect.Min.y; y < rect.Max.y; y += pitch)
-					list->AddRectFilled(
-						{ rect.Min.x, y }, { rect.Max.x, y + line }, black(look.scanLines));
-			}
-			list->PopClipRect();
-		}
-
 		// A layout saved at a larger resolution can put the close button off screen.
 		void FitWindowToViewport(const ImGuiViewport& a_viewport) noexcept
 		{
@@ -1135,7 +1099,7 @@ namespace DearModdingUI
 		auto windowFlags =
 			ImGuiWindowFlags_NoCollapse |
 			ImGuiWindowFlags_NoScrollbar;
-		if (Theme::ActiveLook().shape.framedPanes)
+		if (Theme::ActiveLook().shape.layout == Theme::MenuLayout::kBoxes)
 			windowFlags |= ImGuiWindowFlags_NoBackground;
 		static bool wasDocked = false;
 		if (!wasDocked)
@@ -1245,7 +1209,7 @@ namespace DearModdingUI
 
 			if (DrawFooter(model, state))
 				open = false;
-			DrawScreen();
+			Theme::DrawScreen(*ImGui::GetCurrentWindow());
 		}
 		auto* window = ImGui::GetCurrentWindow();
 		ImGui::End();

@@ -188,7 +188,7 @@ $DMUI_Preset_Light	Light
 $DMUI_Preset_LightHelp	Dark text on a light background.
 $DMUI_Preset_PipBoyHelp	Looks like the Pip-Boy screen and uses its color.
 $DMUI_Preset_Unreadable	{} could not be read: {}
-$DMUI_Preset_UnknownColor	{} is not a color of the menu
+$DMUI_Preset_UnknownKey	{} is not a preset key
 $DMUI_Preset_Problems	Some preset files have mistakes: {}
 $DMUI_Health_SubsystemPresets	Presets
 $DMUI_Settings_SidebarLayout	Sidebar layout

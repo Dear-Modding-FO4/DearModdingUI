@@ -39,7 +39,10 @@ namespace DearModdingUI::HostInternal
 		if (a_visible || wasVisible)
 			a_service.closingFrame.store(!a_visible, std::memory_order_release);
 		if (a_visible)
+		{
+			HostSettings::RefreshGameColors();
 			a_service.overlayFocus.End(DMUI_OVERLAY_FOCUS_END_SHELL_OPENED);
+		}
 
 #if !defined(DMUI_PREVIEW)
 		// End only our own freeze; tfc 1 and other mods hold theirs across the menu.

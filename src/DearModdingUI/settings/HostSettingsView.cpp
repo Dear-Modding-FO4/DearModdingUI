@@ -291,7 +291,7 @@ namespace DearModdingUI
 		{
 			HostSettings::SetPreview(
 				PreviewHostInterfaceSettings(
-					g_draft, FindPreset(HostSettings::Presets(), g_draft.preset).look),
+					g_draft, HostSettings::PresetLook(g_draft.preset)),
 				*g_observedPageRevision);
 			Theme::ApplyStyle();
 		}

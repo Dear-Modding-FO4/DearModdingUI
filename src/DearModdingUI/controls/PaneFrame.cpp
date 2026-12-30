@@ -9,7 +9,7 @@ namespace DearModdingUI
 {
 	ImVec2 DrawPaneFrame(float a_padding) noexcept
 	{
-		if (!Theme::ActiveLook().shape.framedPanes)
+		if (Theme::ActiveLook().shape.layout != Theme::MenuLayout::kBoxes)
 			return { -FLT_MIN, -FLT_MIN };
 		const auto origin = ImGui::GetCursorScreenPos();
 		const auto size = ImGui::GetContentRegionAvail();

@@ -533,6 +533,7 @@ namespace DearModdingUI
 		[[nodiscard]] const std::vector<Preset>& Presets() noexcept;
 		// The values a preset gives the settings the player has not changed.
 		[[nodiscard]] HostInterfaceSettings PresetSettings(std::string_view a_preset);
+		[[nodiscard]] const Theme::Look& PresetLook(std::string_view a_preset) noexcept;
 		// Reads the Pip-Boy color again, which the player can change in the game.
 		void RefreshGameColors() noexcept;
 		void SetPreview(

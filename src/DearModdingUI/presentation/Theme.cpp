@@ -522,7 +522,7 @@ namespace DearModdingUI::Theme
 		RefreshFontFamilies();
 		const auto settings = HostSettings::Current();
 		ResolveRoleSizes(static_cast<uint32_t>(kDefaultScreenHeight), settings.uiScale);
-		g_fontRequestLook = &FindPreset(HostSettings::Presets(), settings.preset).look;
+		g_fontRequestLook = &HostSettings::PresetLook(settings.preset);
 		const auto loaded = RebuildFonts(io, settings.bodyFontFamily, *g_fontRequestLook);
 		g_fontRequestFamily = settings.bodyFontFamily;
 		g_appliedStyle.reset();
@@ -533,7 +533,7 @@ namespace DearModdingUI::Theme
 	bool PrepareFrame(uint32_t a_backBufferHeight) noexcept
 	{
 		const auto& settings = HostSettings::Current();
-		const auto& look = FindPreset(HostSettings::Presets(), settings.preset).look;
+		const auto& look = HostSettings::PresetLook(settings.preset);
 		const auto familyChanged = settings.bodyFontFamily != g_fontRequestFamily ||
 			look.fonts != g_fontRequestLook->fonts;
 		const auto sizeChanged = a_backBufferHeight != g_roleBackBufferHeight ||

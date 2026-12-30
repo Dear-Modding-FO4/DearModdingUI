@@ -128,24 +128,25 @@ namespace DearModdingUI::Theme
 		float hairlineOpacity{ 0.08f };
 	};
 
+	// How the whole menu is laid out.
+	enum class MenuLayout : uint8_t
+	{
+		kWindow,
+		// The host tabs, a Mods tab and the open mod's pages, across the top.
+		kTabs,
+		// A box each for the list, the page and the footer, as the pause menu has.
+		kBoxes
+	};
+
 	struct ShapeDefaults
 	{
+		MenuLayout layout{ MenuLayout::kWindow };
 		// Filled to the value, with the number inverted over the fill.
 		bool solidSliders{ false };
 		// A filled square in place of the check mark.
 		bool squareChecks{ false };
 		// Buttons have corner brackets in place of a full border.
 		bool bracketButtons{ false };
-		// The host tabs, a Mods tab, and the open mod's pages, across the top.
-		bool titleTabs{ false };
-		// The footer's parts are blocks in place of text between rules.
-		bool footerBlocks{ false };
-		// The sidebar is a list of names in capitals, the host pages with it.
-		bool menuList{ false };
-		// The sidebar and the page have a box each, with the game between them.
-		bool framedPanes{ false };
-		// A row is one line with its value as text, and a solid bar when chosen.
-		bool menuRows{ false };
 	};
 
 	// Drawn over the menu window; zero draws nothing.

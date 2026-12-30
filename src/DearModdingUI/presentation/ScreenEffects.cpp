@@ -1,4 +1,4 @@
-#include <DearModdingUI/presentation/TextShadow.h>
+#include <DearModdingUI/presentation/ScreenEffects.h>
 
 #include <DearModdingUI/presentation/Theme.h>
 
@@ -87,5 +87,40 @@ namespace DearModdingUI::Theme
 		for (auto* window : ImGui::GetCurrentContext()->Windows)
 			if (window->Active && ImGui::IsWindowChildOf(window, &a_window, true, false))
 				Shadow(*window->DrawList, offset, opacity);
+	}
+
+	void DrawScreen(const ImGuiWindow& a_window) noexcept
+	{
+		const auto& look = ActiveLook().screen;
+		const auto black = [](float a_opacity) {
+			return ImGui::GetColorU32(ImVec4{ 0.0f, 0.0f, 0.0f, a_opacity });
+		};
+		auto* list = ImGui::GetForegroundDrawList();
+		const ImRect rect = a_window.Rect();
+		list->PushClipRect(rect.Min, rect.Max);
+		if (look.vignette > 0.0f)
+		{
+			const auto dark = black(look.vignette);
+			const auto clear = black(0.0f);
+			const auto width = rect.GetWidth() * 0.16f;
+			const auto height = rect.GetHeight() * 0.18f;
+			list->AddRectFilledMultiColor(
+				rect.Min, { rect.Min.x + width, rect.Max.y }, dark, clear, clear, dark);
+			list->AddRectFilledMultiColor(
+				{ rect.Max.x - width, rect.Min.y }, rect.Max, clear, dark, dark, clear);
+			list->AddRectFilledMultiColor(
+				rect.Min, { rect.Max.x, rect.Min.y + height }, dark, dark, clear, clear);
+			list->AddRectFilledMultiColor(
+				{ rect.Min.x, rect.Max.y - height }, rect.Max, clear, clear, dark, dark);
+		}
+		if (look.scanLines > 0.0f)
+		{
+			const auto pitch = (std::max)(ImTrunc(4.0f * Scale()), 3.0f);
+			const auto line = ImTrunc(pitch * 0.5f);
+			for (auto y = rect.Min.y; y < rect.Max.y; y += pitch)
+				list->AddRectFilled(
+					{ rect.Min.x, y }, { rect.Max.x, y + line }, black(look.scanLines));
+		}
+		list->PopClipRect();
 	}
 }

@@ -188,7 +188,7 @@ $DMUI_Preset_Light	Clair
 $DMUI_Preset_LightHelp	Texte sombre sur fond clair.
 $DMUI_Preset_PipBoyHelp	Ressemble à l'écran du Pip-Boy et utilise sa couleur.
 $DMUI_Preset_Unreadable	{} n'a pas pu être lu : {}
-$DMUI_Preset_UnknownColor	{} n'est pas une couleur du menu
+$DMUI_Preset_UnknownKey	{} n'est pas une clé de préréglage
 $DMUI_Preset_Problems	Certains fichiers de préréglage contiennent des erreurs : {}
 $DMUI_Health_SubsystemPresets	Préréglages
 $DMUI_Settings_SidebarLayout	Disposition de la barre latérale

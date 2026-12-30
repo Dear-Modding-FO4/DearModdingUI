@@ -188,7 +188,7 @@ $DMUI_Preset_Light	Hell
 $DMUI_Preset_LightHelp	Dunkler Text auf hellem Hintergrund.
 $DMUI_Preset_PipBoyHelp	Sieht aus wie der Pip-Boy-Bildschirm und verwendet dessen Farbe.
 $DMUI_Preset_Unreadable	{} konnte nicht gelesen werden: {}
-$DMUI_Preset_UnknownColor	{} ist keine Farbe des Menüs
+$DMUI_Preset_UnknownKey	{} ist kein Schlüssel einer Voreinstellung
 $DMUI_Preset_Problems	Einige Voreinstellungsdateien enthalten Fehler: {}
 $DMUI_Health_SubsystemPresets	Voreinstellungen
 $DMUI_Settings_SidebarLayout	Seitenleistenlayout

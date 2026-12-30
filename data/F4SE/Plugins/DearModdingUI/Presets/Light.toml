@@ -1,6 +1,4 @@
-# Every key a preset leaves out keeps the Default preset's value.
-# A color is "#RRGGBB", "#RRGGBBAA", or a table that mixes in a share of the
-# player's accent color. [Colors] uses Dear ImGui's own names.
+# Omitted keys keep Default's; colors: "#RRGGBB[AA]" or { color, accent }.
 Name = "$DMUI_Preset_Light"
 Description = "$DMUI_Preset_LightHelp"
 

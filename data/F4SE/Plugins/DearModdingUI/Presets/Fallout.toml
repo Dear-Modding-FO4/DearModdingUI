@@ -1,7 +1,4 @@
-# Every key a preset leaves out keeps the Default preset's value.
-# A color is "#RRGGBB", "#RRGGBBAA", or a table that mixes in a share of the
-# player's accent color. [Colors] uses Dear ImGui's own names.
-Name = "Fallout"
+# Omitted keys keep Default's; colors: "#RRGGBB[AA]" or { color, accent }.
 Description = "$DMUI_Preset_FalloutHelp"
 
 [Settings]
@@ -76,11 +73,9 @@ TabFill = 1.0
 TabOutline = 0.0
 
 [Shapes]
+Layout = "boxes"
 SquareChecks = true
 BracketButtons = true
-MenuList = true
-FramedPanes = true
-MenuRows = true
 
 [Screen]
 TextShadow = 0.85
