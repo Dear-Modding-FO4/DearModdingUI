@@ -78,6 +78,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           xmake package-release -P "$projectRoot"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -DestinationPath ".Build\packages\DearModdingUI-Preview-$env:PRODUCT_VERSION.zip" `
+            -Path .Build\Preview\dmui-preview.exe, .Build\Preview\Data, LICENSE, THIRD_PARTY_NOTICES.md
           $zip = [IO.Compression.ZipFile]::OpenRead(
             (Join-Path $projectRoot ".Build\packages\DearModdingUI-$env:PRODUCT_VERSION-release.zip"))
           try {
@@ -148,7 +150,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: dearmoddingui-${{ steps.version.outputs.version }}-release-${{ github.sha }}
-          path: .Build/packages/DearModdingUI-${{ steps.version.outputs.version }}-release.zip
+          path: .Build/packages/*.zip
           if-no-files-found: error
   publish:
     if: github.event_name == 'push' || inputs.release_version != ''
@@ -194,8 +196,8 @@ jobs:
             throw "$tag already points to another commit."
           }
           if ($LASTEXITCODE -notin @(0,1)) { throw 'Could not inspect the release tag.' }
-          $hostZip = "release-assets/DearModdingUI-$env:PRODUCT_VERSION-release.zip"
-          gh release create $tag $hostZip --repo "$env:REPOSITORY" `
+          $zips = (Get-ChildItem release-assets/*.zip).FullName
+          gh release create $tag @zips --repo "$env:REPOSITORY" `
             --target "$env:GITHUB_SHA" --title "DearModdingUI $env:PRODUCT_VERSION" `
             --notes $notes --draft
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

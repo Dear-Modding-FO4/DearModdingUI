@@ -23,28 +23,51 @@ namespace DearModdingUIPreview
 {
 	using namespace DearModdingUI;
 
+	namespace
+	{
+		// Calls the DLL's export where F4SE would send kPostPostLoad.
+		[[nodiscard]] bool LoadMenu(const std::filesystem::path& a_file, std::wstring& a_error)
+		{
+			// Finds the DLL's own dependencies beside it.
+			const auto library = LoadLibraryExW(a_file.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+			if (!library)
+			{
+				a_error = a_file.wstring() + L" did not load (error " +
+					std::to_wstring(GetLastError()) + L").";
+				return false;
+			}
+			const auto load = reinterpret_cast<void (*)()>(GetProcAddress(library, "DMUI_LoadPreview"));
+			if (!load)
+			{
+				a_error = a_file.wstring() + L" does not export DMUI_LoadPreview.";
+				return false;
+			}
+			load();
+			if (!RegisteredClients().empty())
+				return true;
+			a_error = a_file.wstring() + L" did not connect. This preview has ABI " +
+				std::to_wstring(DMUI_ABI_MAJOR) + L"." + std::to_wstring(DMUI_ABI_MINOR) + L".";
+			return false;
+		}
+	}
+
 	bool Scenarios::Register(
 		const PreviewOptions& a_options,
 		std::wstring& a_error) noexcept
 	{
 		try
 		{
-			if (a_options.abi2Mod)
+			if (a_options.menu)
 			{
-				const auto mod = LoadLibraryW(a_options.abi2Mod->c_str());
-				const auto load = mod ?
-					reinterpret_cast<void (*)()>(GetProcAddress(mod, "LoadMod")) : nullptr;
-				if (!load)
-				{
-					a_error = L"The ABI 2 mod could not load.";
+				if (!LoadMenu(*a_options.menu, a_error))
 					return false;
-				}
-				load();
 			}
 			else
+			{
 				InitializeDearModdingUI();
-			RegisterPreviewCatalog();
-			RegisterMCM(a_options);
+				RegisterPreviewCatalog();
+				RegisterMCM(a_options);
+			}
 			if (a_options.navigationStress)
 				RegisterNavigationStress();
 			if (a_options.syntheticHealth)

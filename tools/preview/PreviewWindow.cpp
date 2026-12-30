@@ -8,9 +8,14 @@
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include <DearModdingUI/host/Host.h>
 #include <Platform/input/CursorLoader.h>
+#include <Platform/input/EngineKeys.h>
 #include <Platform/rendering/ImGuiPlatformTargets.h>
+#include <Support/Runtime.h>
 
 #include <imgui/backends/imgui_impl_win32.h>
+
+#include <algorithm>
+#include <filesystem>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
 	HWND a_window,
@@ -27,6 +32,34 @@ namespace DearModdingUIPreview
 		inline constexpr wchar_t kWindowClassName[]{
 			L"DearModdingUIPreviewWindow"
 		};
+
+		[[nodiscard]] std::wstring StateFile()
+		{
+			return (std::filesystem::path{ Support::GetRuntimeDirectory() } / L"dmui-preview.ini").wstring();
+		}
+
+		// Hotkeys take their keys before the menu does, as in the game.
+		[[nodiscard]] bool HandleHotkey(uint32_t a_virtualKey, bool a_pressed, bool a_repeat) noexcept
+		{
+			const auto held = [](int a_key) { return GetKeyState(a_key) < 0; };
+			const auto modifiers =
+				(held(VK_SHIFT) ? kHotkeyModifierShift : 0u) |
+				(held(VK_CONTROL) ? kHotkeyModifierControl : 0u) |
+				(held(VK_MENU) ? kHotkeyModifierAlt : 0u);
+			// A text field keeps its editing keys.
+			if (a_pressed && ImGui::GetIO().WantTextInput && (modifiers & kHotkeyModifierControl))
+				return false;
+			Actions::SetContext({ CurrentInputMode(), PresentationServices::HasActiveDialog(), true });
+			bool consumed{};
+			for (const auto code : EngineKeys::ToHotkeyCode(a_virtualKey))
+			{
+				const auto result = Actions::HandleKey(code, modifiers, a_pressed, a_repeat);
+				consumed |= result != HotkeyMessageResult::kPassThrough;
+				if (result == HotkeyMessageResult::kMenuToggle)
+					(void)SetMenuVisible(!IsMenuVisible());
+			}
+			return consumed;
+		}
 	}
 
 	PreviewWindow::PreviewWindow(PreviewRenderer& a_renderer) noexcept :
@@ -42,11 +75,12 @@ namespace DearModdingUIPreview
 	}
 
 	bool PreviewWindow::Create(
-		uint32_t a_width,
-		uint32_t a_height,
+		std::optional<uint32_t> a_width,
+		std::optional<uint32_t> a_height,
 		bool a_headless,
 		std::wstring& a_error)
 	{
+		m_rememberPlacement = !a_headless && !a_width && !a_height;
 		m_instance = GetModuleHandleW(nullptr);
 		WNDCLASSEXW windowClass{};
 		windowClass.cbSize = sizeof(windowClass);
@@ -64,26 +98,32 @@ namespace DearModdingUIPreview
 		const auto style = a_headless ?
 			static_cast<DWORD>(WS_POPUP) :
 			static_cast<DWORD>(WS_OVERLAPPEDWINDOW);
+		MONITORINFO monitor{ .cbSize = sizeof(monitor) };
+		GetMonitorInfoW(MonitorFromPoint({}, MONITOR_DEFAULTTOPRIMARY), &monitor);
+		const auto& screen = monitor.rcMonitor;
 		RECT bounds{
 			0,
 			0,
-			static_cast<LONG>(a_width),
-			static_cast<LONG>(a_height)
+			static_cast<LONG>(a_width.value_or(a_headless ? 3840 : (screen.right - screen.left) * 3 / 4)),
+			static_cast<LONG>(a_height.value_or(a_headless ? 2160 : (screen.bottom - screen.top) * 3 / 4))
 		};
 		if (!a_headless && !AdjustWindowRectEx(&bounds, style, FALSE, 0))
 		{
 			a_error = L"Could not size the preview window.";
 			return false;
 		}
+		const auto& area = monitor.rcWork;
+		const auto width = bounds.right - bounds.left;
+		const auto height = bounds.bottom - bounds.top;
 		m_window = CreateWindowExW(
 			0,
 			kWindowClassName,
 			L"DearModdingUI Preview",
 			style,
-			a_headless ? 0 : CW_USEDEFAULT,
-			a_headless ? 0 : CW_USEDEFAULT,
-			bounds.right - bounds.left,
-			bounds.bottom - bounds.top,
+			a_headless ? 0 : (std::max)((area.left + area.right - width) / 2, area.left),
+			a_headless ? 0 : (std::max)((area.top + area.bottom - height) / 2, area.top),
+			width,
+			height,
 			nullptr,
 			nullptr,
 			m_instance,
@@ -93,12 +133,29 @@ namespace DearModdingUIPreview
 			a_error = L"Could not create the preview window.";
 			return false;
 		}
+		WINDOWPLACEMENT placement{};
+		if (m_rememberPlacement && GetPrivateProfileStructW(L"Window", L"Placement",
+				&placement, sizeof(placement), StateFile().c_str()))
+		{
+			// Windows moves it back on screen if its monitor is gone.
+			if (placement.showCmd == SW_SHOWMAXIMIZED)
+				m_showCommand = SW_SHOWMAXIMIZED;
+			placement.showCmd = SW_HIDE;
+			SetWindowPlacement(m_window, &placement);
+		}
 		return true;
+	}
+
+	SIZE PreviewWindow::ClientSize() const noexcept
+	{
+		RECT client{};
+		GetClientRect(m_window, &client);
+		return { client.right, client.bottom };
 	}
 
 	void PreviewWindow::Show() noexcept
 	{
-		ShowWindow(m_window, SW_SHOWDEFAULT);
+		ShowWindow(m_window, m_showCommand);
 		UpdateWindow(m_window);
 	}
 
@@ -193,6 +250,12 @@ namespace DearModdingUIPreview
 			escapeDecision == Platform::EscapeDecision::kReleaseAndForward)
 			(void)Actions::HandleKey(Platform::kEscapeKeyCode, 0, false, false);
 
+		if (m_imguiBackendReady && (keyPressed || keyReleased) &&
+			a_wparam != Platform::kEscapeVirtualKey &&
+			HandleHotkey(static_cast<uint32_t>(a_wparam), keyPressed,
+				keyPressed && (a_lparam & (1LL << 30)) != 0))
+			return 0;
+
 		const auto imguiHandled =
 			m_imguiBackendReady &&
 			ImGui_ImplWin32_WndProcHandler(
@@ -220,6 +283,14 @@ namespace DearModdingUIPreview
 			if ((a_wparam & 0xFFF0u) == SC_KEYMENU)
 				return 0;
 			break;
+		case WM_CLOSE:
+		{
+			WINDOWPLACEMENT placement{ .length = sizeof(placement) };
+			if (m_rememberPlacement && GetWindowPlacement(a_window, &placement))
+				WritePrivateProfileStructW(L"Window", L"Placement",
+					&placement, sizeof(placement), StateFile().c_str());
+			break;
+		}
 		case WM_DESTROY:
 			PostQuitMessage(0);
 			return 0;

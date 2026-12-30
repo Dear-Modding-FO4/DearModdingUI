@@ -480,7 +480,6 @@ target("dmui-preview", function()
     set_dependir(".LinkConf/xmake/dmui-preview/deps")
 
     add_deps("imgui", "dmui-mcm", "dmui-mcm-adapter")
-    add_deps("DearModdingUI-ABI2", { inherit = false })
     add_source_sets("core", "ui")
     add_shaders()
     add_embedded_files()
@@ -519,10 +518,6 @@ target("dmui-preview", function()
             path.join(project_dir("data/F4SE/Plugins"), "*"),
             plugins
         )
-        local legacy = target:dep("DearModdingUI-ABI2"):targetfile()
-        local legacy_dir = path.join(target:targetdir(), "DearModdingUI")
-        os.mkdir(legacy_dir)
-        os.cp(legacy, legacy_dir .. "/")
         if local_fixtures then
             copy_mcm_fixture_data(data_root, os)
         end
@@ -591,29 +586,6 @@ target("DearModdingUI-ABI2", function()
     end
     add_syslinks("d3d11", "dxgi", "windowscodecs", "ole32", "shell32", "user32")
 end)
-
--- ABI 2 mods for the preview's --abi2-mod: the 2.2 kit's example and a probe.
-if local_fixtures then
-    for name, file in pairs({
-        ["dmui-abi2-example"] = "compat/abi2/api/examples/plugin/PluginExample.cpp",
-        ["dmui-abi2-probe"] = "fixtures/abi2/Probe.cpp"
-    }) do
-        target(name, function()
-            set_kind("shared")
-            set_default(false)
-            configure_dmui_target()
-            set_exceptions("cxx")
-            set_targetdir(project_dir(".Build/Preview"))
-            set_objectdir(".LinkConf/xmake/" .. name)
-            set_dependir(".LinkConf/xmake/" .. name .. "/deps")
-            add_files(file)
-            if name == "dmui-abi2-example" then
-                add_files("fixtures/abi2/Load.cpp")
-            end
-            add_includedirs("compat/abi2/host/tools/build-support/include", "compat/abi2/api/include")
-        end)
-    end
-end
 
 target(plugin_name, function()
     add_options("test-release")

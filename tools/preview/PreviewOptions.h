@@ -32,8 +32,9 @@ namespace DearModdingUIPreview
 
 	struct PreviewOptions
 	{
-		uint32_t width{ 3840 };
-		uint32_t height{ 2160 };
+		// Unset is 4K in a picture, and the last size in a window.
+		std::optional<uint32_t> width;
+		std::optional<uint32_t> height;
 		uint32_t frames{ 3 };
 		std::optional<std::filesystem::path> screenshot;
 		std::optional<std::string> page;
@@ -46,8 +47,8 @@ namespace DearModdingUIPreview
 		std::optional<DearModdingUI::SidebarLayoutKind> sidebarOverride;
 		bool navigationStress{};
 		bool syntheticHealth{};
-		// A mod DLL built for ABI 2, loaded in place of the example.
-		std::optional<std::filesystem::path> abi2Mod;
+		// A DLL with one mod's menu, shown in place of the examples.
+		std::optional<std::filesystem::path> menu;
 		std::optional<std::filesystem::path> backdrop;
 		std::vector<std::string> pressedActions;
 		std::vector<PreviewInput> inputs;

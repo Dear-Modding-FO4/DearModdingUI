@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Client Compatibility Notes
 - **ABI 3.0**: The host draws rows, sections and controls, and mods declare their settings instead of placing widgets. [Moving from ABI 2](https://github.com/Dear-Modding-FO4/DearModdingUI-API/blob/main/docs/moving-from-abi-2.md) lists what each call became.
 - Mods built for ABI 2 keep working without a rebuild, and their pages keep the ABI 2 look.
+- `DearModdingUI-Preview` on the release page shows a mod's menu without the game. [Preview a menu](https://github.com/Dear-Modding-FO4/DearModdingUI-API/blob/main/docs/preview.md) explains how.
 
 ## [0.2.7] - 2026-12-28
 

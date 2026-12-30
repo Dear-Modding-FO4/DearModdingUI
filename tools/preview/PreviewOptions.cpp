@@ -98,11 +98,12 @@ namespace DearModdingUIPreview
 	void PrintPreviewUsage()
 	{
 		std::wcout
-			<< L"Usage: dmui-preview [options]\n"
+			<< L"Usage: dmui-preview [menu.dll] [options]\n"
+			<< L"  Shows the menu in the DLL, or the examples without one.\n"
 			<< L"  --screenshot <path.png>  Capture a PNG and exit\n"
 			<< L"  --frames <n>             Frames before capture (default 3)\n"
-			<< L"  --width <n>              Backbuffer width (default 3840)\n"
-			<< L"  --height <n>             Backbuffer height (default 2160)\n"
+			<< L"  --width <n>              Width (default 3840 in a picture, the last size in a window)\n"
+			<< L"  --height <n>             Height (default 2160 in a picture, the last size in a window)\n"
 			<< L"  --page <client-id/page-id>  Open a registered settings page\n"
 			<< L"  --host-page <home|health|settings|changelog>  Open a host page\n"
 			<< L"  --scroll-y <pixels>      Scroll the page content before capture\n"
@@ -113,7 +114,6 @@ namespace DearModdingUIPreview
 			<< L"  --navigation-stress      Add many mods and long names to the sidebar\n"
 			<< L"  --menu-closed            Show only overlays and notifications\n"
 			<< L"  --backdrop <image>       Show a game screenshot behind the menu\n"
-			<< L"  --abi2-mod <dll>         Load an ABI 2 mod in place of the example\n"
 			<< L"  --press-action <id>      Press an action on frame 5; repeat for more\n"
 			<< L"  --point <x,y>            Move the pointer, 10 frames per step\n"
 			<< L"  --click <x,y>            Move the pointer and click\n"
@@ -141,6 +141,11 @@ namespace DearModdingUIPreview
 			if (argument == L"--help")
 			{
 				a_options.help = true;
+				continue;
+			}
+			if (!argument.starts_with(L"--"))
+			{
+				a_options.menu = std::filesystem::absolute(argument);
 				continue;
 			}
 			if (argument == L"--controller-navigation")
@@ -193,7 +198,7 @@ namespace DearModdingUIPreview
 			}
 			else if (argument == L"--width")
 			{
-				if (!ParseUnsigned(value, kMaximumDimension, a_options.width))
+				if (!ParseUnsigned(value, kMaximumDimension, a_options.width.emplace()))
 				{
 					a_error = L"Width must be between 1 and 16384.";
 					return false;
@@ -201,7 +206,7 @@ namespace DearModdingUIPreview
 			}
 			else if (argument == L"--height")
 			{
-				if (!ParseUnsigned(value, kMaximumDimension, a_options.height))
+				if (!ParseUnsigned(value, kMaximumDimension, a_options.height.emplace()))
 				{
 					a_error = L"Height must be between 1 and 16384.";
 					return false;
@@ -310,8 +315,6 @@ namespace DearModdingUIPreview
 			}
 			else if (argument == L"--backdrop")
 				a_options.backdrop = std::filesystem::absolute(value);
-			else if (argument == L"--abi2-mod")
-				a_options.abi2Mod = std::filesystem::absolute(value);
 			else if (argument == L"--press-action")
 				a_options.pressedActions.push_back(*WideToUtf8(value));
 			else if (argument == L"--point" || argument == L"--click")

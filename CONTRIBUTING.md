@@ -99,7 +99,8 @@ empty config directory.
 
 The standalone preview runs the host UI in a desktop window without launching
 Fallout 4. It shows the host pages, a catalog of every control, and the API
-repository's example mod:
+repository's example mod, or one mod's menu from a DLL (see
+[Preview a menu](https://github.com/Dear-Modding-FO4/DearModdingUI-API/blob/main/docs/preview.md)):
 
 ```powershell
 $projectRoot = (Resolve-Path -LiteralPath '.').Path
@@ -109,6 +110,7 @@ xmake build -P "$projectRoot" -y dmui-preview
 
 Useful arguments:
 
+- `<menu.dll>`: Shows that menu in place of the examples.
 - `--screenshot <path>`: Captures a PNG image headlessly and exits.
 - `--scroll-y <pixels>`: Scrolls page content before capture.
 - `--page <client-id/page-id>`: Navigates directly to a registered settings page.

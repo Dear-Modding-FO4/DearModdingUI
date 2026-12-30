@@ -92,11 +92,13 @@ namespace DearModdingUIPreview
 					options.width,
 					options.height,
 					options.screenshot.has_value(),
-					a_error) ||
-				!renderer.Initialize(
+					a_error))
+				return false;
+			const auto size = window.ClientSize();
+			if (!renderer.Initialize(
 					window.Handle(),
-					options.width,
-					options.height,
+					static_cast<uint32_t>(size.cx),
+					static_cast<uint32_t>(size.cy),
 					a_error) ||
 				(options.backdrop &&
 					!renderer.LoadBackdrop(*options.backdrop, a_error)))
@@ -218,6 +220,14 @@ namespace DearModdingUIPreview
 				a_error = L"Choose either --page or --host-page.";
 				return false;
 			}
+			const auto& pages = OrderedPages();
+			if (options.menu && !options.page && !options.hostPage)
+			{
+				const auto first = std::ranges::find(
+					pages, DMUI_PAGE_KIND_SETTINGS, &RegisteredPage::kind);
+				if (first != pages.end())
+					options.page = first->clientId + "/" + first->id;
+			}
 			if (!options.page)
 			{
 				if (SetMenuVisible(true) == DMUI_RESULT_OK)
@@ -239,7 +249,6 @@ namespace DearModdingUIPreview
 				options.page->data() + separator + 1,
 				options.page->size() - separator - 1
 			};
-			const auto& pages = OrderedPages();
 			const auto page = std::ranges::find_if(
 				pages,
 				[&](const RegisteredPage& a_page) {

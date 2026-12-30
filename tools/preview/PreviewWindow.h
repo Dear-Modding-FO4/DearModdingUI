@@ -3,6 +3,7 @@
 #include <Windows.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace DearModdingUIPreview
@@ -21,11 +22,12 @@ namespace DearModdingUIPreview
 		PreviewWindow& operator=(PreviewWindow&&) = delete;
 
 		[[nodiscard]] bool Create(
-			uint32_t a_width,
-			uint32_t a_height,
+			std::optional<uint32_t> a_width,
+			std::optional<uint32_t> a_height,
 			bool a_headless,
 			std::wstring& a_error);
 		void Show() noexcept;
+		[[nodiscard]] SIZE ClientSize() const noexcept;
 		void SetImguiBackendReady(bool a_ready) noexcept;
 		[[nodiscard]] bool PumpMessages() noexcept;
 		[[nodiscard]] HWND Handle() const noexcept;
@@ -46,5 +48,8 @@ namespace DearModdingUIPreview
 		HINSTANCE m_instance{};
 		HWND m_window{};
 		bool m_imguiBackendReady{};
+		// A size given on the command line is not remembered.
+		bool m_rememberPlacement{};
+		int m_showCommand{ SW_SHOWNORMAL };
 	};
 }
