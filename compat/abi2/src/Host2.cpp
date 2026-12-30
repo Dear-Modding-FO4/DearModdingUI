@@ -246,8 +246,7 @@ namespace Abi2
 				return result;
 			uint64_t client{};
 			const auto result = Host3::RegisterClient({ a_descriptor->id, a_descriptor->displayName,
-				a_descriptor->iconName, a_descriptor->bridgeSourceLabel, a_descriptor->version,
-				a_descriptor->origin }, client);
+				a_descriptor->iconName, a_descriptor->version }, client);
 			if (result != DMUI_RESULT_OK)
 				return Refuse(result, *a_client);
 			bool first{};

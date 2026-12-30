@@ -73,7 +73,6 @@ $DMUI_Nav_HealthPageSummary	Подробный статус подсистем �
 $DMUI_Nav_SettingsPageSummary	Настройка интерфейса общего меню, читаемости и ввода.
 $DMUI_Nav_ChangelogPageSummary	Что изменилось в каждой версии DearModdingUI.
 $DMUI_Nav_HomePageSummary	Краткий статус хоста общего меню.
-$DMUI_Nav_Bridged	Связанные
 $DMUI_Nav_Mods	Моды
 $DMUI_Nav_Pages	Страницы
 $DMUI_Nav_SelectModHint	Выберите мод, чтобы просмотреть его страницы.
@@ -111,7 +110,6 @@ $DMUI_Health_DroppedReportMany	{} дополнительных диагност�
 $DMUI_Health_DroppedReportOther	{} дополнительных диагностических отчётов не сохранено.
 $DMUI_Health_ScopeLabel	Область: {}
 $DMUI_Health_RegisteredMods	Зарегистрированные моды
-$DMUI_Health_BridgedMods	Связанные моды
 $DMUI_Health_SourceMods	{} модов
 $DMUI_Home_About	DearModdingUI представляет собой общее меню настроек для Fallout 4. Моды регистрируют свои страницы в одном оверлее вместо отдельного меню у каждого, а моды, изначально не созданные для него, тоже могут отображаться здесь.
 $DMUI_Home_FaqOpenQuestion	Как открыть меню?

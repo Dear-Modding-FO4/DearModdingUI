@@ -19,7 +19,6 @@ namespace DearModdingUI
 		{
 			client.iconMetadata = IconMetadata(client.id, client.displayName);
 			Localization::Translate(client.displayName, client.id);
-			Localization::Translate(client.bridgeSourceLabel, client.id);
 		}
 		for (auto& category : m_categories)
 		{

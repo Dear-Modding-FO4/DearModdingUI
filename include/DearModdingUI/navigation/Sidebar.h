@@ -170,22 +170,10 @@ namespace DearModdingUI
 	struct SidebarBrowsingState
 	{
 		DrillDownState drillDown;
-		std::map<std::pair<DMUI_ClientOrigin, std::string>, bool>
-			originExpansion;
+		std::map<ClientOrigin, bool> originExpansion;
 		std::map<std::string, bool> categoryExpansion;
 		std::map<std::string, bool> modExpansion;
 	};
-
-	[[nodiscard]] inline std::pair<DMUI_ClientOrigin, std::string>
-		SidebarOriginKey(const NavigationClientSection& a_section)
-	{
-		return {
-			a_section.origin,
-			a_section.origin == DMUI_CLIENT_ORIGIN_NATIVE ?
-				std::string{} :
-				a_section.bridgeSourceLabel
-		};
-	}
 
 	[[nodiscard]] inline std::string SidebarCategoryKey(
 		const NavigationClient& a_client,
@@ -203,7 +191,7 @@ namespace DearModdingUI
 			return;
 		if (const auto* section =
 				a_model.FindSectionForClient(a_selection.activeClient))
-			a_state.originExpansion[SidebarOriginKey(*section)] = true;
+			a_state.originExpansion[section->origin] = true;
 	}
 
 	inline void RevealSidebarCategory(

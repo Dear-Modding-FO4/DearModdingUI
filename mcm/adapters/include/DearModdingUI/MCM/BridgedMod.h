@@ -115,6 +115,7 @@ namespace DearModdingUI::MCM
 		void PageChanged(const dmui::PageActivity& a_activity);
 		[[nodiscard]] Entry* Find(dmui::Page a_page) noexcept;
 
+		std::string clientId_;
 		std::string modName_;
 		BridgeServices services_;
 		// Before the client: the host keeps pointers into the adapters' fields.

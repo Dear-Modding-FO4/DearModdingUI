@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DearModdingUI/API.h>
+#include <DearModdingUI/host/ClientOrigin.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/navigation/Navigation.h>
 #include <Support/Revision.h>
@@ -21,8 +22,7 @@ namespace DearModdingUI
 		std::string displayName;
 		std::string iconMetadata;
 		std::string iconName;
-		DMUI_ClientOrigin origin{ DMUI_CLIENT_ORIGIN_NATIVE };
-		std::string bridgeSourceLabel;
+		ClientOrigin origin{ ClientOrigin::kMod };
 		uint32_t version{ 0 };
 
 		DMUI_HostReadyCallback onHostReady{ nullptr };
@@ -109,6 +109,7 @@ namespace DearModdingUI
 		[[nodiscard]] DMUI_Result RegisterClient(
 			const DMUI_ClientDescriptor* a_descriptor,
 			DMUI_ClientHandle* a_client) noexcept;
+		void SetClientOrigin(std::string_view a_id, ClientOrigin a_origin) noexcept;
 		[[nodiscard]] DMUI_Result RegisterPage(
 			DMUI_ClientHandle a_client,
 			const DMUI_PageDescriptor* a_descriptor,

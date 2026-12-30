@@ -1,6 +1,7 @@
 #include <DearModdingUI/MCM/BridgedMod.h>
 
 #include <DearModdingUI/MCM/SettingsIni.h>
+#include <DearModdingUI/host/ClientOrigin.h>
 
 #include <Support/Utf8.h>
 
@@ -71,6 +72,7 @@ namespace DearModdingUI::MCM
 		ModIdentity a_identity,
 		dmui::Version a_version,
 		BridgeServices a_services) :
+		clientId_(a_identity.clientId),
 		modName_(std::move(a_identity.modName)),
 		services_(std::move(a_services)),
 		client_(dmui::ClientInfo{
@@ -78,8 +80,7 @@ namespace DearModdingUI::MCM
 			.name = a_identity.displayName,
 			.version = a_version,
 			// MCM configs carry no icon field, so bridged mods cannot declare one.
-			.icon = "plugs-connected",
-			.bridgeSource = "MCM"
+			.icon = "plugs-connected"
 		})
 	{}
 
@@ -94,6 +95,7 @@ namespace DearModdingUI::MCM
 		opened.connected = client_.Connect();
 		if (!opened.connected)
 			return opened;
+		MarkMCMClient(clientId_);
 		services_.diagnostics.Attach(client_);
 		opened.pages = AddPages(
 			std::move(a_pages), a_config, a_definitions, a_keybinds);

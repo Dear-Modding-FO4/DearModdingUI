@@ -7,7 +7,6 @@
 
 #include <algorithm>
 #include <format>
-#include <map>
 #include <memory>
 #include <ranges>
 #include <string_view>
@@ -142,41 +141,26 @@ namespace DearModdingUI
 					std::tie(a_right->displayName, a_right->id);
 			});
 
-		HealthClientSection native{
+		HealthClientSection mods{
 			Localization::Text(
 				"$DMUI_Health_RegisteredMods",
 				"Registered mods"),
 			PhosphorGlyph::kPuzzlePiece,
 			{}
 		};
-		std::map<std::string, std::vector<const RegisteredClient*>> bridged;
+		HealthClientSection mcm{
+			Localization::Format("$DMUI_Health_SourceMods", "{} mods", "MCM"),
+			FindPhosphorSlugGlyphOrZero("share-network"),
+			{}
+		};
 		for (const auto* client : sortedClients)
-		{
-			if (client->origin == DMUI_CLIENT_ORIGIN_NATIVE)
-				native.clients.push_back(client);
-			else
-				bridged[client->bridgeSourceLabel].push_back(client);
-		}
+			(client->origin == ClientOrigin::kMCM ? mcm : mods).clients.push_back(client);
 
 		std::vector<HealthClientSection> sections;
-		if (!native.clients.empty() || bridged.empty())
-			sections.push_back(std::move(native));
-		const auto bridgeGlyph = FindPhosphorSlugGlyphOrZero("share-network");
-		for (auto& [sourceLabel, clients] : bridged)
-		{
-			sections.push_back({
-				sourceLabel.empty() ?
-					std::string{ Localization::Text(
-						"$DMUI_Health_BridgedMods",
-						"Bridged mods") } :
-					Localization::Format(
-						"$DMUI_Health_SourceMods",
-						"{} mods",
-						sourceLabel),
-				bridgeGlyph,
-				std::move(clients)
-			});
-		}
+		if (!mods.clients.empty() || mcm.clients.empty())
+			sections.push_back(std::move(mods));
+		if (!mcm.clients.empty())
+			sections.push_back(std::move(mcm));
 		return sections;
 	}
 

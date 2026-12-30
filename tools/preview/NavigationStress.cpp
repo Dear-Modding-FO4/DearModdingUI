@@ -22,34 +22,6 @@ namespace DearModdingUIPreview
 			std::string summary;
 		};
 
-		struct BridgedClient
-		{
-			const char* id;
-			const char* name;
-			const char* source;
-		};
-
-		constexpr const char* kLongSource = "A Very Long Navigation Bridge Source Label for Layout Stress";
-		constexpr const char* kScriptSource = "Synthetic Configuration Bridge";
-
-		constexpr std::array kBridged{
-			BridgedClient{ "preview.navigation.long-a", "Navigation Long Source Alpha", kLongSource },
-			BridgedClient{ "preview.navigation.long-b", "Navigation Long Source Beta", kLongSource },
-			BridgedClient{ "preview.navigation.long-c", "Navigation Long Source Gamma", kLongSource },
-			BridgedClient{ "preview.navigation.long-d", "Navigation Long Source Delta", kLongSource },
-			BridgedClient{ "preview.navigation.script-a", "Navigation Script Alpha", kScriptSource },
-			BridgedClient{ "preview.navigation.script-b", "Navigation Script Beta", kScriptSource },
-			BridgedClient{ "preview.navigation.script-c", "Navigation Script Gamma", kScriptSource },
-			BridgedClient{ "preview.navigation.script-d", "Navigation Script Delta", kScriptSource },
-			BridgedClient{ "preview.navigation.script-e", "Navigation Script Epsilon", kScriptSource }
-		};
-
-		const std::vector<StressPage> kBridgedPages{
-			{ "overview", "Overview", "", "", "Synthetic navigation-only bridge." },
-			{ "tuning", "Tuning", "configuration", "Configuration", "Generic bridged configuration controls." },
-			{ "diagnostics", "Diagnostics", "diagnostics", "Diagnostics", "A category intentionally matching its page name." }
-		};
-
 		constexpr std::array kCategoryIds{ "general", "gameplay", "controls", "visuals", "advanced" };
 		constexpr std::array kCategoryNames{ "General", "Gameplay", "Controls", "Visuals", "Advanced" };
 		constexpr std::array kIcons{
@@ -95,10 +67,6 @@ namespace DearModdingUIPreview
 
 	void Scenarios::RegisterNavigationStress()
 	{
-		for (const auto& bridged : kBridged)
-			AddPages(Connect({ .id = bridged.id, .name = bridged.name, .version = { 0, 1 },
-				.icon = "share-network", .bridgeSource = bridged.source }), kBridgedPages);
-
 		std::vector<StressPage> pages;
 		for (size_t index = 0; index < 40; ++index)
 		{

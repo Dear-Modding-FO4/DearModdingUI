@@ -128,30 +128,11 @@ namespace vmm_tests
 					static_cast<int32_t>(index), DMUI_PAGE_KIND_SETTINGS, state);
 			}
 
-			char sourceLabel[]{ "MCM" };
-			auto bridged = Client("bridged.mod", "Bridged", state);
-			bridged.origin = DMUI_CLIENT_ORIGIN_BRIDGED;
-			bridged.bridgeSourceLabel = sourceLabel;
-			DMUI_ClientHandle bridgedHandle{};
-			require(registry.RegisterClient(&bridged, &bridgedHandle) == DMUI_RESULT_OK,
-				"a bridged client was rejected");
-			sourceLabel[0] = 'x';
-
-			auto contradictory = Client("native.source", "Native Source", state);
-			contradictory.bridgeSourceLabel = "MCM";
-			require(registry.RegisterClient(&contradictory, &bridgedHandle) == DMUI_RESULT_INVALID_DESCRIPTOR,
-				"a native client carried a bridge source label");
-
 			require(registry.Freeze(), "registry did not freeze");
 			require(registry.PageCount() == 32, "dynamic registry retained a fixed capacity");
 			require(registry.OrderedPages().front().clientId == "copy.mod" &&
 					registry.OrderedPages().front().clientDisplayName == "Copy",
 				"client strings were not copied");
-			const auto& clients = registry.RegisteredClients();
-			const auto bridge = std::ranges::find(clients, "bridged.mod", &RegisteredClient::id);
-			require(bridge != clients.end() && bridge->origin == DMUI_CLIENT_ORIGIN_BRIDGED &&
-					bridge->bridgeSourceLabel == "MCM",
-				"the bridge source label was not copied");
 			const auto& navigation = registry.Navigation().clients;
 			const auto mod = std::ranges::find(navigation, "copy.mod", &NavigationClient::id);
 			require(mod != navigation.end() && mod->iconName == "gauge",

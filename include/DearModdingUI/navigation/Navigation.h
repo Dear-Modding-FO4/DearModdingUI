@@ -1,6 +1,7 @@
 #pragma once
 
 #include <DearModdingUI/API.h>
+#include <DearModdingUI/host/ClientOrigin.h>
 #include <DearModdingUI/presentation/IconResolver.h>
 
 #include <array>
@@ -62,8 +63,7 @@ namespace DearModdingUI
 		uint32_t version{ 0 };
 		std::vector<NavigationCategory> categories;
 		std::string iconName;
-		DMUI_ClientOrigin origin{ DMUI_CLIENT_ORIGIN_NATIVE };
-		std::string bridgeSourceLabel;
+		ClientOrigin origin{ ClientOrigin::kMod };
 		IconSelection iconSelection;
 	};
 
@@ -74,8 +74,7 @@ namespace DearModdingUI
 
 	struct NavigationClientSection
 	{
-		DMUI_ClientOrigin origin{ DMUI_CLIENT_ORIGIN_NATIVE };
-		std::string bridgeSourceLabel;
+		ClientOrigin origin{ ClientOrigin::kMod };
 		std::vector<size_t> clientIndices;
 	};
 
@@ -291,9 +290,7 @@ namespace DearModdingUI
 		const std::vector<RegisteredClient>& a_clients,
 		const std::vector<RegisteredCategory>& a_categories,
 		const std::vector<RegisteredPage>& a_pages);
-	[[nodiscard]] std::string NavigationClientSectionLabel(
-		DMUI_ClientOrigin a_origin,
-		std::string_view a_bridgeSourceLabel);
+	[[nodiscard]] const char* NavigationClientSectionLabel(ClientOrigin a_origin) noexcept;
 	[[nodiscard]] std::vector<NavigationSearchHit> SearchNavigation(
 		const NavigationModel& a_model,
 		std::string_view a_query);

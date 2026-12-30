@@ -122,8 +122,6 @@ namespace Abi2::Host3
 		descriptor.id = a_client.id;
 		descriptor.displayName = a_client.displayName;
 		descriptor.icon = a_client.icon;
-		descriptor.origin = a_client.origin;
-		descriptor.bridgeSourceLabel = a_client.bridgeSourceLabel;
 		descriptor.onHostReady = [](const DMUI_HostReadyInfo*, void*) { s_callbacks.ready(); };
 		descriptor.onHostUnavailable = [](DMUI_UnavailableReason a_reason, void*) {
 			s_callbacks.unavailable(a_reason);

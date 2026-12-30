@@ -14,7 +14,6 @@ namespace DearModdingUI
 		inline constexpr size_t kCategoryIdCapacity{ 128 };
 		inline constexpr size_t kSummaryCapacity{ 1024 };
 		inline constexpr size_t kIconNameCapacity{ 128 };
-		inline constexpr size_t kBridgeSourceLabelCapacity{ 128 };
 
 		[[nodiscard]] bool ValidId(std::string_view a_id) noexcept
 		{
@@ -42,14 +41,10 @@ namespace DearModdingUI
 		*a_client = DMUI_INVALID_CLIENT_HANDLE;
 		if (!a_descriptor->onHostReady || !a_descriptor->onHostUnavailable)
 			return DMUI_RESULT_INVALID_DESCRIPTOR;
-		if (a_descriptor->origin != DMUI_CLIENT_ORIGIN_NATIVE &&
-			a_descriptor->origin != DMUI_CLIENT_ORIGIN_BRIDGED)
-			return DMUI_RESULT_INVALID_DESCRIPTOR;
 		try
 		{
 			RegisteredClient client{};
 			client.version = a_descriptor->version;
-			client.origin = a_descriptor->origin;
 			client.onHostReady = a_descriptor->onHostReady;
 			client.onHostUnavailable = a_descriptor->onHostUnavailable;
 			client.userData = a_descriptor->userData;
@@ -65,17 +60,9 @@ namespace DearModdingUI
 					kIconNameCapacity,
 					true,
 					client.iconName) ||
-				!Support::CopyBoundedString(
-					a_descriptor->bridgeSourceLabel,
-					kBridgeSourceLabelCapacity,
-					true,
-					client.bridgeSourceLabel) ||
 				!ValidId(client.id) ||
 				!Support::ValidText(client.displayName, false) ||
-				!Support::ValidText(client.iconName, true) ||
-				!Support::ValidText(client.bridgeSourceLabel, true) ||
-				(client.origin == DMUI_CLIENT_ORIGIN_NATIVE &&
-					!client.bridgeSourceLabel.empty()))
+				!Support::ValidText(client.iconName, true))
 				return DMUI_RESULT_INVALID_DESCRIPTOR;
 
 			const std::scoped_lock lock{ m_mutex };
@@ -98,6 +85,14 @@ namespace DearModdingUI
 		{
 			return DMUI_RESULT_RESOURCE_EXHAUSTED;
 		}
+	}
+
+	void Registry::SetClientOrigin(std::string_view a_id, ClientOrigin a_origin) noexcept
+	{
+		const std::scoped_lock lock{ m_mutex };
+		const auto client = std::ranges::find(m_clients, a_id, &RegisteredClient::id);
+		if (client != m_clients.end())
+			client->origin = a_origin;
 	}
 
 	DMUI_Result Registry::RegisterPage(

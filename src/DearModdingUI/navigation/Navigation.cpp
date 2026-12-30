@@ -260,7 +260,6 @@ namespace DearModdingUI
 				{},
 				client->iconName,
 				client->origin,
-				client->bridgeSourceLabel,
 				{}
 			};
 
@@ -379,61 +378,21 @@ namespace DearModdingUI
 			});
 			model.clients.push_back(std::move(navigationClient));
 		}
-		for (size_t clientIndex = 0; clientIndex < model.clients.size();
-			++clientIndex)
+		for (const auto origin : { ClientOrigin::kMod, ClientOrigin::kMCM })
 		{
-			const auto& client = model.clients[clientIndex];
-			if (client.origin == DMUI_CLIENT_ORIGIN_NATIVE)
-			{
-				auto native = std::ranges::find_if(
-					model.sections,
-					[](const auto& a_section) {
-						return a_section.origin == DMUI_CLIENT_ORIGIN_NATIVE;
-					});
-				if (native == model.sections.end())
-				native = model.sections.insert(
-					model.sections.begin(),
-					{ DMUI_CLIENT_ORIGIN_NATIVE, {}, {} });
-				native->clientIndices.push_back(clientIndex);
-			}
-			else
-			{
-				auto section = std::ranges::find_if(
-					model.sections,
-					[&](const auto& a_section) {
-						return a_section.origin == client.origin &&
-							a_section.bridgeSourceLabel ==
-								client.bridgeSourceLabel;
-					});
-				if (section == model.sections.end())
-				model.sections.push_back({
-					client.origin,
-					client.bridgeSourceLabel,
-					{ clientIndex }
-				});
-				else
-					section->clientIndices.push_back(clientIndex);
-			}
+			NavigationClientSection section{ origin, {} };
+			for (size_t index = 0; index < model.clients.size(); ++index)
+				if (model.clients[index].origin == origin)
+					section.clientIndices.push_back(index);
+			if (!section.clientIndices.empty())
+				model.sections.push_back(std::move(section));
 		}
-		std::ranges::stable_sort(
-			model.sections,
-			[](const auto& a_left, const auto& a_right) {
-				if (a_left.origin != a_right.origin)
-					return a_left.origin == DMUI_CLIENT_ORIGIN_NATIVE;
-				return a_left.bridgeSourceLabel < a_right.bridgeSourceLabel;
-			});
 		return model;
 	}
 
-	std::string NavigationClientSectionLabel(
-		DMUI_ClientOrigin a_origin,
-		std::string_view a_bridgeSourceLabel)
+	const char* NavigationClientSectionLabel(ClientOrigin a_origin) noexcept
 	{
-		if (a_origin == DMUI_CLIENT_ORIGIN_NATIVE)
-			return Localization::Text("$DMUI_Nav_Mods", "Mods");
-		return a_bridgeSourceLabel.empty() ?
-			std::string{ Localization::Text("$DMUI_Nav_Bridged", "Bridged") } :
-			std::string{ a_bridgeSourceLabel };
+		return a_origin == ClientOrigin::kMCM ? "MCM" : Localization::Text("$DMUI_Nav_Mods", "Mods");
 	}
 
 	void NavigationModel::BuildSearchIndex(

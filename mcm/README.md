@@ -3,7 +3,7 @@
 `dmui-mcm` maps Mod Configuration Menu configurations to `MappedRow`s, and `dmui-mcm-adapter`
 draws them as host pages. Both are static libraries linked into `DearModdingUI.dll` and `dmui-preview`;
 `dmui-tests` uses `dmui-mcm`. The bridge uses the host only through the client API, except for its
-Health row and the **MCM menus** setting.
+Health row, its sidebar heading, and the **MCM menus** setting.
 
 | Path | Owns |
 |---|---|

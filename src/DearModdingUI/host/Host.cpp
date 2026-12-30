@@ -645,6 +645,11 @@ namespace DearModdingUI
 			});
 	}
 
+	void MarkMCMClient(std::string_view a_id) noexcept
+	{
+		GetService().registry.SetClientOrigin(a_id, ClientOrigin::kMCM);
+	}
+
 	DMUI_Result SetHostStatus(
 		DMUI_Severity a_severity,
 		std::string_view a_message) noexcept

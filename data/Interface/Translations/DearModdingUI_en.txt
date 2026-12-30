@@ -73,7 +73,6 @@ $DMUI_Nav_HealthPageSummary	Detailed host subsystem and registered mod status.
 $DMUI_Nav_SettingsPageSummary	Configure the shared menu interface, readability, and input.
 $DMUI_Nav_ChangelogPageSummary	What changed in each version of DearModdingUI.
 $DMUI_Nav_HomePageSummary	At-a-glance status for the shared menu host.
-$DMUI_Nav_Bridged	Bridged
 $DMUI_Nav_Mods	Mods
 $DMUI_Nav_Pages	Pages
 $DMUI_Nav_SelectModHint	Select a mod to browse its pages.
@@ -103,7 +102,6 @@ $DMUI_Health_DroppedReportOne	{} further diagnostic report was not retained.
 $DMUI_Health_DroppedReportOther	{} further diagnostic reports were not retained.
 $DMUI_Health_ScopeLabel	Scope: {}
 $DMUI_Health_RegisteredMods	Registered mods
-$DMUI_Health_BridgedMods	Bridged mods
 $DMUI_Health_SourceMods	{} mods
 $DMUI_Home_About	DearModdingUI is a shared settings menu for Fallout 4. Mods register their own pages in one overlay instead of each shipping a separate menu, and mods that were never built for it can appear here too.
 $DMUI_Home_FaqOpenQuestion	How do I open the menu?

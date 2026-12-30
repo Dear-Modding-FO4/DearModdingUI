@@ -107,13 +107,10 @@ namespace DearModdingUI
 			if (a_kind == SidebarClientRowKind::kRail &&
 				ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
 			{
-				const auto section = NavigationClientSectionLabel(
-					a_client.origin,
-					a_client.bridgeSourceLabel);
 				ImGui::SetTooltip(
 					"%s\n%s",
 					a_client.displayName.c_str(),
-					section.c_str());
+					NavigationClientSectionLabel(a_client.origin));
 			}
 			return row;
 		}
@@ -132,26 +129,20 @@ namespace DearModdingUI
 			const NavigationClientSection& a_section,
 			bool& a_expanded) noexcept
 		{
-			const auto label = NavigationClientSectionLabel(
-				a_section.origin,
-				a_section.bridgeSourceLabel);
-			const auto key = SidebarOriginKey(a_section);
 			ImGui::PushID(static_cast<int>(a_section.origin));
-			ImGui::PushID(key.second.c_str());
 			{
 				const Theme::FontGuard font{ Theme::FontRole::kHeading };
 				DrawRuledHeading({
 					.key = "##DearModdingOriginSection",
-					.text = label.c_str(),
+					.text = NavigationClientSectionLabel(a_section.origin),
 					.glyph =
-						a_section.origin == DMUI_CLIENT_ORIGIN_NATIVE ?
+						a_section.origin == ClientOrigin::kMod ?
 							PhosphorGlyph::kSquaresFour :
 							FindPhosphorSlugGlyphOrZero("share-network"),
 					.expanded = &a_expanded,
 					.style = RuledHeadingStyle::kDivider
 				});
 			}
-			ImGui::PopID();
 			ImGui::PopID();
 		}
 
@@ -543,7 +534,7 @@ namespace DearModdingUI
 			{
 				auto state =
 					a_context.browsing.originExpansion
-						.try_emplace(SidebarOriginKey(section), true)
+						.try_emplace(section.origin, true)
 						.first;
 				DrawNavigationSectionHeading(section, state->second);
 				sectionExpanded = state->second;

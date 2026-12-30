@@ -28,7 +28,7 @@ namespace DearModdingUIPreview
 
 	private:
 		void PlayInputs(uint32_t a_frame) const;
-		// Bridged clients with long source labels, and 48 mods of 40 pages.
+		// 48 mods of 40 pages.
 		static void RegisterNavigationStress();
 		// Each MCM config under the preview's Data folder, as a bridged mod.
 		static void RegisterMCM(const PreviewOptions& a_options);

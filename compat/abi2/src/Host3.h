@@ -16,9 +16,7 @@ namespace Abi2::Host3
 		const char* id;
 		const char* displayName;
 		const char* icon;
-		const char* bridgeSourceLabel;
 		uint32_t version;
-		uint32_t origin;
 	};
 
 	struct Page
