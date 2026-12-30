@@ -34,7 +34,8 @@ namespace DearModdingUI
 	};
 
 	[[nodiscard]] HostSettingsLoadResult LoadHostInterfaceSettings(
-		const std::filesystem::path& a_path);
+		const std::filesystem::path& a_path,
+		std::span<const Preset> a_presets = {});
 
 	using HostSettingsMoveFile = bool (*)(
 		void* a_context,
@@ -73,6 +74,7 @@ namespace DearModdingUI
 	[[nodiscard]] HostSettingsSaveResult PersistHostInterfaceSettings(
 		const std::filesystem::path& a_path,
 		const PersistedHostInterfaceSettings& a_settings,
-		HostSettingsPersistenceOperations a_operations = {});
+		HostSettingsPersistenceOperations a_operations = {},
+		const PersistedHostInterfaceSettings& a_preset = {});
 
 }

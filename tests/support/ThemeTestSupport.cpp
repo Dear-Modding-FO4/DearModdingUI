@@ -23,7 +23,7 @@ namespace DearModdingUI::Theme
 
 	ImVec4 IconTint() noexcept
 	{
-		return kFullPalette[ImGuiCol_Text];
+		return PaletteColor(ImGuiCol_Text);
 	}
 
 	bool FontsReady() noexcept

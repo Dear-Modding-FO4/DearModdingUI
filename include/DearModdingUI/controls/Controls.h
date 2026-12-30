@@ -78,6 +78,7 @@ namespace DearModdingUI
 		TitleRowButtonExtentPolicy buttonExtentPolicy{
 			TitleRowButtonExtentPolicy::kTitleBar
 		};
+		// Zero draws no rule.
 		float ruleWeight{ Theme::kSeparatorThickness };
 		const char* summary{};
 		void (*drawLeadingMark)(ImDrawList*, ImVec2, float) noexcept{};

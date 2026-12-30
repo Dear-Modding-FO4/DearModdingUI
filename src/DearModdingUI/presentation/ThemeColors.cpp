@@ -3,12 +3,47 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 
 namespace DearModdingUI::Theme
 {
 	namespace
 	{
 		std::atomic<StatusColors> s_statusColors{ StatusColors{} };
+
+		[[nodiscard]] std::atomic<const Look*>& CurrentLook() noexcept
+		{
+			static const Look look;
+			static std::atomic<const Look*> current{ &look };
+			return current;
+		}
+	}
+
+	void SetActiveLook(const Look& a_look) noexcept { CurrentLook().store(&a_look); }
+	const Look& ActiveLook() noexcept { return *CurrentLook().load(); }
+
+	ImVec4 Resolve(const LookColor& a_color) noexcept
+	{
+		// Most colors have no accent in them, and reading it takes a lock.
+		return a_color.accent == 0.0f ? a_color.color : Mix(a_color, colors::Accent());
+	}
+
+	ImVec4 TextOnAccent(const ImVec4& a_text, float a_covered) noexcept
+	{
+		if (a_covered <= 0.0f)
+			return a_text;
+		const auto ink = TextOn(colors::Accent());
+		return {
+			std::lerp(a_text.x, ink.x, a_covered),
+			std::lerp(a_text.y, ink.y, a_covered),
+			std::lerp(a_text.z, ink.z, a_covered),
+			std::lerp(a_text.w, ink.w, a_covered)
+		};
+	}
+
+	ImVec4 PaletteColor(ImGuiCol a_color) noexcept
+	{
+		return Resolve(ActiveLook().palette[a_color]);
 	}
 
 	void SetStatusColors(const StatusColors& a_colors) noexcept
@@ -22,7 +57,7 @@ namespace DearModdingUI::Theme
 		{
 		case DMUI_TONE_MUTED:
 		case DMUI_TONE_DISABLED:
-			return kStatusPaletteDefaults.disable;
+			return Resolve(ActiveLook().status.disable);
 		case DMUI_TONE_ACCENT:
 			return colors::Accent();
 		case DMUI_TONE_ACCENT_MUTED:
@@ -30,19 +65,19 @@ namespace DearModdingUI::Theme
 		case DMUI_TONE_INFO:
 			return ImGui::ColorConvertU32ToFloat4(s_statusColors.load().info);
 		case DMUI_TONE_SUCCESS:
-			return kStatusPaletteDefaults.success;
+			return Resolve(ActiveLook().status.success);
 		case DMUI_TONE_WARNING:
 			return ImGui::ColorConvertU32ToFloat4(s_statusColors.load().warning);
 		case DMUI_TONE_ERROR:
 			return ImGui::ColorConvertU32ToFloat4(s_statusColors.load().error);
 		default:
-			return kFullPalette[ImGuiCol_Text];
+			return PaletteColor(ImGuiCol_Text);
 		}
 	}
 
 	ImVec4 PanelColor() noexcept
 	{
-		return kFullPalette[ImGuiCol_TableRowBgAlt];
+		return PaletteColor(ImGuiCol_TableRowBgAlt);
 	}
 
 	ImVec4 SurfaceColor() noexcept
@@ -50,8 +85,8 @@ namespace DearModdingUI::Theme
 		auto color = TowardColor(
 			ImGui::GetStyleColorVec4(ImGuiCol_WindowBg),
 			{ 1.0f, 1.0f, 1.0f, 1.0f },
-			kSurfaceDefaults.lift);
-		color.w = (std::max)(color.w, kSurfaceDefaults.minimumOpacity);
+			ActiveLook().surface.lift);
+		color.w = (std::max)(color.w, ActiveLook().surface.minimumOpacity);
 		return color;
 	}
 
@@ -68,7 +103,7 @@ namespace DearModdingUI::Theme
 		tokens.error = PackRGBA(ToneColor(DMUI_TONE_ERROR));
 		tokens.disabled = PackRGBA(ToneColor(DMUI_TONE_DISABLED));
 		tokens.rowAlt = PackRGBA(PanelColor());
-		tokens.windowBackground = PackRGBA(kFullPalette[ImGuiCol_WindowBg]);
+		tokens.windowBackground = PackRGBA(PaletteColor(ImGuiCol_WindowBg));
 		tokens.icon = PackRGBA(IconTint());
 		return tokens;
 	}

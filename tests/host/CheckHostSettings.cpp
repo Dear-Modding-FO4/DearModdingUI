@@ -2,6 +2,7 @@
 
 #include <DearModdingUI/presentation/FontCatalog.h>
 #include <DearModdingUI/settings/HostSettingsPersistence.h>
+#include <DearModdingUI/settings/Presets.h>
 #include <Support/Utf8.h>
 
 #include <filesystem>
@@ -81,6 +82,43 @@ namespace vmm_tests
 					loaded.pinnedPages == settings.pinnedPages &&
 					loaded.hotkeys == settings.hotkeys && loaded.gamepadHotkeys == settings.gamepadHotkeys,
 				"the replacement lost a setting, hint state, or shortcut override");
+		});
+
+		runner.test("a preset fills in what the player has not changed", [] {
+			const RemoveTree fixture{ ".Build\\Tests\\preset-fixture" };
+			std::filesystem::remove_all(fixture.path);
+			std::filesystem::create_directories(fixture.path / "Presets");
+			std::ofstream(fixture.path / "Presets" / "Amber.toml")
+				<< "[Settings]\nsMenuAccentColor = \"#FFB000\"\nfMenuUiScale = 1.25\nsMenuToggleKey = \"F11\"\n"
+				<< "[Colors]\nText = { color = \"#000000\", accent = 1.0 }\nNoSuchColor = \"#FFFFFF\"\n";
+			std::ofstream(fixture.path / "Presets" / "Broken.toml") << "[Settings";
+			auto loaded = LoadPresets(fixture.path / "Presets");
+			require(loaded.presets.size() == 2 && loaded.presets[1].name == "Amber" &&
+					loaded.problems.size() == 2 &&
+					loaded.presets[1].look.palette[ImGuiCol_Text].accent == 1.0f,
+				"a broken preset or color was not reported, or took a good preset with it");
+			auto& amber = loaded.presets[1];
+			require(amber.settings.menuToggleKey == HostInterfaceSettings{}.menuToggleKey,
+				"a preset changed a setting that is the player's alone");
+
+			// A file from before presets lists every value, the default ones too.
+			const auto path = fixture.path / "DearModdingUI.toml";
+			std::ofstream(path) << "[Additional]\nsMenuAccentColor = \"#42FA60\"\nfMenuUiScale = 1.5\n";
+			auto settings = LoadHostInterfaceSettings(path, loaded.presets).settings;
+			SwitchPreset(settings, loaded.presets[0].settings, amber.settings);
+			require(settings.preset == "Amber" && settings.accentColor == amber.settings.accentColor &&
+					settings.uiScale == 1.5f,
+				"switching kept a default or replaced the player's own value");
+
+			require(PersistHostInterfaceSettings(path, EncodeHostInterfaceSettings(settings), {},
+						EncodeHostInterfaceSettings(amber.settings)).saved,
+				"the settings with a preset did not save");
+			amber.settings.accentColor = { 0x00, 0xFF, 0x00 };
+			const auto later = LoadHostInterfaceSettings(path, loaded.presets).settings;
+			require(later.accentColor == amber.settings.accentColor && later.uiScale == 1.5f,
+				"a preset that changed did not reach the player who uses it");
+			require(LoadHostInterfaceSettings(path).settings.preset == kDefaultPresetName,
+				"a preset that is gone did not fall back to Default");
 		});
 
 		runner.test("settings loader distinguishes malformed files and recovers invalid toggles", [] {

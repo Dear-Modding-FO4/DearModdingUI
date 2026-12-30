@@ -9,6 +9,7 @@
 #include <DearModdingUI/host/ImGuiRecovery.h>
 #include "ui/API.h"
 #include <DearModdingUI/localization/Localization.h>
+#include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/presentation/PresentationServices.h>
 #include "HostAPIEntries.h"
@@ -279,6 +280,7 @@ namespace DearModdingUI
 				std::memory_order_acq_rel))
 			return;
 
+		HostSettings::RefreshGameColors();
 		service.registry.NotifyReady();
 	}
 
@@ -360,6 +362,8 @@ namespace DearModdingUI
 		const auto state = service.state.load(std::memory_order_acquire);
 		if (state != DMUI_HOST_STATE_READY)
 			return StateResult(state);
+		if (a_visible)
+			HostSettings::RefreshGameColors();
 		SetMenuVisibleState(service, a_visible);
 		return DMUI_RESULT_OK;
 	}

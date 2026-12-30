@@ -430,6 +430,24 @@ namespace DearModdingUI
 				0.0f, 1.0f);
 		}
 
+		// The slider's number again, in a color that reads on a solid fill.
+		void DrawCoveredNumber(
+			const Widget& a_widget,
+			const ImRect& a_frame,
+			float a_fillMaxX,
+			const ImVec4& a_fill) noexcept
+		{
+			char text[64]{};
+			ImGui::DataTypeFormatString(
+				text, IM_ARRAYSIZE(text), a_widget.dataType, a_widget.values, a_widget.format);
+			ImGui::PushClipRect(a_frame.Min, { a_fillMaxX, a_frame.Max.y }, true);
+			ImGui::PushStyleColor(ImGuiCol_Text, Theme::TextOn(a_fill));
+			ImGui::RenderTextClipped(
+				a_frame.Min, a_frame.Max, text, nullptr, nullptr, { 0.5f, 0.5f });
+			ImGui::PopStyleColor();
+			ImGui::PopClipRect();
+		}
+
 		// ImGui's slider, filled up to a gliding grab, all under the number.
 		template <class T>
 		[[nodiscard]] bool DrawSlider(const Widget& a_widget) noexcept
@@ -489,8 +507,18 @@ namespace DearModdingUI
 							ImGui::GetColorU32(color, a_opacity),
 							style.GrabRounding);
 					};
-					fill(frame.Min.x + padding, Theme::kSliderFillOpacity);
-					fill(left, 1.0f);
+					if (Theme::ActiveLook().shape.solidSliders)
+					{
+						fill(frame.Min.x + padding, 1.0f);
+						layers.SetCurrentChannel(list, 1);
+						DrawCoveredNumber(a_widget, frame, left + grab, ImGui::GetStyleColorVec4(color));
+						layers.SetCurrentChannel(list, 0);
+					}
+					else
+					{
+						fill(frame.Min.x + padding, Theme::kSliderFillOpacity);
+						fill(left, 1.0f);
+					}
 				}
 			}
 			layers.Merge(list);

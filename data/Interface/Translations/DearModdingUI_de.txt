@@ -180,6 +180,16 @@ $DMUI_Settings_FeedbackExampleWarning	Diese Option kann das Spieltempo beeinflus
 $DMUI_Settings_FeedbackExampleError	Minimum darf Maximum nicht überschreiten.
 $DMUI_Settings_FeedbackPreview	Vorschau des Feld-Feedbacks
 $DMUI_Settings_Appearance	Darstellung
+$DMUI_Settings_Preset	Voreinstellung
+$DMUI_Settings_PresetHelp	Ändert das Aussehen des gesamten Menüs. Einstellungen, die du selbst geändert hast, bleiben erhalten.
+$DMUI_Preset_Default	Standard
+$DMUI_Preset_FalloutHelp	Sieht aus wie der Pip-Boy-Bildschirm und verwendet dessen Farbe.
+$DMUI_Preset_HighContrast	Hoher Kontrast
+$DMUI_Preset_HighContrastHelp	Weiß auf Schwarz, mit einem Rahmen um jedes Bedienelement.
+$DMUI_Preset_Unreadable	{} konnte nicht gelesen werden: {}
+$DMUI_Preset_UnknownColor	{} ist keine Farbe des Menüs
+$DMUI_Preset_Problems	Einige Voreinstellungsdateien enthalten Fehler: {}
+$DMUI_Health_SubsystemPresets	Voreinstellungen
 $DMUI_Settings_SidebarLayout	Seitenleistenlayout
 $DMUI_Settings_AccentColor	Akzentfarbe
 $DMUI_Settings_AccentColorHelp	Färbt Auswahlen, Steuerelemente, Links und jedes Phosphor-Menüsymbol im Farbmodus neu ein.

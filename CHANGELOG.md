@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Preset** in Settings changes the look of the whole menu. Fallout looks like the Pip-Boy screen and uses its color, and High Contrast is easier to read.
 - MCM support is part of DearModdingUI. Remove the separate DearModdingUI-MCM mod; Health reminds you while it is installed.
 - **MCM menus** in Settings turns MCM menus off. It applies after a restart.
 - MCM menus, and mods updated for ABI 3, can be searched on each page. **Changed only** hides settings that still have their default value.

@@ -33,6 +33,15 @@ namespace DearModdingUI
 				std::lerp(0.7f, 1.0f, mark);
 			const auto min = ImGui::GetItemRectMin();
 			const auto inset = (square - size) * 0.5f;
+			if (Theme::ActiveLook().shape.squareChecks)
+			{
+				const auto edge = std::floor(square * 0.25f);
+				ImGui::GetWindowDrawList()->AddRectFilled(
+					{ min.x + edge, min.y + edge },
+					{ min.x + square - edge, min.y + square - edge },
+					ImGui::GetColorU32(Theme::WithOpacity(color, mark)));
+				return edited;
+			}
 			ImGui::RenderCheckMark(
 				ImGui::GetWindowDrawList(),
 				{ min.x + inset, min.y + inset },

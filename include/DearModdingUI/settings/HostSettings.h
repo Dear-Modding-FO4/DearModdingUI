@@ -124,6 +124,9 @@ namespace DearModdingUI
 	inline constexpr float kMinBackgroundBlurStrength{ 0.10f };
 	inline constexpr float kMaxBackgroundBlurStrength{ 1.0f };
 	inline constexpr std::string_view kDefaultBodyFontFamily{ "Jost" };
+	inline constexpr std::string_view kDefaultPresetName{ "Default" };
+
+	struct Preset;
 
 	struct HostInterfaceSettings
 	{
@@ -158,6 +161,7 @@ namespace DearModdingUI
 		int32_t mainMenuEntryPosition{ kDefaultMenuEntryPosition };
 		bool settingsMenuEntry{ true };
 		bool mcmMenus{ true };
+		std::string preset{ kDefaultPresetName };
 
 		[[nodiscard]] bool operator==(
 			const HostInterfaceSettings&) const noexcept = default;
@@ -185,6 +189,8 @@ namespace DearModdingUI
 			kDefaultErrorColor
 		};
 		LogoColorMode logoColors{ LogoColorMode::kOriginal };
+		// Presets load once and live as long as the process.
+		const Theme::Look* look{};
 
 		[[nodiscard]] bool operator==(
 			const HostInterfacePreviewSettings&) const noexcept = default;
@@ -221,6 +227,7 @@ namespace DearModdingUI
 		int32_t mainMenuEntryPosition{ kDefaultMenuEntryPosition };
 		bool settingsMenuEntry{ true };
 		bool mcmMenus{ true };
+		std::string preset{ kDefaultPresetName };
 		// Host state, not preferences; the Settings page never edits it.
 		bool toggleHintShown{ false };
 		std::vector<std::string> pinnedPages;
@@ -440,7 +447,8 @@ namespace DearModdingUI
 			a_settings.mainMenuEntry,
 			a_settings.mainMenuEntryPosition,
 			a_settings.settingsMenuEntry,
-			a_settings.mcmMenus
+			a_settings.mcmMenus,
+			a_settings.preset
 		});
 	}
 
@@ -474,7 +482,8 @@ namespace DearModdingUI
 			a_settings.mainMenuEntry,
 			a_settings.mainMenuEntryPosition,
 			a_settings.settingsMenuEntry,
-			a_settings.mcmMenus
+			a_settings.mcmMenus,
+			a_settings.preset
 		};
 	}
 
@@ -491,7 +500,8 @@ namespace DearModdingUI
 	}
 
 	[[nodiscard]] constexpr HostInterfacePreviewSettings PreviewHostInterfaceSettings(
-		const HostInterfaceSettings& a_settings) noexcept
+		const HostInterfaceSettings& a_settings,
+		const Theme::Look& a_look) noexcept
 	{
 		return {
 			a_settings.iconColorMode,
@@ -505,7 +515,8 @@ namespace DearModdingUI
 			a_settings.infoColor,
 			a_settings.warningColor,
 			a_settings.errorColor,
-			a_settings.logoColors
+			a_settings.logoColors,
+			&a_look
 		};
 	}
 
@@ -518,6 +529,12 @@ namespace DearModdingUI
 		[[nodiscard]] const HostInterfaceSettings& Current() noexcept;
 		[[nodiscard]] HostInterfacePreviewSettings EffectivePreview() noexcept;
 		[[nodiscard]] bool Apply(HostInterfaceSettings a_settings) noexcept;
+		// Default first; the list never changes after it loads.
+		[[nodiscard]] const std::vector<Preset>& Presets() noexcept;
+		// The values a preset gives the settings the player has not changed.
+		[[nodiscard]] HostInterfaceSettings PresetSettings(std::string_view a_preset);
+		// Reads the Pip-Boy color again, which the player can change in the game.
+		void RefreshGameColors() noexcept;
 		void SetPreview(
 			HostInterfacePreviewSettings a_settings,
 			uint64_t a_pageRevision) noexcept;

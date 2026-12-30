@@ -180,6 +180,16 @@ $DMUI_Settings_FeedbackExampleWarning	This option may affect gameplay timing.
 $DMUI_Settings_FeedbackExampleError	Minimum cannot exceed maximum.
 $DMUI_Settings_FeedbackPreview	Field feedback preview
 $DMUI_Settings_Appearance	Appearance
+$DMUI_Settings_Preset	Preset
+$DMUI_Settings_PresetHelp	Changes the look of the whole menu. Settings that you changed yourself stay.
+$DMUI_Preset_Default	Default
+$DMUI_Preset_FalloutHelp	Looks like the Pip-Boy screen and uses its color.
+$DMUI_Preset_HighContrast	High contrast
+$DMUI_Preset_HighContrastHelp	White on black, with a border around every control.
+$DMUI_Preset_Unreadable	{} could not be read: {}
+$DMUI_Preset_UnknownColor	{} is not a color of the menu
+$DMUI_Preset_Problems	Some preset files have mistakes: {}
+$DMUI_Health_SubsystemPresets	Presets
 $DMUI_Settings_SidebarLayout	Sidebar layout
 $DMUI_Settings_AccentColor	Accent color
 $DMUI_Settings_AccentColorHelp	Retints selections, controls, links, and every Phosphor menu icon in colored mode.

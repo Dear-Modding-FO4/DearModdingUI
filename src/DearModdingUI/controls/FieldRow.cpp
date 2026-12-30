@@ -344,7 +344,8 @@ namespace DearModdingUI::FieldRow
 			s_run.frame == ImGui::GetFrameCount() &&
 			std::abs(cursor.y - (s_run.maxY + ImGui::GetStyle().ItemSpacing.y)) < 0.5f;
 		if (joins)
-			ImGui::SetCursorScreenPos({ cursor.x, s_run.maxY });
+			ImGui::SetCursorScreenPos({ cursor.x,
+				s_run.maxY + ImTrunc(Theme::ActiveLook().style.rowGap * Theme::Scale()) });
 		s_row.index = joins ? s_run.count : 0;
 
 		ImGui::PushID(a_row.id);

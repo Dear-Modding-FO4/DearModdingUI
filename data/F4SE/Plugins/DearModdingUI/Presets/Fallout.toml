@@ -1,0 +1,84 @@
+# Every key a preset leaves out keeps the Default preset's value.
+# A color is "#RRGGBB", "#RRGGBBAA", or a table that mixes in a share of the
+# player's accent color. [Colors] uses Dear ImGui's own names.
+Name = "Fallout"
+Description = "$DMUI_Preset_FalloutHelp"
+
+[Settings]
+bPipboyAccent = true
+sMenuAccentColor = "#12E01F"
+sMenuLogoColors = "accent"
+fMenuWindowOpacity = 0.97
+fMenuUiScale = 1.15
+sMenuBodyFontFamily = "Roboto Condensed"
+
+[Fonts]
+title = "Roboto Condensed/RobotoCondensed-SemiBold.ttf"
+heading = "Roboto Condensed/RobotoCondensed-Regular.ttf"
+subheading = "Roboto Condensed/RobotoCondensed-Regular.ttf"
+subtext = "Roboto Condensed/RobotoCondensed-Regular.ttf"
+
+[Colors]
+Text = { color = "#000000", accent = 1.0 }
+TextDisabled = { color = "#050905", accent = 0.62 }
+WindowBg = { color = "#080C08", accent = 0.045 }
+PopupBg = { color = "#080C08", accent = 0.055 }
+TitleBg = { color = "#080C08", accent = 0.1 }
+TitleBgActive = { color = "#080C08", accent = 0.16 }
+TitleBgCollapsed = { color = "#080C08", accent = 0.1 }
+Border = { color = "#000000CC", accent = 1.0 }
+FrameBg = { color = "#040604E6", accent = 0.03 }
+FrameBgHovered = { color = "#040604E6", accent = 0.12 }
+FrameBgActive = { color = "#040604E6", accent = 0.2 }
+CheckboxSelectedBg = { color = "#040604E6", accent = 0.03 }
+Button = { color = "#00000029", accent = 1.0 }
+ButtonHovered = { color = "#00000059", accent = 1.0 }
+ScrollbarGrab = { color = "#000000B3", accent = 1.0 }
+ScrollbarGrabHovered = { color = "#000000D9", accent = 1.0 }
+ScrollbarGrabActive = { color = "#000000", accent = 1.0 }
+Separator = "#00000000"
+TableHeaderBg = "#00000000"
+TableBorderStrong = { color = "#00000059", accent = 1.0 }
+TableBorderLight = "#00000000"
+TableRowBg = { color = "#5A5F5A52", accent = 0.12 }
+TableRowBgAlt = { color = "#5A5F5A52", accent = 0.12 }
+PlotLines = { color = "#000000", accent = 1.0 }
+
+[Text]
+Muted = { color = "#050905", accent = 0.72 }
+Success = { color = "#000000", accent = 1.0 }
+Heading = { color = "#000000", accent = 1.0 }
+HeadingHovered = { color = "#FFFFFF", accent = 0.6 }
+RestOpacity = 1.0
+PlainHeadings = true
+CapitalHeadings = true
+
+[Style]
+ControlBorder = 1.0
+WindowPadding = [20.0, 14.0]
+WindowRounding = 0.0
+PanelRounding = 0.0
+PopupRounding = 0.0
+ControlRounding = 0.0
+SliderRounding = 0.0
+ScrollbarRounding = 0.0
+RowGap = 3.0
+HairlineOpacity = 0.0
+
+[Selection]
+Fill = 0.95
+HoverShare = 0.25
+BarWidth = 0.0
+TabFill = 1.0
+TabOutline = 0.0
+
+[Shapes]
+SolidSliders = true
+SquareChecks = true
+BracketButtons = true
+TitleTabs = true
+FooterBlocks = true
+
+[Screen]
+ScanLines = 0.18
+Vignette = 0.27

@@ -48,10 +48,10 @@ namespace DearModdingUI
 			const auto accent = Theme::colors::Accent();
 			auto* list = ImGui::GetWindowDrawList();
 			list->AddRectFilled(a_pill.Min, a_pill.Max,
-				ImGui::GetColorU32(Theme::WithOpacity(accent, Theme::kSegmentDefaults.fillOpacity)),
+				ImGui::GetColorU32(Theme::WithOpacity(accent, Theme::ActiveLook().segment.fillOpacity)),
 				a_rounding);
 			list->AddRect(a_pill.Min, a_pill.Max,
-				ImGui::GetColorU32(Theme::WithOpacity(accent, Theme::kSegmentDefaults.outlineOpacity)),
+				ImGui::GetColorU32(Theme::WithOpacity(accent, Theme::ActiveLook().segment.outlineOpacity)),
 				a_rounding);
 		}
 	}
@@ -64,7 +64,7 @@ namespace DearModdingUI
 		if (a_segments.empty() || ImGui::GetCurrentWindow()->SkipItems)
 			return std::nullopt;
 		const auto& style = ImGui::GetStyle();
-		const auto inset = Theme::kSegmentDefaults.inset * Theme::Scale();
+		const auto inset = Theme::ActiveLook().segment.inset * Theme::Scale();
 		const auto gap = inset * 2.0f;
 		const auto start = ImGui::GetCursorScreenPos();
 		const auto width = ImGui::GetContentRegionAvail().x;
@@ -90,6 +90,9 @@ namespace DearModdingUI
 		auto* list = ImGui::GetWindowDrawList();
 		list->AddRectFilled(start, { start.x + size.x, start.y + size.y },
 			ImGui::GetColorU32(ImGuiCol_FrameBg), style.FrameRounding);
+		if (style.FrameBorderSize > 0.0f)
+			list->AddRect(start, { start.x + size.x, start.y + size.y },
+				ImGui::GetColorU32(ImGuiCol_Border), style.FrameRounding, 0, style.FrameBorderSize);
 		if (a_selected && *a_selected < a_segments.size())
 			// It moves in cells, so a resized or shifted track carries it along.
 			DrawSelection(
@@ -121,6 +124,8 @@ namespace DearModdingUI
 				ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled),
 				ImGui::GetStyleColorVec4(ImGuiCol_Text),
 				(std::max)(chosen, hover * 0.7f)));
+			const auto covered = Theme::IsSolidFill(Theme::ActiveLook().segment.fillOpacity) ?
+				chosen : 0.0f;
 			const auto* label = segment.label;
 			const auto text = ImGui::CalcTextSize(label);
 			const auto padding = (std::min)(style.FramePadding.x, cell.x * 0.25f);
@@ -132,9 +137,13 @@ namespace DearModdingUI
 				segment.glyph,
 				{ { x, rect.Min.y }, { x + ImGui::GetFontSize(), rect.Max.y } },
 				ImGui::GetFontSize(),
-				IconColor(
-					ImGui::GetColorU32(ImGuiCol_Text),
-					ImLerp(0.5f, 1.0f, (std::max)(chosen, hover * 0.7f))));
+				ImGui::ColorConvertFloat4ToU32(Theme::TextOnAccent(
+					ImGui::ColorConvertU32ToFloat4(IconColor(
+						ImGui::GetColorU32(ImGuiCol_Text),
+						ImLerp(0.5f, 1.0f, (std::max)(chosen, hover * 0.7f)))),
+					covered)));
+			ImGui::PushStyleColor(ImGuiCol_Text, Theme::TextOnAccent(
+				ImGui::GetStyleColorVec4(ImGuiCol_Text), covered));
 			ImGui::RenderTextEllipsis(
 				list,
 				{ x + content.textOffset, rect.GetCenter().y - text.y * 0.5f },
@@ -143,7 +152,7 @@ namespace DearModdingUI
 				label,
 				label + ImStrlen(label),
 				&text);
-			ImGui::PopStyleColor();
+			ImGui::PopStyleColor(2);
 			ImGui::EndDisabled();
 			if (segment.tooltip && segment.tooltip[0] != '\0')
 				Tooltip::Item(segment.tooltip);

@@ -5,6 +5,7 @@
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Motion.h>
+#include <DearModdingUI/controls/TabStrip.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/settings/HostSettings.h>
 #include <DearModdingUI/presentation/IconGlyphs.h>
@@ -21,6 +22,7 @@
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/pages/HostPageViews.h>
 #include <DearModdingUI/controls/ChromeGeometry.h>
+#include <Support/CaseFold.h>
 #include <DearModdingUI/navigation/SidebarView.h>
 
 #include <imgui/imgui.h>
@@ -185,11 +187,142 @@ namespace DearModdingUI
 			}
 		};
 
+		void OpenModsTab(const NavigationModel& a_model, ShellState& a_state) noexcept
+		{
+			const auto page = a_state.recentPages.empty() ?
+				a_model.FirstPage() : a_state.recentPages.front();
+			if (page != DMUI_INVALID_PAGE_HANDLE)
+				(void)ApplyShellNavigationRequest(
+					a_model, NavigationRequest::Page(page), a_state);
+		}
+
+		// The line under the tabs, which rises around the open one.
+		void DrawTabLine(const ImRect& a_open, float a_minX, float a_maxX, float a_y) noexcept
+		{
+			auto* list = ImGui::GetWindowDrawList();
+			const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+			const auto thickness = SeparatorThickness(Theme::kChromeSeparatorThickness);
+			const auto height = a_open.GetHeight();
+			const auto lip = height * 0.26f;
+			const auto top = a_open.Min.y + height * 0.3f;
+			const auto side = [&](float a_end, float a_tab, float a_inward) {
+				const std::array points{
+					ImVec2{ a_end, a_y + lip }, ImVec2{ a_end, a_y }, ImVec2{ a_tab, a_y },
+					ImVec2{ a_tab, top }, ImVec2{ a_tab + a_inward, top }
+				};
+				list->AddPolyline(points.data(), static_cast<int>(points.size()), color, thickness);
+			};
+			const auto gap = height * 0.42f;
+			side(a_minX, a_open.Min.x - gap, lip);
+			side(a_maxX, a_open.Max.x + gap, -lip);
+		}
+
+		// The pages of the open mod, with the open one under the Mods tab.
+		void DrawTitlePages(
+			const NavigationModel& a_model,
+			ShellState& a_state,
+			const TabStripOptions& a_options) noexcept
+		{
+			const auto* client = a_model.FindClient(a_state.activeClient);
+			if (!client)
+				return;
+			std::vector<std::string> labels;
+			std::vector<DMUI_PageHandle> pages;
+			for (const auto& category : client->categories)
+				for (const auto& page : category.pages)
+				{
+					labels.push_back(Support::UpperCase(page.displayName));
+					pages.push_back(page.handle);
+				}
+			std::vector<Segment> tabs;
+			for (const auto& label : labels)
+				tabs.push_back({ .label = label.c_str() });
+			const auto open = std::ranges::find(pages, a_state.activePage);
+			const auto strip = DrawTabStrip("ModPages", tabs,
+				static_cast<size_t>(open - pages.begin()), a_options);
+			if (strip.pressed)
+				(void)ApplyShellNavigationRequest(
+					a_model, NavigationRequest::Page(pages[*strip.pressed]), a_state);
+		}
+
+		// The host pages and the mods as tabs in place of the title row's text.
+		[[nodiscard]] std::optional<size_t> DrawTitleTabs(
+			const NavigationModel& a_model,
+			ShellState& a_state,
+			const TitleRowOptions& a_row) noexcept
+		{
+			const auto origin = ImGui::GetCursorScreenPos();
+			const auto width = ImGui::GetContentRegionAvail().x;
+			float buttonsWidth{};
+			for (const auto& button : a_row.buttons)
+				buttonsWidth += button.width + ImGui::GetStyle().ItemSpacing.x;
+			std::vector<std::string> labels;
+			for (const auto& page : kHostTabPages)
+				labels.push_back(Support::UpperCase(HostPageName(page.kind)));
+			labels.push_back(Support::UpperCase(Localization::Text("$DMUI_Nav_Mods", "Mods")));
+			std::vector<Segment> tabs;
+			for (const auto& label : labels)
+				tabs.push_back({ .label = label.c_str() });
+			const auto* hostPage = a_state.activeHostPage ?
+				FindHostNavigationPage(*a_state.activeHostPage) : nullptr;
+			const auto open = hostPage ? static_cast<size_t>(std::ranges::find(
+				kHostTabPages, hostPage->tab, &HostNavigationPage::kind) - kHostTabPages.begin()) :
+				kHostTabPages.size();
+
+			constexpr auto kTabScale = 1.25f;
+			const auto tabHeight = Theme::FontSize(Theme::FontRole::kTitle) * kTabScale;
+			const auto pageHeight = Theme::FontSize(Theme::FontRole::kBody) * 1.1f;
+			const auto lineY = ImFloor(origin.y + tabHeight * 1.28f);
+			const auto pagesY = lineY + tabHeight * 0.24f;
+			const auto bottom = pagesY + pageHeight + ImGui::GetStyle().ItemSpacing.y;
+
+			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{});
+			ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
+			const auto visible = ImGui::BeginChild("##DearModdingTitleTabs",
+				{ width, bottom - origin.y }, ImGuiChildFlags_None,
+				ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+			ImGui::PopStyleVar(2);
+			std::optional<size_t> pressed;
+			if (visible)
+			{
+				ControllerNavigation::BeginPane(ControllerNavigation::Pane::kHeader);
+				// Inside the child, which would keep the pointer from buttons behind it.
+				pressed = DrawTitleRow(a_row);
+				TabStripResult strip;
+				{
+					const Theme::FontGuard font{ Theme::FontRole::kTitle, kTabScale };
+					// Centered in the window, but never under the buttons.
+					strip = DrawTabStrip("HostTabs", tabs, open, {
+						.origin = { origin.x + buttonsWidth, origin.y },
+						.width = width - buttonsWidth * 2.0f,
+						.gap = tabHeight * 1.5f });
+				}
+				DrawTabLine(strip.open, origin.x, origin.x + width - 1.0f, lineY);
+				if (!hostPage)
+				{
+					const Theme::FontGuard font{ Theme::FontRole::kHeading, 1.1f };
+					DrawTitlePages(a_model, a_state, {
+						.origin = { origin.x, pagesY },
+						.width = width,
+						.gap = pageHeight * 0.7f,
+						.anchorX = strip.open.GetCenter().x,
+						.restColor = ImGuiCol_TextDisabled });
+				}
+				if (strip.pressed && *strip.pressed < kHostTabPages.size())
+					NavigateToHostPage(kHostTabPages[*strip.pressed].kind, a_state);
+				else if (strip.pressed && hostPage)
+					OpenModsTab(a_model, a_state);
+			}
+			ImGui::EndChild();
+			return pressed;
+		}
+
 		[[nodiscard]] bool DrawHeader(
 			const NavigationModel& a_model,
-			const ShellState& a_state,
+			ShellState& a_state,
 			bool a_drawClose) noexcept
 		{
+			const auto titleTabs = Theme::ActiveLook().shape.titleTabs;
 			const auto* client = a_model.FindClient(a_state.activeClient);
 			const auto* hostPage = a_state.activeHostPage ?
 				FindHostNavigationPage(*a_state.activeHostPage) :
@@ -225,13 +358,13 @@ namespace DearModdingUI
 				});
 			if (a_drawClose)
 				actions.buttons.push_back(closeButton);
-			const auto pressed = DrawTitleRow({
-				.title = breadcrumb.c_str(),
+			const TitleRowOptions row{
+				.title = titleTabs ? "" : breadcrumb.c_str(),
 				.titleScale = Theme::kHeaderFallbackTextScale,
 				.buttons = actions.buttons,
 				.buttonExtentPolicy = extentPolicy,
-				.ruleWeight = Theme::kChromeSeparatorThickness,
-				.drawLeadingMark = [](ImDrawList* a_drawList, ImVec2 a_center,
+				.ruleWeight = titleTabs ? 0.0f : Theme::kChromeSeparatorThickness,
+				.drawLeadingMark = titleTabs ? nullptr : +[](ImDrawList* a_drawList, ImVec2 a_center,
 					float a_radius) noexcept {
 					LogoColors colors;
 					if (HostSettings::EffectivePreview().logoColors == LogoColorMode::kAccent)
@@ -241,7 +374,9 @@ namespace DearModdingUI
 					}
 					DrawLogo(a_drawList, a_center, a_radius * 0.85f, colors);
 				}
-			});
+			};
+			const auto pressed = titleTabs ?
+				DrawTitleTabs(a_model, a_state, row) : DrawTitleRow(row);
 			if (!pressed)
 				return false;
 			if (*pressed == actions.handles.size())
@@ -395,13 +530,66 @@ namespace DearModdingUI
 			ImGui::EndChild();
 		}
 
+		// Fills behind the footer's parts, for a look that draws them as blocks.
+		class FooterBlocks
+		{
+		public:
+			explicit FooterBlocks(const ImRect& a_row) noexcept :
+				m_enabled(Theme::ActiveLook().shape.footerBlocks),
+				m_row(a_row),
+				m_minX(a_row.Min.x),
+				m_gap(ImTrunc(Theme::kSeparatorThickness * 4.0f * Theme::Scale()))
+			{
+				if (!m_enabled)
+					return;
+				m_list = ImGui::GetWindowDrawList();
+				m_layers.Split(m_list, 2);
+				m_layers.SetCurrentChannel(m_list, 1);
+			}
+
+			[[nodiscard]] bool Enabled() const noexcept { return m_enabled; }
+
+			// Ends the block that is open at a_x and starts the next one there.
+			void Cut(float a_x) noexcept
+			{
+				if (!m_enabled)
+					return;
+				const auto padding = ImGui::GetStyle().FramePadding.y;
+				const ImVec2 minimum{ m_minX, m_row.Min.y - padding };
+				const ImVec2 maximum{ a_x, m_row.Max.y + padding };
+				m_layers.SetCurrentChannel(m_list, 0);
+				m_list->PushClipRect(minimum, maximum);
+				m_list->AddRectFilled(minimum, maximum, ImGui::GetColorU32(ImGuiCol_TableRowBg));
+				m_list->PopClipRect();
+				m_layers.SetCurrentChannel(m_list, 1);
+				m_minX = a_x + m_gap;
+			}
+
+			void Finish() noexcept
+			{
+				if (!m_enabled)
+					return;
+				Cut(m_row.Max.x);
+				m_layers.Merge(m_list);
+			}
+
+		private:
+			bool m_enabled;
+			ImRect m_row;
+			float m_minX;
+			float m_gap;
+			ImDrawList* m_list{};
+			ImDrawListSplitter m_layers;
+		};
+
 		// A line across the footer row between two of its parts.
-		void DrawFooterDivider(const ImRect& a_row) noexcept
+		void DrawFooterDivider(const ImRect& a_row, FooterBlocks& a_blocks) noexcept
 		{
 			const auto gap = Theme::Layout().sectionGap;
 			const auto thickness = SeparatorThickness();
 			ImGui::SameLine(0.0f, gap);
 			const auto x = ImFloor(ImGui::GetCursorScreenPos().x);
+			a_blocks.Cut(x);
 			ImGui::GetWindowDrawList()->AddRectFilled(
 				{ x, a_row.Min.y }, { x + thickness, a_row.Max.y },
 				ImGui::GetColorU32(ImGuiCol_Separator));
@@ -413,13 +601,14 @@ namespace DearModdingUI
 		void DrawFooterPart(
 			const std::string& a_text,
 			const ImRect& a_row,
+			FooterBlocks& a_blocks,
 			float a_maxX) noexcept
 		{
 			const auto width = Theme::Layout().sectionGap * 2.0f + SeparatorThickness() +
 				ImGui::CalcTextSize(a_text.c_str()).x;
 			if (ImGui::GetItemRectMax().x + width > a_maxX)
 				return;
-			DrawFooterDivider(a_row);
+			DrawFooterDivider(a_row, a_blocks);
 			ImGui::TextUnformatted(a_text.c_str());
 		}
 
@@ -554,46 +743,55 @@ namespace DearModdingUI
 			const auto statusMaxX = hintsWidth > 0.0f ?
 				hintsMinX - ImGui::GetStyle().ItemSpacing.x : controls.runMaxX;
 
+			FooterBlocks blocks{ row };
 			ImGui::PushClipRect(
 				start,
 				{ (std::max)(start.x, statusMaxX), start.y + rowHeight },
 				true);
 			PlaceRowContent({
-				start.x,
+				start.x + (blocks.Enabled() ? ImGui::GetStyle().FramePadding.x : 0.0f),
 				RowContentY(start.y, rowHeight, ImGui::GetTextLineHeight())
 			});
-			const auto host = Localization::Format(
-				"$DMUI_Shell_HostFooter",
-				"Host: {}",
-				kHostDisplayName);
-			ImGui::TextUnformatted(host.c_str());
+			// Blocks set their parts apart, so the names need no labels.
+			const auto named = [&](std::string_view a_key, const char* a_format,
+				std::string_view a_name) {
+				return blocks.Enabled() ? Support::UpperCase(a_name) :
+					Localization::Format(a_key, a_format, a_name);
+			};
+			std::optional<Theme::FontGuard> font;
+			if (blocks.Enabled())
+				font.emplace(Theme::FontRole::kTitle, 1.0f / Theme::kFontRoleDefaults[
+					static_cast<size_t>(Theme::FontRole::kTitle)].sizeScale);
+			ImGui::TextUnformatted(named(
+				"$DMUI_Shell_HostFooter", "Host: {}", kHostDisplayName).c_str());
 			if (const auto* client = a_model.FindClient(a_state.activeClient))
 			{
 				DrawFooterPart(
-					Localization::Format(
-						"$DMUI_Shell_ModFooter",
-						"Mod: {}",
-						client->displayName),
+					named("$DMUI_Shell_ModFooter", "Mod: {}", client->displayName),
 					row,
+					blocks,
 					statusMaxX);
+				const auto version = Localization::Format(
+					"$DMUI_Shell_VersionFooter",
+					"Version: {}.{}",
+					client->version >> 16,
+					client->version & 0xFFFFu);
 				DrawFooterPart(
-					Localization::Format(
-						"$DMUI_Shell_VersionFooter",
-						"Version: {}.{}",
-						client->version >> 16,
-						client->version & 0xFFFFu),
+					blocks.Enabled() ? Support::UpperCase(version) : version,
 					row,
+					blocks,
 					statusMaxX);
 			}
 			if (status)
 			{
-				DrawFooterDivider(row);
+				DrawFooterDivider(row, blocks);
 				if (DrawFooterStatus(*status, statusMaxX))
 				{
 					a_state.statusDetails = *status;
 					ImGui::OpenPopup(StatusDetailsPopupId().c_str());
 				}
 			}
+			font.reset();
 			ImGui::PopClipRect();
 			if (hintsWidth > 0.0f)
 			{
@@ -645,9 +843,47 @@ namespace DearModdingUI
 			{
 				NavigateToHostPage(HostPageKind::kSettings, a_state);
 			}
+			blocks.Cut(controls.settingsMinX - ImGui::GetStyle().ItemSpacing.x);
+			blocks.Finish();
 			ImGui::SetCursorScreenPos(start);
 			ImGui::Dummy({ maxX - start.x, rowHeight });
 			DrawStatusDetails(a_state);
+		}
+
+		// Scan lines and dark edges over the window, under the notifications.
+		void DrawScreen() noexcept
+		{
+			const auto& look = Theme::ActiveLook().screen;
+			const auto black = [](float a_opacity) {
+				return ImGui::GetColorU32(ImVec4{ 0.0f, 0.0f, 0.0f, a_opacity });
+			};
+			auto* list = ImGui::GetForegroundDrawList();
+			const ImRect rect = ImGui::GetCurrentWindow()->Rect();
+			list->PushClipRect(rect.Min, rect.Max);
+			if (look.vignette > 0.0f)
+			{
+				const auto dark = black(look.vignette);
+				const auto clear = black(0.0f);
+				const auto width = rect.GetWidth() * 0.16f;
+				const auto height = rect.GetHeight() * 0.18f;
+				list->AddRectFilledMultiColor(
+					rect.Min, { rect.Min.x + width, rect.Max.y }, dark, clear, clear, dark);
+				list->AddRectFilledMultiColor(
+					{ rect.Max.x - width, rect.Min.y }, rect.Max, clear, dark, dark, clear);
+				list->AddRectFilledMultiColor(
+					rect.Min, { rect.Max.x, rect.Min.y + height }, dark, dark, clear, clear);
+				list->AddRectFilledMultiColor(
+					{ rect.Min.x, rect.Max.y - height }, rect.Max, clear, clear, dark, dark);
+			}
+			if (look.scanLines > 0.0f)
+			{
+				const auto pitch = (std::max)(ImTrunc(4.0f * Theme::Scale()), 3.0f);
+				const auto line = ImTrunc(pitch * 0.5f);
+				for (auto y = rect.Min.y; y < rect.Max.y; y += pitch)
+					list->AddRectFilled(
+						{ rect.Min.x, y }, { rect.Max.x, y + line }, black(look.scanLines));
+			}
+			list->PopClipRect();
 		}
 
 		// A layout saved at a larger resolution can put the close button off screen.
@@ -911,6 +1147,7 @@ namespace DearModdingUI
 			}
 
 			DrawFooter(model, state);
+			DrawScreen();
 		}
 		ImGui::End();
 		if (!open)

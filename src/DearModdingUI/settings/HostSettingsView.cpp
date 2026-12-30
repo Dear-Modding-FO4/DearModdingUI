@@ -3,6 +3,7 @@
 #include "HostSettingsColorControls.h"
 
 #include <DearModdingUI/settings/HostSettings.h>
+#include <DearModdingUI/settings/Presets.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/controls/Button.h>
@@ -97,10 +98,10 @@ namespace DearModdingUI
 		std::optional<HostAccentColor> g_pipboyColor;
 		Support::Derived<uint64_t, std::vector<HotkeyActionSnapshot>> g_hotkeys;
 
-		[[nodiscard]] const HostInterfaceSettings& DefaultSettings() noexcept
+		// Reset returns a setting to what the chosen preset gives it.
+		[[nodiscard]] HostInterfaceSettings DefaultSettings()
 		{
-			static const HostInterfaceSettings settings;
-			return settings;
+			return HostSettings::PresetSettings(g_draft.preset);
 		}
 
 		template <class Draw>
@@ -289,7 +290,8 @@ namespace DearModdingUI
 		void PreviewDraft() noexcept
 		{
 			HostSettings::SetPreview(
-				PreviewHostInterfaceSettings(g_draft),
+				PreviewHostInterfaceSettings(
+					g_draft, FindPreset(HostSettings::Presets(), g_draft.preset).look),
 				*g_observedPageRevision);
 			Theme::ApplyStyle();
 		}
@@ -388,12 +390,42 @@ namespace DearModdingUI
 			(void)FieldRow::End();
 		}
 
+		void DrawPresetRow() noexcept
+		{
+			const auto& presets = HostSettings::Presets();
+			std::vector<Option<std::string>> options;
+			options.reserve(presets.size());
+			// The game's language may be unknown, and a key is no name to show.
+			const auto localized = [](const std::string& a_text) {
+				const auto* english = Localization::FindEnglish(Localization::kHostOwner, a_text);
+				return Localization::Text(a_text, (english ? *english : a_text).c_str());
+			};
+			for (const auto& preset : presets)
+				options.push_back({ preset.name, localized(preset.label),
+					preset.description.empty() ? nullptr : localized(preset.description) });
+			auto name = g_draft.preset;
+			DrawChoiceRow<std::string>(
+				"Preset",
+				Localization::Text("$DMUI_Settings_Preset", "Preset"),
+				Localization::Text(
+					"$DMUI_Settings_PresetHelp",
+					"Changes the look of the whole menu. Settings that you changed yourself stay."),
+				name,
+				std::string{ kDefaultPresetName },
+				options);
+			if (name != g_draft.preset)
+				SwitchPreset(g_draft, HostSettings::PresetSettings(g_draft.preset),
+					HostSettings::PresetSettings(name));
+		}
+
 		void DrawAppearance() noexcept
 		{
 			const SectionScope section{ LocalizedSection("$DMUI_Settings_Appearance", "Appearance") };
 			auto& settings = g_draft;
 			const auto& defaults = DefaultSettings();
 			const auto accentPresets = AccentPresets();
+
+			DrawPresetRow();
 
 			const auto* selectedLayout =
 				FindUserSidebarLayout(settings.sidebarLayout);
@@ -955,7 +987,7 @@ namespace DearModdingUI
 			ImGui::PopTextWrapPos();
 			if (DrawButton({ .label = Localization::Text(kSettingsResetText) }))
 			{
-				g_draft = DefaultSettings();
+				g_draft = {};
 				ImGui::CloseCurrentPopup();
 			}
 			ImGui::SameLine();

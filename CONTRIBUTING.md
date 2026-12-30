@@ -70,6 +70,7 @@ Optional project generation, run from the repository root:
 | `mcm\adapters\` | Stable-UI rendering adapters shared by MCM consumers. |
 | `mcm\runtime\` | MCM bridge inside the host DLL and its game adapters. |
 | `compat\abi2\` | Runs mods built for ABI 2; see its [README](compat/abi2/README.md). |
+| `data\F4SE\Plugins\DearModdingUI\Presets\` | Looks for the whole menu. To add one, copy a file and give it a new name. |
 | `tests\` | Subsystem suites under `host`, `presentation`, `platform`, and `mcm`; typed helpers under `support`. |
 | `tools\preview\` | Desktop host preview and capture support. |
 | `tools\build-support\include\` | Compatibility stubs used only by tests and preview builds. |

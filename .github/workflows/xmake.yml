@@ -82,7 +82,7 @@ jobs:
             (Join-Path $projectRoot ".Build\packages\DearModdingUI-$env:PRODUCT_VERSION-release.zip"))
           try {
             $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object FullName)
-            $assets = git ls-files 'data/F4SE/Plugins/*.ttf' `
+            $assets = git ls-files 'data/F4SE/Plugins/*.ttf' 'data/F4SE/Plugins/*/Presets/*.toml' `
               'data/F4SE/Plugins/*/OFL.txt' 'data/F4SE/Plugins/*/LICENSE' 'data/Interface/Translations/*.txt' `
               'data/Scripts'
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,4 +1,6 @@
 #include <DearModdingUI/settings/HostSettings.h>
+#include <DearModdingUI/settings/Presets.h>
+#include <Platform/settings/GameColors.h>
 
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/settings/HostSettingsHealthState.h>
@@ -42,6 +44,17 @@ namespace DearModdingUI::HostSettings
 		std::mutex s_previewMutex;
 		std::optional<HostInterfacePreviewSettings> s_preview;
 		std::optional<HostInterfaceSettings> s_heldEdit;
+		constexpr Support::Phrase kPresetProblems{
+			"$DMUI_Preset_Problems",
+			"Some preset files have mistakes: {}"
+		};
+		SubsystemHealth s_presetHealth{
+			"dmui.presets",
+			{ "$DMUI_Health_SubsystemPresets", "Presets" },
+			HostHealthLog(),
+			HostSubsystemHealthRegistry()
+		};
+		std::vector<Preset> s_presets;
 		std::once_flag s_loadOnce;
 		std::mutex s_settingsMutex;
 		HostInterfaceSettings s_settings;
@@ -142,12 +155,24 @@ namespace DearModdingUI::HostSettings
 				HotkeySlot::kGamepad);
 		}
 
+		void LoadPresetFiles()
+		{
+			auto loaded = LoadPresets(std::filesystem::path{ Support::GetRuntimeDirectory() } /
+				L"Data/F4SE/Plugins/DearModdingUI/Presets");
+			s_presets = std::move(loaded.presets);
+			if (!loaded.problems.empty())
+				(void)s_presetHealth.Observe(HealthState::kDegraded, Support::Message{
+					kPresetProblems,
+					Support::Message::Join(std::move(loaded.problems), "; ") });
+		}
+
 		void EnsureLoaded() noexcept
 		{
 			std::call_once(s_loadOnce, []() noexcept {
 				try
 				{
-					auto loaded = LoadHostInterfaceSettings(ConfigPath());
+					LoadPresetFiles();
+					auto loaded = LoadHostInterfaceSettings(ConfigPath(), s_presets);
 					const std::scoped_lock lock{ s_settingsMutex };
 					s_settings = std::move(loaded.settings);
 					s_player = { { std::move(loaded.hotkeys), std::move(loaded.gamepadHotkeys) },
@@ -238,7 +263,10 @@ namespace DearModdingUI::HostSettings
 				persisted.pinnedPages = a_player.pinnedPages;
 				const auto result = PersistHostInterfaceSettings(
 					ConfigPath(),
-					persisted);
+					persisted,
+					{},
+					EncodeNormalizedHostInterfaceSettings(
+						FindPreset(s_presets, a_settings.preset).settings));
 				if (!result.saved)
 				{
 					a_error = result.detail;
@@ -322,7 +350,8 @@ namespace DearModdingUI::HostSettings
 					return *s_preview;
 			}
 			const std::scoped_lock lock{ s_settingsMutex };
-			return PreviewHostInterfaceSettings(s_settings);
+			return PreviewHostInterfaceSettings(
+				s_settings, FindPreset(s_presets, s_settings.preset).look);
 		});
 	}
 
@@ -356,6 +385,38 @@ namespace DearModdingUI::HostSettings
 			DMUI_SEVERITY_SUCCESS,
 			Localization::Text(kSettingsSavedText));
 		return true;
+	}
+
+	const std::vector<Preset>& Presets() noexcept
+	{
+		EnsureLoaded();
+		return s_presets;
+	}
+
+	HostInterfaceSettings PresetSettings(std::string_view a_preset)
+	{
+		EnsureLoaded();
+		const std::scoped_lock lock{ s_settingsMutex };
+		return FindPreset(s_presets, a_preset).settings;
+	}
+
+	void RefreshGameColors() noexcept
+	{
+		EnsureLoaded();
+		const auto color = ReadGameColor(GameColorSource::kPipboy);
+		if (!color)
+			return;
+		const std::scoped_lock lock{ s_settingsMutex };
+		for (auto& preset : s_presets)
+		{
+			auto& accent = preset.settings.accentColor;
+			if (!preset.pipboyAccent || accent == *color)
+				continue;
+			if (s_settings.preset == preset.name && s_settings.accentColor == accent)
+				s_settings.accentColor = *color;
+			accent = *color;
+			s_revision.Advance();
+		}
 	}
 
 	void SetPreview(

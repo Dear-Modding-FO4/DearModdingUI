@@ -176,6 +176,7 @@ local source_sets = {
         "src/DearModdingUI/controls/Section.cpp",
         "src/DearModdingUI/controls/Segments.cpp",
         "src/DearModdingUI/controls/ShortcutChord.cpp",
+        "src/DearModdingUI/controls/TabStrip.cpp",
         "src/DearModdingUI/controls/Spinner.cpp",
         "src/DearModdingUI/controls/StringList.cpp",
         "src/DearModdingUI/controls/TextInput.cpp",
@@ -192,6 +193,7 @@ local source_sets = {
         "src/DearModdingUI/settings/HostSettingsHealthState.cpp",
         "src/DearModdingUI/settings/HostSettingsColorControls.cpp",
         "src/DearModdingUI/settings/HostSettingsPersistence.cpp",
+        "src/DearModdingUI/settings/Presets.cpp",
         "src/DearModdingUI/presentation/BlurPipelineState.cpp",
         "src/DearModdingUI/presentation/FontCatalog.cpp",
         "src/DearModdingUI/presentation/Logo.cpp",
@@ -777,7 +779,9 @@ task("package-release", function()
             local translation = extension == ".txt" and
                 path.filename(path.directory(source)) == "Translations"
             local font_license = path.filename(source) == "OFL.txt" or path.filename(source) == "LICENSE"
-            if extension == ".ttf" or translation or font_license then
+            local preset = extension == ".toml" and
+                path.filename(path.directory(source)) == "Presets"
+            if extension == ".ttf" or translation or font_license or preset then
                 local destination = path.join(folder, relative)
                 os.mkdir(path.directory(destination))
                 os.cp(source, destination)

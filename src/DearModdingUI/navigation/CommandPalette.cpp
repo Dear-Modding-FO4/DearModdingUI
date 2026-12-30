@@ -142,12 +142,12 @@ namespace DearModdingUI
 				ResolveNavigationSearchEntryGlyph(entry),
 				{ { x, rect.Min.y }, { x + icon, rect.Max.y } },
 				icon,
-				IconColor(ImGui::GetColorU32(ImGuiCol_Text), Theme::kIconRestOpacity));
+				TextOnRow(item, IconColor(ImGui::GetColorU32(ImGuiCol_Text), Theme::kIconRestOpacity)));
 			x += icon + style.ItemSpacing.x;
 			const auto top = rect.GetCenter().y - block * 0.5f;
 			list->AddText(
 				{ x, top + line + style.ItemInnerSpacing.y },
-				ImGui::GetColorU32(ImGuiCol_TextDisabled),
+				TextOnRow(item, ImGui::GetColorU32(ImGuiCol_TextDisabled)),
 				a_row.path.c_str());
 
 			const std::string_view title{ entry.displayName };
@@ -158,10 +158,10 @@ namespace DearModdingUI
 				list->AddText({ x, top }, a_color, a_part.data(), end);
 				x += ImGui::CalcTextSize(a_part.data(), end).x;
 			};
-			const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+			const auto color = TextOnRow(item, ImGui::GetColorU32(ImGuiCol_Text));
 			draw(title.substr(0, a_row.matchBegin), color);
 			draw(title.substr(a_row.matchBegin, a_row.matchEnd - a_row.matchBegin),
-				ImGui::GetColorU32(Theme::colors::Accent()));
+				TextOnRow(item, ImGui::GetColorU32(Theme::colors::Accent())));
 			draw(title.substr(a_row.matchEnd), color);
 			ImGui::PopClipRect();
 			return item.pressed;

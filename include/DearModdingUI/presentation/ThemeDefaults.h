@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <string>
 
 namespace DearModdingUI::Theme
 {
@@ -15,6 +16,13 @@ namespace DearModdingUI::Theme
 	{
 		kColored,
 		kMonochrome
+	};
+
+	// Mixed toward the accent, so one color can retint a whole look.
+	struct LookColor
+	{
+		ImVec4 color;
+		float accent{ 0.0f };
 	};
 
 	struct IconDefaults
@@ -57,12 +65,14 @@ namespace DearModdingUI::Theme
 		float grabRounding{ 6.0f };
 		float grabMinSize{ 10.0f };
 		ImVec2 separatorTextPadding{ 16.0f, 3.0f };
+		// Between the rows of a section, which join without one.
+		float rowGap{ 0.0f };
 	};
 
 	struct StatusPaletteDefaults
 	{
-		ImVec4 disable{ 0.58f, 0.58f, 0.58f, 1.0f };
-		ImVec4 success{ 0.36f, 0.75f, 0.47f, 1.0f };
+		LookColor disable{ { 0.58f, 0.58f, 0.58f, 1.0f } };
+		LookColor success{ { 0.36f, 0.75f, 0.47f, 1.0f } };
 	};
 
 	// The status colors the player can change.
@@ -75,10 +85,13 @@ namespace DearModdingUI::Theme
 
 	struct FeatureHeadingDefaults
 	{
-		ImVec4 colorDefault{ 0.84f, 0.84f, 0.84f, 1.0f };
-		ImVec4 colorHovered{ 1.0f, 1.0f, 1.0f, 1.0f };
+		LookColor colorDefault{ { 0.84f, 0.84f, 0.84f, 1.0f } };
+		LookColor colorHovered{ { 1.0f, 1.0f, 1.0f, 1.0f } };
 		float minimizedFactor{ 0.7f };
 		float countFactor{ 0.6f };
+		// Without rules and icons, a heading is plain text at the left.
+		bool plain{ false };
+		bool capitals{ false };
 	};
 
 	// The one look of a chosen or hovered row, wherever rows are drawn.
@@ -114,6 +127,27 @@ namespace DearModdingUI::Theme
 		float hairlineOpacity{ 0.08f };
 	};
 
+	struct ShapeDefaults
+	{
+		// Filled to the value, with the number inverted over the fill.
+		bool solidSliders{ false };
+		// A filled square in place of the check mark.
+		bool squareChecks{ false };
+		// Buttons have corner brackets in place of a full border.
+		bool bracketButtons{ false };
+		// The host tabs, a Mods tab, and the open mod's pages, across the top.
+		bool titleTabs{ false };
+		// The footer's parts are blocks in place of text between rules.
+		bool footerBlocks{ false };
+	};
+
+	// Drawn over the menu window; zero draws nothing.
+	struct ScreenDefaults
+	{
+		float scanLines{ 0.0f };
+		float vignette{ 0.0f };
+	};
+
 	struct KeycapDefaults
 	{
 		float fillOpacity{ 0.1f };
@@ -142,86 +176,80 @@ namespace DearModdingUI::Theme
 		float fadeOutSeconds{ 0.55f };
 	};
 
-	inline constexpr StyleDefaults kStyleDefaults{};
 	inline constexpr IconDefaults kIconDefaults{};
-	inline constexpr StatusPaletteDefaults kStatusPaletteDefaults{};
-	inline constexpr FeatureHeadingDefaults kFeatureHeadingDefaults{};
-	inline constexpr RowHighlightDefaults kRowHighlightDefaults{};
-	inline constexpr SegmentDefaults kSegmentDefaults{};
 	inline constexpr TableDefaults kTableDefaults{};
-	inline constexpr SurfaceDefaults kSurfaceDefaults{};
 	inline constexpr KeycapDefaults kKeycapDefaults{};
 	inline constexpr PaletteWindowDefaults kPaletteWindowDefaults{};
 	inline constexpr ToastDefaults kToastDefaults{};
 	inline constexpr float kTooltipHoverDelay{ 0.5f };
 
 	static_assert(ImGuiCol_COUNT == 63);
-	// Accent entries carry only their opacity; the palette fills in the color.
-	inline const std::array<ImVec4, ImGuiCol_COUNT> kFullPalette{
-		ImVec4(0.94f, 0.94f, 0.94f, 1.0f),  // Text
-		ImVec4(0.5f, 0.5f, 0.5f, 1.0f),  // TextDisabled
-		ImVec4(0.08f, 0.08f, 0.08f, 0.74f),  // WindowBg
-		ImVec4(0.0f, 0.0f, 0.0f, 0.0f),  // ChildBg
-		ImVec4(0.125f, 0.125f, 0.125f, 0.97f),  // PopupBg
-		ImVec4(0.6f, 0.6f, 0.6f, 0.28f),  // Border
-		ImVec4(0.0f, 0.0f, 0.0f, 0.0f),  // BorderShadow
-		ImVec4(0.145f, 0.145f, 0.145f, 0.95f),  // FrameBg
-		ImVec4(0.145f, 0.145f, 0.145f, 0.95f),  // FrameBgHovered
-		ImVec4(0.145f, 0.145f, 0.145f, 1.0f),  // FrameBgActive
-		ImVec4(0.08f, 0.08f, 0.08f, 0.9f),  // TitleBg
-		ImVec4(0.135f, 0.135f, 0.135f, 0.95f),  // TitleBgActive
-		ImVec4(0.08f, 0.08f, 0.08f, 0.9f),  // TitleBgCollapsed
-		ImVec4(0.12f, 0.12f, 0.12f, 0.9f),  // MenuBarBg
-		ImVec4(0.0f, 0.0f, 0.0f, 0.0f),  // ScrollbarBg
-		ImVec4(0.94f, 0.94f, 0.94f, 0.35f),  // ScrollbarGrab
-		ImVec4(0.94f, 0.94f, 0.94f, 0.55f),  // ScrollbarGrabHovered
-		ImVec4(0.94f, 0.94f, 0.94f, 0.8f),  // ScrollbarGrabActive
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // CheckMark
-		ImVec4(0.145f, 0.145f, 0.145f, 0.95f),  // CheckboxSelectedBg
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.85f),  // SliderGrab
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // SliderGrabActive
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.28f),  // Button
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.38f),  // ButtonHovered
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.46f),  // ButtonActive
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.26f),  // Header
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.38f),  // HeaderHovered
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.46f),  // HeaderActive
-		ImVec4(0.6f, 0.6f, 0.6f, 0.22f),  // Separator
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.7f),  // SeparatorHovered
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // SeparatorActive
-		ImVec4(0.6f, 0.6f, 0.6f, 0.45f),  // ResizeGrip
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.7f),  // ResizeGripHovered
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // ResizeGripActive
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // InputTextCursor
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.38f),  // TabHovered
-		ImVec4(0.145f, 0.145f, 0.145f, 0.6f),  // Tab
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.28f),  // TabSelected
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // TabSelectedOverline
-		ImVec4(0.145f, 0.145f, 0.145f, 0.5f),  // TabDimmed
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.22f),  // TabDimmedSelected
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.0f),  // TabDimmedSelectedOverline
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.5f),  // DockingPreview
-		ImVec4(0.0f, 0.0f, 0.0f, 0.0f),  // DockingEmptyBg
-		ImVec4(0.94f, 0.94f, 0.94f, 1.0f),  // PlotLines
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // PlotLinesHovered
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.85f),  // PlotHistogram
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // PlotHistogramHovered
-		ImVec4(0.145f, 0.145f, 0.145f, 0.95f),  // TableHeaderBg
-		ImVec4(0.6f, 0.6f, 0.6f, 0.3f),  // TableBorderStrong
-		ImVec4(0.6f, 0.6f, 0.6f, 0.14f),  // TableBorderLight
-		ImVec4(0.0f, 0.0f, 0.0f, 0.0f),  // TableRowBg
-		ImVec4(1.0f, 1.0f, 1.0f, 0.035f),  // TableRowBgAlt
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // TextLink
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.35f),  // TextSelectedBg
-		ImVec4(0.6f, 0.6f, 0.6f, 0.28f),  // TreeLines
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.9f),  // DragDropTarget
-		ImVec4(0.0f, 0.0f, 0.0f, 0.0f),  // DragDropTargetBg
-		ImVec4(0.26f, 0.98f, 0.3752f, 1.0f),  // UnsavedMarker
-		ImVec4(0.26f, 0.98f, 0.3752f, 0.8f),  // NavCursor
-		ImVec4(1.0f, 1.0f, 1.0f, 0.7f),  // NavWindowingHighlight
-		ImVec4(0.0f, 0.0f, 0.0f, 0.35f),  // NavWindowingDimBg
-		ImVec4(0.0f, 0.0f, 0.0f, 0.5f)  // ModalWindowDimBg
-	};
+	using LookPalette = std::array<LookColor, ImGuiCol_COUNT>;
+	inline constexpr LookPalette kDefaultPalette{ {
+		LookColor{ { 0.94f, 0.94f, 0.94f, 1.0f } },  // Text
+		LookColor{ { 0.5f, 0.5f, 0.5f, 1.0f } },  // TextDisabled
+		LookColor{ { 0.08f, 0.08f, 0.08f, 0.74f } },  // WindowBg
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.0f } },  // ChildBg
+		LookColor{ { 0.125f, 0.125f, 0.125f, 0.97f } },  // PopupBg
+		LookColor{ { 0.6f, 0.6f, 0.6f, 0.28f } },  // Border
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.0f } },  // BorderShadow
+		LookColor{ { 0.145f, 0.145f, 0.145f, 0.95f } },  // FrameBg
+		LookColor{ { 0.145f, 0.145f, 0.145f, 0.95f }, 0.18f },  // FrameBgHovered
+		LookColor{ { 0.145f, 0.145f, 0.145f, 1.0f }, 0.32f },  // FrameBgActive
+		LookColor{ { 0.08f, 0.08f, 0.08f, 0.9f } },  // TitleBg
+		LookColor{ { 0.135f, 0.135f, 0.135f, 0.95f } },  // TitleBgActive
+		LookColor{ { 0.08f, 0.08f, 0.08f, 0.9f } },  // TitleBgCollapsed
+		LookColor{ { 0.12f, 0.12f, 0.12f, 0.9f } },  // MenuBarBg
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.0f } },  // ScrollbarBg
+		LookColor{ { 0.94f, 0.94f, 0.94f, 0.35f } },  // ScrollbarGrab
+		LookColor{ { 0.94f, 0.94f, 0.94f, 0.55f } },  // ScrollbarGrabHovered
+		LookColor{ { 0.94f, 0.94f, 0.94f, 0.8f } },  // ScrollbarGrabActive
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // CheckMark
+		LookColor{ { 0.145f, 0.145f, 0.145f, 0.95f } },  // CheckboxSelectedBg
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.85f }, 1.0f },  // SliderGrab
+		LookColor{ { 1.0f, 1.0f, 1.0f, 1.0f }, 0.85f },  // SliderGrabActive
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.28f }, 1.0f },  // Button
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.38f }, 1.0f },  // ButtonHovered
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.46f }, 1.0f },  // ButtonActive
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.26f }, 1.0f },  // Header
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.38f }, 1.0f },  // HeaderHovered
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.46f }, 1.0f },  // HeaderActive
+		LookColor{ { 0.6f, 0.6f, 0.6f, 0.22f } },  // Separator
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.7f }, 1.0f },  // SeparatorHovered
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // SeparatorActive
+		LookColor{ { 0.6f, 0.6f, 0.6f, 0.45f } },  // ResizeGrip
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.7f }, 1.0f },  // ResizeGripHovered
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // ResizeGripActive
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // InputTextCursor
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.38f }, 1.0f },  // TabHovered
+		LookColor{ { 0.145f, 0.145f, 0.145f, 0.6f } },  // Tab
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.28f }, 1.0f },  // TabSelected
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // TabSelectedOverline
+		LookColor{ { 0.145f, 0.145f, 0.145f, 0.5f } },  // TabDimmed
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.22f }, 1.0f },  // TabDimmedSelected
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.0f }, 1.0f },  // TabDimmedSelectedOverline
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.5f }, 1.0f },  // DockingPreview
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.0f } },  // DockingEmptyBg
+		LookColor{ { 0.94f, 0.94f, 0.94f, 1.0f } },  // PlotLines
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // PlotLinesHovered
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.85f }, 1.0f },  // PlotHistogram
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // PlotHistogramHovered
+		LookColor{ { 0.145f, 0.145f, 0.145f, 0.95f } },  // TableHeaderBg
+		LookColor{ { 0.6f, 0.6f, 0.6f, 0.3f } },  // TableBorderStrong
+		LookColor{ { 0.6f, 0.6f, 0.6f, 0.14f } },  // TableBorderLight
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.0f } },  // TableRowBg
+		LookColor{ { 1.0f, 1.0f, 1.0f, 0.035f } },  // TableRowBgAlt
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // TextLink
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.35f }, 1.0f },  // TextSelectedBg
+		LookColor{ { 0.6f, 0.6f, 0.6f, 0.28f } },  // TreeLines
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.9f }, 1.0f },  // DragDropTarget
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.0f } },  // DragDropTargetBg
+		LookColor{ { 0.0f, 0.0f, 0.0f, 1.0f }, 1.0f },  // UnsavedMarker
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.8f }, 1.0f },  // NavCursor
+		LookColor{ { 1.0f, 1.0f, 1.0f, 0.7f } },  // NavWindowingHighlight
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.35f } },  // NavWindowingDimBg
+		LookColor{ { 0.0f, 0.0f, 0.0f, 0.5f } }  // ModalWindowDimBg
+	} };
 
 	// Mixes the color and keeps its opacity.
 	[[nodiscard]] constexpr ImVec4 TowardColor(
@@ -243,61 +271,48 @@ namespace DearModdingUI::Theme
 		return a_color;
 	}
 
-	[[nodiscard]] inline std::array<ImVec4, ImGuiCol_COUNT>
-		MakeEffectivePalette(
-			const ImVec4& a_accent,
-			float a_windowOpacity) noexcept
+	[[nodiscard]] constexpr ImVec4 Mix(const LookColor& a_color, const ImVec4& a_accent) noexcept
 	{
-		auto palette = kFullPalette;
-		const auto accent = ImVec4{
-			std::clamp(a_accent.x, 0.0f, 1.0f),
-			std::clamp(a_accent.y, 0.0f, 1.0f),
-			std::clamp(a_accent.z, 0.0f, 1.0f),
-			1.0f
-		};
-		constexpr ImGuiCol accentColors[]{
-			ImGuiCol_CheckMark,
-			ImGuiCol_SliderGrab,
-			ImGuiCol_SliderGrabActive,
-			ImGuiCol_Button,
-			ImGuiCol_ButtonHovered,
-			ImGuiCol_ButtonActive,
-			ImGuiCol_Header,
-			ImGuiCol_HeaderHovered,
-			ImGuiCol_HeaderActive,
-			ImGuiCol_SeparatorHovered,
-			ImGuiCol_SeparatorActive,
-			ImGuiCol_ResizeGripHovered,
-			ImGuiCol_ResizeGripActive,
-			ImGuiCol_InputTextCursor,
-			ImGuiCol_TabHovered,
-			ImGuiCol_TabSelected,
-			ImGuiCol_TabSelectedOverline,
-			ImGuiCol_TabDimmedSelected,
-			ImGuiCol_TabDimmedSelectedOverline,
-			ImGuiCol_DockingPreview,
-			ImGuiCol_PlotLinesHovered,
-			ImGuiCol_PlotHistogram,
-			ImGuiCol_PlotHistogramHovered,
-			ImGuiCol_TextLink,
-			ImGuiCol_TextSelectedBg,
-			ImGuiCol_DragDropTarget,
-			ImGuiCol_UnsavedMarker,
-			ImGuiCol_NavCursor
-		};
-		for (const auto color : accentColors)
-		{
-			palette[color].x = accent.x;
-			palette[color].y = accent.y;
-			palette[color].z = accent.z;
-		}
-		// Frames warm toward the accent as they are pointed at and held.
-		palette[ImGuiCol_FrameBgHovered] =
-			TowardColor(palette[ImGuiCol_FrameBgHovered], accent, 0.18f);
-		palette[ImGuiCol_FrameBgActive] =
-			TowardColor(palette[ImGuiCol_FrameBgActive], accent, 0.32f);
-		palette[ImGuiCol_SliderGrabActive] = TowardColor(
-			palette[ImGuiCol_SliderGrabActive], { 1.0f, 1.0f, 1.0f, 1.0f }, 0.15f);
+		return TowardColor(a_color.color, a_accent, a_color.accent);
+	}
+
+	// Dark text on a light fill, light text on a dark one.
+	[[nodiscard]] constexpr ImVec4 TextOn(const ImVec4& a_fill) noexcept
+	{
+		const auto luminance =
+			0.299f * a_fill.x + 0.587f * a_fill.y + 0.114f * a_fill.z;
+		return luminance > 0.55f ?
+			ImVec4{ 0.05f, 0.05f, 0.05f, 1.0f } :
+			ImVec4{ 0.95f, 0.95f, 0.95f, 1.0f };
+	}
+
+	// Text over an accent fill this strong needs a color of its own.
+	[[nodiscard]] constexpr bool IsSolidFill(float a_opacity) noexcept { return a_opacity > 0.6f; }
+
+	// Everything a preset decides about how the menu is drawn.
+	struct Look
+	{
+		LookPalette palette{ kDefaultPalette };
+		StyleDefaults style;
+		StatusPaletteDefaults status;
+		FeatureHeadingDefaults heading;
+		RowHighlightDefaults highlight;
+		SegmentDefaults segment;
+		SurfaceDefaults surface;
+		ShapeDefaults shape;
+		ScreenDefaults screen;
+		// Font files by role; an empty one is the role's own.
+		std::array<std::string, static_cast<size_t>(FontRole::kCount)> fonts;
+	};
+
+	[[nodiscard]] inline std::array<ImVec4, ImGuiCol_COUNT> MakeEffectivePalette(
+		const Look& a_look,
+		const ImVec4& a_accent,
+		float a_windowOpacity) noexcept
+	{
+		std::array<ImVec4, ImGuiCol_COUNT> palette;
+		for (size_t index = 0; index < palette.size(); ++index)
+			palette[index] = Mix(a_look.palette[index], a_accent);
 		palette[ImGuiCol_WindowBg].w =
 			std::isfinite(a_windowOpacity) ?
 				std::clamp(a_windowOpacity, 0.0f, 1.0f) :
@@ -313,29 +328,29 @@ namespace DearModdingUI::Theme
 		return a_mode == IconColorMode::kColored ? a_accent : a_text;
 	}
 
-	[[nodiscard]] inline ImGuiStyle MakeBaseStyle() noexcept
+	[[nodiscard]] inline ImGuiStyle MakeBaseStyle(const StyleDefaults& a_defaults) noexcept
 	{
 		ImGuiStyle style{};
-		style.WindowBorderSize = kStyleDefaults.windowBorderSize;
-		style.ChildBorderSize = kStyleDefaults.childBorderSize;
-		style.FrameBorderSize = kStyleDefaults.frameBorderSize;
-		style.PopupBorderSize = kStyleDefaults.popupBorderSize;
-		style.WindowPadding = kStyleDefaults.windowPadding;
-		style.WindowRounding = kStyleDefaults.windowRounding;
-		style.ChildRounding = kStyleDefaults.childRounding;
-		style.PopupRounding = kStyleDefaults.popupRounding;
-		style.IndentSpacing = kStyleDefaults.indentSpacing;
-		style.FramePadding = kStyleDefaults.framePadding;
-		style.CellPadding = kStyleDefaults.cellPadding;
-		style.ItemSpacing = kStyleDefaults.itemSpacing;
-		style.ItemInnerSpacing = kStyleDefaults.itemInnerSpacing;
-		style.FrameRounding = kStyleDefaults.frameRounding;
-		style.TabRounding = kStyleDefaults.tabRounding;
-		style.ScrollbarRounding = kStyleDefaults.scrollbarRounding;
-		style.ScrollbarSize = kStyleDefaults.scrollbarSize;
-		style.GrabRounding = kStyleDefaults.grabRounding;
-		style.GrabMinSize = kStyleDefaults.grabMinSize;
-		style.SeparatorTextPadding = kStyleDefaults.separatorTextPadding;
+		style.WindowBorderSize = a_defaults.windowBorderSize;
+		style.ChildBorderSize = a_defaults.childBorderSize;
+		style.FrameBorderSize = a_defaults.frameBorderSize;
+		style.PopupBorderSize = a_defaults.popupBorderSize;
+		style.WindowPadding = a_defaults.windowPadding;
+		style.WindowRounding = a_defaults.windowRounding;
+		style.ChildRounding = a_defaults.childRounding;
+		style.PopupRounding = a_defaults.popupRounding;
+		style.IndentSpacing = a_defaults.indentSpacing;
+		style.FramePadding = a_defaults.framePadding;
+		style.CellPadding = a_defaults.cellPadding;
+		style.ItemSpacing = a_defaults.itemSpacing;
+		style.ItemInnerSpacing = a_defaults.itemInnerSpacing;
+		style.FrameRounding = a_defaults.frameRounding;
+		style.TabRounding = a_defaults.tabRounding;
+		style.ScrollbarRounding = a_defaults.scrollbarRounding;
+		style.ScrollbarSize = a_defaults.scrollbarSize;
+		style.GrabRounding = a_defaults.grabRounding;
+		style.GrabMinSize = a_defaults.grabMinSize;
+		style.SeparatorTextPadding = a_defaults.separatorTextPadding;
 		return style;
 	}
 

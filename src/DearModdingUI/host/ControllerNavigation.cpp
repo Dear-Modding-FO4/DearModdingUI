@@ -11,6 +11,7 @@
 #include <imgui/imgui_internal.h>
 
 #include <algorithm>
+#include <optional>
 #include <cmath>
 #include <utility>
 
@@ -31,13 +32,14 @@ namespace DearModdingUI::ControllerNavigation
 		bool s_search{};
 		bool s_close{};
 		bool s_reset{};
-		bool s_focusSelected{};
+		// The pane whose selected item takes the focus once it draws.
+		std::optional<Pane> s_focusSelected;
 		bool s_paneRequested{};
 		bool s_hasNavigated{};
 		uint32_t s_lastEvent{};
 		Pane s_requestedPane{ Pane::kSidebar };
 		Pane s_drawingPane{ Pane::kContent };
-		std::array<ImGuiWindow*, 2> s_paneWindows{};
+		std::array<ImGuiWindow*, 3> s_paneWindows{};
 
 		void SeedLeftStick() noexcept
 		{
@@ -209,7 +211,8 @@ namespace DearModdingUI::ControllerNavigation
 		s_leftStick.fill(0.0f);
 		s_cursorWarp.reset();
 		s_lastEvent = 0;
-		s_mouseA = s_search = s_close = s_reset = s_focusSelected = s_paneRequested = false;
+		s_mouseA = s_search = s_close = s_reset = s_paneRequested = false;
+		s_focusSelected.reset();
 		s_hasNavigated = false;
 		if (ImGui::GetCurrentContext())
 		{
@@ -464,6 +467,7 @@ namespace DearModdingUI::ControllerNavigation
 
 	void BeginShell() noexcept
 	{
+		s_paneWindows[static_cast<size_t>(Pane::kHeader)] = nullptr;
 		auto& g = *ImGui::GetCurrentContext();
 		if (IsNavigating())
 		{
@@ -501,7 +505,7 @@ namespace DearModdingUI::ControllerNavigation
 		auto* window = ImGui::GetCurrentWindow();
 		ImGui::FocusWindow(window);
 		ImGui::NavInitWindow(window, true);
-		s_focusSelected = a_pane == Pane::kSidebar;
+		s_focusSelected = a_pane != Pane::kContent ? std::optional{ a_pane } : std::nullopt;
 		s_paneRequested = false;
 	}
 
@@ -512,7 +516,7 @@ namespace DearModdingUI::ControllerNavigation
 			auto* pane = s_paneWindows[static_cast<size_t>(a_pane)];
 			return pane && g.NavWindow && ImGui::IsWindowChildOf(g.NavWindow, pane, false, false);
 		};
-		// A horizontal move that finds nothing at a pane edge continues into the neighboring pane.
+		// A move that finds nothing at a pane edge continues into the neighboring pane.
 		if (!IsNavigating() || g.ActiveId || g.OpenPopupStack.Size || ModalCoordinator::HasModal() ||
 			!ImGui::NavMoveRequestButNoResultYet())
 			return;
@@ -520,11 +524,16 @@ namespace DearModdingUI::ControllerNavigation
 			RequestPane(Pane::kSidebar);
 		else if (g.NavMoveDir == ImGuiDir_Right && from(Pane::kSidebar))
 			RequestPane(Pane::kContent);
+		else if (g.NavMoveDir == ImGuiDir_Up && s_paneWindows[static_cast<size_t>(Pane::kHeader)] &&
+			!from(Pane::kHeader))
+			RequestPane(Pane::kHeader);
+		else if (g.NavMoveDir == ImGuiDir_Down && from(Pane::kHeader))
+			RequestPane(Pane::kContent);
 	}
 
 	void FocusSelectedItem(bool a_selected) noexcept
 	{
-		if (!s_focusSelected || s_drawingPane != Pane::kSidebar || !a_selected)
+		if (s_focusSelected != s_drawingPane || !a_selected)
 			return;
 		ImGui::SetFocusID(ImGui::GetItemID(), ImGui::GetCurrentWindow());
 		ImGui::FocusWindow(ImGui::GetCurrentWindow());
@@ -533,7 +542,7 @@ namespace DearModdingUI::ControllerNavigation
 		g.NavInitResult.Clear();
 		ImGui::NavMoveRequestCancel();
 		ImGui::SetScrollHereY();
-		s_focusSelected = false;
+		s_focusSelected.reset();
 	}
 
 	bool TakeSearch() noexcept { return std::exchange(s_search, false); }

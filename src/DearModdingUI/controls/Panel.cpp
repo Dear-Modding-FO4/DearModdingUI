@@ -28,7 +28,7 @@ namespace DearModdingUI
 		ImGui::PushStyleColor(
 			ImGuiCol_ChildBg, a_panel.background ? Theme::PanelColor() : ImVec4{});
 		ImGui::PushStyleColor(
-			ImGuiCol_Border, { 1.0f, 1.0f, 1.0f, Theme::kSurfaceDefaults.hairlineOpacity });
+			ImGuiCol_Border, { 1.0f, 1.0f, 1.0f, Theme::ActiveLook().surface.hairlineOpacity });
 		ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, a_panel.background ? 1.0f : 0.0f);
 		const auto visible = ImGui::BeginChild(
 			a_panel.id,

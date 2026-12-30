@@ -301,7 +301,7 @@ namespace DearModdingUI
 						top,
 						{ top.x + ImGui::GetContentRegionAvail().x, top.y },
 						ImGui::GetColorU32(
-							{ 1.0f, 1.0f, 1.0f, Theme::kSurfaceDefaults.hairlineOpacity }));
+							{ 1.0f, 1.0f, 1.0f, Theme::ActiveLook().surface.hairlineOpacity }));
 					const ImVec2 start{ top.x, top.y + textSize * 0.8f };
 					DrawKindLabel(*group.kind, start);
 					ImGui::SetCursorScreenPos({ start.x + a_columnWidth, start.y });

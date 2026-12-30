@@ -243,7 +243,8 @@ namespace DearModdingUI
 					.glyph = ResolveNavigationClientIconGlyph(*client),
 					.trailingWidth = modWidth + style.ItemSpacing.x });
 				const auto maxX = row.rect.Max.x - style.FramePadding.x;
-				ImGui::PushStyleColor(ImGuiCol_Text, Theme::ToneColor(DMUI_TONE_MUTED));
+				ImGui::PushStyleColor(ImGuiCol_Text,
+					TextOnRow(row, Theme::ToneColor(DMUI_TONE_MUTED)));
 				ImGui::RenderTextEllipsis(
 					ImGui::GetWindowDrawList(),
 					{ maxX - modWidth, RowContentY(row.rect.Min.y, row.rect.GetHeight(), modSize.y) },
@@ -293,10 +294,10 @@ namespace DearModdingUI
 			const auto bottom =
 				ImGui::GetCursorScreenPos().y - style.ItemSpacing.y;
 			const auto thickness = SeparatorThickness();
-			if (bottom > start.y)
+			if (bottom > start.y && !Theme::ActiveLook().heading.plain)
 			{
 				auto color = style.Colors[ImGuiCol_Border];
-				color.w *= Theme::kFeatureHeadingDefaults.minimizedFactor;
+				color.w *= Theme::ActiveLook().heading.minimizedFactor;
 				ImGui::GetWindowDrawList()->AddLineV(
 					start.x + style.FramePadding.x,
 					start.y,
@@ -665,13 +666,17 @@ namespace DearModdingUI
 			"##DearModdingMenusList",
 			{ -FLT_MIN, -FLT_MIN });
 		ImGui::PopStyleColor();
+		ImGui::PopStyleVar();
 		if (visible)
 		{
 			ControllerNavigation::BeginPane(ControllerNavigation::Pane::kSidebar);
 			openPalette = DrawPaletteAffordance();
 			ImGui::Spacing();
-			DrawHostPages(a_selection, intent);
-			ImGui::Spacing();
+			if (!Theme::ActiveLook().shape.titleTabs)
+			{
+				DrawHostPages(a_selection, intent);
+				ImGui::Spacing();
+			}
 
 			SidebarViewContext context{
 				a_model,
@@ -699,7 +704,6 @@ namespace DearModdingUI
 			}
 			ImGui::EndListBox();
 		}
-		ImGui::PopStyleVar();
 		return { intent.request, openPalette };
 	}
 

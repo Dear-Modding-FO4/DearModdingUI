@@ -11,19 +11,35 @@
 #include <imgui/imgui_internal.h>
 
 #include <algorithm>
+#include <array>
 
 namespace DearModdingUI
 {
 	namespace
 	{
-		// Dark text on a light accent, light text on a dark one.
-		[[nodiscard]] ImVec4 TextOn(const ImVec4& a_fill) noexcept
+		void DrawButtonBorder(const ImRect& a_bounds, ImDrawList& a_drawList) noexcept
 		{
-			const auto luminance =
-				0.299f * a_fill.x + 0.587f * a_fill.y + 0.114f * a_fill.z;
-			return luminance > 0.55f ?
-				ImVec4{ 0.05f, 0.05f, 0.05f, 1.0f } :
-				ImVec4{ 0.95f, 0.95f, 0.95f, 1.0f };
+			const auto thickness = ImGui::GetStyle().FrameBorderSize;
+			if (thickness <= 0.0f)
+				return;
+			const auto color = ImGui::GetColorU32(ImGuiCol_Border);
+			if (!Theme::ActiveLook().shape.bracketButtons)
+			{
+				a_drawList.AddRect(a_bounds.Min, a_bounds.Max, color,
+					ImGui::GetStyle().FrameRounding, 0, thickness);
+				return;
+			}
+			const auto arm = ImGui::GetFontSize() * 0.3f;
+			const auto bracket = [&](float a_x, float a_arm) {
+				const std::array points{
+					ImVec2{ a_x + a_arm, a_bounds.Min.y }, ImVec2{ a_x, a_bounds.Min.y },
+					ImVec2{ a_x, a_bounds.Max.y }, ImVec2{ a_x + a_arm, a_bounds.Max.y }
+				};
+				a_drawList.AddPolyline(points.data(), static_cast<int>(points.size()),
+					color, thickness * 2.0f);
+			};
+			bracket(a_bounds.Min.x, arm);
+			bracket(a_bounds.Max.x, -arm);
 		}
 	}
 
@@ -74,6 +90,8 @@ namespace DearModdingUI
 			ImGui::GetColorU32(ImLerp(
 				ImLerp(a_colors.rest, a_colors.hovered, lit), a_colors.held, press)),
 			ImGui::GetStyle().FrameRounding);
+		if (a_colors.rest.w > 0.0f)
+			DrawButtonBorder(a_bounds, *a_drawList);
 		return lit;
 	}
 
@@ -85,7 +103,10 @@ namespace DearModdingUI
 	{
 		for (const auto color : { ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive })
 			ImGui::PushStyleColor(color, ImVec4{});
+		// The border is drawn with the fill, which would cover ImGui's.
+		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
 		const auto pressed = ImGui::Button(a_id, a_size);
+		ImGui::PopStyleVar();
 		ImGui::PopStyleColor(3);
 		ShowPressCursor();
 		if (!ImGui::IsItemVisible())
@@ -137,7 +158,7 @@ namespace DearModdingUI
 			a_button.glyph,
 			label,
 			a_button.style == DMUI_BUTTON_STYLE_PRIMARY ?
-				ImGui::GetColorU32(TextOn(colors.rest)) :
+				ImGui::GetColorU32(Theme::TextOn(colors.rest)) :
 				ImGui::GetColorU32(ImGuiCol_Text),
 			&clip);
 		ImGui::EndDisabled();

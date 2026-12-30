@@ -1,4 +1,8 @@
 #include <DearModdingUI/settings/HostSettingsPersistence.h>
+
+#include "SettingsToml.h"
+
+#include <DearModdingUI/settings/Presets.h>
 #include <Platform/files/FileMove.h>
 
 #include <Windows.h>
@@ -59,14 +63,6 @@ namespace DearModdingUI
 			"the existing configuration to different drives. Check that "
 			"the mod manager's overwrite or output location is writable "
 			"and has available disk space, then save again."
-		};
-		constexpr Support::Phrase kCorrectionWrongType{
-			"$DMUI_Config_CorrectionWrongType",
-			"{} had the wrong value type and used its default"
-		};
-		constexpr Support::Phrase kCorrectionReplaced{
-			"$DMUI_Config_CorrectionReplaced",
-			"{} {} used {}"
 		};
 		constexpr Support::Phrase kBindingIgnored{
 			"$DMUI_Config_BindingIgnored",
@@ -264,12 +260,11 @@ namespace DearModdingUI
 				" ");
 		}
 
-		[[nodiscard]] std::string SerializeSettings(
+		[[nodiscard]] toml::value SerializeSection(
 			const PersistedHostInterfaceSettings& a_settings)
 		{
-			toml::value root{ toml::table{} };
-			root["Additional"] = toml::table{};
-			auto& section = root["Additional"];
+			toml::value section{ toml::table{} };
+			section["sMenuPreset"] = a_settings.preset;
 			section["bMenuMonochromeIcons"] = a_settings.monochromeIcons;
 			section["sMenuLogoColors"] = a_settings.logoColors;
 			section["sMenuSidebarLayout"] = a_settings.sidebarLayout;
@@ -300,6 +295,27 @@ namespace DearModdingUI
 				a_settings.warningColor;
 			section["sMenuErrorColor"] =
 				a_settings.errorColor;
+			return section;
+		}
+
+		// Left out while it has the preset's value, so a changed preset arrives.
+		void OmitPresetValues(toml::value& a_section, const toml::value& a_preset)
+		{
+			const auto omit = [&](const char* a_key) {
+				if (a_section.at(a_key) == a_preset.at(a_key))
+					a_section.as_table().erase(a_key);
+			};
+			std::apply([&](const auto&... a_setting) { (omit(a_setting.key), ...); },
+				SettingsToml::kPresetSettings);
+		}
+
+		[[nodiscard]] std::string SerializeSettings(
+			const PersistedHostInterfaceSettings& a_settings,
+			const PersistedHostInterfaceSettings& a_preset)
+		{
+			toml::value root{ toml::table{} };
+			root["Additional"] = SerializeSection(a_settings);
+			OmitPresetValues(root["Additional"], SerializeSection(a_preset));
 			const auto writeBindings = [&](const char* a_name, const auto& a_bindings) {
 				root[a_name] = toml::table{};
 				for (const auto& [id, chord] : a_bindings)
@@ -387,32 +403,7 @@ namespace DearModdingUI
 			return succeeded;
 		}
 
-		template <class T>
-		[[nodiscard]] T ReadSetting(
-			const toml::value& a_section,
-			std::string_view a_key,
-			T a_fallback,
-			std::vector<Support::Message>& a_corrections)
-		{
-			const std::string key{ a_key };
-			if (!a_section.contains(key))
-				return a_fallback;
-			try
-			{
-				return toml::find<T>(a_section, key);
-			}
-			catch (const std::exception&)
-			{
-				a_corrections.push_back(Support::Message{ kCorrectionWrongType, a_key });
-				return a_fallback;
-			}
-		}
-
-		// Values read as the TOML file spells them.
-		[[nodiscard]] Support::Message Quoted(std::string_view a_text)
-		{
-			return Support::Message::Text(std::format("\"{}\"", a_text));
-		}
+		using SettingsToml::Quoted;
 
 		template <class Value, class Used>
 		[[nodiscard]] Support::Message Replacement(
@@ -420,7 +411,7 @@ namespace DearModdingUI
 			const Value& a_value,
 			const Used& a_used)
 		{
-			return Support::Message{ kCorrectionReplaced, a_key, a_value, a_used };
+			return Support::Message{ SettingsToml::kReplaced, a_key, a_value, a_used };
 		}
 
 		void AppendCorrection(
@@ -609,8 +600,133 @@ namespace DearModdingUI
 		}
 	}
 
+	HostInterfaceSettings SettingsToml::ReadSettings(
+		const toml::value& a_section,
+		const PersistedHostInterfaceSettings& a_base,
+		std::vector<Support::Message>& a_corrections)
+	{
+		auto settings = a_base;
+		settings.logoColors = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuLogoColors",
+			settings.logoColors,
+			a_corrections);
+		settings.monochromeIcons = SettingsToml::Read<bool>(
+			a_section,
+			"bMenuMonochromeIcons",
+			settings.monochromeIcons,
+			a_corrections);
+		settings.sidebarLayout = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuSidebarLayout",
+			settings.sidebarLayout,
+			a_corrections);
+		settings.accentColor = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuAccentColor",
+			settings.accentColor,
+			a_corrections);
+		settings.windowBackgroundOpacity = SettingsToml::Read<float>(
+			a_section,
+			"fMenuWindowOpacity",
+			settings.windowBackgroundOpacity,
+			a_corrections);
+		settings.backgroundBlur = SettingsToml::Read<bool>(
+			a_section,
+			"bMenuBackgroundBlur",
+			settings.backgroundBlur,
+			a_corrections);
+		settings.backgroundBlurStrength = SettingsToml::Read<float>(
+			a_section,
+			"fMenuBackgroundBlurStrength",
+			settings.backgroundBlurStrength,
+			a_corrections);
+		settings.reduceAnimations = SettingsToml::Read<bool>(
+			a_section,
+			"bMenuReduceAnimations",
+			settings.reduceAnimations,
+			a_corrections);
+		settings.uiScale = SettingsToml::Read<float>(
+			a_section,
+			"fMenuUiScale",
+			settings.uiScale,
+			a_corrections);
+		settings.bodyFontFamily = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuBodyFontFamily",
+			settings.bodyFontFamily,
+			a_corrections);
+		settings.menuToggleKey = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuToggleKey",
+			settings.menuToggleKey,
+			a_corrections);
+		settings.menuToggleGamepad = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuToggleGamepad",
+			settings.menuToggleGamepad,
+			a_corrections);
+		settings.fallSoulsMode = SettingsToml::Read<bool>(
+			a_section,
+			"bMenuFallSoulsMode",
+			settings.fallSoulsMode,
+			a_corrections);
+		settings.pauseMenuEntry = SettingsToml::Read<std::string>(
+			a_section,
+			"sPauseMenuEntry",
+			settings.pauseMenuEntry,
+			a_corrections);
+		settings.pauseMenuEntryPosition = SettingsToml::Read<int32_t>(
+			a_section,
+			"iPauseMenuEntryPosition",
+			settings.pauseMenuEntryPosition,
+			a_corrections);
+		settings.settingsMenuEntry = SettingsToml::Read<bool>(
+			a_section,
+			"bSettingsMenuEntry",
+			settings.settingsMenuEntry,
+			a_corrections);
+		settings.mcmMenus = SettingsToml::Read<bool>(
+			a_section,
+			"bMCMMenus",
+			settings.mcmMenus,
+			a_corrections);
+		settings.mainMenuEntry = SettingsToml::Read<bool>(
+			a_section,
+			"bMainMenuEntry",
+			settings.mainMenuEntry,
+			a_corrections);
+		settings.mainMenuEntryPosition = SettingsToml::Read<int32_t>(
+			a_section,
+			"iMainMenuEntryPosition",
+			settings.mainMenuEntryPosition,
+			a_corrections);
+		settings.feedbackPlacement = SettingsToml::Read<std::string>(
+			a_section,
+			"sFieldFeedbackLayout",
+			settings.feedbackPlacement,
+			a_corrections);
+		settings.infoColor = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuInfoColor",
+			settings.infoColor,
+			a_corrections);
+		settings.warningColor = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuWarningColor",
+			settings.warningColor,
+			a_corrections);
+		settings.errorColor = SettingsToml::Read<std::string>(
+			a_section,
+			"sMenuErrorColor",
+			settings.errorColor,
+			a_corrections);
+		return NormalizeSettings(std::move(settings), a_corrections);
+	}
+
 	HostSettingsLoadResult LoadHostInterfaceSettings(
-		const std::filesystem::path& a_path)
+		const std::filesystem::path& a_path,
+		std::span<const Preset> a_presets)
 	{
 		HostSettingsLoadResult result;
 		result.path = a_path.filename().string();
@@ -637,128 +753,6 @@ namespace DearModdingUI
 		{
 			const auto root = toml::parse(a_path.string());
 			const auto& section = toml::find(root, "Additional");
-			PersistedHostInterfaceSettings settings;
-			settings.logoColors = ReadSetting<std::string>(
-				section,
-				"sMenuLogoColors",
-				settings.logoColors,
-				result.corrections);
-			settings.monochromeIcons = ReadSetting<bool>(
-				section,
-				"bMenuMonochromeIcons",
-				settings.monochromeIcons,
-				result.corrections);
-			settings.sidebarLayout = ReadSetting<std::string>(
-				section,
-				"sMenuSidebarLayout",
-				settings.sidebarLayout,
-				result.corrections);
-			settings.accentColor = ReadSetting<std::string>(
-				section,
-				"sMenuAccentColor",
-				settings.accentColor,
-				result.corrections);
-			settings.windowBackgroundOpacity = ReadSetting<float>(
-				section,
-				"fMenuWindowOpacity",
-				settings.windowBackgroundOpacity,
-				result.corrections);
-			settings.backgroundBlur = ReadSetting<bool>(
-				section,
-				"bMenuBackgroundBlur",
-				settings.backgroundBlur,
-				result.corrections);
-			settings.backgroundBlurStrength = ReadSetting<float>(
-				section,
-				"fMenuBackgroundBlurStrength",
-				settings.backgroundBlurStrength,
-				result.corrections);
-			settings.reduceAnimations = ReadSetting<bool>(
-				section,
-				"bMenuReduceAnimations",
-				settings.reduceAnimations,
-				result.corrections);
-			settings.uiScale = ReadSetting<float>(
-				section,
-				"fMenuUiScale",
-				settings.uiScale,
-				result.corrections);
-			settings.bodyFontFamily = ReadSetting<std::string>(
-				section,
-				"sMenuBodyFontFamily",
-				settings.bodyFontFamily,
-				result.corrections);
-			settings.menuToggleKey = ReadSetting<std::string>(
-				section,
-				"sMenuToggleKey",
-				settings.menuToggleKey,
-				result.corrections);
-			settings.menuToggleGamepad = ReadSetting<std::string>(
-				section,
-				"sMenuToggleGamepad",
-				settings.menuToggleGamepad,
-				result.corrections);
-			settings.fallSoulsMode = ReadSetting<bool>(
-				section,
-				"bMenuFallSoulsMode",
-				settings.fallSoulsMode,
-				result.corrections);
-			settings.pauseMenuEntry = ReadSetting<std::string>(
-				section,
-				"sPauseMenuEntry",
-				settings.pauseMenuEntry,
-				result.corrections);
-			settings.pauseMenuEntryPosition = ReadSetting<int32_t>(
-				section,
-				"iPauseMenuEntryPosition",
-				settings.pauseMenuEntryPosition,
-				result.corrections);
-			settings.settingsMenuEntry = ReadSetting<bool>(
-				section,
-				"bSettingsMenuEntry",
-				settings.settingsMenuEntry,
-				result.corrections);
-			settings.mcmMenus = ReadSetting<bool>(
-				section,
-				"bMCMMenus",
-				settings.mcmMenus,
-				result.corrections);
-			settings.toggleHintShown = ReadSetting<bool>(
-				section,
-				"bToggleHintShown",
-				settings.toggleHintShown,
-				result.corrections);
-			settings.mainMenuEntry = ReadSetting<bool>(
-				section,
-				"bMainMenuEntry",
-				settings.mainMenuEntry,
-				result.corrections);
-			settings.mainMenuEntryPosition = ReadSetting<int32_t>(
-				section,
-				"iMainMenuEntryPosition",
-				settings.mainMenuEntryPosition,
-				result.corrections);
-			settings.feedbackPlacement = ReadSetting<std::string>(
-				section,
-				"sFieldFeedbackLayout",
-				settings.feedbackPlacement,
-				result.corrections);
-			settings.infoColor = ReadSetting<std::string>(
-				section,
-				"sMenuInfoColor",
-				settings.infoColor,
-				result.corrections);
-			settings.warningColor = ReadSetting<std::string>(
-				section,
-				"sMenuWarningColor",
-				settings.warningColor,
-				result.corrections);
-			settings.errorColor = ReadSetting<std::string>(
-				section,
-				"sMenuErrorColor",
-				settings.errorColor,
-				result.corrections);
-
 			const auto readBindings = [&](const char* a_name, auto& a_bindings) {
 				if (!root.contains(a_name) || !root.at(a_name).is_table())
 					return;
@@ -773,14 +767,21 @@ namespace DearModdingUI
 			};
 			readBindings("Hotkeys", result.hotkeys);
 			readBindings("GamepadHotkeys", result.gamepadHotkeys);
-			result.toggleHintShown = settings.toggleHintShown;
+			result.toggleHintShown = SettingsToml::Read(
+				section, "bToggleHintShown", false, result.corrections);
 			if (section.contains("aPinnedPages") && section.at("aPinnedPages").is_array())
 				for (const auto& key : section.at("aPinnedPages").as_array())
 					if (key.is_string())
 						result.pinnedPages.push_back(key.as_string());
-			result.settings = NormalizeSettings(
-				std::move(settings),
-				result.corrections);
+			const auto requested = SettingsToml::Read<std::string>(
+				section, "sMenuPreset", std::string{ kDefaultPresetName }, result.corrections);
+			const auto& preset = FindPreset(a_presets, requested);
+			result.settings = SettingsToml::ReadSettings(
+				section, EncodeHostInterfaceSettings(preset.settings), result.corrections);
+			if (preset.name != requested)
+				result.corrections.push_back(
+					Replacement("sMenuPreset", Quoted(requested), Quoted(preset.name)));
+			result.settings.preset = preset.name;
 			result.disposition = result.corrections.empty() ?
 				HostSettingsLoadDisposition::kLoaded :
 				HostSettingsLoadDisposition::kCorrected;
@@ -835,7 +836,8 @@ namespace DearModdingUI
 	HostSettingsSaveResult PersistHostInterfaceSettings(
 		const std::filesystem::path& a_path,
 		const PersistedHostInterfaceSettings& a_settings,
-		HostSettingsPersistenceOperations a_operations)
+		HostSettingsPersistenceOperations a_operations,
+		const PersistedHostInterfaceSettings& a_preset)
 	{
 		HostSettingsSaveResult result;
 		std::filesystem::path temporary;
@@ -857,7 +859,7 @@ namespace DearModdingUI
 				return result;
 			}
 
-			const auto contents = SerializeSettings(a_settings);
+			const auto contents = SerializeSettings(a_settings, a_preset);
 			temporary = a_path;
 			temporary += L".tmp";
 			if (!WriteTemporary(

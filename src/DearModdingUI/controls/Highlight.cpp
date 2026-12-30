@@ -17,7 +17,7 @@ namespace DearModdingUI
 		{
 			if (a_visibility <= 0.0f)
 				return;
-			const auto& look = Theme::kRowHighlightDefaults;
+			const auto& look = Theme::ActiveLook().highlight;
 			const auto shade = (a_selected ? look.selectedShade : 1.0f) *
 				ImLerp(1.0f, look.pressedShade, a_press);
 			const auto accent = Theme::colors::Accent();
@@ -106,10 +106,24 @@ namespace DearModdingUI
 			false);
 		const auto id = ImGui::GetItemID();
 		row.glow = Motion::Hover(id, hovered);
-		Fill(fill, Motion::Ease(id, a_selected, Motion::kSelectRate), true, 0.0f);
+		const auto selected = Motion::Ease(id, a_selected, Motion::kSelectRate);
+		if (Theme::IsSolidFill(Theme::ActiveLook().highlight.fillOpacity))
+			row.covered = selected;
+		Fill(fill, selected, true, 0.0f);
 		DrawRowHover(id, fill, hovered, hovered && ImGui::IsItemActive());
 		ImGui::PopClipRect();
 		return row;
+	}
+
+	ImVec4 TextOnRow(const RowResult& a_row, const ImVec4& a_text) noexcept
+	{
+		return Theme::TextOnAccent(a_text, a_row.covered);
+	}
+
+	ImU32 TextOnRow(const RowResult& a_row, ImU32 a_text) noexcept
+	{
+		return ImGui::ColorConvertFloat4ToU32(
+			TextOnRow(a_row, ImGui::ColorConvertU32ToFloat4(a_text)));
 	}
 
 	void ShowPressCursor() noexcept

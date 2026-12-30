@@ -64,6 +64,14 @@ namespace DearModdingUI::Theme
 	[[nodiscard]] float Scale() noexcept;
 	[[nodiscard]] float SearchScale() noexcept;
 	[[nodiscard]] ImVec4 IconTint() noexcept;
+	// ApplyStyle sets it; drawing code reads it.
+	void SetActiveLook(const Look& a_look) noexcept;
+	[[nodiscard]] const Look& ActiveLook() noexcept;
+	[[nodiscard]] ImVec4 Resolve(const LookColor& a_color) noexcept;
+	// The look's own color, whatever a caller has pushed.
+	[[nodiscard]] ImVec4 PaletteColor(ImGuiCol a_color) noexcept;
+	// The text color as an accent fill covers it, from 0 to 1.
+	[[nodiscard]] ImVec4 TextOnAccent(const ImVec4& a_text, float a_covered) noexcept;
 	void SetStatusColors(const StatusColors& a_colors) noexcept;
 	// INHERIT and a tone this host does not know are the text color.
 	[[nodiscard]] ImVec4 ToneColor(DMUI_Tone a_tone) noexcept;

@@ -180,6 +180,16 @@ $DMUI_Settings_FeedbackExampleWarning	Cette option peut affecter le rythme du je
 $DMUI_Settings_FeedbackExampleError	Le minimum ne peut pas dépasser le maximum.
 $DMUI_Settings_FeedbackPreview	Aperçu du retour de champ
 $DMUI_Settings_Appearance	Apparence
+$DMUI_Settings_Preset	Préréglage
+$DMUI_Settings_PresetHelp	Change l'apparence de tout le menu. Les paramètres que vous avez modifiés sont conservés.
+$DMUI_Preset_Default	Par défaut
+$DMUI_Preset_FalloutHelp	Ressemble à l'écran du Pip-Boy et utilise sa couleur.
+$DMUI_Preset_HighContrast	Contraste élevé
+$DMUI_Preset_HighContrastHelp	Blanc sur noir, avec une bordure autour de chaque commande.
+$DMUI_Preset_Unreadable	{} n'a pas pu être lu : {}
+$DMUI_Preset_UnknownColor	{} n'est pas une couleur du menu
+$DMUI_Preset_Problems	Certains fichiers de préréglage contiennent des erreurs : {}
+$DMUI_Health_SubsystemPresets	Préréglages
 $DMUI_Settings_SidebarLayout	Disposition de la barre latérale
 $DMUI_Settings_AccentColor	Couleur d'accent
 $DMUI_Settings_AccentColorHelp	Recolore les sélections, contrôles, liens et chaque icône de menu Phosphor en mode coloré.

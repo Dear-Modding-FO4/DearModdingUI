@@ -85,7 +85,8 @@ namespace DearModdingUI::ControllerNavigation
 			a_value >= 1.0f ? 1.0f : (a_value - a_deadzone) / (1.0f - a_deadzone);
 	}
 
-	enum class Pane { kSidebar, kContent };
+	// The header is a pane only while a look puts tabs in it.
+	enum class Pane { kSidebar, kContent, kHeader };
 	[[nodiscard]] HotkeyMessageResult RouteButton(
 		uint32_t a_code, bool a_pressed, bool a_repeat, float a_value,
 		HotkeyContextState a_context) noexcept;

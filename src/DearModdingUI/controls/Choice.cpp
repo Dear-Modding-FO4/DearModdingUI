@@ -39,7 +39,7 @@ namespace DearModdingUI
 				ImGui::GetFontSize(),
 				{ row.rect.Min.x + ImGui::GetStyle().FramePadding.x,
 					row.rect.GetCenter().y - ImGui::GetFontSize() * 0.5f },
-				ImGui::GetColorU32(ImGuiCol_Text),
+				TextOnRow(row, ImGui::GetColorU32(ImGuiCol_Text)),
 				Text(a_option.label),
 				nullptr,
 				0.0f,

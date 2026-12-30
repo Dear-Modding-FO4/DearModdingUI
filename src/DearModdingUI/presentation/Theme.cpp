@@ -2,6 +2,7 @@
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/presentation/FontCatalog.h>
 #include <DearModdingUI/settings/HostSettings.h>
+#include <DearModdingUI/settings/Presets.h>
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/presentation/TypographyHealth.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -76,6 +77,7 @@ namespace DearModdingUI::Theme
 		std::vector<FontCatalog::FontFamily> g_fontFamilies;
 		std::vector<std::string> g_fontFamilyNames;
 		std::string g_fontRequestFamily;
+		const Look* g_fontRequestLook{};
 		std::string g_effectiveBodyFontFamily;
 
 		struct AppliedStyle
@@ -251,7 +253,8 @@ namespace DearModdingUI::Theme
 			ImGuiIO& a_io,
 			std::string_view a_requestedFamily,
 			const FontCatalog::FontFamily* a_family,
-			bool a_requestedFamilyFound)
+			bool a_requestedFamilyFound,
+			const Look& a_look)
 		{
 			TypographyLoadOutcome outcome;
 			outcome.requestedFamily = a_requestedFamily;
@@ -260,7 +263,7 @@ namespace DearModdingUI::Theme
 				role.font = nullptr;
 			auto& atlas = *a_io.Fonts;
 			using LoadedFile = std::pair<std::string_view, ImFont*>;
-			std::array<LoadedFile, kRoleCount + 1> loaded{};
+			std::array<LoadedFile, kRoleCount * 2 + 1> loaded{};
 			size_t loadedCount = 0;
 
 			auto loadFile = [&](std::string_view a_file) {
@@ -295,6 +298,9 @@ namespace DearModdingUI::Theme
 			{
 				auto& role = g_roles[index];
 				if (&role != &body)
+					role.font = a_look.fonts[index].empty() ? nullptr :
+						loadFile(a_look.fonts[index]);
+				if (!role.font)
 					role.font = loadFile(kFontRoleDefaults[index].file);
 				outcome.rolesLoaded[index] = role.font != nullptr;
 			}
@@ -335,7 +341,8 @@ namespace DearModdingUI::Theme
 
 		[[nodiscard]] TypographyLoadOutcome RebuildFonts(
 			ImGuiIO& a_io,
-			std::string_view a_requestedFamily) noexcept
+			std::string_view a_requestedFamily,
+			const Look& a_look) noexcept
 		{
 			const auto* requestedFamily = FontCatalog::Find(
 				a_requestedFamily,
@@ -348,7 +355,8 @@ namespace DearModdingUI::Theme
 					a_io,
 					a_requestedFamily,
 					ResolveFamily(a_requestedFamily),
-					requestedFamily != nullptr);
+					requestedFamily != nullptr,
+					a_look);
 			}
 			catch (...)
 			{
@@ -419,7 +427,10 @@ namespace DearModdingUI::Theme
 			return;
 		g_appliedStyle = { settingsRevision, bodySize, !withinFrame };
 
-		const auto baseStyle = MakeBaseStyle();
+		const auto settings = HostSettings::EffectivePreview();
+		const auto& look = *settings.look;
+		SetActiveLook(look);
+		const auto baseStyle = MakeBaseStyle(look.style);
 		auto style = baseStyle;
 		const auto scaleFactor = ResolveStyleScale(bodySize);
 		style.ScaleAllSizes(scaleFactor);
@@ -433,10 +444,10 @@ namespace DearModdingUI::Theme
 				return 0.0f;
 			return ImMax(1.0f, ImTrunc(a_value * scaleFactor));
 		};
-		style.WindowBorderSize = scaleBorder(kStyleDefaults.windowBorderSize);
-		style.ChildBorderSize = scaleBorder(kStyleDefaults.childBorderSize);
+		style.WindowBorderSize = scaleBorder(look.style.windowBorderSize);
+		style.ChildBorderSize = scaleBorder(look.style.childBorderSize);
 		style.PopupBorderSize = scaleBorder(baseStyle.PopupBorderSize);
-		style.FrameBorderSize = scaleBorder(kStyleDefaults.frameBorderSize);
+		style.FrameBorderSize = scaleBorder(look.style.frameBorderSize);
 		style.TabBorderSize = scaleBorder(baseStyle.TabBorderSize);
 		style.TabBarBorderSize = scaleBorder(baseStyle.TabBarBorderSize);
 		style.SeparatorTextBorderSize =
@@ -450,7 +461,6 @@ namespace DearModdingUI::Theme
 			ImGui::GetStyle().FontSizeBase :
 			bodySize;
 
-		const auto settings = HostSettings::EffectivePreview();
 		Motion::SetReduced(settings.reduceAnimations);
 		FieldFeedback::SetPlacement(settings.feedbackPlacement);
 		SetStatusColors({
@@ -459,6 +469,7 @@ namespace DearModdingUI::Theme
 			ToPackedColor(settings.errorColor)
 		});
 		const auto palette = MakeEffectivePalette(
+			look,
 			HostAccentToImVec4(settings.accentColor),
 			settings.windowBackgroundOpacity);
 		for (size_t index = 0; index < palette.size(); ++index)
@@ -474,7 +485,8 @@ namespace DearModdingUI::Theme
 		RefreshFontFamilies();
 		const auto settings = HostSettings::Current();
 		ResolveRoleSizes(static_cast<uint32_t>(kDefaultScreenHeight), settings.uiScale);
-		const auto loaded = RebuildFonts(io, settings.bodyFontFamily);
+		g_fontRequestLook = &FindPreset(HostSettings::Presets(), settings.preset).look;
+		const auto loaded = RebuildFonts(io, settings.bodyFontFamily, *g_fontRequestLook);
 		g_fontRequestFamily = settings.bodyFontFamily;
 		g_appliedStyle.reset();
 		ApplyStyle();
@@ -484,7 +496,9 @@ namespace DearModdingUI::Theme
 	bool PrepareFrame(uint32_t a_backBufferHeight) noexcept
 	{
 		const auto& settings = HostSettings::Current();
-		const auto familyChanged = settings.bodyFontFamily != g_fontRequestFamily;
+		const auto& look = FindPreset(HostSettings::Presets(), settings.preset).look;
+		const auto familyChanged = settings.bodyFontFamily != g_fontRequestFamily ||
+			look.fonts != g_fontRequestLook->fonts;
 		const auto sizeChanged = a_backBufferHeight != g_roleBackBufferHeight ||
 			settings.uiScale != g_roleUserScale;
 		if (!familyChanged && !sizeChanged)
@@ -502,11 +516,12 @@ namespace DearModdingUI::Theme
 			(void)s_typographyHealth.Observe(
 				HealthState::kProgressing,
 				Support::Message{ kTypographyRebuilding });
-			const auto loaded = RebuildFonts(ImGui::GetIO(), settings.bodyFontFamily);
+			const auto loaded = RebuildFonts(ImGui::GetIO(), settings.bodyFontFamily, look);
 			PublishTypographyOutcome(loaded);
 			if (!loaded.usableAtlas)
 				return false;
 			g_fontRequestFamily = settings.bodyFontFamily;
+			g_fontRequestLook = &look;
 		}
 		if (sizeChanged)
 		{
@@ -559,7 +574,7 @@ namespace DearModdingUI::Theme
 		return ResolveIconTint(
 			settings.iconColorMode,
 			HostAccentToImVec4(settings.accentColor),
-			kFullPalette[ImGuiCol_Text]);
+			PaletteColor(ImGuiCol_Text));
 	}
 
 	const std::vector<std::string>& AvailableBodyFontFamilies() noexcept

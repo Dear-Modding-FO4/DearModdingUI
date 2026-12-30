@@ -10,6 +10,7 @@
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/VisualDecisions.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
+#include <Support/CaseFold.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -19,6 +20,7 @@
 #include <new>
 #include <numbers>
 #include <vector>
+#include <string>
 
 namespace DearModdingUI
 {
@@ -136,8 +138,14 @@ namespace DearModdingUI
 		{
 			if (!a_lit)
 				a_color.w *= ImLerp(
-					Theme::kFeatureHeadingDefaults.minimizedFactor, 1.0f, a_glow);
+					Theme::ActiveLook().heading.minimizedFactor, 1.0f, a_glow);
 			return a_color;
+		}
+
+		[[nodiscard]] std::string HeadingText(const char* a_text)
+		{
+			return Theme::ActiveLook().heading.capitals ?
+				Support::UpperCase(a_text) : std::string{ a_text };
 		}
 
 		template <class Draw>
@@ -527,12 +535,12 @@ namespace DearModdingUI
 		const auto& rect = item.rect;
 		auto* drawList = ImGui::GetWindowDrawList();
 
-		const auto textColor = a_options.disabledColor.value_or(
+		const auto textColor = TextOnRow(item, a_options.disabledColor.value_or(
 			ImGui::GetColorU32(RowTextColor(
 				ImGui::GetStyleColorVec4(ImGuiCol_Text),
 				a_options.open.value_or(
 					a_options.expanded ? *a_options.expanded : a_options.selected),
-				item.glow)));
+				item.glow))));
 		const auto fontSize = ImGui::GetFontSize();
 		auto cursorX = rect.Min.x + ImGui::GetStyle().FramePadding.x;
 		if (a_options.back)
@@ -557,7 +565,7 @@ namespace DearModdingUI
 				a_options.glyph,
 				iconBounds,
 				fontSize,
-				IconColor(textColor));
+				TextOnRow(item, IconColor(textColor)));
 			if (!a_options.centerGlyph)
 				cursorX += fontSize + ImGui::GetStyle().ItemInnerSpacing.x;
 		}
@@ -590,10 +598,11 @@ namespace DearModdingUI
 	void DrawRuledHeading(const RuledHeadingOptions& a_options) noexcept
 	{
 		const auto& style = ImGui::GetStyle();
-		const auto& look = Theme::kFeatureHeadingDefaults;
+		const auto& look = Theme::ActiveLook().heading;
 		const auto section = a_options.style == RuledHeadingStyle::kSection;
 		const auto divider = a_options.style == RuledHeadingStyle::kDivider;
-		const auto* text = a_options.text ? a_options.text : "";
+		const auto written = HeadingText(a_options.text ? a_options.text : "");
+		const auto* text = written.c_str();
 		const auto origin = ImGui::GetCursorScreenPos();
 		const auto maxX = origin.x + ImGui::GetContentRegionAvail().x;
 		ImRect row;
@@ -618,17 +627,18 @@ namespace DearModdingUI
 		}
 
 		const auto open = !a_options.expanded || *a_options.expanded;
-		const auto color = RowTextColor(ImLerp(look.colorDefault, look.colorHovered, glow), open, glow);
+		const auto color = RowTextColor(ImLerp(Theme::Resolve(look.colorDefault), Theme::Resolve(look.colorHovered), glow), open, glow);
 		const auto ruleColor = ImGui::GetColorU32(ImGuiCol_Separator, section || divider ? 1.0f : 0.5f);
 		const auto rule = [&](float a_minX, float a_maxX) {
-			if (a_maxX > a_minX)
+			if (a_maxX > a_minX && !look.plain)
 				ImGui::GetWindowDrawList()->AddLineH(
 					a_minX, a_maxX, row.GetCenter().y, ruleColor, SeparatorThickness());
 		};
 		const auto gap = style.ItemSpacing.x;
 		const auto textSize = ImGui::CalcTextSize(text);
+		const auto glyph = look.plain ? char32_t{} : a_options.glyph;
 		const auto titleWidth = DecideInlineIconLayout(
-			HasIconGlyph(a_options.glyph), textSize.x, textSize.y, ImGui::GetFontSize(), gap)
+			HasIconGlyph(glyph), textSize.x, textSize.y, ImGui::GetFontSize(), gap)
 									.contentWidth;
 		char count[24]{};
 		auto width = titleWidth;
@@ -637,16 +647,17 @@ namespace DearModdingUI
 			std::snprintf(count, sizeof(count), "%zu", *a_options.count);
 			width += gap + ImGui::CalcTextSize(count).x;
 		}
-		auto inset = section ? style.SeparatorTextPadding.x : style.FramePadding.x;
-		if (divider)
+		auto inset = section && !look.plain ? style.SeparatorTextPadding.x : style.FramePadding.x;
+		if (divider && !look.plain)
 			inset = (std::max)(inset, ImFloor((row.GetWidth() - width) * 0.5f));
 		const auto x = row.Min.x + inset;
 		if (section || divider)
 			rule(row.Min.x, x - gap);
 		const ImVec4 clip{ row.Min.x, row.Min.y, row.Max.x, row.Max.y };
 		(void)DrawIconText(
-			{ x, row.Min.y }, row.GetHeight(), a_options.glyph, text,
-			ImGui::GetColorU32(color), &clip);
+			{ x, row.Min.y }, row.GetHeight(), glyph, text,
+			ImGui::GetColorU32(divider && look.plain ?
+				ImLerp(ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), color, glow) : color), &clip);
 		if (a_options.count)
 			(void)DrawIconText(
 				{ x + titleWidth + gap, row.Min.y }, row.GetHeight(), {}, count,
@@ -695,7 +706,8 @@ namespace DearModdingUI
 				a_options.titleFont,
 				a_options.titleScale
 			};
-			titleSize = ImGui::CalcTextSize(a_options.title);
+			const auto title = HeadingText(a_options.title);
+			titleSize = ImGui::CalcTextSize(title.c_str());
 			const auto rowHeight = (std::max)(
 				titleSize.y,
 				a_options.buttons.empty() ? 0.0f : buttonExtent);
@@ -721,7 +733,7 @@ namespace DearModdingUI
 				titlePosition,
 				{ layout.titleMaxX, start.y + rowHeight },
 				layout.titleMaxX,
-				a_options.title,
+				title.c_str(),
 				nullptr,
 				&titleSize);
 			ImGui::Dummy({ maxX - start.x, rowHeight });
@@ -766,7 +778,7 @@ namespace DearModdingUI
 				start.x,
 				contentBottom + ImGui::GetStyle().ItemInnerSpacing.y
 			});
-			auto color = Theme::kFullPalette[ImGuiCol_Text];
+			auto color = Theme::PaletteColor(ImGuiCol_Text);
 			color.w *= Theme::kVersionTextOpacity;
 			const Theme::FontGuard font{ Theme::FontRole::kSubtext };
 			ImGui::PushStyleColor(ImGuiCol_Text, color);
@@ -778,9 +790,10 @@ namespace DearModdingUI
 			start.x,
 			contentBottom + ImGui::GetStyle().ItemSpacing.y
 		});
-		ImGui::SeparatorEx(
-			ImGuiSeparatorFlags_Horizontal,
-			SeparatorThickness(a_options.ruleWeight));
+		if (a_options.ruleWeight > 0.0f)
+			ImGui::SeparatorEx(
+				ImGuiSeparatorFlags_Horizontal,
+				SeparatorThickness(a_options.ruleWeight));
 		Theme::SectionSpacing();
 		return pressed;
 	}
