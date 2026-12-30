@@ -25,6 +25,12 @@ namespace DearModdingUI
 		inline constexpr char32_t kFiles{ 0xE710 };
 	}
 
+	// Logos Phosphor lacks, from the embedded BrandIcons.ttf.
+	namespace BrandGlyph
+	{
+		inline constexpr char32_t kNexusMods{ 0xEF00 };
+	}
+
 	[[nodiscard]] constexpr bool IsValidUnicodeScalar(
 		char32_t a_glyph) noexcept
 	{

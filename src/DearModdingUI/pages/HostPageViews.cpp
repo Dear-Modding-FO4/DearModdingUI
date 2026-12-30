@@ -173,7 +173,7 @@ namespace DearModdingUI
 							std::string{ link.url }
 						},
 						link.note,
-						FindPhosphorSlugGlyphOrZero(link.iconName),
+						ResolveIconSelection(link.iconName).GlyphOr({}),
 						link.enabled,
 						DMUI_LINK_ACTION_COPY_TARGET
 					});

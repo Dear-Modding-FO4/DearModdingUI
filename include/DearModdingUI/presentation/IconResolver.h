@@ -25,6 +25,10 @@ namespace DearModdingUI
 
 namespace DearModdingUI
 {
+	inline constexpr std::array<IconPhraseMapping, 1> kBrandIconGlyphs{ {
+		{ "nexus-mods-logo", BrandGlyph::kNexusMods }
+	} };
+
 	enum class IconSelectionStatus : uint32_t
 	{
 		kNoMatch,
@@ -387,6 +391,7 @@ namespace DearModdingUI
 				return {};
 			for (const auto& mappings : {
 					std::span<const IconPhraseMapping>{ kPhosphorIconGlyphs },
+					std::span<const IconPhraseMapping>{ kBrandIconGlyphs },
 					std::span<const IconPhraseMapping>{ kPhosphorIconAliases },
 					std::span<const IconPhraseMapping>{
 						kPhosphorIconDomainTerms } })

@@ -36,3 +36,5 @@ The DearModdingUI shell, theme, font roles, cursor behavior, and blur were porte
 Jost, Atkinson Hyperlegible, and JetBrains Mono are distributed under the SIL Open Font License 1.1. Their license texts are retained beside the font files as `OFL.txt`; Atkinson Hyperlegible and JetBrains Mono also include an `UPSTREAM.md` provenance record.
 
 The Phosphor icon font is distributed under the MIT License. Its license and pinned upstream provenance are retained beside the font as `LICENSE` and `UPSTREAM.md`.
+
+The Nexus Mods logo comes from the Nexus Mods App under GPL-3.0 and is a trademark of Nexus Mods. Its source is recorded in `src/DearModdingUI/presentation/icons/UPSTREAM.md`.

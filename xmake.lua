@@ -424,10 +424,10 @@ target("dmui-mcm-adapter", function()
     add_includedirs("include")
 end)
 
--- The Changelog page shows the file it is built with.
-local function add_changelog()
-    add_rules("utils.bin2c", { extensions = ".md", nozeroend = true })
-    add_files("CHANGELOG.md")
+-- Files the host carries inside its DLL.
+local function add_embedded_files()
+    add_rules("utils.bin2c", { extensions = { ".md", ".ttf" }, nozeroend = true })
+    add_files("CHANGELOG.md", "src/DearModdingUI/presentation/icons/BrandIcons.ttf")
 end
 
 target("dmui-tests", function()
@@ -478,7 +478,7 @@ target("dmui-preview", function()
     add_deps("DearModdingUI-ABI2", { inherit = false })
     add_source_sets("core", "ui")
     add_shaders()
-    add_changelog()
+    add_embedded_files()
     add_files(
         "tools/preview/*.cpp",
         "Depends/commonlibf4/lib/dearmoddingui-api/examples/plugin/PluginExample.cpp"
@@ -637,7 +637,7 @@ target(plugin_name, function()
     add_deps("imgui", "dmui-mcm", "dmui-mcm-adapter")
     add_source_sets("core", "ui", "runtime")
     add_shaders()
-    add_changelog()
+    add_embedded_files()
     add_files("mcm/runtime/shaders/*.hlsl", "mcm/runtime/src/**.cpp")
     add_headerfiles("include/**.h", "src/**.h", "mcm/runtime/include/**.h")
     add_extrafiles("data/**", "README.md", "THIRD_PARTY_NOTICES.md", "mcm/README.md")

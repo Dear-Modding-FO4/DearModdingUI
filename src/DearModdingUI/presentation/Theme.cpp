@@ -41,7 +41,12 @@ namespace DearModdingUI::Theme
 		inline constexpr ImWchar kIconGlyphRanges[]{
 			static_cast<ImWchar>(PhosphorGlyph::kFirstPrivateUse),
 			static_cast<ImWchar>(PhosphorGlyph::kLastPrivateUse),
+			static_cast<ImWchar>(BrandGlyph::kNexusMods),
+			static_cast<ImWchar>(BrandGlyph::kNexusMods),
 			0
+		};
+		constexpr unsigned char kBrandIconFont[]{
+#include <BrandIcons.ttf.h>
 		};
 		inline constexpr size_t kRoleCount{ static_cast<size_t>(FontRole::kCount) };
 		// Faces load once; roles size dynamically through PushFont.
@@ -153,12 +158,20 @@ namespace DearModdingUI::Theme
 			config.GlyphMaxAdvanceX = size;
 			config.DstFont = a_destination;
 			const auto file = Support::PathToUtf8(path);
-			return file &&
-				a_atlas.AddFontFromFileTTF(
+			if (!file ||
+				!a_atlas.AddFontFromFileTTF(
 					file->c_str(),
 					size,
 					&config,
-					kIconGlyphRanges) != nullptr;
+					kIconGlyphRanges))
+				return false;
+			config.FontDataOwnedByAtlas = false;
+			return a_atlas.AddFontFromMemoryTTF(
+				const_cast<unsigned char*>(kBrandIconFont),
+				static_cast<int>(sizeof(kBrandIconFont)),
+				size,
+				&config,
+				kIconGlyphRanges) != nullptr;
 		}
 
 		[[nodiscard]] bool MergeSystemFont(
