@@ -1,8 +1,8 @@
 # Presets
 
 Each `.toml` file here is one choice under **Preset** in Settings. To add one, copy a file and rename
-it; the file name is its identity. Omitted keys keep the Default look. Health lists files that
-could not be read, unknown keys, and values of the wrong type.
+it, and change `Name` if the copy sets one. The file name is its identity. Omitted keys keep the
+Default look. Health lists files that could not be read, unknown keys, and values of the wrong type.
 
 A color is `"#RRGGBB"`, `"#RRGGBBAA"`, or `{ color = "#RRGGBB", accent = 0.5 }`, which mixes in that
 share of the player's accent color. Sizes are pixels at 1080p. Opacities and shares run from 0 to 1.
