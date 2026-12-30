@@ -150,6 +150,41 @@ namespace DearModdingUI
 		}
 #endif
 
+		struct ActionButtons
+		{
+			std::vector<TitleRowButton> buttons;
+			std::vector<DMUI_ActionHandle> handles;
+
+			void Add(float a_extent, const auto& a_shown)
+			{
+				for (const auto& action : OrderedActions())
+				{
+					if (!a_shown(action))
+						continue;
+					const auto glyph = action.iconSelection.GlyphOr({});
+					const auto hasGlyph = HasIconGlyph(glyph);
+					const auto* const label = action.displayLabel.c_str();
+					buttons.push_back({
+						action.id.c_str(),
+						ActionButtonWidth(
+							hasGlyph,
+							ImGui::CalcTextSize(label).x,
+							a_extent,
+							ImGui::GetStyle().FramePadding.x),
+						hasGlyph ? glyph : char32_t{},
+						label,
+						action.callbackFailed ?
+							Localization::Text(
+								"$DMUI_Shell_ActionFailedTooltip",
+								"Action disabled after its callback failed.") :
+							action.tooltip.empty() ? label : action.tooltip.c_str(),
+						!action.callbackFailed && action.enabled
+					});
+					handles.push_back(action.handle);
+				}
+			}
+		};
+
 		[[nodiscard]] bool DrawHeader(
 			const NavigationModel& a_model,
 			const ShellState& a_state,
@@ -183,13 +218,17 @@ namespace DearModdingUI
 				closeLabel,
 				Localization::Text("$DMUI_Shell_CloseMenu", "Close menu")
 			};
-			return DrawTitleRow({
+			ActionButtons actions;
+			if (client && !hostPage)
+				actions.Add(extent, [&](const RegisteredAction& a_action) {
+					return a_action.titleBar && a_action.client == client->handle;
+				});
+			if (a_drawClose)
+				actions.buttons.push_back(closeButton);
+			const auto pressed = DrawTitleRow({
 				.title = breadcrumb.c_str(),
 				.titleScale = Theme::kHeaderFallbackTextScale,
-				.buttons = {
-					&closeButton,
-					a_drawClose ? size_t{ 1 } : size_t{}
-				},
+				.buttons = actions.buttons,
 				.buttonExtentPolicy = extentPolicy,
 				.ruleWeight = Theme::kChromeSeparatorThickness,
 				.drawLeadingMark = [](ImDrawList* a_drawList, ImVec2 a_center,
@@ -202,7 +241,13 @@ namespace DearModdingUI
 					}
 					DrawLogo(a_drawList, a_center, a_radius * 0.85f, colors);
 				}
-			}).has_value();
+			});
+			if (!pressed)
+				return false;
+			if (*pressed == actions.handles.size())
+				return true;
+			PressAction(actions.handles[*pressed]);
+			return false;
 		}
 
 		void DrawFailure(const NavigationPage& a_page) noexcept
@@ -227,14 +272,6 @@ namespace DearModdingUI
 					"this session. Other pages remain available."));
 		}
 
-		[[nodiscard]] bool ActionHasGlyph(
-			const RegisteredAction& a_action,
-			char32_t& a_glyph) noexcept
-		{
-			a_glyph = a_action.iconSelection.GlyphOr({});
-			return HasIconGlyph(a_glyph);
-		}
-
 		void DrawPageHeader(const NavigationPage& a_page) noexcept
 		{
 			constexpr auto extentPolicy =
@@ -243,48 +280,21 @@ namespace DearModdingUI
 				extentPolicy,
 				ImGui::GetFontSize(),
 				TitleBarButtonPadding());
-			std::vector<TitleRowButton> buttons;
-			std::vector<DMUI_ActionHandle> actions;
-			for (const auto& action : OrderedActions())
-			{
-				if (action.client != a_page.client ||
-					(action.flags & DMUI_ACTION_TOOLBAR) == 0)
-					continue;
-				char32_t glyph{};
-				const auto hasGlyph = ActionHasGlyph(action, glyph);
-				const auto failed = action.callbackFailed;
-				buttons.push_back({
-					action.id.c_str(),
-					ActionButtonWidth(
-						hasGlyph,
-						ImGui::CalcTextSize(
-							action.displayLabel.c_str()).x,
-						extent,
-						ImGui::GetStyle().FramePadding.x),
-					hasGlyph ? glyph : char32_t{},
-					action.displayLabel.c_str(),
-					failed ?
-						Localization::Text(
-							"$DMUI_Shell_ActionFailedTooltip",
-							"Action disabled after its callback failed.") :
-						(action.tooltip.empty() ?
-							action.displayLabel.c_str() :
-							action.tooltip.c_str()),
-					!failed && action.enabled
-				});
-				actions.push_back(action.handle);
-			}
+			ActionButtons actions;
+			actions.Add(extent, [&](const RegisteredAction& a_action) {
+				return a_action.page == a_page.handle;
+			});
 			const auto pressed = DrawTitleRow({
 				.title = a_page.displayName.c_str(),
 				.titleScale = Theme::kFeatureTitleScale,
-				.buttons = buttons,
+				.buttons = actions.buttons,
 				.buttonExtentPolicy = extentPolicy,
 				.summary = a_page.summary.empty() ?
 					nullptr :
 					a_page.summary.c_str()
 			});
 			if (pressed)
-				PressAction(actions[*pressed]);
+				PressAction(actions.handles[*pressed]);
 		}
 
 		void DrawPageContent(

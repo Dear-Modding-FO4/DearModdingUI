@@ -1,5 +1,7 @@
 #include "Host3.h"
 
+#include <Abi2Host.h>
+
 // The one inline function both kits define; the linker would keep either body.
 #define DMUI_ResultToString Abi3ResultToString
 #include <DearModdingUI/API.h>
@@ -179,7 +181,7 @@ namespace Abi2::Host3
 	Result RegisterAction(uint64_t a_client, const Action& a_action, uint64_t& a_handle) noexcept
 	{
 		auto descriptor = Sized<DMUI_ActionDescriptor>();
-		descriptor.flags = a_action.bindable ? DMUI_ACTION_BINDABLE : DMUI_ACTION_TOOLBAR;
+		descriptor.flags = a_action.bindable ? DMUI_ACTION_BINDABLE : Abi2::kToolbarAction;
 		descriptor.id = a_action.id;
 		descriptor.displayName = a_action.displayName;
 		descriptor.icon = a_action.icon;

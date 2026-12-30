@@ -1,8 +1,11 @@
 #include <DearModdingUI/host/Actions.h>
+
 #include <DearModdingUI/host/RenderExecution.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <Support/BoundedString.h>
 #include <Support/SizedStruct.h>
+
+#include <Abi2Host.h>
 
 #include <algorithm>
 #include <cstring>
@@ -18,7 +21,7 @@ namespace DearModdingUI
 		inline constexpr size_t kIconNameCapacity{ 128 };
 		inline constexpr size_t kTooltipCapacity{ 1024 };
 		inline constexpr DMUI_ActionFlags kKnownActionFlags{
-			DMUI_ACTION_TOOLBAR | DMUI_ACTION_BINDABLE
+			DMUI_ACTION_TITLE_BAR | DMUI_ACTION_BINDABLE | Abi2::kToolbarAction
 		};
 		inline constexpr size_t kChordCapacity{ sizeof(DMUI_ActionBindingInfo::chord) - 1 };
 
@@ -284,6 +287,7 @@ namespace DearModdingUI
 			action.userData = a_descriptor.userData;
 			action.flags = a_descriptor.flags;
 			action.sortKey = a_descriptor.sortKey;
+			action.page = a_descriptor.page;
 			if (!Support::CopyBoundedString(
 					a_descriptor.id,
 					kActionIdCapacity,
@@ -333,6 +337,12 @@ namespace DearModdingUI
 					return a_existing.live && a_existing.id == action.id;
 				}))
 				return DMUI_RESULT_DUPLICATE_ACTION_ID;
+			if ((action.flags & DMUI_ACTION_TITLE_BAR) != 0 &&
+				std::ranges::any_of(m_actions, [&](const auto& a_existing) {
+					return a_existing.live && a_existing.client == a_client &&
+						(a_existing.flags & DMUI_ACTION_TITLE_BAR) != 0;
+				}))
+				return DMUI_RESULT_INVALID_DESCRIPTOR;
 			if (m_nextAction == DMUI_INVALID_ACTION_HANDLE)
 				return DMUI_RESULT_RESOURCE_EXHAUSTED;
 			action.handle = m_nextAction++;
@@ -407,7 +417,8 @@ namespace DearModdingUI
 				record.iconName = action.icon;
 				record.tooltip = action.tooltip;
 				record.sortKey = action.sortKey;
-				record.flags = action.flags;
+				record.titleBar = (action.flags & (DMUI_ACTION_TITLE_BAR | Abi2::kToolbarAction)) != 0;
+				record.page = action.page;
 				record.enabled = action.enabled;
 				record.callbackFailed = action.callbackFailed;
 			}

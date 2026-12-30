@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The menu has a new look: neutral grays, filled sliders, framed tables, and tabs for Home, Health and Settings above the mod list.
 - Errors in rows and notifications are red instead of pink. Rows, Health and notifications share one info, one warning and one error color.
 - Custom message colors reset once, because the three color settings have new names.
+- Buttons that a mod adds for all its pages are in the title bar.
 - Health lists problems first.
 - Dear ImGui is updated to 1.93.1.
 

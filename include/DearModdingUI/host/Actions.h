@@ -149,7 +149,9 @@ namespace DearModdingUI
 		std::string iconName;
 		std::string tooltip;
 		int32_t sortKey{ 0 };
-		DMUI_ActionFlags flags{ 0 };
+		bool titleBar{};
+		// The page whose title it sits beside; invalid for none.
+		DMUI_PageHandle page{ DMUI_INVALID_PAGE_HANDLE };
 		bool enabled{ true };
 		bool callbackFailed{ false };
 		IconSelection iconSelection;
@@ -182,7 +184,7 @@ namespace DearModdingUI
 			DMUI_ClientHandle a_client,
 			DMUI_ActionHandle a_action,
 			bool a_enabled) noexcept;
-		// A toolbar or search activation: queues one PRESSED with no release.
+		// A button or search activation: queues one PRESSED with no release.
 		void Press(DMUI_ActionHandle a_action) noexcept;
 		// Quarantines everything a client registered.
 		void FailClient(DMUI_ClientHandle a_client) noexcept;
@@ -235,6 +237,7 @@ namespace DearModdingUI
 			std::string tooltip;
 			int32_t sortKey{};
 			DMUI_ActionFlags flags{};
+			DMUI_PageHandle page{ DMUI_INVALID_PAGE_HANDLE };
 			HotkeyChord suggestedDefault;
 			std::string suggestedDefaultChord;
 			std::array<Binding, 2> bindings;

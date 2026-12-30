@@ -16,6 +16,9 @@ namespace Abi2
 		kError
 	};
 
+	// A toolbar action: a title bar button, of which an ABI 2 mod has any number.
+	inline constexpr uint32_t kToolbarAction{ 0x80000000u };
+
 	// Lent to DearModdingUI-ABI2.dll; both ship together, so it has no version.
 	struct HostServices
 	{

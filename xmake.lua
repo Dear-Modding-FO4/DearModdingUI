@@ -446,6 +446,7 @@ target("dmui-tests", function()
         "Depends/commonlibf4/lib/dearmoddingui-api/Tests/CompileHostAPILayout.cpp"
     )
     add_includedirs(
+        "compat/abi2/include",
         "tools/build-support/include",
         "tests",
         "src",

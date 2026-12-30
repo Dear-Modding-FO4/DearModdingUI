@@ -249,6 +249,8 @@ namespace DearModdingUI::HostAPIInternal
 			return StateResult(state);
 		std::string clientId;
 		auto result = service.registry.CopyClientId(a_client, clientId);
+		if (result == DMUI_RESULT_OK && descriptor->page != DMUI_INVALID_PAGE_HANDLE)
+			result = service.registry.ValidatePage(a_client, descriptor->page, DMUI_PAGE_KIND_SETTINGS);
 		if (result == DMUI_RESULT_OK)
 			result = Actions::Register(a_client, *descriptor, *a_action, clientId);
 		return Reported(result, a_client, "Action"sv, descriptor->id);
