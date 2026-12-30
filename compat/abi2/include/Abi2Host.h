@@ -5,6 +5,7 @@
 
 struct ID3D11Device;
 struct ImVec2;
+struct ImVec4;
 
 namespace Abi2
 {
@@ -30,6 +31,7 @@ namespace Abi2
 		// Keeps Escape in the text field that asked for it.
 		void (*consumeEscape)() noexcept;
 		bool (*resetFocusedRow)(bool a_available, const ImVec2& a_min, const ImVec2& a_max) noexcept;
+		void (*headingLook)(ImVec4& a_rest, ImVec4& a_hovered, float& a_minimizedFactor) noexcept;
 	};
 
 	// The ABI 2 host table, or null for a minor it does not serve.

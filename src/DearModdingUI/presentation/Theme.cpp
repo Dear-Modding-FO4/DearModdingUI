@@ -398,11 +398,48 @@ namespace DearModdingUI::Theme
 		}
 	}
 
+	namespace
+	{
+		struct InvertedColors
+		{
+			ImVec4 accent;
+			std::array<ImVec4, ImGuiCol_COUNT> restore;
+		};
+
+		thread_local std::optional<InvertedColors> s_inverted;
+	}
+
+	void PushInverted() noexcept
+	{
+		if (s_inverted)
+			return;
+		const auto accent = colors::Accent();
+		const auto ink = TextOn(accent);
+		auto& colors = ImGui::GetStyle().Colors;
+		s_inverted.emplace(InvertedColors{ ink, std::to_array(colors) });
+		std::ranges::copy(
+			MakeEffectivePalette(ActiveLook(), ink, colors[ImGuiCol_WindowBg].w), colors);
+		colors[ImGuiCol_Text] = colors[ImGuiCol_TextDisabled] = ink;
+		for (const auto frame : { ImGuiCol_FrameBg, ImGuiCol_CheckboxSelectedBg })
+			colors[frame] = {};
+		colors[ImGuiCol_FrameBgHovered] = colors[ImGuiCol_FrameBgActive] = WithOpacity(ink, 0.15f);
+		// A tooltip opened from the row keeps text and fill apart.
+		colors[ImGuiCol_PopupBg] = accent;
+	}
+
+	void PopInverted() noexcept
+	{
+		if (!s_inverted)
+			return;
+		std::ranges::copy(s_inverted->restore, ImGui::GetStyle().Colors);
+		s_inverted.reset();
+	}
+
 	namespace colors
 	{
 		ImVec4 Accent() noexcept
 		{
-			return HostAccentToImVec4(
+			return s_inverted ? s_inverted->accent : HostAccentToImVec4(
 				HostSettings::EffectivePreview().accentColor);
 		}
 

@@ -183,9 +183,10 @@ $DMUI_Settings_Appearance	Appearance
 $DMUI_Settings_Preset	Preset
 $DMUI_Settings_PresetHelp	Changes the look of the whole menu. Settings that you changed yourself stay.
 $DMUI_Preset_Default	Default
-$DMUI_Preset_FalloutHelp	Looks like the Pip-Boy screen and uses its color.
-$DMUI_Preset_HighContrast	High contrast
-$DMUI_Preset_HighContrastHelp	White on black, with a border around every control.
+$DMUI_Preset_FalloutHelp	Looks like the game's pause menu and uses the HUD color.
+$DMUI_Preset_Light	Light
+$DMUI_Preset_LightHelp	Dark text on a light background.
+$DMUI_Preset_PipBoyHelp	Looks like the Pip-Boy screen and uses its color.
 $DMUI_Preset_Unreadable	{} could not be read: {}
 $DMUI_Preset_UnknownColor	{} is not a color of the menu
 $DMUI_Preset_Problems	Some preset files have mistakes: {}
@@ -387,6 +388,8 @@ $DMUI_Page_ShowAll	Show all settings
 $DMUI_Controls_AlreadyDefaultTooltip	This setting already uses its default.
 $DMUI_Controls_SettingColumn	Setting
 $DMUI_Controls_ValueColumn	Value
+$DMUI_Controls_On	ON
+$DMUI_Controls_Off	OFF
 $DMUI_SettingsPage_AppliesNow	Applies now.
 $DMUI_SettingsPage_Apply	Apply ({})
 $DMUI_SettingsPage_ApplyTooltipOne	Apply saves {} pending change.

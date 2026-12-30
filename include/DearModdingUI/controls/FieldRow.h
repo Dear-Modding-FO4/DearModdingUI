@@ -3,6 +3,7 @@
 #include <DearModdingUI/API.h>
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 // Every row stands alone, so rows line up wherever they are drawn.
@@ -36,6 +37,12 @@ namespace DearModdingUI::FieldRow
 	// False when no row opened: the window is not drawing, or one is open.
 	[[nodiscard]] bool Begin(const Spec& a_row) noexcept;
 	[[nodiscard]] bool IsOpen() noexcept;
+	// Whether the open row shows its value as plain text, as the game's rows do.
+	[[nodiscard]] bool PlainValue() noexcept;
+	// Whether the open row is the solid bar under the pointer or the focus.
+	[[nodiscard]] bool IsChosen() noexcept;
+	// The help of the row chosen since the last call; a menu row does not hold it.
+	[[nodiscard]] std::string TakeChosenHelp() noexcept;
 	// The message drawn with the open row; an empty one clears it.
 	void SetFeedback(DMUI_Severity a_severity, std::string_view a_message) noexcept;
 	// True on the frame Reset is pressed.

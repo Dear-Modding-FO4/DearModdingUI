@@ -3,6 +3,7 @@
 #include <Support/SizedStruct.h>
 
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/FieldRow.h>
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/presentation/ThemeDefaults.h>
 #include <imgui/imgui.h>
@@ -448,14 +449,31 @@ namespace DearModdingUI
 			ImGui::PopClipRect();
 		}
 
-		// ImGui's slider, filled up to a gliding grab, all under the number.
+		constexpr auto kTrackPadding = 2.0f;
+
+		// The grab as ImGui sizes it, eased toward the value.
 		template <class T>
-		[[nodiscard]] bool DrawSlider(const Widget& a_widget) noexcept
+		[[nodiscard]] ImRect GrabRect(const Widget& a_widget, const ImRect& a_frame) noexcept
 		{
-			auto* list = ImGui::GetWindowDrawList();
-			ImDrawListSplitter layers;
-			layers.Split(list, 2);
-			layers.SetCurrentChannel(list, 1);
+			const auto track = a_frame.GetWidth() - kTrackPadding * 2.0f;
+			auto grab = ImGui::GetStyle().GrabMinSize;
+			if constexpr (std::integral<T>)
+				grab = (std::max)(grab, static_cast<float>(track /
+					(static_cast<double>(*static_cast<const T*>(a_widget.maximum)) -
+						static_cast<double>(*static_cast<const T*>(a_widget.minimum)) + 1.0)));
+			grab = (std::min)(grab, track);
+			const auto travel = track - grab;
+			const auto position = Motion::Ease(
+				ImGui::GetItemID(), GrabPosition<T>(a_widget, travel),
+				ImGui::IsItemActive() ? Motion::kDragRate : Motion::kSliderRate);
+			const auto left = a_frame.Min.x + kTrackPadding + position * travel;
+			return { { left, a_frame.Min.y + kTrackPadding },
+				{ left + grab, a_frame.Max.y - kTrackPadding } };
+		}
+
+		// ImGui's slider without its frame and grab.
+		[[nodiscard]] bool BareSlider(const Widget& a_widget) noexcept
+		{
 			constexpr std::array hidden{
 				ImGuiCol_FrameBg, ImGuiCol_FrameBgHovered, ImGuiCol_FrameBgActive,
 				ImGuiCol_SliderGrab, ImGuiCol_SliderGrabActive
@@ -471,6 +489,61 @@ namespace DearModdingUI
 				a_widget.format,
 				a_widget.flags);
 			ImGui::PopStyleColor(static_cast<int>(hidden.size()));
+			return edited;
+		}
+
+		// The number, then a thin track between two arrows, as the game draws it.
+		template <class T>
+		[[nodiscard]] bool DrawPlainSlider(const Widget& a_widget) noexcept
+		{
+			if (ImGui::TempInputIsActive(ImGui::GetID("##Numeric")))
+				return BareSlider(a_widget);
+			const auto origin = ImGui::GetCursorScreenPos();
+			const auto width = ImGui::CalcItemWidth();
+			const auto height = ImGui::GetFrameHeight();
+			const auto half = height * 0.2f;
+			const auto left = origin.x + width * 0.3f;
+			char text[64]{};
+			ImGui::DataTypeFormatString(
+				text, IM_ARRAYSIZE(text), a_widget.dataType, a_widget.values, a_widget.format);
+			ImGui::RenderTextClipped(origin,
+				{ left - ImGui::GetStyle().ItemInnerSpacing.x, origin.y + height },
+				text, nullptr, nullptr, { 1.0f, 0.5f });
+
+			PlaceRowContent({ left + half, origin.y });
+			ImGui::SetNextItemWidth(origin.x + width - left - half * 2.0f);
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+			// The chosen row is its focus mark.
+			ImGui::PushStyleColor(ImGuiCol_Text, ImVec4{});
+			ImGui::PushStyleColor(ImGuiCol_NavCursor, ImVec4{});
+			const auto edited = BareSlider(a_widget);
+			ImGui::PopStyleColor(2);
+			ImGui::PopStyleVar();
+			if (!ImGui::IsItemVisible())
+				return edited;
+
+			const auto center = origin.y + height * 0.5f;
+			const ImRect track{ { ImGui::GetItemRectMin().x, center - half },
+				{ ImGui::GetItemRectMax().x, center + half } };
+			const auto color = ImGui::GetColorU32(ImGuiCol_Text);
+			auto* list = ImGui::GetWindowDrawList();
+			list->AddRect(track.Min, track.Max, color, 0.0f, 0, SeparatorThickness(2.0f));
+			DrawValueArrow({ track.Min.x, center }, half, -half);
+			DrawValueArrow({ track.Max.x, center }, half, half);
+			const auto grab = GrabRect<T>(a_widget, track);
+			list->AddRectFilled(grab.Min, grab.Max, color);
+			return edited;
+		}
+
+		// ImGui's slider, filled up to a gliding grab, all under the number.
+		template <class T>
+		[[nodiscard]] bool DrawSlider(const Widget& a_widget) noexcept
+		{
+			auto* list = ImGui::GetWindowDrawList();
+			ImDrawListSplitter layers;
+			layers.Split(list, 2);
+			layers.SetCurrentChannel(list, 1);
+			const auto edited = BareSlider(a_widget);
 			layers.SetCurrentChannel(list, 0);
 
 			if (ImGui::IsItemVisible())
@@ -484,40 +557,28 @@ namespace DearModdingUI
 					ImGui::GetColorU32(ImGuiCol_FrameBg), style.FrameRounding);
 				if (!ImGui::TempInputIsActive(id))
 				{
-					constexpr auto padding = 2.0f;
-					const auto track = frame.GetWidth() - padding * 2.0f;
-					auto grab = style.GrabMinSize;
-					if constexpr (std::integral<T>)
-						grab = (std::max)(grab, static_cast<float>(track /
-							(static_cast<double>(*static_cast<const T*>(a_widget.maximum)) -
-								static_cast<double>(*static_cast<const T*>(a_widget.minimum)) + 1.0)));
-					grab = (std::min)(grab, track);
-					const auto travel = track - grab;
-					const auto position = Motion::Ease(
-						id, GrabPosition<T>(a_widget, travel),
-						active ? Motion::kDragRate : Motion::kSliderRate);
-					const auto left = frame.Min.x + padding + position * travel;
+					const auto grab = GrabRect<T>(a_widget, frame);
 					const auto color = IsDisabledScope() ? ImGuiCol_TextDisabled :
 						active || ImGui::IsItemHovered() ? ImGuiCol_SliderGrabActive :
 						ImGuiCol_SliderGrab;
 					const auto fill = [&](float a_minX, float a_opacity) {
 						list->AddRectFilled(
-							{ a_minX, frame.Min.y + padding },
-							{ left + grab, frame.Max.y - padding },
+							{ a_minX, grab.Min.y },
+							grab.Max,
 							ImGui::GetColorU32(color, a_opacity),
 							style.GrabRounding);
 					};
 					if (Theme::ActiveLook().shape.solidSliders)
 					{
-						fill(frame.Min.x + padding, 1.0f);
+						fill(frame.Min.x + kTrackPadding, 1.0f);
 						layers.SetCurrentChannel(list, 1);
-						DrawCoveredNumber(a_widget, frame, left + grab, ImGui::GetStyleColorVec4(color));
+						DrawCoveredNumber(a_widget, frame, grab.Max.x, ImGui::GetStyleColorVec4(color));
 						layers.SetCurrentChannel(list, 0);
 					}
 					else
 					{
-						fill(frame.Min.x + padding, Theme::kSliderFillOpacity);
-						fill(left, 1.0f);
+						fill(frame.Min.x + kTrackPadding, Theme::kSliderFillOpacity);
+						fill(grab.Min.x, 1.0f);
 					}
 				}
 			}
@@ -544,7 +605,8 @@ namespace DearModdingUI
 			switch (a_widget.presentation)
 			{
 			case DMUI_NUMERIC_PRESENTATION_SLIDER:
-				return DrawSlider<T>(a_widget);
+				return FieldRow::PlainValue() ?
+					DrawPlainSlider<T>(a_widget) : DrawSlider<T>(a_widget);
 			case DMUI_NUMERIC_PRESENTATION_DRAG:
 				return ImGui::DragScalar(
 					"##Numeric",

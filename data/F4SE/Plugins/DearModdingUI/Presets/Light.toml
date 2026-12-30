@@ -1,0 +1,51 @@
+# Every key a preset leaves out keeps the Default preset's value.
+# A color is "#RRGGBB", "#RRGGBBAA", or a table that mixes in a share of the
+# player's accent color. [Colors] uses Dear ImGui's own names.
+Name = "$DMUI_Preset_Light"
+Description = "$DMUI_Preset_LightHelp"
+
+[Settings]
+sMenuAccentColor = "#1B6AC9"
+fMenuWindowOpacity = 0.94
+sMenuInfoColor = "#1B6AC9"
+sMenuWarningColor = "#9A5B00"
+sMenuErrorColor = "#B3261E"
+
+[Colors]
+Text = "#1E2226"
+TextDisabled = "#6A7178"
+WindowBg = "#F3F4F6"
+PopupBg = "#FFFFFFFA"
+Border = "#1E222640"
+FrameBg = "#FFFFFFF2"
+FrameBgHovered = { color = "#FFFFFFF2", accent = 0.1 }
+FrameBgActive = { color = "#FFFFFF", accent = 0.18 }
+TitleBg = "#E4E7EAF2"
+TitleBgActive = "#D9DDE2F2"
+TitleBgCollapsed = "#E4E7EAF2"
+MenuBarBg = "#E4E7EAF2"
+CheckboxSelectedBg = "#FFFFFFF2"
+SliderGrabActive = { color = "#000000", accent = 0.8 }
+Button = { color = "#FFFFFF38", accent = 1.0 }
+ScrollbarGrab = "#1E222659"
+ScrollbarGrabHovered = "#1E22268C"
+ScrollbarGrabActive = "#1E2226CC"
+Separator = "#1E222638"
+Tab = "#1E22261A"
+TabDimmed = "#1E222614"
+TableHeaderBg = "#E1E5E9F2"
+TableBorderStrong = "#1E22264D"
+TableBorderLight = "#1E222624"
+TableRowBgAlt = "#1E22260D"
+PlotLines = "#1E2226"
+TreeLines = "#1E222647"
+NavWindowingHighlight = "#1E2226B3"
+
+[Text]
+Muted = "#59616A"
+Success = "#1E7A34"
+Heading = "#2B3036"
+HeadingHovered = "#000000"
+
+[Style]
+ControlBorder = 1.0

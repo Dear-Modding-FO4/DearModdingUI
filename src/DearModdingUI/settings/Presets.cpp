@@ -153,6 +153,7 @@ namespace DearModdingUI
 			text.Read("Heading", a_look.heading.colorDefault);
 			text.Read("HeadingHovered", a_look.heading.colorHovered);
 			text.Read("RestOpacity", a_look.heading.minimizedFactor);
+			text.Read("SummaryOpacity", a_look.heading.summaryOpacity);
 			text.Read("PlainHeadings", a_look.heading.plain);
 			text.Read("CapitalHeadings", a_look.heading.capitals);
 
@@ -171,6 +172,7 @@ namespace DearModdingUI
 
 			const Section selection{ a_root, "Selection", a_problems };
 			selection.Read("Fill", a_look.highlight.fillOpacity);
+			selection.Read("Shade", a_look.highlight.selectedShade);
 			selection.Read("HoverShare", a_look.highlight.hoverRatio);
 			selection.Read("BarWidth", a_look.highlight.barWidth);
 			selection.Read("BarInset", a_look.highlight.barInset);
@@ -183,10 +185,14 @@ namespace DearModdingUI
 			shapes.Read("BracketButtons", a_look.shape.bracketButtons);
 			shapes.Read("TitleTabs", a_look.shape.titleTabs);
 			shapes.Read("FooterBlocks", a_look.shape.footerBlocks);
+			shapes.Read("MenuList", a_look.shape.menuList);
+			shapes.Read("FramedPanes", a_look.shape.framedPanes);
+			shapes.Read("MenuRows", a_look.shape.menuRows);
 
 			const Section screen{ a_root, "Screen", a_problems };
 			screen.Read("ScanLines", a_look.screen.scanLines);
 			screen.Read("Vignette", a_look.screen.vignette);
+			screen.Read("TextShadow", a_look.screen.textShadow);
 
 			const Section fonts{ a_root, "Fonts", a_problems };
 			for (size_t role = 0; role < a_look.fonts.size(); ++role)
@@ -199,7 +205,12 @@ namespace DearModdingUI
 			a_preset.description = SettingsToml::Read(
 				a_root, "Description", std::string{}, a_problems);
 			const Section settings{ a_root, "Settings", a_problems };
-			settings.Read("bPipboyAccent", a_preset.pipboyAccent);
+			std::string accent;
+			settings.Read("sGameAccent", accent);
+			if (accent == "hud")
+				a_preset.gameAccent = GameColorSource::kHUD;
+			else if (accent == "pipboy")
+				a_preset.gameAccent = GameColorSource::kPipboy;
 			const HostInterfaceSettings defaults;
 			SwitchPreset(a_preset.settings, defaults,
 				SettingsToml::ReadSettings(settings.Table(), {}, a_problems));

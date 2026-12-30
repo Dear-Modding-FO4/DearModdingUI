@@ -104,6 +104,8 @@ namespace DearModdingUI::ControllerNavigation
 	void BeginPane(Pane a_pane) noexcept;
 	void EndPanes() noexcept;
 	void FocusSelectedItem(bool a_selected) noexcept;
+	// Of the item with focus, in whichever window it is.
+	[[nodiscard]] std::optional<ImVec2> FocusedItemCenter() noexcept;
 	[[nodiscard]] bool TakeSearch() noexcept;
 	[[nodiscard]] bool TakeClose() noexcept;
 	[[nodiscard]] bool ResetFocusedRow(bool a_available, const ImVec2& a_min, const ImVec2& a_max) noexcept;

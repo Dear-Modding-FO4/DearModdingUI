@@ -3,12 +3,14 @@
 
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/PaneFrame.h>
 #include <DearModdingUI/controls/Segments.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/presentation/IconResolver.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/Theme.h>
+#include <Support/CaseFold.h>
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 
@@ -28,6 +30,31 @@ namespace DearModdingUI
 		constexpr Support::Phrase kSelectModHintText{ "$DMUI_Nav_SelectModHint", "Select a mod to browse its pages." };
 
 		inline constexpr float kSidebarModFontScale{ 0.8f };
+		inline constexpr float kMenuListFontScale{ 1.3f };
+		inline constexpr float kHalfListFontScale{ 0.9f };
+
+		[[nodiscard]] bool IsMenuList() noexcept
+		{
+			return Theme::ActiveLook().shape.menuList;
+		}
+
+		[[nodiscard]] std::string RowName(std::string_view a_name)
+		{
+			return IsMenuList() ? Support::UpperCase(a_name) : std::string{ a_name };
+		}
+
+		[[nodiscard]] char32_t RowGlyph(char32_t a_glyph) noexcept
+		{
+			return IsMenuList() ? char32_t{} : a_glyph;
+		}
+
+		// The names of mods, and of the host pages listed with them.
+		[[nodiscard]] Theme::FontGuard PushNameFont(bool a_narrow = false) noexcept
+		{
+			return IsMenuList() ?
+				Theme::FontGuard{ Theme::FontRole::kHeading, a_narrow ? kHalfListFontScale : kMenuListFontScale } :
+				Theme::FontGuard{ Theme::FontRole::kTitle, kSidebarModFontScale };
+		}
 
 		[[nodiscard]] float ClientStatusTrailingWidth(
 			const ClientStatus* a_status) noexcept
@@ -80,20 +107,20 @@ namespace DearModdingUI
 			bool* a_expanded,
 			bool a_pageShown) noexcept
 		{
-			const Theme::FontGuard font{
-				Theme::FontRole::kTitle,
-				kSidebarModFontScale
-			};
+			const auto font = PushNameFont(a_kind == SidebarClientRowKind::kHalfList);
+			const auto name = RowName(a_client.displayName);
 			const auto selected = a_client.handle == a_selection.activeClient;
 			// Without a toggle, a mod's pages show while it is selected.
 			const auto row = DrawSelectableRow({
 				.id = a_client.id.c_str(),
-				.label = a_client.displayName.c_str(),
+				.label = name.c_str(),
 				// The highlight belongs to the page while its row shows.
 				.selected = selected && !a_pageShown,
 				.expanded = a_expanded,
 				.open = a_expanded ? std::nullopt : std::optional{ selected },
-				.glyph = ResolveNavigationClientIconGlyph(a_client),
+				.glyph = a_kind == SidebarClientRowKind::kRail ?
+					ResolveNavigationClientIconGlyph(a_client) :
+					RowGlyph(ResolveNavigationClientIconGlyph(a_client)),
 				.trailingWidth =
 					a_kind == SidebarClientRowKind::kRail ?
 						0.0f :
@@ -113,6 +140,13 @@ namespace DearModdingUI
 					NavigationClientSectionLabel(a_client.origin));
 			}
 			return row;
+		}
+
+		void DrawSelectModHint() noexcept
+		{
+			ImGui::PushTextWrapPos();
+			ImGui::TextDisabled("%s", Localization::Text(kSelectModHintText));
+			ImGui::PopTextWrapPos();
 		}
 
 		void DrawPaneHeading(const char* a_text, char32_t a_glyph) noexcept
@@ -169,7 +203,8 @@ namespace DearModdingUI
 			RowOptions a_options) noexcept
 		{
 			a_options.id = a_page.rowLabel.c_str();
-			a_options.label = a_page.displayName.c_str();
+			const auto name = RowName(a_page.displayName);
+			a_options.label = name.c_str();
 			if (PageFailed(a_page.handle))
 				a_options.disabledColor = ImGui::GetColorU32(
 					Theme::StatusTextColor(DMUI_SEVERITY_ERROR));
@@ -240,7 +275,7 @@ namespace DearModdingUI
 					modSize.x, ImGui::GetContentRegionAvail().x * 0.5f);
 				const auto row = DrawPageRow(a_context, *page, {
 					.selected = active,
-					.glyph = ResolveNavigationClientIconGlyph(*client),
+					.glyph = RowGlyph(ResolveNavigationClientIconGlyph(*client)),
 					.trailingWidth = modWidth + style.ItemSpacing.x });
 				const auto maxX = row.rect.Max.x - style.FramePadding.x;
 				ImGui::PushStyleColor(ImGuiCol_Text,
@@ -340,7 +375,7 @@ namespace DearModdingUI
 				{
 					DrawSidebarClients(
 						a_context,
-						SidebarClientRowKind::kList);
+						SidebarClientRowKind::kHalfList);
 				}
 				ImGui::EndChild();
 
@@ -357,9 +392,7 @@ namespace DearModdingUI
 								a_context.selection.activeClient))
 						DrawSidebarPageList(a_context, *client);
 					else
-						ImGui::TextDisabled(
-							"%s",
-							Localization::Text(kSelectModHintText));
+						DrawSelectModHint();
 				}
 				ImGui::EndChild();
 				ImGui::EndTable();
@@ -413,9 +446,7 @@ namespace DearModdingUI
 					DrawSidebarPageList(a_context, *client);
 				}
 				else
-					ImGui::TextDisabled(
-						"%s",
-						Localization::Text(kSelectModHintText));
+					DrawSelectModHint();
 			}
 			ImGui::EndChild();
 		}
@@ -440,13 +471,11 @@ namespace DearModdingUI
 				return;
 			}
 			{
-				const Theme::FontGuard font{
-					Theme::FontRole::kTitle,
-					kSidebarModFontScale
-				};
+				const auto font = PushNameFont();
+				const auto label = RowName(Localization::Text("$DMUI_Nav_AllMods", "All Mods"));
 				const auto row = DrawSelectableRow({
 					.id = "##DearModdingDrillDownBack",
-					.label = Localization::Text("$DMUI_Nav_AllMods", "All Mods"),
+					.label = label.c_str(),
 					.back = true
 				});
 				if (row.pressed)
@@ -483,7 +512,23 @@ namespace DearModdingUI
 				if (active && active->tab == page.kind)
 					selected = index;
 			}
-			if (const auto pressed = DrawSegments("HostPages", segments, selected))
+			std::optional<size_t> pressed;
+			if (!IsMenuList())
+				pressed = DrawSegments("HostPages", segments, selected);
+			else
+			{
+				const auto font = PushNameFont();
+				for (size_t index = 0; index < segments.size(); ++index)
+				{
+					const auto name = RowName(segments[index].label);
+					if (DrawSelectableRow({
+							.id = kHostTabPages[index].iconName.data(),
+							.label = name.c_str(),
+							.selected = selected == index }).pressed)
+						pressed = index;
+				}
+			}
+			if (pressed)
 				a_intent.Offer(NavigationRequest::Host(kHostTabPages[*pressed].kind));
 		}
 
@@ -660,11 +705,12 @@ namespace DearModdingUI
 		SidebarNavigationIntent intent;
 		auto openPalette = false;
 		ImGui::TableNextColumn();
+		const auto pane = DrawPaneFrame(Theme::Layout().sectionGap * 0.5f);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4());
 		const auto visible = ImGui::BeginListBox(
 			"##DearModdingMenusList",
-			{ -FLT_MIN, -FLT_MIN });
+			pane.content);
 		ImGui::PopStyleColor();
 		ImGui::PopStyleVar();
 		if (visible)

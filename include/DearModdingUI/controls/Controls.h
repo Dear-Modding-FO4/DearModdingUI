@@ -117,6 +117,9 @@ namespace DearModdingUI
 	[[nodiscard]] float SeparatorThickness(
 		float a_weight = Theme::kSeparatorThickness) noexcept;
 
+	// A solid arrow at the end of a value; a negative reach points it left.
+	void DrawValueArrow(ImVec2 a_base, float a_half, float a_reach) noexcept;
+
 	// The height a bottom bar takes from the content above it.
 	[[nodiscard]] float BottomBarHeight(float a_rowHeight, float a_ruleWeight) noexcept;
 	// Places the bar's row as far from its rule as from the window's edge.

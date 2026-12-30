@@ -1,9 +1,11 @@
 #pragma once
 
 #include <DearModdingUI/settings/HostSettings.h>
+#include <Platform/settings/GameColors.h>
 #include <Support/Message.h>
 
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -19,8 +21,8 @@ namespace DearModdingUI
 		std::string description;
 		// What the player's settings are until they are changed.
 		HostInterfaceSettings settings;
-		// The game's Pip-Boy color replaces the accent when it can be read.
-		bool pipboyAccent{};
+		// This color of the game replaces the accent when it can be read.
+		std::optional<GameColorSource> gameAccent;
 		Theme::Look look;
 	};
 

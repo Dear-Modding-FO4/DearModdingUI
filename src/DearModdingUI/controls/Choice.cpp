@@ -1,5 +1,7 @@
 #include <DearModdingUI/controls/Choice.h>
 
+#include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/FieldRow.h>
 #include <DearModdingUI/controls/Highlight.h>
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/Segments.h>
@@ -9,6 +11,7 @@
 #include <imgui/imgui.h>
 #include <imgui/imgui_internal.h>
 
+#include <algorithm>
 #include <cfloat>
 #include <cstdint>
 #include <optional>
@@ -65,6 +68,35 @@ namespace DearModdingUI
 			return picked;
 		}
 
+		// The value alone, between arrows on the chosen row; a press opens the list.
+		[[nodiscard]] bool BeginPlainCombo(const char* a_preview) noexcept
+		{
+			const auto width = ImGui::GetContentRegionAvail().x;
+			const auto height = ImGui::GetFrameHeight();
+			const auto origin = ImGui::GetCursorScreenPos();
+			const auto arrow = ImGui::GetFontSize();
+			const ImRect text{ { origin.x + arrow, origin.y },
+				{ origin.x + width - arrow, origin.y + height } };
+			ImGui::RenderTextClipped(
+				text.Min, text.Max, a_preview, nullptr, nullptr, { 0.5f, 0.5f });
+			if (FieldRow::IsChosen())
+			{
+				const auto half = (std::min)(
+					ImGui::CalcTextSize(a_preview).x, text.GetWidth()) * 0.5f;
+				const auto center = text.GetCenter();
+				const auto reach = arrow * 0.3f;
+				DrawValueArrow({ center.x - half - reach, center.y }, reach, -reach);
+				DrawValueArrow({ center.x + half + reach, center.y }, reach, reach);
+			}
+			ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+			ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4{});
+			ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, ImVec4{});
+			const auto open = ImGui::BeginCombo("##Choice", "", ImGuiComboFlags_NoArrowButton);
+			ImGui::PopStyleColor(2);
+			ImGui::PopStyleVar();
+			return open;
+		}
+
 		[[nodiscard]] int DrawDropdown(
 			const DMUI_ChoiceDescriptor& a_choice,
 			std::span<const DMUI_ChoiceOption> a_options,
@@ -74,7 +106,8 @@ namespace DearModdingUI
 				Text(a_options[static_cast<size_t>(a_choice.selected)].label) :
 				Text(a_choice.unmatchedLabel);
 			ImGui::SetNextItemWidth(-FLT_MIN);
-			if (!ImGui::BeginCombo("##Choice", preview))
+			if (!(FieldRow::PlainValue() ?
+					BeginPlainCombo(preview) : ImGui::BeginCombo("##Choice", preview)))
 				return -1;
 			int picked{};
 			{

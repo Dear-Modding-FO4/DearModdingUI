@@ -341,9 +341,8 @@ namespace DearModdingUI::ControllerNavigation
 					{
 						if (IsNavigating())
 							UseNavigation();
-						else if (g.NavWindow && g.NavId)
-							s_cursorWarp = ImGui::WindowRectRelToAbs(
-								g.NavWindow, g.NavWindow->NavRectRel[g.NavLayer]).GetCenter();
+						else if (const auto center = FocusedItemCenter())
+							s_cursorWarp = center;
 					}
 				}
 				if (code >= KeyCatalog::kPadUp && code <= KeyCatalog::kPadRight)
@@ -545,17 +544,25 @@ namespace DearModdingUI::ControllerNavigation
 		s_focusSelected.reset();
 	}
 
+	std::optional<ImVec2> FocusedItemCenter() noexcept
+	{
+		const auto& g = *ImGui::GetCurrentContext();
+		if (!g.NavWindow || !g.NavId)
+			return std::nullopt;
+		return ImGui::WindowRectRelToAbs(
+			g.NavWindow, g.NavWindow->NavRectRel[g.NavLayer]).GetCenter();
+	}
+
 	bool TakeSearch() noexcept { return std::exchange(s_search, false); }
 	bool TakeClose() noexcept { return std::exchange(s_close, false); }
 
 	bool ResetFocusedRow(bool a_available, const ImVec2& a_min, const ImVec2& a_max) noexcept
 	{
 		const auto& g = *ImGui::GetCurrentContext();
-		if (!IsNavigating() || g.NavWindow != ImGui::GetCurrentWindow() || !g.NavId)
+		if (!IsNavigating() || g.NavWindow != ImGui::GetCurrentWindow())
 			return false;
-		const auto rect = ImGui::WindowRectRelToAbs(
-			g.NavWindow, g.NavWindow->NavRectRel[g.NavLayer]);
-		const auto focused = ImRect{ a_min, a_max }.Contains(rect.GetCenter());
+		const auto center = FocusedItemCenter();
+		const auto focused = center && ImRect{ a_min, a_max }.Contains(*center);
 		if (focused && DecideControllerAction(KeyCatalog::kPadX, s_mode, g.ActiveId != 0, a_available) ==
 			ControllerAction::kReset)
 			return std::exchange(s_reset, false);

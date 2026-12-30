@@ -176,6 +176,7 @@ local source_sets = {
         "src/DearModdingUI/controls/Section.cpp",
         "src/DearModdingUI/controls/Segments.cpp",
         "src/DearModdingUI/controls/ShortcutChord.cpp",
+        "src/DearModdingUI/controls/PaneFrame.cpp",
         "src/DearModdingUI/controls/TabStrip.cpp",
         "src/DearModdingUI/controls/Spinner.cpp",
         "src/DearModdingUI/controls/StringList.cpp",
@@ -222,6 +223,7 @@ local source_sets = {
         "src/DearModdingUI/settings/HostSettings.cpp",
         "src/DearModdingUI/settings/HostSettingsView.cpp",
         "src/DearModdingUI/presentation/BackgroundBlur.cpp",
+        "src/DearModdingUI/presentation/TextShadow.cpp",
         "src/DearModdingUI/presentation/Theme.cpp",
         "src/Platform/fonts/SystemFonts.cpp"
     },
@@ -553,7 +555,8 @@ target("DearModdingUI-ABI2", function()
             "compat/abi2/host/include",
             "compat/abi2/api/include",
             "Depends/toml11/single_include"
-        }
+        },
+        forceincludes = project_dir("compat/abi2/src/LiveHeading.h")
     }
     add_files(
         "compat/abi2/src/Host2.cpp",

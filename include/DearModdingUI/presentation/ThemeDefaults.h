@@ -37,7 +37,6 @@ namespace DearModdingUI::Theme
 	// How strongly a slider shows the grab color from its start to the grab.
 	inline constexpr float kSliderFillOpacity{ 0.33f };
 	inline constexpr float kFeatureTitleScale{ 1.5f };
-	inline constexpr float kVersionTextOpacity{ 0.6f };
 	inline constexpr float kSearchIconSize{ 20.0f };
 	inline constexpr float kSearchIconAlpha{ 0.5f };
 	inline constexpr float kIconRestOpacity{ 0.85f };
@@ -89,6 +88,8 @@ namespace DearModdingUI::Theme
 		LookColor colorHovered{ { 1.0f, 1.0f, 1.0f, 1.0f } };
 		float minimizedFactor{ 0.7f };
 		float countFactor{ 0.6f };
+		// The line under a page's title.
+		float summaryOpacity{ 0.6f };
 		// Without rules and icons, a heading is plain text at the left.
 		bool plain{ false };
 		bool capitals{ false };
@@ -139,6 +140,12 @@ namespace DearModdingUI::Theme
 		bool titleTabs{ false };
 		// The footer's parts are blocks in place of text between rules.
 		bool footerBlocks{ false };
+		// The sidebar is a list of names in capitals, the host pages with it.
+		bool menuList{ false };
+		// The sidebar and the page have a box each, with the game between them.
+		bool framedPanes{ false };
+		// A row is one line with its value as text, and a solid bar when chosen.
+		bool menuRows{ false };
 	};
 
 	// Drawn over the menu window; zero draws nothing.
@@ -146,6 +153,8 @@ namespace DearModdingUI::Theme
 	{
 		float scanLines{ 0.0f };
 		float vignette{ 0.0f };
+		// The opacity of a dark copy behind the text.
+		float textShadow{ 0.0f };
 	};
 
 	struct KeycapDefaults
@@ -182,6 +191,7 @@ namespace DearModdingUI::Theme
 	inline constexpr PaletteWindowDefaults kPaletteWindowDefaults{};
 	inline constexpr ToastDefaults kToastDefaults{};
 	inline constexpr float kTooltipHoverDelay{ 0.5f };
+	inline constexpr float kRowHelpScale{ 0.72f };
 
 	static_assert(ImGuiCol_COUNT == 63);
 	using LookPalette = std::array<LookColor, ImGuiCol_COUNT>;

@@ -5,11 +5,12 @@ Name = "Fallout"
 Description = "$DMUI_Preset_FalloutHelp"
 
 [Settings]
-bPipboyAccent = true
-sMenuAccentColor = "#12E01F"
+sGameAccent = "hud"
+sMenuAccentColor = "#12FF15"
 sMenuLogoColors = "accent"
-fMenuWindowOpacity = 0.97
-fMenuUiScale = 1.15
+fMenuWindowOpacity = 0.5
+bMenuBackgroundBlur = false
+fMenuUiScale = 1.3
 sMenuBodyFontFamily = "Roboto Condensed"
 
 [Fonts]
@@ -19,15 +20,16 @@ subheading = "Roboto Condensed/RobotoCondensed-Regular.ttf"
 subtext = "Roboto Condensed/RobotoCondensed-Regular.ttf"
 
 [Colors]
+ResizeGrip = "#00000000"
 Text = { color = "#000000", accent = 1.0 }
-TextDisabled = { color = "#050905", accent = 0.62 }
-WindowBg = { color = "#080C08", accent = 0.045 }
-PopupBg = { color = "#080C08", accent = 0.055 }
+TextDisabled = { color = "#050905", accent = 0.86 }
+WindowBg = { color = "#000000", accent = 0.2 }
+PopupBg = { color = "#000000", accent = 0.12 }
 TitleBg = { color = "#080C08", accent = 0.1 }
 TitleBgActive = { color = "#080C08", accent = 0.16 }
 TitleBgCollapsed = { color = "#080C08", accent = 0.1 }
 Border = { color = "#000000CC", accent = 1.0 }
-FrameBg = { color = "#040604E6", accent = 0.03 }
+FrameBg = { color = "#00000080", accent = 0.05 }
 FrameBgHovered = { color = "#040604E6", accent = 0.12 }
 FrameBgActive = { color = "#040604E6", accent = 0.2 }
 CheckboxSelectedBg = { color = "#040604E6", accent = 0.03 }
@@ -40,16 +42,17 @@ Separator = "#00000000"
 TableHeaderBg = "#00000000"
 TableBorderStrong = { color = "#00000059", accent = 1.0 }
 TableBorderLight = "#00000000"
-TableRowBg = { color = "#5A5F5A52", accent = 0.12 }
-TableRowBgAlt = { color = "#5A5F5A52", accent = 0.12 }
+TableRowBg = "#00000000"
+TableRowBgAlt = "#00000000"
 PlotLines = { color = "#000000", accent = 1.0 }
 
 [Text]
-Muted = { color = "#050905", accent = 0.72 }
+Muted = { color = "#050905", accent = 0.9 }
 Success = { color = "#000000", accent = 1.0 }
 Heading = { color = "#000000", accent = 1.0 }
 HeadingHovered = { color = "#FFFFFF", accent = 0.6 }
 RestOpacity = 1.0
+SummaryOpacity = 0.9
 PlainHeadings = true
 CapitalHeadings = true
 
@@ -62,10 +65,10 @@ PopupRounding = 0.0
 ControlRounding = 0.0
 SliderRounding = 0.0
 ScrollbarRounding = 0.0
-RowGap = 3.0
 HairlineOpacity = 0.0
 
 [Selection]
+Shade = 1.0
 Fill = 0.95
 HoverShare = 0.25
 BarWidth = 0.0
@@ -73,12 +76,11 @@ TabFill = 1.0
 TabOutline = 0.0
 
 [Shapes]
-SolidSliders = true
 SquareChecks = true
 BracketButtons = true
-TitleTabs = true
-FooterBlocks = true
+MenuList = true
+FramedPanes = true
+MenuRows = true
 
 [Screen]
-ScanLines = 0.18
-Vignette = 0.27
+TextShadow = 0.85

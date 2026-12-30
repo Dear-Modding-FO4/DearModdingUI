@@ -4,7 +4,9 @@
 #include <DearModdingUI/presentation/Logo.h>
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/FieldRow.h>
 #include <DearModdingUI/controls/Motion.h>
+#include <DearModdingUI/controls/PaneFrame.h>
 #include <DearModdingUI/controls/TabStrip.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/settings/HostSettings.h>
@@ -16,6 +18,7 @@
 #include <DearModdingUI/navigation/NavigationController.h>
 #include <DearModdingUI/host/Status.h>
 #include <DearModdingUI/localization/Localization.h>
+#include <DearModdingUI/presentation/TextShadow.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/presentation/VisualDecisions.h>
 #include <DearModdingUI/navigation/CommandPalette.h>
@@ -322,13 +325,17 @@ namespace DearModdingUI
 			ShellState& a_state,
 			bool a_drawClose) noexcept
 		{
-			const auto titleTabs = Theme::ActiveLook().shape.titleTabs;
+			const auto& shape = Theme::ActiveLook().shape;
+			const auto titleTabs = shape.titleTabs;
+			const auto plain = titleTabs || shape.framedPanes;
 			const auto* client = a_model.FindClient(a_state.activeClient);
 			const auto* hostPage = a_state.activeHostPage ?
 				FindHostNavigationPage(*a_state.activeHostPage) :
 				nullptr;
 			std::string breadcrumb{ kHostDisplayName };
-			if (hostPage)
+			if (plain)
+				breadcrumb = titleTabs ? std::string{} : Support::UpperCase(kHostDisplayName);
+			else if (hostPage)
 				breadcrumb.append(kPathSeparator).append(HostPageName(hostPage->kind));
 			else if (client)
 				breadcrumb.append(kPathSeparator).append(client->displayName);
@@ -359,12 +366,12 @@ namespace DearModdingUI
 			if (a_drawClose)
 				actions.buttons.push_back(closeButton);
 			const TitleRowOptions row{
-				.title = titleTabs ? "" : breadcrumb.c_str(),
+				.title = breadcrumb.c_str(),
 				.titleScale = Theme::kHeaderFallbackTextScale,
 				.buttons = actions.buttons,
 				.buttonExtentPolicy = extentPolicy,
-				.ruleWeight = titleTabs ? 0.0f : Theme::kChromeSeparatorThickness,
-				.drawLeadingMark = titleTabs ? nullptr : +[](ImDrawList* a_drawList, ImVec2 a_center,
+				.ruleWeight = plain ? 0.0f : Theme::kChromeSeparatorThickness,
+				.drawLeadingMark = plain ? nullptr : +[](ImDrawList* a_drawList, ImVec2 a_center,
 					float a_radius) noexcept {
 					LogoColors colors;
 					if (HostSettings::EffectivePreview().logoColors == LogoColorMode::kAccent)
@@ -502,24 +509,26 @@ namespace DearModdingUI
 			}
 		}
 
-		void DrawContent(
+		// Returns the box around the page; empty without one.
+		ImRect DrawContent(
 			const NavigationModel& a_model,
 			ShellState& a_state) noexcept
 		{
 			ImGui::TableNextColumn();
 			if (std::exchange(a_state.resetContentScroll, false))
 				ImGui::SetNextWindowScroll({ 0.0f, 0.0f });
+			const auto pane = DrawPaneFrame();
 			const auto gap = Theme::Layout().sectionGap;
 			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{ gap, gap });
 			const auto visible = ImGui::BeginChild(
 					"##DearModdingPageFrame",
-					{},
+					pane.content,
 					ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding);
 			ImGui::PopStyleVar();
 			if (!visible)
 			{
 				ImGui::EndChild();
-				return;
+				return pane.box;
 			}
 #if defined(DMUI_PREVIEW)
 			if (s_previewContentScrollY)
@@ -528,6 +537,7 @@ namespace DearModdingUI
 			ControllerNavigation::BeginPane(ControllerNavigation::Pane::kContent);
 			DrawPageContent(a_model, a_state);
 			ImGui::EndChild();
+			return pane.box;
 		}
 
 		// Fills behind the footer's parts, for a look that draws them as blocks.
@@ -695,7 +705,51 @@ namespace DearModdingUI
 				HostChromeButtonExtent(ImGui::GetFontSize(), TitleBarButtonPadding()));
 		}
 
-		void DrawFooter(
+		[[nodiscard]] float RowHelpHeight() noexcept
+		{
+			return Theme::ActiveLook().shape.menuRows ?
+				Theme::FontSize(Theme::FontRole::kBody) * 2.4f : 0.0f;
+		}
+
+		// The help of the chosen row, centered under the page.
+		void DrawRowHelp(const ImRect& a_page) noexcept
+		{
+			const auto help = FieldRow::TakeChosenHelp();
+			if (help.empty())
+				return;
+			const auto* window = ImGui::GetCurrentWindow();
+			const auto origin = ImGui::GetCursorScreenPos();
+			const Theme::FontGuard font{ Theme::FontRole::kTitle, Theme::kRowHelpScale };
+			auto area = a_page.GetWidth() > 0.0f ? a_page : window->WorkRect;
+			auto size = ImGui::CalcTextSize(help.c_str(), nullptr, false, area.GetWidth());
+			if (size.y > RowHelpHeight())
+			{
+				area = window->WorkRect;
+				size = ImGui::CalcTextSize(help.c_str(), nullptr, false, area.GetWidth());
+			}
+			const ImVec4 clip{ area.Min.x, origin.y, area.Max.x, origin.y + RowHelpHeight() };
+			window->DrawList->AddText(ImGui::GetFont(), ImGui::GetFontSize(),
+				{ area.GetCenter().x - size.x * 0.5f, origin.y },
+				ImGui::GetColorU32(ImGuiCol_Text), help.c_str(), nullptr, area.GetWidth(), &clip);
+		}
+
+		// The key that closes the menu, where the game shows its keys.
+		[[nodiscard]] bool DrawCloseKey(const ImRect& a_row, float a_minX, float a_maxX) noexcept
+		{
+			if (!Theme::ActiveLook().shape.framedPanes || ControllerNavigation::IsNavigating())
+				return false;
+			const auto label = "Esc) " + Support::UpperCase(Localization::Text(kCloseText));
+			const auto width = ImGui::CalcTextSize(label.c_str()).x +
+				ImGui::GetStyle().FramePadding.x * 2.0f;
+			const auto x = a_row.GetCenter().x - width * 0.5f;
+			if (x < a_minX || x + width > a_maxX)
+				return false;
+			PlaceRowContent({ x, RowContentY(a_row.Min.y, a_row.GetHeight(), ImGui::GetFrameHeight()) });
+			return DrawButton({ .label = label.c_str() });
+		}
+
+		// Whether its close key was pressed.
+		[[nodiscard]] bool DrawFooter(
 			const NavigationModel& a_model,
 			ShellState& a_state) noexcept
 		{
@@ -792,7 +846,9 @@ namespace DearModdingUI
 				}
 			}
 			font.reset();
+			const auto runMaxX = ImGui::GetItemRectMax().x;
 			ImGui::PopClipRect();
+			const auto close = DrawCloseKey(row, runMaxX + Theme::Layout().sectionGap, controls.runMaxX);
 			if (hintsWidth > 0.0f)
 			{
 				const Theme::FontGuard font{ Theme::FontRole::kSubtext };
@@ -848,6 +904,7 @@ namespace DearModdingUI
 			ImGui::SetCursorScreenPos(start);
 			ImGui::Dummy({ maxX - start.x, rowHeight });
 			DrawStatusDetails(a_state);
+			return close;
 		}
 
 		// Scan lines and dark edges over the window, under the notifications.
@@ -1039,6 +1096,8 @@ namespace DearModdingUI
 		auto windowFlags =
 			ImGuiWindowFlags_NoCollapse |
 			ImGuiWindowFlags_NoScrollbar;
+		if (Theme::ActiveLook().shape.framedPanes)
+			windowFlags |= ImGuiWindowFlags_NoBackground;
 		static bool wasDocked = false;
 		if (!wasDocked)
 			windowFlags |= ImGuiWindowFlags_NoTitleBar;
@@ -1072,8 +1131,9 @@ namespace DearModdingUI
 				open = false;
 			ImGui::BeginChild(
 				"Dear Modding Menus Table",
-				{ 0.0f, -BottomBarHeight(
-					FooterRowHeight(), Theme::kChromeSeparatorThickness) });
+				{ 0.0f, -(BottomBarHeight(
+					FooterRowHeight(), Theme::kChromeSeparatorThickness) + RowHelpHeight()) });
+			ImRect page;
 			if (ImGui::BeginTable(
 					"Dear Modding Menus Table",
 					2,
@@ -1110,7 +1170,7 @@ namespace DearModdingUI
 							DMUI_INVALID_PAGE_HANDLE :
 							state.activePage);
 				}
-				DrawContent(model, state);
+				page = DrawContent(model, state);
 				ImGui::EndTable();
 				ControllerNavigation::EndPanes();
 			}
@@ -1146,10 +1206,14 @@ namespace DearModdingUI
 				}
 			}
 
-			DrawFooter(model, state);
+			DrawRowHelp(page);
+			if (DrawFooter(model, state))
+				open = false;
 			DrawScreen();
 		}
+		auto* window = ImGui::GetCurrentWindow();
 		ImGui::End();
+		Theme::DrawTextShadows(*window);
 		if (!open)
 			CloseShellAndSaveLayout();
 	}

@@ -183,9 +183,10 @@ $DMUI_Settings_Appearance	Apparence
 $DMUI_Settings_Preset	Préréglage
 $DMUI_Settings_PresetHelp	Change l'apparence de tout le menu. Les paramètres que vous avez modifiés sont conservés.
 $DMUI_Preset_Default	Par défaut
-$DMUI_Preset_FalloutHelp	Ressemble à l'écran du Pip-Boy et utilise sa couleur.
-$DMUI_Preset_HighContrast	Contraste élevé
-$DMUI_Preset_HighContrastHelp	Blanc sur noir, avec une bordure autour de chaque commande.
+$DMUI_Preset_FalloutHelp	Ressemble au menu pause du jeu et utilise la couleur du HUD.
+$DMUI_Preset_Light	Clair
+$DMUI_Preset_LightHelp	Texte sombre sur fond clair.
+$DMUI_Preset_PipBoyHelp	Ressemble à l'écran du Pip-Boy et utilise sa couleur.
 $DMUI_Preset_Unreadable	{} n'a pas pu être lu : {}
 $DMUI_Preset_UnknownColor	{} n'est pas une couleur du menu
 $DMUI_Preset_Problems	Certains fichiers de préréglage contiennent des erreurs : {}
@@ -387,6 +388,8 @@ $DMUI_Page_ShowAll	Afficher tous les paramètres
 $DMUI_Controls_AlreadyDefaultTooltip	Ce paramètre utilise déjà sa valeur par défaut.
 $DMUI_Controls_SettingColumn	Paramètre
 $DMUI_Controls_ValueColumn	Valeur
+$DMUI_Controls_On	OUI
+$DMUI_Controls_Off	NON
 $DMUI_SettingsPage_AppliesNow	S'applique immédiatement.
 $DMUI_SettingsPage_Apply	Appliquer ({})
 $DMUI_SettingsPage_ApplyTooltipOne	Appliquer enregistre {} modification en attente.

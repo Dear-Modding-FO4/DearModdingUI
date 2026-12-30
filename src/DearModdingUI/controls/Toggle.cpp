@@ -1,7 +1,9 @@
 #include <DearModdingUI/controls/Toggle.h>
 
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/FieldRow.h>
 #include <DearModdingUI/controls/Motion.h>
+#include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <Support/SizedStruct.h>
 
@@ -51,6 +53,23 @@ namespace DearModdingUI
 		}
 	}
 
+	namespace
+	{
+		// On or Off across the whole value, as the game writes it.
+		[[nodiscard]] bool DrawWord(const char* a_id, bool& a_value) noexcept
+		{
+			const auto pressed = ImGui::InvisibleButton(
+				a_id, { ImGui::CalcItemWidth(), ImGui::GetFrameHeight() });
+			if (pressed)
+				a_value = !a_value;
+			ImGui::RenderTextClipped(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+				a_value ? Localization::Text("$DMUI_Controls_On", "ON") :
+						  Localization::Text("$DMUI_Controls_Off", "OFF"),
+				nullptr, nullptr, { 0.5f, 0.5f });
+			return pressed;
+		}
+	}
+
 	DMUI_ToggleResult DrawToggle(const DMUI_ToggleDescriptor& a_toggle)
 	{
 		auto result = Support::MakeSized<DMUI_ToggleResult>();
@@ -58,8 +77,10 @@ namespace DearModdingUI
 
 		auto value = a_toggle.value != 0;
 		ImGui::PushID(a_toggle.id);
-		auto edited = DrawBox("##Toggle", value);
-		if (a_toggle.label && a_toggle.label[0] != '\0')
+		const auto labeled = a_toggle.label && a_toggle.label[0] != '\0';
+		auto edited = FieldRow::PlainValue() && !labeled ?
+			DrawWord("##Toggle", value) : DrawBox("##Toggle", value);
+		if (labeled)
 		{
 			const auto& style = ImGui::GetStyle();
 			ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);

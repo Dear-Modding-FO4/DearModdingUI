@@ -1,6 +1,7 @@
 #include "HostLegacyAbi.h"
 
 #include <DearModdingUI/host/ControllerNavigation.h>
+#include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/MenuDismissal.h>
 #include <DearModdingUI/localization/Localization.h>
@@ -90,7 +91,13 @@ namespace DearModdingUI
 			.language = &CopyLanguage,
 			.log = &Log,
 			.consumeEscape = &ConsumeEscape,
-			.resetFocusedRow = &ControllerNavigation::ResetFocusedRow
+			.resetFocusedRow = &ControllerNavigation::ResetFocusedRow,
+			.headingLook = +[](ImVec4& a_rest, ImVec4& a_hovered, float& a_minimizedFactor) noexcept {
+				const auto& heading = Theme::ActiveLook().heading;
+				a_rest = Theme::Resolve(heading.colorDefault);
+				a_hovered = Theme::Resolve(heading.colorHovered);
+				a_minimizedFactor = heading.minimizedFactor;
+			}
 		};
 		return getAPI ? static_cast<const DMUI_HostAPI*>(getAPI(a_requested, &services)) : nullptr;
 	}

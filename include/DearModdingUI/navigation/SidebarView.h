@@ -39,6 +39,7 @@ namespace DearModdingUI
 	{
 		kTree,
 		kList,
+		kHalfList,
 		kRail
 	};
 

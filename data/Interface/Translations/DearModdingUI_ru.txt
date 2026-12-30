@@ -199,9 +199,10 @@ $DMUI_Settings_Appearance	Внешний вид
 $DMUI_Settings_Preset	Пресет
 $DMUI_Settings_PresetHelp	Меняет вид всего меню. Настройки, которые вы изменили сами, сохраняются.
 $DMUI_Preset_Default	Стандартный
-$DMUI_Preset_FalloutHelp	Выглядит как экран Пип-боя и использует его цвет.
-$DMUI_Preset_HighContrast	Высокий контраст
-$DMUI_Preset_HighContrastHelp	Белое на черном, с рамкой вокруг каждого элемента управления.
+$DMUI_Preset_FalloutHelp	Выглядит как меню паузы игры и использует цвет HUD.
+$DMUI_Preset_Light	Светлый
+$DMUI_Preset_LightHelp	Тёмный текст на светлом фоне.
+$DMUI_Preset_PipBoyHelp	Выглядит как экран Пип-боя и использует его цвет.
 $DMUI_Preset_Unreadable	Не удалось прочитать {}: {}
 $DMUI_Preset_UnknownColor	{} не является цветом меню
 $DMUI_Preset_Problems	В некоторых файлах пресетов есть ошибки: {}
@@ -409,6 +410,8 @@ $DMUI_Page_ShowAll	Показать все настройки
 $DMUI_Controls_AlreadyDefaultTooltip	Эта настройка уже использует значение по умолчанию.
 $DMUI_Controls_SettingColumn	Настройка
 $DMUI_Controls_ValueColumn	Значение
+$DMUI_Controls_On	ВКЛ
+$DMUI_Controls_Off	ВЫКЛ
 $DMUI_SettingsPage_AppliesNow	Применяется сразу.
 $DMUI_SettingsPage_Apply	Применить ({})
 $DMUI_SettingsPage_ApplyTooltipOne	Применить сохраняет ожидающие изменения: {}.

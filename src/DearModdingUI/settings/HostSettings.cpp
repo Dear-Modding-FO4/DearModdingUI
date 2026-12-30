@@ -403,14 +403,13 @@ namespace DearModdingUI::HostSettings
 	void RefreshGameColors() noexcept
 	{
 		EnsureLoaded();
-		const auto color = ReadGameColor(GameColorSource::kPipboy);
-		if (!color)
-			return;
 		const std::scoped_lock lock{ s_settingsMutex };
 		for (auto& preset : s_presets)
 		{
+			const auto color = preset.gameAccent ?
+				ReadGameColor(*preset.gameAccent) : std::nullopt;
 			auto& accent = preset.settings.accentColor;
-			if (!preset.pipboyAccent || accent == *color)
+			if (!color || accent == *color)
 				continue;
 			if (s_settings.preset == preset.name && s_settings.accentColor == accent)
 				s_settings.accentColor = *color;

@@ -50,6 +50,9 @@ namespace DearModdingUI::Theme
 
 	void PopFont() noexcept {}
 
+	void PushInverted() noexcept {}
+	void PopInverted() noexcept {}
+
 	namespace colors
 	{
 		ImVec4 Accent() noexcept

@@ -325,6 +325,15 @@ namespace DearModdingUI
 		return ImMax(ImFloor(a_weight * Theme::Scale()), a_weight);
 	}
 
+	void DrawValueArrow(ImVec2 a_base, float a_half, float a_reach) noexcept
+	{
+		ImGui::GetWindowDrawList()->AddTriangleFilled(
+			{ a_base.x + a_reach, a_base.y },
+			{ a_base.x, a_base.y + a_half },
+			{ a_base.x, a_base.y - a_half },
+			ImGui::GetColorU32(ImGuiCol_Text));
+	}
+
 	float BottomBarHeight(float a_rowHeight, float a_ruleWeight) noexcept
 	{
 		const auto& style = ImGui::GetStyle();
@@ -779,7 +788,7 @@ namespace DearModdingUI
 				contentBottom + ImGui::GetStyle().ItemInnerSpacing.y
 			});
 			auto color = Theme::PaletteColor(ImGuiCol_Text);
-			color.w *= Theme::kVersionTextOpacity;
+			color.w *= Theme::ActiveLook().heading.summaryOpacity;
 			const Theme::FontGuard font{ Theme::FontRole::kSubtext };
 			ImGui::PushStyleColor(ImGuiCol_Text, color);
 			ImGui::TextWrapped("%s", a_options.summary);

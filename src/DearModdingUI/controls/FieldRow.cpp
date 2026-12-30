@@ -41,6 +41,8 @@ namespace DearModdingUI::FieldRow
 			Layout layout{ Layout::kLabelValue };
 			bool changed{};
 			bool highlight{};
+			bool chosen{};
+			ImGuiID heightKey{};
 			bool fullSpanClipPushed{};
 			// Room kept beside an unlabeled compact row's control.
 			bool resetReserved{};
@@ -73,9 +75,36 @@ namespace DearModdingUI::FieldRow
 		thread_local std::string s_help;
 		thread_local std::string s_feedback;
 		thread_local std::vector<SuspendedRow> s_suspended;
+		thread_local std::string s_chosenHelp;
+
+		[[nodiscard]] bool IsMenuRow() noexcept
+		{
+			return Theme::ActiveLook().shape.menuRows && s_row.layout == Layout::kLabelValue;
+		}
+
+		// The row's height is last frame's, since its fill is drawn before it.
+		[[nodiscard]] bool IsUnderPointerOrFocus(const ImVec2& a_origin) noexcept
+		{
+			const auto& g = *ImGui::GetCurrentContext();
+			const auto height = ImGui::GetStateStorage()->GetFloat(s_row.heightKey);
+			const ImRect row{ a_origin,
+				{ a_origin.x + ImGui::GetContentRegionAvail().x, a_origin.y + height } };
+			if (g.NavCursorVisible && g.NavHighlightItemUnderNav)
+			{
+				const auto center = ControllerNavigation::FocusedItemCenter();
+				return center && g.NavWindow == g.CurrentWindow && row.Contains(*center);
+			}
+			// A drag keeps its row, wherever the pointer goes.
+			if (g.ActiveId)
+				return g.ActiveIdWindow == g.CurrentWindow &&
+					row.Contains(g.IO.MouseClickedPos[ImGuiMouseButton_Left]);
+			return ImGui::IsWindowHovered() && row.Contains(g.IO.MousePos);
+		}
 
 		void Close() noexcept
 		{
+			if (s_row.chosen)
+				Theme::PopInverted();
 			s_row = {};
 			s_feedback.clear();
 		}
@@ -283,6 +312,21 @@ namespace DearModdingUI::FieldRow
 		return s_row.open;
 	}
 
+	bool PlainValue() noexcept
+	{
+		return s_row.open && IsMenuRow();
+	}
+
+	bool IsChosen() noexcept
+	{
+		return s_row.chosen;
+	}
+
+	std::string TakeChosenHelp() noexcept
+	{
+		return std::exchange(s_chosenHelp, {});
+	}
+
 	bool Suspend() noexcept
 	{
 		try
@@ -307,6 +351,8 @@ namespace DearModdingUI::FieldRow
 		s_label = std::move(row.label);
 		s_help = std::move(row.help);
 		s_feedback = std::move(row.feedback);
+		if (s_row.chosen)
+			Theme::PushInverted();
 	}
 
 	bool Begin(const Spec& a_row) noexcept
@@ -349,6 +395,18 @@ namespace DearModdingUI::FieldRow
 		s_row.index = joins ? s_run.count : 0;
 
 		ImGui::PushID(a_row.id);
+		s_row.heightKey = ImGui::GetID("##Height");
+		if (IsMenuRow())
+		{
+			s_row.chosen = IsUnderPointerOrFocus(ImGui::GetCursorScreenPos());
+			if (s_row.chosen)
+				s_chosenHelp = std::move(s_help);
+			s_help.clear();
+		}
+		const auto fill = s_row.chosen ? ImGui::GetColorU32(Theme::colors::Accent()) :
+			ImGui::GetColorU32(s_row.index % 2 != 0 ? ImGuiCol_TableRowBgAlt : ImGuiCol_TableRowBg);
+		if (s_row.chosen)
+			Theme::PushInverted();
 		if (!ImGui::BeginTable(
 				"##DearModdingUI.FieldRow",
 				2,
@@ -363,10 +421,7 @@ namespace DearModdingUI::FieldRow
 		s_row.window = window;
 		s_row.tableId = ImGui::GetCurrentTable()->ID;
 		ImGui::TableNextRow();
-		ImGui::TableSetBgColor(
-			ImGuiTableBgTarget_RowBg0,
-			ImGui::GetColorU32(
-				s_row.index % 2 != 0 ? ImGuiCol_TableRowBgAlt : ImGuiCol_TableRowBg));
+		ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg0, fill);
 		(void)ImGui::TableSetColumnIndex(0);
 
 		const auto labelOrigin = ImGui::GetCursorScreenPos();
@@ -553,6 +608,8 @@ namespace DearModdingUI::FieldRow
 				bounds.Min,
 				{ bounds.Max.x, bounds.Min.y },
 				ImGui::GetColorU32(ImGuiCol_TableBorderLight));
+		if (IsMenuRow())
+			s_row.window->StateStorage.SetFloat(s_row.heightKey, bounds.GetHeight());
 		s_run = { s_row.window, ImGui::GetFrameCount(), bounds.Max.y, s_row.index + 1 };
 		Close();
 		return resetPressed;

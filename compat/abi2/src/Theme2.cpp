@@ -1,5 +1,7 @@
 #include "Theme2.h"
 
+#include "Platform2.h"
+
 #include <DearModdingUI/controls/FieldFeedback.h>
 #include <DearModdingUI/presentation/Theme.h>
 #include <DearModdingUI/settings/HostSettings.h>
@@ -72,6 +74,14 @@ namespace DearModdingUI::Theme
 	float SearchScale() noexcept { return FontSize(FontRole::kBody) / kSearchBaselineFontSize; }
 	ImVec4 IconTint() noexcept { return Unpack(s_theme.icon); }
 	DMUI_ThemeColors ColorSnapshot() noexcept { return MakeColorSnapshot(colors::Accent()); }
+
+	FeatureHeadingDefaults LiveHeading() noexcept
+	{
+		FeatureHeadingDefaults heading;
+		Abi2::Host().headingLook(
+			heading.colorDefault, heading.colorHovered, heading.minimizedFactor);
+		return heading;
+	}
 
 	FontGuard::FontGuard(FontRole a_role, float a_scale) noexcept :
 		m_pushed(PushFont(a_role, a_scale))
