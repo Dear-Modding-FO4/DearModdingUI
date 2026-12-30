@@ -103,16 +103,24 @@ namespace DearModdingUI
 		}
 		if (capturing || Tooltip::IsDueOrNavigated())
 		{
-			const auto* tooltip = Present(a_capture.tooltip) ? a_capture.tooltip : nullptr;
-			ImGui::SetTooltip("%s%s%s%s%s%s%s",
-				tooltip ? tooltip : "", tooltip ? "\n" : "", text,
-				warning ? "\n" : "", warning ? warning : "",
-				a_capture.captureEnabled ? "\n" : "",
-				a_capture.captureEnabled ?
-					Localization::Text(
-						"$DMUI_Controls_ReleaseToBind",
-						"Release to bind. Esc / B cancels.") :
-					"");
+			std::string lines;
+			const auto add = [&lines](const char* a_line) {
+				if (!Present(a_line))
+					return;
+				if (!lines.empty())
+					lines += '\n';
+				lines += a_line;
+			};
+			add(a_capture.tooltip);
+			if (ImGui::CalcTextSize(text).x > textClip.GetWidth())
+				add(text);
+			add(warning);
+			if (capturing)
+				add(Localization::Text(
+					"$DMUI_Controls_ReleaseToBind",
+					"Release to bind. Esc / B cancels."));
+			if (!lines.empty())
+				ImGui::SetTooltip("%s", lines.c_str());
 		}
 		if (clearable)
 		{
