@@ -284,6 +284,23 @@ namespace DearModdingUI
 			actions.Add(extent, [&](const RegisteredAction& a_action) {
 				return a_action.page == a_page.handle;
 			});
+			const auto pinned = std::ranges::contains(HostSettings::PinnedPages(), a_page.key);
+			const auto* const pinLabel = pinned ?
+				Localization::Text("$DMUI_Shell_UnpinPage", "Unpin") :
+				Localization::Text("$DMUI_Shell_PinPage", "Pin to the top of the sidebar");
+			const auto pinGlyph = FindPhosphorSlugGlyphOrZero("push-pin");
+			actions.buttons.push_back({
+				.id = "##DearModdingUI.PinPage",
+				.width = ActionButtonWidth(
+					HasIconGlyph(pinGlyph),
+					ImGui::CalcTextSize(pinLabel).x,
+					extent,
+					ImGui::GetStyle().FramePadding.x),
+				.glyph = pinGlyph,
+				.fallbackLabel = pinLabel,
+				.tooltip = pinLabel,
+				.active = pinned
+			});
 			const auto pressed = DrawTitleRow({
 				.title = a_page.displayName.c_str(),
 				.titleScale = Theme::kFeatureTitleScale,
@@ -293,7 +310,11 @@ namespace DearModdingUI
 					nullptr :
 					a_page.summary.c_str()
 			});
-			if (pressed)
+			if (!pressed)
+				return;
+			if (*pressed == actions.handles.size())
+				HostSettings::SetPagePinned(a_page.key, !pinned);
+			else
 				PressAction(actions.handles[*pressed]);
 		}
 
@@ -837,6 +858,7 @@ namespace DearModdingUI
 					model,
 					statuses,
 					state,
+					HostSettings::PinnedPages(),
 					state.sidebarLayout,
 					state.sidebar);
 				if (sidebar.openPalette)

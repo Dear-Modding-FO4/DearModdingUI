@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace DearModdingUI
 {
@@ -220,8 +221,9 @@ namespace DearModdingUI
 		int32_t mainMenuEntryPosition{ kDefaultMenuEntryPosition };
 		bool settingsMenuEntry{ true };
 		bool mcmMenus{ true };
-		// Host state, not a preference; the Settings page never edits it.
+		// Host state, not preferences; the Settings page never edits it.
 		bool toggleHintShown{ false };
+		std::vector<std::string> pinnedPages;
 
 		[[nodiscard]] bool operator==(
 			const PersistedHostInterfaceSettings&) const noexcept = default;
@@ -531,6 +533,9 @@ namespace DearModdingUI
 		void ReportRowAboveSettings(StartMenu a_menu, uint32_t a_row) noexcept;
 		// Empty until that menu has opened this session.
 		[[nodiscard]] std::optional<uint32_t> RowAboveSettings(StartMenu a_menu) noexcept;
+		// Navigation page keys, oldest pin first; pages of absent mods stay listed.
+		[[nodiscard]] const std::vector<std::string>& PinnedPages() noexcept;
+		void SetPagePinned(std::string_view a_key, bool a_pinned) noexcept;
 		[[nodiscard]] bool SetHotkeyOverride(
 			std::string_view a_id,
 			std::string_view a_chord,

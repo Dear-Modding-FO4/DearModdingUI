@@ -34,6 +34,8 @@ $DMUI_Shell_Close	Fermer
 $DMUI_Shell_StatusDetailsTitle	Détails du statut
 $DMUI_Shell_NavigationRejected	La demande de navigation a été rejetée.
 $DMUI_Shell_CloseMenu	Fermer le menu
+$DMUI_Shell_PinPage	Épingler en haut de la barre latérale
+$DMUI_Shell_UnpinPage	Détacher
 $DMUI_Shell_PageFailedTitle	{} n'a pas pu être affiché
 $DMUI_Shell_PageFailedBody	Le rappel de page du mod a échoué et a été désactivé pour cette session. Les autres pages restent disponibles.
 $DMUI_Shell_ActionFailedTooltip	Action désactivée après l'échec de son rappel.
@@ -74,6 +76,7 @@ $DMUI_Nav_SettingsPageSummary	Configurer l'interface du menu partagé, la lisibi
 $DMUI_Nav_ChangelogPageSummary	Ce qui a changé dans chaque version de DearModdingUI.
 $DMUI_Nav_HomePageSummary	Aperçu du statut de l'hôte du menu partagé.
 $DMUI_Nav_Mods	Mods
+$DMUI_Nav_Pinned	Épinglées
 $DMUI_Nav_Pages	Pages
 $DMUI_Nav_SelectModHint	Sélectionner un mod pour parcourir ses pages.
 $DMUI_Nav_AllMods	Tous les mods

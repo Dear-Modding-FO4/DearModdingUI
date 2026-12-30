@@ -170,6 +170,7 @@ namespace DearModdingUI
 	struct SidebarBrowsingState
 	{
 		DrillDownState drillDown;
+		bool pinnedExpanded{ true };
 		std::map<ClientOrigin, bool> originExpansion;
 		std::map<std::string, bool> categoryExpansion;
 		std::map<std::string, bool> modExpansion;
@@ -179,7 +180,7 @@ namespace DearModdingUI
 		const NavigationClient& a_client,
 		std::string_view a_categoryId)
 	{
-		return NavigationCategoryKey(a_client.id, a_categoryId);
+		return NavigationKey(a_client.id, a_categoryId);
 	}
 
 	inline void RevealSidebarOrigin(

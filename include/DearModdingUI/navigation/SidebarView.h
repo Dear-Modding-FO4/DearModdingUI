@@ -47,8 +47,11 @@ namespace DearModdingUI
 		const NavigationModel& model;
 		std::span<const ClientStatus> statuses;
 		const ClientSelectionState& selection;
+		std::span<const std::string> pinnedPages;
 		SidebarViewState& browsing;
 		SidebarNavigationIntent& intent;
+		// The Pinned group lights the open page, so its usual row does not.
+		bool activePagePinned{};
 	};
 
 	void DrawSidebarClients(
@@ -62,6 +65,8 @@ namespace DearModdingUI
 		const NavigationModel& a_model,
 		std::span<const ClientStatus> a_statuses,
 		const ClientSelectionState& a_selection,
+		// Page keys, in the order they were pinned.
+		std::span<const std::string> a_pinnedPages,
 		SidebarLayoutKind a_layout,
 		SidebarViewState& a_state) noexcept;
 }

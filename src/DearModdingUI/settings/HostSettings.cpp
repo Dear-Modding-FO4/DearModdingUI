@@ -46,8 +46,14 @@ namespace DearModdingUI::HostSettings
 		std::mutex s_settingsMutex;
 		HostInterfaceSettings s_settings;
 		using OverridesBySlot = std::array<std::map<std::string, std::string>, 2>;
-		OverridesBySlot s_hotkeyOverrides;
-		bool s_toggleHintShown{ false };
+		// What the player set outside the Settings page, saved in the same file.
+		struct PlayerState
+		{
+			OverridesBySlot hotkeyOverrides;
+			bool toggleHintShown{ false };
+			std::vector<std::string> pinnedPages;
+		};
+		PlayerState s_player;
 		bool s_loaded{ false };
 		std::mutex s_configurationHealthMutex;
 		HostSettingsHealthState s_configurationHealthState;
@@ -144,11 +150,12 @@ namespace DearModdingUI::HostSettings
 					auto loaded = LoadHostInterfaceSettings(ConfigPath());
 					const std::scoped_lock lock{ s_settingsMutex };
 					s_settings = std::move(loaded.settings);
-					s_hotkeyOverrides = { std::move(loaded.hotkeys), std::move(loaded.gamepadHotkeys) };
-					s_toggleHintShown = loaded.toggleHintShown;
+					s_player = { { std::move(loaded.hotkeys), std::move(loaded.gamepadHotkeys) },
+						loaded.toggleHintShown, std::move(loaded.pinnedPages) };
 					s_loaded = loaded.disposition != HostSettingsLoadDisposition::kFailed;
 					for (const auto slot : kHotkeySlots)
-						Actions::InitializeOverrides(s_hotkeyOverrides[static_cast<size_t>(slot)], slot);
+						Actions::InitializeOverrides(
+							s_player.hotkeyOverrides[static_cast<size_t>(slot)], slot);
 					UpdateMenuToggleChord();
 					s_revision.Advance();
 					{
@@ -212,8 +219,7 @@ namespace DearModdingUI::HostSettings
 
 		[[nodiscard]] bool SaveSettings(
 			const HostInterfaceSettings& a_settings,
-			const OverridesBySlot& a_hotkeyOverrides,
-			bool a_toggleHintShown,
+			const PlayerState& a_player,
 			Support::Message& a_error) noexcept
 		{
 			try
@@ -226,9 +232,10 @@ namespace DearModdingUI::HostSettings
 				}
 				auto persisted =
 					EncodeNormalizedHostInterfaceSettings(a_settings);
-				persisted.hotkeys = a_hotkeyOverrides[0];
-				persisted.gamepadHotkeys = a_hotkeyOverrides[1];
-				persisted.toggleHintShown = a_toggleHintShown;
+				persisted.hotkeys = a_player.hotkeyOverrides[0];
+				persisted.gamepadHotkeys = a_player.hotkeyOverrides[1];
+				persisted.toggleHintShown = a_player.toggleHintShown;
+				persisted.pinnedPages = a_player.pinnedPages;
 				const auto result = PersistHostInterfaceSettings(
 					ConfigPath(),
 					persisted);
@@ -271,11 +278,11 @@ namespace DearModdingUI::HostSettings
 			Support::Message error;
 			{
 				const std::scoped_lock lock{ s_settingsMutex };
-				auto updated = s_hotkeyOverrides;
-				updated[static_cast<size_t>(a_slot)] = Actions::Overrides(a_slot);
-				if (SaveSettings(s_settings, updated, s_toggleHintShown, error))
+				auto updated = s_player;
+				updated.hotkeyOverrides[static_cast<size_t>(a_slot)] = Actions::Overrides(a_slot);
+				if (SaveSettings(s_settings, updated, error))
 				{
-					s_hotkeyOverrides = std::move(updated);
+					s_player = std::move(updated);
 					return true;
 				}
 			}
@@ -333,7 +340,7 @@ namespace DearModdingUI::HostSettings
 					Localization::Text(kSettingsSavedText));
 				return true;
 			}
-			if (!SaveSettings(a_settings, s_hotkeyOverrides, s_toggleHintShown, error))
+			if (!SaveSettings(a_settings, s_player, error))
 			{
 				REX::WARN(
 					"DearModdingUI: interface settings could not be persisted: {}"sv,
@@ -419,14 +426,43 @@ namespace DearModdingUI::HostSettings
 		Support::Message error;
 		{
 			const std::scoped_lock lock{ s_settingsMutex };
-			if (s_toggleHintShown || !s_loaded)
+			if (s_player.toggleHintShown || !s_loaded)
 				return false;
-			s_toggleHintShown = true;
-			if (SaveSettings(s_settings, s_hotkeyOverrides, true, error))
+			s_player.toggleHintShown = true;
+			if (SaveSettings(s_settings, s_player, error))
 				return true;
 		}
 		REX::WARN("DearModdingUI: toggle hint state could not be persisted: {}"sv, error.English());
 		return true;
+	}
+
+	const std::vector<std::string>& PinnedPages() noexcept
+	{
+		thread_local Support::Derived<uint64_t, std::vector<std::string>> cache;
+		return cache.Get(Revision(), []() {
+			const std::scoped_lock lock{ s_settingsMutex };
+			return s_player.pinnedPages;
+		});
+	}
+
+	void SetPagePinned(std::string_view a_key, bool a_pinned) noexcept
+	{
+		EnsureLoaded();
+		Support::Message error;
+		{
+			const std::scoped_lock lock{ s_settingsMutex };
+			auto updated = s_player;
+			std::erase(updated.pinnedPages, a_key);
+			if (a_pinned)
+				updated.pinnedPages.emplace_back(a_key);
+			if (SaveSettings(s_settings, updated, error))
+			{
+				s_player = std::move(updated);
+				s_revision.Advance();
+				return;
+			}
+		}
+		(void)SetHostStatus(DMUI_SEVERITY_ERROR, Localization::Render(error));
 	}
 
 	bool SetHotkeyOverride(

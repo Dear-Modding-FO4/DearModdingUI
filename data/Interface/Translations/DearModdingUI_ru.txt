@@ -34,6 +34,8 @@ $DMUI_Shell_Close	Закрыть
 $DMUI_Shell_StatusDetailsTitle	Подробности статуса
 $DMUI_Shell_NavigationRejected	Запрос навигации отклонён.
 $DMUI_Shell_CloseMenu	Закрыть меню
+$DMUI_Shell_PinPage	Закрепить вверху боковой панели
+$DMUI_Shell_UnpinPage	Открепить
 $DMUI_Shell_PageFailedTitle	{} не удалось отобразить
 $DMUI_Shell_PageFailedBody	Обратный вызов страницы мода завершился ошибкой и отключён для этой сессии. Остальные страницы доступны.
 $DMUI_Shell_ActionFailedTooltip	Действие отключено после сбоя его обратного вызова.
@@ -74,6 +76,7 @@ $DMUI_Nav_SettingsPageSummary	Настройка интерфейса общег
 $DMUI_Nav_ChangelogPageSummary	Что изменилось в каждой версии DearModdingUI.
 $DMUI_Nav_HomePageSummary	Краткий статус хоста общего меню.
 $DMUI_Nav_Mods	Моды
+$DMUI_Nav_Pinned	Закреплённые
 $DMUI_Nav_Pages	Страницы
 $DMUI_Nav_SelectModHint	Выберите мод, чтобы просмотреть его страницы.
 $DMUI_Nav_AllMods	Все моды

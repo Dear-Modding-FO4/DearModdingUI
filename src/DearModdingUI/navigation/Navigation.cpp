@@ -216,15 +216,15 @@ namespace DearModdingUI
 			a_client.id + "/" + a_page.id;
 	}
 
-	std::string NavigationCategoryKey(
+	std::string NavigationKey(
 		std::string_view a_clientId,
-		std::string_view a_categoryId)
+		std::string_view a_id)
 	{
 		std::string key;
-		key.reserve(a_clientId.size() + a_categoryId.size() + 1);
+		key.reserve(a_clientId.size() + a_id.size() + 1);
 		key.append(a_clientId);
 		key.push_back('/');
-		key.append(a_categoryId);
+		key.append(a_id);
 		return key;
 	}
 
@@ -364,9 +364,12 @@ namespace DearModdingUI
 			}
 			for (auto& category : navigationClient.categories)
 			{
-				category.key = NavigationCategoryKey(navigationClient.id, category.id);
+				category.key = NavigationKey(navigationClient.id, category.id);
 				for (auto& page : category.pages)
+				{
 					page.rowLabel = PageRowLabel(navigationClient, page);
+					page.key = NavigationKey(navigationClient.id, page.id);
+				}
 			}
 			const std::array primary{ std::string_view{ client->iconMetadata } };
 			navigationClient.iconSelection = IconResolver::Resolve({

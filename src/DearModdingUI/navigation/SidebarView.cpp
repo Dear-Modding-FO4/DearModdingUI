@@ -163,28 +163,98 @@ namespace DearModdingUI
 			});
 		}
 
+		[[nodiscard]] RowResult DrawPageRow(
+			const SidebarViewContext& a_context,
+			const NavigationPage& a_page,
+			RowOptions a_options) noexcept
+		{
+			a_options.id = a_page.rowLabel.c_str();
+			a_options.label = a_page.displayName.c_str();
+			if (PageFailed(a_page.handle))
+				a_options.disabledColor = ImGui::GetColorU32(
+					Theme::StatusTextColor(DMUI_SEVERITY_ERROR));
+			const auto row = DrawSelectableRow(a_options);
+			if (row.pressed)
+				a_context.intent.Offer(NavigationRequest::Page(a_page.handle));
+			return row;
+		}
+
 		void DrawPageRows(
 			const SidebarViewContext& a_context,
 			const NavigationCategory& a_category) noexcept
 		{
 			const Theme::FontGuard font{ Theme::FontRole::kSubtext };
 			for (const auto& page : a_category.pages)
+				(void)DrawPageRow(a_context, page, {
+					.selected = page.handle == a_context.selection.activePage &&
+						!a_context.activePagePinned });
+		}
+
+		struct PinnedPage
+		{
+			const NavigationClient* client;
+			const NavigationPage* page;
+		};
+
+		[[nodiscard]] std::vector<PinnedPage> FindPinnedPages(
+			const NavigationModel& a_model, std::span<const std::string> a_keys)
+		{
+			std::vector<PinnedPage> pins;
+			for (const auto& key : a_keys)
+				for (const auto& client : a_model.clients)
+					for (const auto& category : client.categories)
+						for (const auto& page : category.pages)
+							if (page.key == key)
+								pins.push_back({ &client, &page });
+			return pins;
+		}
+
+		void DrawPinnedPages(SidebarViewContext& a_context)
+		{
+			const auto pins = FindPinnedPages(a_context.model, a_context.pinnedPages);
+			if (pins.empty())
+				return;
+			auto& expanded = a_context.browsing.pinnedExpanded;
 			{
-				const auto failed = PageFailed(page.handle);
-				const auto row = DrawSelectableRow({
-					.id = page.rowLabel.c_str(),
-					.label = page.displayName.c_str(),
-					.selected =
-						page.handle == a_context.selection.activePage,
-					.disabledColor = failed ?
-						std::optional<ImU32>{ ImGui::GetColorU32(
-							Theme::StatusTextColor(DMUI_SEVERITY_ERROR)) } :
-						std::nullopt
+				const Theme::FontGuard font{ Theme::FontRole::kHeading };
+				DrawRuledHeading({
+					.key = "##DearModdingPinned",
+					.text = Localization::Text("$DMUI_Nav_Pinned", "Pinned"),
+					.glyph = FindPhosphorSlugGlyphOrZero("push-pin"),
+					.expanded = &expanded,
+					.style = RuledHeadingStyle::kDivider
 				});
-				if (row.pressed)
-					a_context.intent.Offer(
-						NavigationRequest::Page(page.handle));
 			}
+			if (!expanded)
+				return;
+			ImGui::PushID("Pinned");
+			for (const auto& [client, page] : pins)
+			{
+				const auto active = page->handle == a_context.selection.activePage;
+				a_context.activePagePinned |= active;
+				const Theme::FontGuard font{ Theme::FontRole::kSubtext };
+				const auto& style = ImGui::GetStyle();
+				const auto* const mod = client->displayName.c_str();
+				auto modSize = ImGui::CalcTextSize(mod);
+				const auto modWidth = (std::min)(
+					modSize.x, ImGui::GetContentRegionAvail().x * 0.5f);
+				const auto row = DrawPageRow(a_context, *page, {
+					.selected = active,
+					.glyph = ResolveNavigationClientIconGlyph(*client),
+					.trailingWidth = modWidth + style.ItemSpacing.x });
+				const auto maxX = row.rect.Max.x - style.FramePadding.x;
+				ImGui::PushStyleColor(ImGuiCol_Text, Theme::ToneColor(DMUI_TONE_MUTED));
+				ImGui::RenderTextEllipsis(
+					ImGui::GetWindowDrawList(),
+					{ maxX - modWidth, RowContentY(row.rect.Min.y, row.rect.GetHeight(), modSize.y) },
+					{ maxX, row.rect.Max.y },
+					maxX,
+					mod,
+					nullptr,
+					&modSize);
+				ImGui::PopStyleColor();
+			}
+			ImGui::PopID();
 		}
 
 		[[nodiscard]] bool ActivePageShown(
@@ -564,7 +634,9 @@ namespace DearModdingUI
 					a_context.selection,
 					a_kind,
 					expanded,
-					expanded && *expanded && ActivePageShown(a_context, client));
+					a_kind == SidebarClientRowKind::kTree &&
+						(a_context.activePagePinned ||
+							(expanded && *expanded && ActivePageShown(a_context, client))));
 				if (row.pressed && !expanded)
 				{
 					a_context.intent.Offer(
@@ -580,6 +652,7 @@ namespace DearModdingUI
 		const NavigationModel& a_model,
 		std::span<const ClientStatus> a_statuses,
 		const ClientSelectionState& a_selection,
+		std::span<const std::string> a_pinnedPages,
 		SidebarLayoutKind a_layout,
 		SidebarViewState& a_state) noexcept
 	{
@@ -600,13 +673,15 @@ namespace DearModdingUI
 			DrawHostPages(a_selection, intent);
 			ImGui::Spacing();
 
-			const SidebarViewContext context{
+			SidebarViewContext context{
 				a_model,
 				a_statuses,
 				a_selection,
+				a_pinnedPages,
 				a_state,
 				intent
 			};
+			DrawPinnedPages(context);
 			switch (a_layout)
 			{
 			case SidebarLayoutKind::TwoPane:

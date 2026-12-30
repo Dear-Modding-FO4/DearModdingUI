@@ -34,6 +34,8 @@ $DMUI_Shell_Close	Close
 $DMUI_Shell_StatusDetailsTitle	Status details
 $DMUI_Shell_NavigationRejected	Navigation request was rejected.
 $DMUI_Shell_CloseMenu	Close menu
+$DMUI_Shell_PinPage	Pin to the top of the sidebar
+$DMUI_Shell_UnpinPage	Unpin
 $DMUI_Shell_PageFailedTitle	{} could not be displayed
 $DMUI_Shell_PageFailedBody	The mod's page callback failed and has been disabled for this session. Other pages remain available.
 $DMUI_Shell_ActionFailedTooltip	Action disabled after its callback failed.
@@ -74,6 +76,7 @@ $DMUI_Nav_SettingsPageSummary	Configure the shared menu interface, readability, 
 $DMUI_Nav_ChangelogPageSummary	What changed in each version of DearModdingUI.
 $DMUI_Nav_HomePageSummary	At-a-glance status for the shared menu host.
 $DMUI_Nav_Mods	Mods
+$DMUI_Nav_Pinned	Pinned
 $DMUI_Nav_Pages	Pages
 $DMUI_Nav_SelectModHint	Select a mod to browse its pages.
 $DMUI_Nav_AllMods	All Mods

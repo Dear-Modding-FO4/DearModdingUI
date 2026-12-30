@@ -69,6 +69,7 @@ namespace vmm_tests
 			auto settings = EncodeHostInterfaceSettings(expected);
 			settings.hotkeys = { { "example.action", "Ctrl+H" } };
 			settings.gamepadHotkeys = { { "example.action", "PadA+PadLB" }, { "removed.action", "none" } };
+			settings.pinnedPages = { "removed_mod/page", "example/general" };
 			settings.toggleHintShown = true;
 			const auto saved = PersistHostInterfaceSettings(path, settings);
 			require(saved.saved && !saved.usedCrossVolumeFallback &&
@@ -77,6 +78,7 @@ namespace vmm_tests
 			const auto loaded = LoadHostInterfaceSettings(path);
 			require(loaded.disposition == HostSettingsLoadDisposition::kLoaded &&
 					loaded.settings == expected && loaded.toggleHintShown &&
+					loaded.pinnedPages == settings.pinnedPages &&
 					loaded.hotkeys == settings.hotkeys && loaded.gamepadHotkeys == settings.gamepadHotkeys,
 				"the replacement lost a setting, hint state, or shortcut override");
 		});

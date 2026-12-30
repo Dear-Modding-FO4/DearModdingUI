@@ -23,6 +23,7 @@ namespace DearModdingUI
 		HostInterfaceSettings settings;
 		std::map<std::string, std::string> hotkeys;
 		std::map<std::string, std::string> gamepadHotkeys;
+		std::vector<std::string> pinnedPages;
 		bool toggleHintShown{ false };
 		HostSettingsLoadDisposition disposition{
 			HostSettingsLoadDisposition::kMissing

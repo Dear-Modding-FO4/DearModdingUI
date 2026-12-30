@@ -34,6 +34,8 @@ $DMUI_Shell_Close	Schließen
 $DMUI_Shell_StatusDetailsTitle	Statusdetails
 $DMUI_Shell_NavigationRejected	Navigationsanfrage wurde abgelehnt.
 $DMUI_Shell_CloseMenu	Menü schließen
+$DMUI_Shell_PinPage	Oben in der Seitenleiste anheften
+$DMUI_Shell_UnpinPage	Lösen
 $DMUI_Shell_PageFailedTitle	{} konnte nicht angezeigt werden
 $DMUI_Shell_PageFailedBody	Der Seiten-Callback des Mods ist fehlgeschlagen und wurde für diese Sitzung deaktiviert. Andere Seiten bleiben verfügbar.
 $DMUI_Shell_ActionFailedTooltip	Aktion nach fehlgeschlagenem Callback deaktiviert.
@@ -74,6 +76,7 @@ $DMUI_Nav_SettingsPageSummary	Gemeinsame Menüoberfläche, Lesbarkeit und Eingab
 $DMUI_Nav_ChangelogPageSummary	Was sich in jeder Version von DearModdingUI geändert hat.
 $DMUI_Nav_HomePageSummary	Überblick über den Status des gemeinsamen Menü-Hosts.
 $DMUI_Nav_Mods	Mods
+$DMUI_Nav_Pinned	Angeheftet
 $DMUI_Nav_Pages	Seiten
 $DMUI_Nav_SelectModHint	Mod auswählen, um dessen Seiten zu durchsuchen.
 $DMUI_Nav_AllMods	Alle Mods

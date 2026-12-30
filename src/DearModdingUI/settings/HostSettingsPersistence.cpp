@@ -292,6 +292,7 @@ namespace DearModdingUI
 			section["bSettingsMenuEntry"] = a_settings.settingsMenuEntry;
 			section["bMCMMenus"] = a_settings.mcmMenus;
 			section["bToggleHintShown"] = a_settings.toggleHintShown;
+			section["aPinnedPages"] = a_settings.pinnedPages;
 			section["sFieldFeedbackLayout"] = a_settings.feedbackPlacement;
 			section["sMenuInfoColor"] =
 				a_settings.infoColor;
@@ -773,6 +774,10 @@ namespace DearModdingUI
 			readBindings("Hotkeys", result.hotkeys);
 			readBindings("GamepadHotkeys", result.gamepadHotkeys);
 			result.toggleHintShown = settings.toggleHintShown;
+			if (section.contains("aPinnedPages") && section.at("aPinnedPages").is_array())
+				for (const auto& key : section.at("aPinnedPages").as_array())
+					if (key.is_string())
+						result.pinnedPages.push_back(key.as_string());
 			result.settings = NormalizeSettings(
 				std::move(settings),
 				result.corrections);
@@ -788,6 +793,7 @@ namespace DearModdingUI
 			result.settings = {};
 			result.hotkeys.clear();
 			result.gamepadHotkeys.clear();
+			result.pinnedPages.clear();
 			result.disposition = HostSettingsLoadDisposition::kFailed;
 			result.detail = Support::Message{ kLoadFailed, result.path, error.what() };
 		}
@@ -796,6 +802,7 @@ namespace DearModdingUI
 			result.settings = {};
 			result.hotkeys.clear();
 			result.gamepadHotkeys.clear();
+			result.pinnedPages.clear();
 			result.disposition = HostSettingsLoadDisposition::kFailed;
 			result.detail = Support::Message{ kLoadFailedUnknown, result.path };
 		}

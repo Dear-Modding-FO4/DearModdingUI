@@ -37,6 +37,8 @@ namespace DearModdingUI
 		IconSelection iconSelection;
 		// Derived once at build; rows draw every frame.
 		std::string rowLabel;
+		// Names the page across sessions.
+		std::string key;
 	};
 
 	struct NavigationCategory
@@ -304,9 +306,9 @@ namespace DearModdingUI
 	[[nodiscard]] std::string PageRowLabel(
 		const NavigationClient& a_client,
 		const NavigationPage& a_page);
-	[[nodiscard]] std::string NavigationCategoryKey(
+	[[nodiscard]] std::string NavigationKey(
 		std::string_view a_clientId,
-		std::string_view a_categoryId);
+		std::string_view a_id);
 	[[nodiscard]] PagePresentation DecidePagePresentation(
 		const NavigationPage* a_page,
 		bool a_callbackFailed) noexcept;

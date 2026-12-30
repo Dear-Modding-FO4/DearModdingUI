@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pages, popups and highlights are animated. **Reduce animations** in Settings turns this off.
 - Overlays placed in a corner can be moved while the menu is open, if the mod allows it. They stay near that corner when the resolution changes.
 - Health lists plugins that DearModdingUI refused to load menus for, with the reason.
+- Pages can be pinned to the top of the sidebar with the pin beside their title.
 - The changelog can be read in the menu. **What's new** on Home opens it.
 
 ### Changed
