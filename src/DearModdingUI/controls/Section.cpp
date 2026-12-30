@@ -22,6 +22,7 @@ namespace DearModdingUI
 			std::string title;
 			char32_t glyph{};
 			std::optional<size_t> count;
+			std::string detail;
 			// Where a collapsible section's open state is kept; else null.
 			ImGuiStorage* openStorage{};
 			ImGuiID openKey{};
@@ -48,24 +49,20 @@ namespace DearModdingUI
 			return section;
 		}
 
-		void DrawHeader(
-			const char* a_id,
-			const char* a_title,
-			char32_t a_glyph,
-			std::optional<size_t> a_count,
-			bool* a_expanded,
-			size_t a_depth) noexcept
+		void DrawHeader(const SectionSpec& a_section, bool* a_expanded, size_t a_depth) noexcept
 		{
+			const auto* title = a_section.title ? a_section.title : "";
 			if (!IsSectionContentStart())
 				Theme::SectionSpacing();
-			if (a_title[0] == '\0' && a_glyph == 0 && !a_count)
+			if (IsPlain(a_section, title))
 				ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, SeparatorThickness());
 			else
 				DrawRuledHeading({
-					.key = a_id,
-					.text = a_title,
-					.glyph = a_glyph,
-					.count = a_count,
+					.key = a_section.id ? a_section.id : "",
+					.text = title,
+					.glyph = a_section.glyph,
+					.count = a_section.count,
+					.detail = a_section.detail,
 					.expanded = a_expanded,
 					.style = a_depth == 0 ?
 						RuledHeadingStyle::kSection :
@@ -103,12 +100,11 @@ namespace DearModdingUI
 	bool BeginSection(const SectionSpec& a_section) noexcept
 	{
 		const auto* id = a_section.id ? a_section.id : "";
-		const auto* title = a_section.title ? a_section.title : "";
 		auto section = Opened(a_section, id);
 		auto* expanded = section.openStorage ?
 			section.openStorage->GetBoolRef(section.openKey, !a_section.startCollapsed) :
 			nullptr;
-		DrawHeader(id, title, a_section.glyph, a_section.count, expanded, s_sections.size());
+		DrawHeader(a_section, expanded, s_sections.size());
 		const auto open = !expanded || *expanded;
 		(void)Push(id, std::move(section));
 		MarkSectionContentStart();
@@ -126,7 +122,13 @@ namespace DearModdingUI
 		const auto* id = a_section.id ? a_section.id : "";
 		try
 		{
-			(void)Push(id, { true, a_section.title ? a_section.title : "", a_section.glyph, a_section.count });
+			(void)Push(id, {
+				.pending = true,
+				.title = a_section.title ? a_section.title : "",
+				.glyph = a_section.glyph,
+				.count = a_section.count,
+				.detail = a_section.detail ? a_section.detail : ""
+			});
 		}
 		catch (...)
 		{
@@ -142,7 +144,12 @@ namespace DearModdingUI
 			if (!section.pending)
 				continue;
 			section.pending = false;
-			DrawHeader("", section.title.c_str(), section.glyph, section.count, nullptr, depth);
+			DrawHeader({
+				.title = section.title.c_str(),
+				.glyph = section.glyph,
+				.count = section.count,
+				.detail = section.detail.c_str()
+			}, nullptr, depth);
 		}
 	}
 

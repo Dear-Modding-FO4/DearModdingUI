@@ -13,6 +13,8 @@ namespace DearModdingUI
 		const char* title{};
 		char32_t glyph{};
 		std::optional<size_t> count;
+		// Muted text at the right end of the header.
+		const char* detail{};
 		bool collapsible{};
 		// Only the first time the section is seen.
 		bool startCollapsed{};

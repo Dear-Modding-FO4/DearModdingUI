@@ -54,6 +54,8 @@ namespace DearModdingUI
 		const char* text{ nullptr };
 		char32_t glyph{ 0 };
 		std::optional<size_t> count;
+		// Muted text at the right end.
+		const char* detail{ nullptr };
 		bool* expanded{ nullptr };
 		RuledHeadingStyle style{ RuledHeadingStyle::kSection };
 	};

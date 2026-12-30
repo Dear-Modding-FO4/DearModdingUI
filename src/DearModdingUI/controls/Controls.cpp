@@ -649,7 +649,18 @@ namespace DearModdingUI
 			(void)DrawIconText(
 				{ x + titleWidth + gap, row.Min.y }, row.GetHeight(), {}, count,
 				ImGui::GetColorU32(Theme::WithOpacity(color, look.countFactor)), &clip);
-		rule(x + width + gap, row.Max.x);
+		auto ruleEnd = row.Max.x;
+		if (a_options.detail && a_options.detail[0] != '\0')
+		{
+			// The title keeps its place when both do not fit.
+			const auto detailX = (std::max)(x + width + gap,
+				row.Max.x - style.FramePadding.x - ImGui::CalcTextSize(a_options.detail).x);
+			(void)DrawIconText(
+				{ detailX, row.Min.y }, row.GetHeight(), {}, a_options.detail,
+				ImGui::GetColorU32(Theme::ToneColor(DMUI_TONE_MUTED)), &clip);
+			ruleEnd = detailX - gap;
+		}
+		rule(x + width + gap, ruleEnd);
 	}
 
 	std::optional<size_t> DrawTitleRow(

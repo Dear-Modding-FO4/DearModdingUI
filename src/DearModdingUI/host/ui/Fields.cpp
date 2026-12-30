@@ -134,7 +134,8 @@ namespace DearModdingUI::UI::Bindings
 		const auto id = ReadString(section->id, kMaxIdBytes, false);
 		const auto title = ReadString(section->title, kMaxLabelBytes, true);
 		const auto icon = ReadString(section->icon, kMaxIconBytes, true);
-		if (!id || !title || !icon)
+		const auto detail = ReadString(section->detail, kMaxLabelBytes, true);
+		if (!id || !title || !icon || !detail)
 			return OpenHiddenScope(Scope::kSection, DMUI_RESULT_INVALID_DESCRIPTOR);
 		if (!call.draw && !call.probe)
 			return OpenHiddenScope(Scope::kSection);
@@ -144,6 +145,7 @@ namespace DearModdingUI::UI::Bindings
 
 		return GuardedBegin(Scope::kSection, [&] {
 			const Translated titleText{ *title };
+			const Translated detailText{ *detail };
 			SectionSpec spec;
 			spec.id = id->data();
 			spec.title = titleText.CStr();
@@ -152,6 +154,7 @@ namespace DearModdingUI::UI::Bindings
 				spec.glyph = ResolveIcon(*icon, titleText.IconTitle());
 			if ((section->flags & DMUI_SECTION_HAS_COUNT) != 0)
 				spec.count = section->count;
+			spec.detail = detailText.CStr();
 			spec.collapsible = (section->flags & DMUI_SECTION_COLLAPSIBLE) != 0;
 			spec.startCollapsed = (section->flags & DMUI_SECTION_COLLAPSED) != 0;
 			// A probed section reports visible, so the page reaches the rows in it.

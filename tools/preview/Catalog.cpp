@@ -142,6 +142,8 @@ namespace
 					ui::Toggle("value", g_state.enabled);
 			}
 		}
+		if (ui::Section section{ "detail", { .title = "With text on the right", .detail = "2026 - 12 - 28", .collapsible = true } })
+			ui::Text("The text stays while the section is closed.");
 		if (ui::Section section{ "closed", { .title = "Starts collapsed", .collapsible = true, .collapsed = true } })
 		{
 			ui::Text("Hidden until opened.");
