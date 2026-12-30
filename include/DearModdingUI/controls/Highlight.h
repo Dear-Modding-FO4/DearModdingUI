@@ -8,7 +8,6 @@ namespace DearModdingUI
 	struct RowResult
 	{
 		bool pressed{};
-		bool hovered{};
 		// Eased hover, from 0 at rest to 1.
 		float glow{};
 		// The row as laid out; the highlight behind it can reach the window's edges.

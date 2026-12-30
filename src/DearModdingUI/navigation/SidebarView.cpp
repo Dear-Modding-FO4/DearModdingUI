@@ -3,7 +3,6 @@
 
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
-#include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/Segments.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
@@ -433,14 +432,14 @@ namespace DearModdingUI
 				ImGui::GetContentRegionAvail().x,
 				ImGui::GetFrameHeight()
 			};
+			auto glow = 0.0f;
 			const auto pressed = DrawButtonFrame(
 				"##OpenNavigationPalette",
 				size,
 				{ ImGui::GetStyleColorVec4(ImGuiCol_FrameBg),
 					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered),
-					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive) });
-			const auto glow = Motion::Ease(ImHashStr("Glow", 0, ImGui::GetItemID()),
-				ImGui::IsItemHovered(), Motion::kHoverRate);
+					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive) },
+				&glow);
 			const auto scale = Theme::SearchScale();
 			const auto iconSize = Theme::kSearchIconSize * scale;
 			const auto iconMinY = RowContentY(position.y, size.y, iconSize);

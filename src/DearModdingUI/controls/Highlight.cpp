@@ -82,7 +82,7 @@ namespace DearModdingUI
 		RowResult row;
 		row.pressed = ImGui::Selectable(a_id, a_selected, a_flags, { width, a_height });
 		ImGui::PopStyleColor(3);
-		row.hovered = ImGui::IsItemHovered();
+		const auto hovered = ImGui::IsItemHovered();
 		const auto disabled = (ImGui::GetItemFlags() & ImGuiItemFlags_Disabled) != 0;
 		if (disabled && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
 			ImGui::SetMouseCursor(ImGuiMouseCursor_NotAllowed);
@@ -105,9 +105,9 @@ namespace DearModdingUI
 				window->ClipRect.Max.y },
 			false);
 		const auto id = ImGui::GetItemID();
-		row.glow = Motion::Ease(ImHashStr("Glow", 0, id), row.hovered, Motion::kHoverRate);
+		row.glow = Motion::Hover(id, hovered);
 		Fill(fill, Motion::Ease(id, a_selected, Motion::kSelectRate), true, 0.0f);
-		DrawRowHover(id, fill, row.hovered, row.hovered && ImGui::IsItemActive());
+		DrawRowHover(id, fill, hovered, hovered && ImGui::IsItemActive());
 		ImGui::PopClipRect();
 		return row;
 	}

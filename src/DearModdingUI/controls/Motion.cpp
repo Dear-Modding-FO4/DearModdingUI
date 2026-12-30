@@ -72,6 +72,11 @@ namespace DearModdingUI::Motion
 		return Ease(a_id, a_on ? 1.0f : 0.0f, a_rate);
 	}
 
+	float Hover(ImGuiID a_item, bool a_hovered) noexcept
+	{
+		return Ease(ImHashStr("Hover", 0, a_item), a_hovered, kHoverRate);
+	}
+
 	ImRect Glide(ImGuiID a_id, const ImRect& a_target) noexcept
 	{
 		if (IsReduced())

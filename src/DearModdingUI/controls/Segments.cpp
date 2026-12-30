@@ -114,8 +114,7 @@ namespace DearModdingUI
 			ControllerNavigation::FocusSelectedItem(a_selected == index);
 			ShowPressCursor();
 			const auto id = ImGui::GetItemID();
-			const auto hover = Motion::Ease(
-				ImHashStr("Hover", 0, id), ImGui::IsItemHovered(), Motion::kHoverRate);
+			const auto hover = Motion::Hover(id, ImGui::IsItemHovered());
 			const auto chosen = Motion::Ease(
 				ImHashStr("Chosen", 0, id), a_selected == index, Motion::kSelectRate);
 			ImGui::PushStyleColor(ImGuiCol_Text, ImLerp(

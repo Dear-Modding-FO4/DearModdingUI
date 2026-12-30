@@ -65,8 +65,7 @@ namespace DearModdingUI
 		bool a_held,
 		ImDrawList* a_drawList) noexcept
 	{
-		const auto lit = Motion::Ease(
-			ImHashStr("Hover", 0, a_id), a_lit, Motion::kHoverRate);
+		const auto lit = Motion::Hover(a_id, a_lit);
 		const auto press = Motion::Ease(
 			ImHashStr("Press", 0, a_id), a_held, Motion::kHoverRate);
 		a_drawList->AddRectFilled(
@@ -81,7 +80,8 @@ namespace DearModdingUI
 	bool DrawButtonFrame(
 		const char* a_id,
 		const ImVec2& a_size,
-		const ButtonColors& a_colors) noexcept
+		const ButtonColors& a_colors,
+		float* a_glow) noexcept
 	{
 		for (const auto color : { ImGuiCol_Button, ImGuiCol_ButtonHovered, ImGuiCol_ButtonActive })
 			ImGui::PushStyleColor(color, ImVec4{});
@@ -90,13 +90,15 @@ namespace DearModdingUI
 		ShowPressCursor();
 		if (!ImGui::IsItemVisible())
 			return pressed;
-		DrawButtonFill(
+		const auto glow = DrawButtonFill(
 			ImGui::GetItemID(),
 			{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() },
 			a_colors,
 			ImGui::IsItemHovered(),
 			ImGui::IsItemActive(),
 			ImGui::GetWindowDrawList());
+		if (a_glow)
+			*a_glow = glow;
 		return pressed;
 	}
 

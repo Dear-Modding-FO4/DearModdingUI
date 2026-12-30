@@ -23,6 +23,8 @@ namespace DearModdingUI::Motion
 	[[nodiscard]] float Ease(ImGuiID a_id, float a_target, float a_rate, float a_rest) noexcept;
 	[[nodiscard]] float Ease(ImGuiID a_id, float a_target, float a_rate) noexcept;
 	[[nodiscard]] float Ease(ImGuiID a_id, bool a_on, float a_rate) noexcept;
+	// How far an item is lit by the pointer, from 0 to 1; ask once a frame.
+	[[nodiscard]] float Hover(ImGuiID a_item, bool a_hovered) noexcept;
 
 	// A shape that slides to its target and holds still while the window scrolls.
 	[[nodiscard]] ImRect Glide(ImGuiID a_id, const ImRect& a_target) noexcept;
