@@ -5,6 +5,7 @@
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/FieldRow.h>
+#include <DearModdingUI/controls/KeyHints.h>
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/PaneFrame.h>
 #include <DearModdingUI/controls/TabStrip.h>
@@ -509,26 +510,61 @@ namespace DearModdingUI
 			}
 		}
 
-		// Returns the box around the page; empty without one.
-		ImRect DrawContent(
+		[[nodiscard]] float RowHelpHeight() noexcept
+		{
+			// Three lines, which the longest help needs on a small screen.
+			return Theme::ActiveLook().shape.menuRows ?
+				Theme::FontSize(Theme::FontRole::kTitle) * Theme::kRowHelpScale * 3.0f : 0.0f;
+		}
+
+		// The help of the chosen row, in the strip below the page's child window.
+		void DrawRowHelp() noexcept
+		{
+			const auto help = FieldRow::TakeChosenHelp();
+			if (help.empty())
+				return;
+			const auto gap = Theme::Layout().sectionGap;
+			const ImRect strip{ { ImGui::GetItemRectMin().x + gap, ImGui::GetItemRectMax().y },
+				{ ImGui::GetItemRectMax().x - gap, ImGui::GetItemRectMax().y + RowHelpHeight() } };
+			const Theme::FontGuard font{ Theme::FontRole::kTitle, Theme::kRowHelpScale };
+			const auto height =
+				ImGui::CalcTextSize(help.c_str(), nullptr, false, strip.GetWidth()).y;
+			const auto lineHeight = ImGui::GetFontSize();
+			auto y = (std::max)(strip.Min.y, RowContentY(strip.Min.y, strip.GetHeight(), height));
+			const auto* const end = help.data() + help.size();
+			// Each line is centered by itself, as in the game.
+			for (const auto* line = help.data(); line < end && y + lineHeight <= strip.Max.y + 1.0f;
+				y += lineHeight)
+			{
+				const auto* const lineEnd = ImGui::GetFont()->CalcWordWrapPosition(
+					lineHeight, line, end, strip.GetWidth());
+				ImGui::GetWindowDrawList()->AddText(
+					{ strip.GetCenter().x - ImGui::CalcTextSize(line, lineEnd).x * 0.5f, y },
+					ImGui::GetColorU32(ImGuiCol_Text), line, lineEnd);
+				line = ImTextCalcWordWrapNextLineStart(lineEnd, end);
+			}
+		}
+
+		void DrawContent(
 			const NavigationModel& a_model,
 			ShellState& a_state) noexcept
 		{
 			ImGui::TableNextColumn();
 			if (std::exchange(a_state.resetContentScroll, false))
 				ImGui::SetNextWindowScroll({ 0.0f, 0.0f });
-			const auto pane = DrawPaneFrame();
+			auto size = DrawPaneFrame();
+			size.y -= RowHelpHeight();
 			const auto gap = Theme::Layout().sectionGap;
 			ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2{ gap, gap });
 			const auto visible = ImGui::BeginChild(
 					"##DearModdingPageFrame",
-					pane.content,
+					size,
 					ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding);
 			ImGui::PopStyleVar();
 			if (!visible)
 			{
 				ImGui::EndChild();
-				return pane.box;
+				return;
 			}
 #if defined(DMUI_PREVIEW)
 			if (s_previewContentScrollY)
@@ -537,7 +573,7 @@ namespace DearModdingUI
 			ControllerNavigation::BeginPane(ControllerNavigation::Pane::kContent);
 			DrawPageContent(a_model, a_state);
 			ImGui::EndChild();
-			return pane.box;
+			DrawRowHelp();
 		}
 
 		// Fills behind the footer's parts, for a look that draws them as blocks.
@@ -705,47 +741,31 @@ namespace DearModdingUI
 				HostChromeButtonExtent(ImGui::GetFontSize(), TitleBarButtonPadding()));
 		}
 
-		[[nodiscard]] float RowHelpHeight() noexcept
+		[[nodiscard]] float FooterInset() noexcept
 		{
-			return Theme::ActiveLook().shape.menuRows ?
-				Theme::FontSize(Theme::FontRole::kBody) * 2.4f : 0.0f;
+			return Theme::Layout().sectionGap * 0.5f;
 		}
 
-		// The help of the chosen row, centered under the page.
-		void DrawRowHelp(const ImRect& a_page) noexcept
+		// What the footer takes from the panes above it.
+		[[nodiscard]] float FooterHeight() noexcept
 		{
-			const auto help = FieldRow::TakeChosenHelp();
-			if (help.empty())
-				return;
-			const auto* window = ImGui::GetCurrentWindow();
-			const auto origin = ImGui::GetCursorScreenPos();
-			const Theme::FontGuard font{ Theme::FontRole::kTitle, Theme::kRowHelpScale };
-			auto area = a_page.GetWidth() > 0.0f ? a_page : window->WorkRect;
-			auto size = ImGui::CalcTextSize(help.c_str(), nullptr, false, area.GetWidth());
-			if (size.y > RowHelpHeight())
-			{
-				area = window->WorkRect;
-				size = ImGui::CalcTextSize(help.c_str(), nullptr, false, area.GetWidth());
-			}
-			const ImVec4 clip{ area.Min.x, origin.y, area.Max.x, origin.y + RowHelpHeight() };
-			window->DrawList->AddText(ImGui::GetFont(), ImGui::GetFontSize(),
-				{ area.GetCenter().x - size.x * 0.5f, origin.y },
-				ImGui::GetColorU32(ImGuiCol_Text), help.c_str(), nullptr, area.GetWidth(), &clip);
+			if (!Theme::ActiveLook().shape.framedPanes)
+				return BottomBarHeight(FooterRowHeight(), Theme::kChromeSeparatorThickness);
+			// As far below the panes, whose cells have padding, as they are apart.
+			const auto& padding = ImGui::GetStyle().CellPadding;
+			return FooterRowHeight() + FooterInset() * 2.0f + padding.x * 2.0f - padding.y;
 		}
 
-		// The key that closes the menu, where the game shows its keys.
-		[[nodiscard]] bool DrawCloseKey(const ImRect& a_row, float a_minX, float a_maxX) noexcept
+		[[nodiscard]] ImRect PlaceFooter() noexcept
 		{
-			if (!Theme::ActiveLook().shape.framedPanes || ControllerNavigation::IsNavigating())
-				return false;
-			const auto label = "Esc) " + Support::UpperCase(Localization::Text(kCloseText));
-			const auto width = ImGui::CalcTextSize(label.c_str()).x +
-				ImGui::GetStyle().FramePadding.x * 2.0f;
-			const auto x = a_row.GetCenter().x - width * 0.5f;
-			if (x < a_minX || x + width > a_maxX)
-				return false;
-			PlaceRowContent({ x, RowContentY(a_row.Min.y, a_row.GetHeight(), ImGui::GetFrameHeight()) });
-			return DrawButton({ .label = label.c_str() });
+			if (!Theme::ActiveLook().shape.framedPanes)
+				return PlaceBottomBar(FooterRowHeight(), Theme::kChromeSeparatorThickness);
+			const auto& area = ImGui::GetCurrentWindow()->WorkRect;
+			const auto inset = FooterInset();
+			const auto top = ImFloor(area.Max.y - FooterRowHeight() - inset * 2.0f);
+			DrawBox({ { area.Min.x, top }, area.Max });
+			return { { area.Min.x + Theme::Layout().sectionGap, top + inset },
+				{ area.Max.x - Theme::Layout().sectionGap, top + inset + FooterRowHeight() } };
 		}
 
 		// Whether its close key was pressed.
@@ -754,8 +774,8 @@ namespace DearModdingUI
 			ShellState& a_state) noexcept
 		{
 			const auto status = CurrentStatus();
-			const auto row =
-				PlaceBottomBar(FooterRowHeight(), Theme::kChromeSeparatorThickness);
+			const auto framed = Theme::ActiveLook().shape.framedPanes;
+			const auto row = PlaceFooter();
 			const auto start = row.Min;
 			const auto maxX = row.Max.x;
 			const auto rowHeight = row.GetHeight();
@@ -794,8 +814,11 @@ namespace DearModdingUI
 			const auto hintsWidth = ControllerNavigation::HintsWidth();
 			const auto hintsMinX = (std::max)(start.x,
 				controls.runMaxX - hintsWidth - ImGui::GetStyle().ItemSpacing.x * 2.0f);
-			const auto statusMaxX = hintsWidth > 0.0f ?
-				hintsMinX - ImGui::GetStyle().ItemSpacing.x : controls.runMaxX;
+			const KeyHint closeHint{ "Esc", Localization::Text(kCloseText) };
+			const auto closeSize = framed && hintsWidth <= 0.0f ? KeyButtonSize(closeHint) : ImVec2{};
+			const auto closeMinX = controls.runMaxX - closeSize.x - ImGui::GetStyle().ItemSpacing.x;
+			const auto statusMaxX = hintsWidth > 0.0f ? hintsMinX - ImGui::GetStyle().ItemSpacing.x :
+				closeSize.x > 0.0f ? closeMinX - ImGui::GetStyle().ItemSpacing.x : controls.runMaxX;
 
 			FooterBlocks blocks{ row };
 			ImGui::PushClipRect(
@@ -814,11 +837,23 @@ namespace DearModdingUI
 			};
 			std::optional<Theme::FontGuard> font;
 			if (blocks.Enabled())
-				font.emplace(Theme::FontRole::kTitle, 1.0f / Theme::kFontRoleDefaults[
-					static_cast<size_t>(Theme::FontRole::kTitle)].sizeScale);
-			ImGui::TextUnformatted(named(
-				"$DMUI_Shell_HostFooter", "Host: {}", kHostDisplayName).c_str());
-			if (const auto* client = a_model.FindClient(a_state.activeClient))
+				font.emplace(Theme::FontRole::kTitle, Theme::BodySizeScale(Theme::FontRole::kTitle));
+			const auto* client = a_model.FindClient(a_state.activeClient);
+			if (framed)
+			{
+				const auto name = client ?
+					std::format("{} {}", client->displayName, ClientVersionText(client->version)) :
+					std::format("{} {}", kHostDisplayName, kHostVersion);
+				// Controller hints can fill a small screen's bar.
+				if (start.x + ImGui::CalcTextSize(name.c_str()).x <= statusMaxX)
+					ImGui::TextUnformatted(name.c_str());
+				else
+					ImGui::Dummy({ 0.0f, ImGui::GetTextLineHeight() });
+			}
+			else
+				ImGui::TextUnformatted(named(
+					"$DMUI_Shell_HostFooter", "Host: {}", kHostDisplayName).c_str());
+			if (client && !framed)
 			{
 				DrawFooterPart(
 					named("$DMUI_Shell_ModFooter", "Mod: {}", client->displayName),
@@ -846,9 +881,13 @@ namespace DearModdingUI
 				}
 			}
 			font.reset();
-			const auto runMaxX = ImGui::GetItemRectMax().x;
 			ImGui::PopClipRect();
-			const auto close = DrawCloseKey(row, runMaxX + Theme::Layout().sectionGap, controls.runMaxX);
+			auto close = false;
+			if (closeSize.x > 0.0f)
+			{
+				PlaceRowContent({ closeMinX, RowContentY(start.y, rowHeight, closeSize.y) });
+				close = DrawKeyButton(closeHint);
+			}
 			if (hintsWidth > 0.0f)
 			{
 				const Theme::FontGuard font{ Theme::FontRole::kSubtext };
@@ -1131,9 +1170,7 @@ namespace DearModdingUI
 				open = false;
 			ImGui::BeginChild(
 				"Dear Modding Menus Table",
-				{ 0.0f, -(BottomBarHeight(
-					FooterRowHeight(), Theme::kChromeSeparatorThickness) + RowHelpHeight()) });
-			ImRect page;
+				{ 0.0f, -FooterHeight() });
 			if (ImGui::BeginTable(
 					"Dear Modding Menus Table",
 					2,
@@ -1170,7 +1207,7 @@ namespace DearModdingUI
 							DMUI_INVALID_PAGE_HANDLE :
 							state.activePage);
 				}
-				page = DrawContent(model, state);
+				DrawContent(model, state);
 				ImGui::EndTable();
 				ControllerNavigation::EndPanes();
 			}
@@ -1206,7 +1243,6 @@ namespace DearModdingUI
 				}
 			}
 
-			DrawRowHelp(page);
 			if (DrawFooter(model, state))
 				open = false;
 			DrawScreen();

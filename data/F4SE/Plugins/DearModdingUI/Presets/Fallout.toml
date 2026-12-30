@@ -38,7 +38,7 @@ ButtonHovered = { color = "#00000059", accent = 1.0 }
 ScrollbarGrab = { color = "#000000B3", accent = 1.0 }
 ScrollbarGrabHovered = { color = "#000000D9", accent = 1.0 }
 ScrollbarGrabActive = { color = "#000000", accent = 1.0 }
-Separator = "#00000000"
+Separator = { color = "#000000CC", accent = 1.0 }
 TableHeaderBg = "#00000000"
 TableBorderStrong = { color = "#00000059", accent = 1.0 }
 TableBorderLight = "#00000000"

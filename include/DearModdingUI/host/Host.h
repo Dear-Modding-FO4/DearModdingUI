@@ -9,6 +9,7 @@
 
 #include <format>
 #include <optional>
+#include <string>
 #include <string_view>
 
 #ifndef DMUI_VERSION
@@ -21,6 +22,11 @@ namespace DearModdingUI
 	// The row the game's start menus show for opening the host.
 	inline constexpr Support::Phrase kMenuEntryLabel{ "$DMUI_MenuEntry", "DMUI" };
 	inline constexpr std::string_view kHostVersion{ DMUI_VERSION };
+
+	[[nodiscard]] inline std::string ClientVersionText(uint32_t a_version)
+	{
+		return std::format("{}.{}", a_version >> 16, a_version & 0xFFFFu);
+	}
 
 	// Older minors of this major see a prefix of the current tables.
 	[[nodiscard]] constexpr bool ServesAbiVersion(uint32_t a_requested) noexcept

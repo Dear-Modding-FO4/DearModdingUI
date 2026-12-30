@@ -380,11 +380,10 @@ namespace DearModdingUI
 				const auto* status =
 					FindClientStatus(a_statuses, client->handle);
 				report.append(std::format(
-					"- {} ({}) {}.{} [{}]\n",
+					"- {} ({}) {} [{}]\n",
 					client->displayName,
 					client->id,
-					client->version >> 16,
-					client->version & 0xFFFFu,
+					ClientVersionText(client->version),
 					ClientStatusLabel(client->callbackFailed, status, false)));
 			}
 		}

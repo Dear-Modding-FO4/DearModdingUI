@@ -149,6 +149,17 @@ namespace DearModdingUI
 			ImGui::PopTextWrapPos();
 		}
 
+		// The menu list parts its groups with a line, and names none of them.
+		void DrawGroupLine() noexcept
+		{
+			const auto origin = ImGui::GetCursorScreenPos();
+			const ImVec2 size{ ImGui::GetContentRegionAvail().x, ImGui::GetFontSize() * 0.8f };
+			const auto y = ImFloor(origin.y + size.y * 0.5f);
+			ImGui::GetWindowDrawList()->AddRectFilled({ origin.x, y },
+				{ origin.x + size.x, y + SeparatorThickness() }, ImGui::GetColorU32(ImGuiCol_Separator));
+			ImGui::Dummy(size);
+		}
+
 		void DrawPaneHeading(const char* a_text, char32_t a_glyph) noexcept
 		{
 			const Theme::FontGuard font{ Theme::FontRole::kHeading };
@@ -250,6 +261,7 @@ namespace DearModdingUI
 			if (pins.empty())
 				return;
 			auto& expanded = a_context.browsing.pinnedExpanded;
+			if (!IsMenuList())
 			{
 				const Theme::FontGuard font{ Theme::FontRole::kHeading };
 				DrawRuledHeading({
@@ -260,7 +272,7 @@ namespace DearModdingUI
 					.style = RuledHeadingStyle::kDivider
 				});
 			}
-			if (!expanded)
+			if (!expanded && !IsMenuList())
 				return;
 			ImGui::PushID("Pinned");
 			for (const auto& [client, page] : pins)
@@ -291,6 +303,8 @@ namespace DearModdingUI
 				ImGui::PopStyleColor();
 			}
 			ImGui::PopID();
+			if (IsMenuList())
+				DrawGroupLine();
 		}
 
 		[[nodiscard]] bool ActivePageShown(
@@ -384,9 +398,10 @@ namespace DearModdingUI
 						"##DearModdingPagesPane",
 						{ 0.0f, -FLT_MIN }))
 				{
-					DrawPaneHeading(
-						Localization::Text(kPagesText),
-						PhosphorGlyph::kFiles);
+					if (!IsMenuList())
+						DrawPaneHeading(
+							Localization::Text(kPagesText),
+							PhosphorGlyph::kFiles);
 					if (const auto* client =
 							a_context.model.FindClient(
 								a_context.selection.activeClient))
@@ -641,7 +656,12 @@ namespace DearModdingUI
 		for (const auto& section : a_context.model.sections)
 		{
 			auto sectionExpanded = true;
-			if (a_kind == SidebarClientRowKind::kRail)
+			if (IsMenuList())
+			{
+				if (!firstSection)
+					DrawGroupLine();
+			}
+			else if (a_kind == SidebarClientRowKind::kRail)
 			{
 				if (!firstSection)
 					ImGui::Separator();
@@ -705,12 +725,12 @@ namespace DearModdingUI
 		SidebarNavigationIntent intent;
 		auto openPalette = false;
 		ImGui::TableNextColumn();
-		const auto pane = DrawPaneFrame(Theme::Layout().sectionGap * 0.5f);
+		const auto size = DrawPaneFrame(Theme::Layout().sectionGap * 0.5f);
 		ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
 		ImGui::PushStyleColor(ImGuiCol_FrameBg, ImVec4());
 		const auto visible = ImGui::BeginListBox(
 			"##DearModdingMenusList",
-			pane.content);
+			size);
 		ImGui::PopStyleColor();
 		ImGui::PopStyleVar();
 		if (visible)
@@ -721,7 +741,10 @@ namespace DearModdingUI
 			if (!Theme::ActiveLook().shape.titleTabs)
 			{
 				DrawHostPages(a_selection, intent);
-				ImGui::Spacing();
+				if (IsMenuList())
+					DrawGroupLine();
+				else
+					ImGui::Spacing();
 			}
 
 			SidebarViewContext context{

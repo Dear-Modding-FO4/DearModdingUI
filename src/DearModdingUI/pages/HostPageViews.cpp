@@ -312,10 +312,7 @@ namespace DearModdingUI
 						client,
 						"Client/" + client->id,
 						Localization::Render(Support::Message::Join(
-							{ Support::Message::Text(std::format(
-									"v{}.{}",
-									client->version >> 16,
-									client->version & 0xFFFFu)),
+							{ Support::Message::Text("v" + ClientVersionText(client->version)),
 								PageCount(static_cast<uint64_t>(
 									std::ranges::count(pages, client->handle, &RegisteredPage::client))),
 								actionCount != 0 ? ActionCount(actionCount) : Support::Message{} },

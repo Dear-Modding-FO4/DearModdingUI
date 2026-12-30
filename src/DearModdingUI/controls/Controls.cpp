@@ -799,7 +799,7 @@ namespace DearModdingUI
 			start.x,
 			contentBottom + ImGui::GetStyle().ItemSpacing.y
 		});
-		if (a_options.ruleWeight > 0.0f)
+		if (a_options.ruleWeight > 0.0f && !Theme::ActiveLook().heading.plain)
 			ImGui::SeparatorEx(
 				ImGuiSeparatorFlags_Horizontal,
 				SeparatorThickness(a_options.ruleWeight));

@@ -3,30 +3,38 @@
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/presentation/Theme.h>
 
+#include <cfloat>
+
 namespace DearModdingUI
 {
-	PaneFrame DrawPaneFrame(float a_padding) noexcept
+	ImVec2 DrawPaneFrame(float a_padding) noexcept
 	{
 		if (!Theme::ActiveLook().shape.framedPanes)
-			return {};
+			return { -FLT_MIN, -FLT_MIN };
 		const auto origin = ImGui::GetCursorScreenPos();
 		const auto size = ImGui::GetContentRegionAvail();
 		const ImRect box{ origin, { origin.x + size.x, origin.y + size.y } };
+		DrawBox(box);
+		const auto thickness = SeparatorThickness(2.0f);
+		const ImVec2 inset{ thickness * 2.0f + a_padding, thickness * 6.0f + a_padding };
+		PlaceRowContent({ origin.x + inset.x, origin.y + inset.y });
+		return { size.x - inset.x * 2.0f, size.y - inset.y * 2.0f };
+	}
+
+	void DrawBox(const ImRect& a_box) noexcept
+	{
 		const auto thickness = SeparatorThickness(2.0f);
 		const auto tick = thickness * 4.0f;
 		const auto color = ImGui::GetColorU32(Theme::colors::Accent());
 		auto* list = ImGui::GetWindowDrawList();
-		list->AddRectFilled(box.Min, box.Max, ImGui::GetColorU32(ImGuiCol_WindowBg));
+		list->AddRectFilled(a_box.Min, a_box.Max, ImGui::GetColorU32(ImGuiCol_WindowBg));
 		for (const auto top : { true, false })
 		{
-			const auto line = top ? box.Min.y : box.Max.y - thickness;
-			const auto side = top ? box.Min.y : box.Max.y - tick;
-			list->AddRectFilled({ box.Min.x, line }, { box.Max.x, line + thickness }, color);
-			for (const auto x : { box.Min.x, box.Max.x - thickness })
+			const auto line = top ? a_box.Min.y : a_box.Max.y - thickness;
+			const auto side = top ? a_box.Min.y : a_box.Max.y - tick;
+			list->AddRectFilled({ a_box.Min.x, line }, { a_box.Max.x, line + thickness }, color);
+			for (const auto x : { a_box.Min.x, a_box.Max.x - thickness })
 				list->AddRectFilled({ x, side }, { x + thickness, side + tick }, color);
 		}
-		const ImVec2 inset{ thickness * 2.0f + a_padding, tick * 1.5f + a_padding };
-		PlaceRowContent({ origin.x + inset.x, origin.y + inset.y });
-		return { box, { size.x - inset.x * 2.0f, size.y - inset.y * 2.0f } };
 	}
 }

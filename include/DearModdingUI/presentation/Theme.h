@@ -59,6 +59,11 @@ namespace DearModdingUI::Theme
 	void ApplyStyle() noexcept;
 	[[nodiscard]] bool FontsReady() noexcept;
 	[[nodiscard]] float FontSize(FontRole a_role) noexcept;
+	// Gives another role's font the size of body text.
+	[[nodiscard]] inline float BodySizeScale(FontRole a_role) noexcept
+	{
+		return FontSize(FontRole::kBody) / FontSize(a_role);
+	}
 	[[nodiscard]] bool PushFont(FontRole a_role, float a_scale = 1.0f) noexcept;
 	void PopFont() noexcept;
 	[[nodiscard]] float Scale() noexcept;
