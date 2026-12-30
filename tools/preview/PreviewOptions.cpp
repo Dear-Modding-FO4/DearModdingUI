@@ -243,19 +243,14 @@ namespace DearModdingUIPreview
 					a_error = L"Host page selector is not valid UTF-8.";
 					return false;
 				}
-				if (*page == "home")
-					a_options.hostPage = HostPageKind::kHome;
-				else if (*page == "health")
-					a_options.hostPage = HostPageKind::kHealth;
-				else if (*page == "settings")
-					a_options.hostPage = HostPageKind::kSettings;
-				else if (*page == "changelog")
-					a_options.hostPage = HostPageKind::kChangelog;
-				else
+				const auto found = std::ranges::find(
+					kHostNavigationPages, *page, &HostNavigationPage::id);
+				if (found == kHostNavigationPages.end())
 				{
 					a_error = L"Host page must be home, health, settings, or changelog.";
 					return false;
 				}
+				a_options.hostPage = found->kind;
 			}
 			else if (argument == L"--page-search" || argument == L"--reveal")
 			{

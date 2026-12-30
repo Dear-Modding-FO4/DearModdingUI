@@ -22,7 +22,7 @@
 
 ## Installation and use
 
-Install the core package from [Releases](https://github.com/Dear-Modding-FO4/DearModdingUI/releases/latest)
+Install the package from [Releases](https://github.com/Dear-Modding-FO4/DearModdingUI/releases/latest)
 with Mod Organizer 2 or Vortex, or extract it into Fallout 4's `Data` folder.
 It also shows menus made for Mod Configuration Menu (MCM), with or without MCM installed.
 Turn this off with **MCM menus** in Settings. Remove the separate DearModdingUI-MCM mod from older versions.

@@ -907,8 +907,7 @@ namespace DearModdingUI
 			auto& selected = cache.selection;
 			if (selectable || a_descriptor.spanCount != 0)
 			{
-				// One item over the content claims the pointer and the focus. It covers
-				// only what shows, because the clipper draws every line of a focused item.
+				// Only what shows; the clipper draws every line of a focused item.
 				const auto& clip = ImGui::GetCurrentWindow()->ClipRect;
 				const auto bottom = origin.y + static_cast<float>(a_descriptor.lineCount) * lineHeight;
 				const auto top = std::clamp(clip.Min.y, origin.y, bottom);
