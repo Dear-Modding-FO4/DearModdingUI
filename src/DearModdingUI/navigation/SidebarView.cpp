@@ -3,6 +3,7 @@
 
 #include <DearModdingUI/controls/Button.h>
 #include <DearModdingUI/controls/Controls.h>
+#include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/Segments.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
@@ -438,6 +439,8 @@ namespace DearModdingUI
 				{ ImGui::GetStyleColorVec4(ImGuiCol_FrameBg),
 					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgHovered),
 					ImGui::GetStyleColorVec4(ImGuiCol_FrameBgActive) });
+			const auto glow = Motion::Ease(ImHashStr("Glow", 0, ImGui::GetItemID()),
+				ImGui::IsItemHovered(), Motion::kHoverRate);
 			const auto scale = Theme::SearchScale();
 			const auto iconSize = Theme::kSearchIconSize * scale;
 			const auto iconMinY = RowContentY(position.y, size.y, iconSize);
@@ -457,9 +460,13 @@ namespace DearModdingUI
 				iconSize,
 				IconColor(
 					ImGui::GetColorU32(ImGuiCol_Text),
-					Theme::kSearchIconAlpha));
+					ImLerp(Theme::kSearchIconAlpha, 1.0f, glow)));
 			const auto* hint = CommandPaletteHint();
 			const auto textSize = ImGui::CalcTextSize(hint);
+			ImGui::PushStyleColor(ImGuiCol_Text, ImLerp(
+				ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled),
+				ImGui::GetStyleColorVec4(ImGuiCol_Text),
+				glow));
 			ImGui::RenderTextEllipsis(
 				ImGui::GetWindowDrawList(),
 				{
@@ -477,6 +484,7 @@ namespace DearModdingUI
 				hint,
 				nullptr,
 				&textSize);
+			ImGui::PopStyleColor();
 			return pressed;
 		}
 	}
