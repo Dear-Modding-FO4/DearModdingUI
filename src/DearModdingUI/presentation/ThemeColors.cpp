@@ -69,6 +69,7 @@ namespace DearModdingUI::Theme
 		tokens.disabled = PackRGBA(ToneColor(DMUI_TONE_DISABLED));
 		tokens.rowAlt = PackRGBA(PanelColor());
 		tokens.windowBackground = PackRGBA(kFullPalette[ImGuiCol_WindowBg]);
+		tokens.icon = PackRGBA(IconTint());
 		return tokens;
 	}
 

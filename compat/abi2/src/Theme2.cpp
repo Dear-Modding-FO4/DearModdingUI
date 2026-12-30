@@ -19,6 +19,17 @@ namespace DearModdingUI::Theme
 			return s_theme.roles[static_cast<size_t>(a_role)];
 		}
 
+		[[nodiscard]] ImVec4 Unpack(uint32_t a_rgba) noexcept
+		{
+			constexpr float scale{ 1.0f / 255.0f };
+			return {
+				static_cast<float>(a_rgba >> 24u) * scale,
+				static_cast<float>((a_rgba >> 16u) & 0xFFu) * scale,
+				static_cast<float>((a_rgba >> 8u) & 0xFFu) * scale,
+				static_cast<float>(a_rgba & 0xFFu) * scale
+			};
+		}
+
 		[[nodiscard]] uint32_t FeedbackColor(uint32_t a_rgba) noexcept
 		{
 			return FieldFeedback::PackColor(
@@ -30,16 +41,7 @@ namespace DearModdingUI::Theme
 
 	namespace colors
 	{
-		ImVec4 Accent() noexcept
-		{
-			constexpr float scale{ 1.0f / 255.0f };
-			return {
-				static_cast<float>(s_theme.accent >> 24u) * scale,
-				static_cast<float>((s_theme.accent >> 16u) & 0xFFu) * scale,
-				static_cast<float>((s_theme.accent >> 8u) & 0xFFu) * scale,
-				static_cast<float>(s_theme.accent & 0xFFu) * scale
-			};
-		}
+		ImVec4 Accent() noexcept { return Unpack(s_theme.accent); }
 
 		ImVec4 AccentMuted() noexcept
 		{
@@ -68,7 +70,7 @@ namespace DearModdingUI::Theme
 	void PopFont() noexcept { ImGui::PopFont(); }
 	float Scale() noexcept { return FontSize(FontRole::kBody) / kBaselineFontSize; }
 	float SearchScale() noexcept { return FontSize(FontRole::kBody) / kSearchBaselineFontSize; }
-	ImVec4 IconTint() noexcept { return ImGui::GetStyleColorVec4(ImGuiCol_Text); }
+	ImVec4 IconTint() noexcept { return Unpack(s_theme.icon); }
 	DMUI_ThemeColors ColorSnapshot() noexcept { return MakeColorSnapshot(colors::Accent()); }
 
 	FontGuard::FontGuard(FontRole a_role, float a_scale) noexcept :

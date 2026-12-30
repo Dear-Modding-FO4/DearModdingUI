@@ -81,6 +81,7 @@ namespace Abi2::Host3
 			if (s_api->ui->getThemeTokens(a_client, &tokens) == DMUI_RESULT_OK)
 			{
 				theme.accent = tokens.accent;
+				theme.icon = tokens.icon;
 				theme.info = tokens.info;
 				theme.warning = tokens.warning;
 				theme.error = tokens.error;
