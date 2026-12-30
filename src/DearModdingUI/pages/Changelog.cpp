@@ -90,6 +90,20 @@ namespace DearModdingUI
 			};
 		}
 
+		// The font's hyphens are too narrow to part the numbers on their own.
+		[[nodiscard]] std::string SpacedDate(std::string_view a_date)
+		{
+			std::string spaced;
+			for (const auto character : a_date)
+			{
+				if (character == '-')
+					spaced += " - ";
+				else
+					spaced += character;
+			}
+			return spaced;
+		}
+
 		[[nodiscard]] Release ParseRelease(std::string_view a_heading)
 		{
 			constexpr std::string_view kDateMark{ "] - " };
@@ -99,7 +113,7 @@ namespace DearModdingUI
 				.version = std::string{ a_heading.substr(0, end) },
 				.date = date == std::string_view::npos ?
 					std::string{} :
-					std::string{ a_heading.substr(date + kDateMark.size()) }
+					SpacedDate(a_heading.substr(date + kDateMark.size()))
 			};
 		}
 
