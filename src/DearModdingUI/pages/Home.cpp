@@ -20,7 +20,7 @@ namespace DearModdingUI
 				"Nexus Mods",
 				"https://www.nexusmods.com/fallout4/mods/108874",
 				{},
-				{},
+				"download-simple",
 				true }
 		};
 	}
