@@ -20,7 +20,6 @@
 
 #include <array>
 #include <atomic>
-#include <ranges>
 
 namespace DearModdingUI::PlatformImGuiDetail
 {
@@ -58,18 +57,8 @@ namespace DearModdingUI::PlatformImGuiDetail
 			bool a_repeat) noexcept
 		{
 			RefreshHotkeyContext();
-			bool consumed{ false };
-			bool toggle{ false };
-			bool dropped{ false };
-			// Either Enter reports both codes; a capture must record one key.
-			const auto count = a_pressed && DearModdingUI::Actions::IsCapturing() ? 1 : a_codes.count;
-			for (const auto code : a_codes | std::views::take(count))
-			{
-				const auto result = DearModdingUI::Actions::HandleKey(code, a_modifiers, a_pressed, a_repeat);
-				consumed |= result != DearModdingUI::HotkeyMessageResult::kPassThrough;
-				toggle |= result == DearModdingUI::HotkeyMessageResult::kMenuToggle;
-				dropped |= result == DearModdingUI::HotkeyMessageResult::kConsumedPairDropped;
-			}
+			const auto [consumed, toggle, dropped] =
+				EngineKeys::RouteHotkeys(a_codes, a_modifiers, a_pressed, a_repeat);
 			if (a_pressed && !a_repeat && !consumed)
 			{
 				REX::DEBUG(

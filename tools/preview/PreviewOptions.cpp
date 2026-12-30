@@ -101,7 +101,7 @@ namespace DearModdingUIPreview
 			<< L"Usage: dmui-preview [menu.dll] [options]\n"
 			<< L"  Shows the menu in the DLL, or the examples without one.\n"
 			<< L"  --screenshot <path.png>  Capture a PNG and exit\n"
-			<< L"  --frames <n>             Frames before capture (default 3)\n"
+			<< L"  --frames <n>             Frames before capture, 60 a second (default 90)\n"
 			<< L"  --width <n>              Width (default 3840 in a picture, the last size in a window)\n"
 			<< L"  --height <n>             Height (default 2160 in a picture, the last size in a window)\n"
 			<< L"  --page <client-id/page-id>  Open a registered settings page\n"

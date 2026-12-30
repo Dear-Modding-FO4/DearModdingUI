@@ -33,6 +33,21 @@ namespace DearModdingUI::EngineKeys
 
 	// A null layout selects the calling thread's layout.
 	[[nodiscard]] HotkeyCodes ToHotkeyCode(uint32_t a_virtualKey, void* a_layout = nullptr) noexcept;
+
+	struct HotkeyOutcome
+	{
+		bool consumed{ false };
+		bool toggle{ false };
+		bool dropped{ false };
+	};
+	// Offers one key to the hotkeys; any of its codes can take it.
+	[[nodiscard]] HotkeyOutcome RouteHotkeys(
+		const HotkeyCodes& a_codes,
+		uint32_t a_modifiers,
+		bool a_pressed,
+		bool a_repeat) noexcept;
+	// A text field keeps these before any hotkey.
+	[[nodiscard]] bool IsTextEditChord(uint32_t a_virtualKey, uint32_t a_modifiers) noexcept;
 	[[nodiscard]] ImGuiKey ToImGuiKey(uint32_t a_virtualKey, void* a_layout = nullptr) noexcept;
 	// The engine code a host hotkey code is reported as; zero for none.
 	[[nodiscard]] uint32_t ToEngineCode(uint32_t a_hotkeyCode, void* a_layout = nullptr) noexcept;

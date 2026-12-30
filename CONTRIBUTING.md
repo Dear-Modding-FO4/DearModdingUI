@@ -44,7 +44,7 @@ Packaging reads runtime assets from the working tree under `data\F4SE\Plugins`, 
 
 ## Local fixtures
 
-The test plugin, test images, MCM test menus, and the ABI 2 test mods live in the
+The test plugin, test images, and MCM test menus live in the
 gitignored `fixtures\` folder. When present, xmake includes them in local builds.
 With `--test-release=y`, packaging produces one `DearModdingUI-<version>-test.zip`
 containing the host, test plugin, and test data. This option requires
@@ -99,8 +99,7 @@ empty config directory.
 
 The standalone preview runs the host UI in a desktop window without launching
 Fallout 4. It shows the host pages, a catalog of every control, and the API
-repository's example mod, or one mod's menu from a DLL (see
-[Preview a menu](https://github.com/Dear-Modding-FO4/DearModdingUI-API/blob/main/docs/preview.md)):
+repository's example mod:
 
 ```powershell
 $projectRoot = (Resolve-Path -LiteralPath '.').Path
@@ -110,20 +109,21 @@ xmake build -P "$projectRoot" -y dmui-preview
 
 Useful arguments:
 
-- `<menu.dll>`: Shows that menu in place of the examples.
+- `<menu.dll>`: Shows a mod's menu in place of the examples, as
+  [Preview a menu](https://github.com/Dear-Modding-FO4/DearModdingUI-API/blob/main/docs/preview.md) describes.
 - `--screenshot <path>`: Captures a PNG image headlessly and exits.
 - `--scroll-y <pixels>`: Scrolls page content before capture.
 - `--page <client-id/page-id>`: Navigates directly to a registered settings page.
 - `--host-page <home|health|settings|changelog>`: Opens a host page.
 - `--sidebar <tree|twopane|drilldown|iconrail>`: Selects a sidebar presentation layout.
 - `--menu-closed`: Hides the shell for overlay-only notification captures.
-- `--frames <count>`: Renders more frames before capture if a page needs time to load.
+- `--frames <count>`: Renders this many frames before capture, 60 to a second (default 90).
 - `--help`: Lists every argument.
 
 For example:
 
 ```powershell
-.\.Build\Preview\dmui-preview.exe --page preview_catalog/controls --frames 12 --screenshot .Build\Preview\Controls.png
+.\.Build\Preview\dmui-preview.exe --page preview_catalog/controls --screenshot .Build\Preview\Controls.png
 ```
 
 ## Stable UI contract

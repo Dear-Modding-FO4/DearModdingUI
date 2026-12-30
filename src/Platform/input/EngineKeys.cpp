@@ -3,6 +3,7 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <ranges>
 
 namespace DearModdingUI::EngineKeys
 {
@@ -153,6 +154,33 @@ namespace DearModdingUI::EngineKeys
 		const auto prefix = (mapped >> 8) & 0xFFu;
 		const auto extended = prefix == 0xE0 || prefix == 0xE1;
 		return { { scanCode | (extended ? 0x80u : 0u) }, 1 };
+	}
+
+	HotkeyOutcome RouteHotkeys(
+		const HotkeyCodes& a_codes,
+		uint32_t a_modifiers,
+		bool a_pressed,
+		bool a_repeat) noexcept
+	{
+		HotkeyOutcome outcome;
+		// Either Enter reports both codes; a capture must record one key.
+		const auto count = a_pressed && Actions::IsCapturing() ? 1 : a_codes.count;
+		for (const auto code : a_codes | std::views::take(count))
+		{
+			const auto result = Actions::HandleKey(code, a_modifiers, a_pressed, a_repeat);
+			outcome.consumed |= result != HotkeyMessageResult::kPassThrough;
+			outcome.toggle |= result == HotkeyMessageResult::kMenuToggle;
+			outcome.dropped |= result == HotkeyMessageResult::kConsumedPairDropped;
+		}
+		return outcome;
+	}
+
+	bool IsTextEditChord(uint32_t a_virtualKey, uint32_t a_modifiers) noexcept
+	{
+		if (a_modifiers == (kHotkeyModifierControl | kHotkeyModifierShift))
+			return a_virtualKey == 'Z';
+		return a_modifiers == kHotkeyModifierControl &&
+			std::string_view{ "ACVXYZ" }.contains(static_cast<char>(a_virtualKey));
 	}
 
 	ImGuiKey ToImGuiKey(uint32_t a_virtualKey, void* a_layout) noexcept

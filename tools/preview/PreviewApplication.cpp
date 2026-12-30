@@ -296,6 +296,9 @@ namespace DearModdingUIPreview
 					ImGui_ImplWin32_NewFrame();
 				else
 					ImGuiWin32Integration::NewFrameWithoutGamepad();
+				// A picture shows the same moment on every computer.
+				if (options.screenshot)
+					ImGui::GetIO().DeltaTime = 1.0f / 60.0f;
 				scenarios.PrepareInput(a_captureFrame);
 				if (hadGamepad && !(ImGui::GetIO().BackendFlags & ImGuiBackendFlags_HasGamepad))
 				{

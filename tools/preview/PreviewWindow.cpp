@@ -46,19 +46,15 @@ namespace DearModdingUIPreview
 				(held(VK_SHIFT) ? kHotkeyModifierShift : 0u) |
 				(held(VK_CONTROL) ? kHotkeyModifierControl : 0u) |
 				(held(VK_MENU) ? kHotkeyModifierAlt : 0u);
-			// A text field keeps its editing keys.
-			if (a_pressed && ImGui::GetIO().WantTextInput && (modifiers & kHotkeyModifierControl))
+			if (a_pressed && ImGui::GetIO().WantTextInput &&
+				EngineKeys::IsTextEditChord(a_virtualKey, modifiers))
 				return false;
-			Actions::SetContext({ CurrentInputMode(), PresentationServices::HasActiveDialog(), true });
-			bool consumed{};
-			for (const auto code : EngineKeys::ToHotkeyCode(a_virtualKey))
-			{
-				const auto result = Actions::HandleKey(code, modifiers, a_pressed, a_repeat);
-				consumed |= result != HotkeyMessageResult::kPassThrough;
-				if (result == HotkeyMessageResult::kMenuToggle)
-					(void)SetMenuVisible(!IsMenuVisible());
-			}
-			return consumed;
+			Actions::SetContext(CurrentHotkeyContext(true));
+			const auto outcome = EngineKeys::RouteHotkeys(
+				EngineKeys::ToHotkeyCode(a_virtualKey), modifiers, a_pressed, a_repeat);
+			if (outcome.toggle)
+				(void)SetMenuVisible(!IsMenuVisible());
+			return outcome.consumed;
 		}
 	}
 

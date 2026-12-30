@@ -107,13 +107,9 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 	bool IsTextEditKey(uint32_t a_virtualKey, uint32_t a_modifiers) noexcept
 	{
-		if (!Context().drawingEnabled.load(std::memory_order_acquire) ||
-			!s_editingText.load(std::memory_order_acquire))
-			return false;
-		if (a_modifiers == (kHotkeyModifierControl | kHotkeyModifierShift))
-			return a_virtualKey == 'Z';
-		return a_modifiers == kHotkeyModifierControl &&
-			"ACVXYZ"sv.contains(static_cast<char>(a_virtualKey));
+		return Context().drawingEnabled.load(std::memory_order_acquire) &&
+			s_editingText.load(std::memory_order_acquire) &&
+			EngineKeys::IsTextEditChord(a_virtualKey, a_modifiers);
 	}
 }
 

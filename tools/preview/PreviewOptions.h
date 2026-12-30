@@ -35,7 +35,7 @@ namespace DearModdingUIPreview
 		// Unset is 4K in a picture, and the last size in a window.
 		std::optional<uint32_t> width;
 		std::optional<uint32_t> height;
-		uint32_t frames{ 3 };
+		uint32_t frames{ 90 };
 		std::optional<std::filesystem::path> screenshot;
 		std::optional<std::string> page;
 		std::optional<DearModdingUI::HostPageKind> hostPage;
