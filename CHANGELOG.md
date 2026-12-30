@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- MCM support is part of DearModdingUI. Remove the separate DearModdingUI-MCM mod; Health reminds you while it is installed.
+- **MCM menus** in Settings turns MCM menus off. It applies after a restart.
+- MCM menus, and mods updated for ABI 3, can be searched on each page. **Changed only** hides settings that still have their default value.
+- Menu search finds single settings in those menus and scrolls to the one you pick.
+- Pages, popups and highlights are animated. **Reduce animations** in Settings turns this off.
+- Overlays placed in a corner can be moved while the menu is open, if the mod allows it. They stay near that corner when the resolution changes.
+- Health lists plugins that DearModdingUI refused to load menus for, with the reason.
+
+### Changed
+- The menu has a new look: neutral grays, filled sliders, framed tables, and tabs for Home, Health and Settings above the mod list.
+- Errors in rows and notifications are red instead of pink. Rows, Health and notifications share one info, one warning and one error color.
+- Custom message colors reset once, because the three color settings have new names.
+- Health lists problems first.
+- Dear ImGui is updated to 1.93.1.
+
+### Fixed
+- Closing the menu while editing a setting on a mod's page saves the change.
+- Home counts mods that reported a problem to Health.
+- Dialogs with a long title no longer cut it off.
+- Hotkey tooltips close when the pointer leaves, and show the key instructions only while you assign a key.
+
+### Removed
+- The **Command palette background** and **Command palette opacity** settings.
+
+### Client Compatibility Notes
+- **ABI 3.0**: The host draws rows, sections and controls, and mods declare their settings instead of placing widgets. [Moving from ABI 2](https://github.com/Dear-Modding-FO4/DearModdingUI-API/blob/main/docs/moving-from-abi-2.md) lists what each call became.
+- Mods built for ABI 2 keep working without a rebuild, and their pages keep the ABI 2 look.
+
 ## [0.2.7] - 2026-12-28
 
 ### Fixed
