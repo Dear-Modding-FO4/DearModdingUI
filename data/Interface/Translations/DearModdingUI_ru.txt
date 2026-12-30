@@ -240,7 +240,7 @@ $DMUI_Settings_MenuToggleHelp	Открывает и закрывает обще�
 $DMUI_Settings_FallSoulsMode	Режим FallSouls
 $DMUI_Settings_FallSoulsModeHelp	Игра продолжается, пока меню открыто. Применяется при следующем открытии меню.
 $DMUI_Settings_MCMMenus	Меню MCM
-$DMUI_Settings_MCMMenusHelp	Показывает меню, созданные для Mod Configuration Menu. Применяется после перезапуска игры.
+$DMUI_Settings_MCMMenusHelp	Показывает меню, созданные для Mod Configuration Menu. Если MCM не установлен, также включает его горячие клавиши и скрипты. Применяется после перезапуска игры.
 $DMUI_Settings_PauseMenuEntry	Пункт в меню паузы
 $DMUI_Settings_PauseMenuEntryHelp	Открывает это меню из меню паузы. «Заменить MCM» также скрывает пункт Mod Config из MCM.
 $DMUI_Settings_PauseMenuEntryAdd	Добавить

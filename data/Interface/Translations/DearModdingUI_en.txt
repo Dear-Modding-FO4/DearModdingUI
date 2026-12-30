@@ -224,7 +224,7 @@ $DMUI_Settings_MenuToggleHelp	Opens and closes the shared menu.
 $DMUI_Settings_FallSoulsMode	FallSouls mode
 $DMUI_Settings_FallSoulsModeHelp	Keep the game running while this menu is open. Applies the next time the menu opens.
 $DMUI_Settings_MCMMenus	MCM menus
-$DMUI_Settings_MCMMenusHelp	Shows menus made for Mod Configuration Menu. Applies after you restart the game.
+$DMUI_Settings_MCMMenusHelp	Shows menus made for Mod Configuration Menu. Without MCM installed, this also runs its hotkeys and scripts. Applies after you restart the game.
 $DMUI_Settings_PauseMenuEntry	Pause menu entry
 $DMUI_Settings_PauseMenuEntryHelp	Opens this menu from the pause menu. Replace MCM also hides MCM's Mod Config entry.
 $DMUI_Settings_PauseMenuEntryAdd	Add

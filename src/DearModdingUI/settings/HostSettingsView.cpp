@@ -719,7 +719,8 @@ namespace DearModdingUI
 					"MCM menus"),
 				Localization::Text(
 					"$DMUI_Settings_MCMMenusHelp",
-					"Shows menus made for Mod Configuration Menu. Applies after you restart the game."),
+					"Shows menus made for Mod Configuration Menu. Without MCM installed, "
+					"this also runs its hotkeys and scripts. Applies after you restart the game."),
 				settings.mcmMenus,
 				defaults.mcmMenus);
 			const auto drawPosition = [&](
