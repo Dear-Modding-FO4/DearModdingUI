@@ -20,7 +20,7 @@
 #include <Support/OnceFlag.h>
 #include <Support/Runtime.h>
 #include <Support/ProcessLifetime.h>
-#include <Support/SubsystemHealth.h>
+#include <Support/HealthLog.h>
 #include <Support/Utf8.h>
 
 #include <imgui/imgui.h>
@@ -69,26 +69,10 @@ namespace DearModdingUI::PlatformImGuiDetail
 		Support::ProcessLifetime<BackendState> s_backendStorage;
 		BackendState& s_backendState = s_backendStorage.value;
 
-		class RendererHealthReporter final :
-			public DearModdingUI::HealthReporter
-		{
-		public:
-			void Report(
-				[[maybe_unused]] DearModdingUI::HealthEvent a_event,
-				const DearModdingUI::HealthSnapshot& a_snapshot) noexcept override
-			{
-				if (a_snapshot.state == DearModdingUI::HealthState::kReady)
-					REX::INFO("[dmui.render] Platform Imgui: renderer state: ready"sv);
-				else if (a_snapshot.state == DearModdingUI::HealthState::kFailed)
-					REX::ERROR("[dmui.render] Platform Imgui: renderer state failed: {}"sv, a_snapshot.reason.English());
-			}
-		};
-
-		RendererHealthReporter s_rendererHealthReporter;
 		DearModdingUI::SubsystemHealth s_rendererHealth{
 			"dmui.render",
 			{ "$DMUI_Health_SubsystemRenderer", "Renderer" },
-			s_rendererHealthReporter,
+			DearModdingUI::HostHealthLog(),
 			DearModdingUI::HostSubsystemHealthRegistry()
 		};
 

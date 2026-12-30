@@ -5,9 +5,9 @@
 #include <DearModdingUI/settings/HostSettingsPersistence.h>
 #include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/localization/Localization.h>
+#include <Support/HealthLog.h>
 #include <Support/Revision.h>
 #include <Support/Runtime.h>
-#include <Support/SubsystemHealth.h>
 
 #include <REX/REX.h>
 
@@ -55,42 +55,10 @@ namespace DearModdingUI::HostSettings
 		Support::Revision s_revision;
 		std::array<std::atomic<uint32_t>, 2> s_rowAboveSettings{};
 
-		class ConfigurationHealthReporter final : public HealthReporter
-		{
-		public:
-			void Report(
-				HealthEvent a_event,
-				const HealthSnapshot& a_snapshot) noexcept override
-			{
-				if (a_event == HealthEvent::kRecovery)
-				{
-					REX::INFO("[{}] Configuration recovered: {}"sv,
-						a_snapshot.identity,
-						a_snapshot.reason.English());
-					return;
-				}
-				if (a_snapshot.state == HealthState::kDegraded)
-				{
-					REX::WARN("[{}] Configuration {}: {}"sv,
-						a_snapshot.identity,
-						HealthStateLabel(a_snapshot.state),
-						a_snapshot.reason.English());
-				}
-				else
-				{
-					REX::INFO("[{}] Configuration {}: {}"sv,
-						a_snapshot.identity,
-						HealthStateLabel(a_snapshot.state),
-						a_snapshot.reason.English());
-				}
-			}
-		};
-
-		ConfigurationHealthReporter s_configurationHealthReporter;
 		SubsystemHealth s_configurationHealth{
 			"dmui.configuration",
 			{ "$DMUI_Health_SubsystemConfiguration", "Configuration" },
-			s_configurationHealthReporter,
+			HostHealthLog(),
 			HostSubsystemHealthRegistry()
 		};
 

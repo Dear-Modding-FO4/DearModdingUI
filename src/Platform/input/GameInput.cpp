@@ -1,6 +1,7 @@
 #include <Platform/input/GameInput.h>
 #include <DearModdingUI/host/Actions.h>
 #include <Support/Detours.h>
+#include <Support/HealthLog.h>
 #include <Support/OnceFlag.h>
 #include <Platform/input/EngineFocus.h>
 #include <Platform/input/EngineKeys.h>
@@ -77,55 +78,17 @@ namespace DearModdingUI::GameInput
 			"Waiting for the game-data-ready prerequisite."
 		};
 
-		class InputHealthReporter final : public DearModdingUI::HealthReporter
-		{
-		public:
-			explicit InputHealthReporter(std::string_view a_label) noexcept :
-				m_label(a_label)
-			{}
-
-			void Report(
-				DearModdingUI::HealthEvent a_event,
-				const DearModdingUI::HealthSnapshot& a_snapshot) noexcept override
-			{
-				using DearModdingUI::HealthEvent;
-				using DearModdingUI::HealthState;
-				if (a_snapshot.state == HealthState::kFailed)
-				{
-					REX::ERROR("[{}] {} Failed: {}"sv,
-						a_snapshot.identity,
-						m_label,
-						a_snapshot.reason.English());
-				}
-				else if (a_snapshot.state == HealthState::kReady)
-				{
-					REX::INFO("[{}] {} {}: {}"sv,
-						a_snapshot.identity,
-						m_label,
-						a_event == HealthEvent::kRecovery ?
-							"recovered" :
-							"Ready",
-						a_snapshot.reason.English());
-				}
-			}
-
-		private:
-			std::string_view m_label;
-		};
-
-		InputHealthReporter s_inputHealthReporter{ "Game-input interception" };
 		DearModdingUI::SubsystemHealth s_inputHealth{
 			"dmui.input.game-interception",
 			{ "$DMUI_Health_SubsystemGameInput", "Game input" },
-			s_inputHealthReporter,
+			DearModdingUI::HostHealthLog(),
 			DearModdingUI::HostSubsystemHealthRegistry()
 		};
 
-		InputHealthReporter s_tapHealthReporter{ "Window thread tap" };
 		DearModdingUI::SubsystemHealth s_tapHealth{
 			"dmui.input.thread-tap",
 			{ "$DMUI_Health_SubsystemThreadTap", "Text input" },
-			s_tapHealthReporter,
+			DearModdingUI::HostHealthLog(),
 			DearModdingUI::HostSubsystemHealthRegistry()
 		};
 

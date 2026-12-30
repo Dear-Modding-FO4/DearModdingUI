@@ -6,9 +6,9 @@
 #include <DearModdingUI/presentation/TypographyHealth.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <Platform/fonts/SystemFonts.h>
+#include <Support/HealthLog.h>
 #include <Support/Revision.h>
 #include <Support/Runtime.h>
-#include <Support/SubsystemHealth.h>
 #include <Support/Utf8.h>
 
 #include <REX/REX.h>
@@ -52,42 +52,10 @@ namespace DearModdingUI::Theme
 			"Rebuilding the font atlas for the requested family."
 		};
 
-		class TypographyHealthReporter final : public HealthReporter
-		{
-		public:
-			void Report(
-				HealthEvent a_event,
-				const HealthSnapshot& a_snapshot) noexcept override
-			{
-				if (a_snapshot.state == HealthState::kFailed)
-				{
-					REX::ERROR("[{}] Typography Failed: {}"sv,
-						a_snapshot.identity,
-						a_snapshot.reason.English());
-				}
-				else if (a_snapshot.state == HealthState::kDegraded)
-				{
-					REX::WARN("[{}] Typography Degraded: {}"sv,
-						a_snapshot.identity,
-						a_snapshot.reason.English());
-				}
-				else if (a_snapshot.state == HealthState::kReady)
-				{
-					REX::INFO("[{}] Typography {}: {}"sv,
-						a_snapshot.identity,
-						a_event == HealthEvent::kRecovery ?
-							"recovered" :
-							"Ready",
-						a_snapshot.reason.English());
-				}
-			}
-		};
-
-		TypographyHealthReporter s_typographyHealthReporter;
 		SubsystemHealth s_typographyHealth{
 			"dmui.typography",
 			{ "$DMUI_Health_SubsystemTypography", "Typography" },
-			s_typographyHealthReporter,
+			HostHealthLog(),
 			HostSubsystemHealthRegistry()
 		};
 

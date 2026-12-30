@@ -36,9 +36,9 @@
 #include <REX/FModule.h>
 #include <REX/REX.h>
 #include <Scaleform/P/Ptr.h>
+#include <Support/HealthLog.h>
 #include <Support/ProcessLifetime.h>
 #include <Support/Revision.h>
-#include <Support/SubsystemHealth.h>
 #include <Support/Utf8.h>
 
 #include <Windows.h>
@@ -78,26 +78,10 @@ namespace DearModdingUI::MCM::Bridge
 			std::unique_ptr<BridgedMod> bridge;
 		};
 
-		class BridgeHealthReporter final : public HealthReporter
-		{
-		public:
-			void Report(HealthEvent, const HealthSnapshot& a_snapshot) noexcept override
-			{
-				const auto reason = a_snapshot.reason.English();
-				if (a_snapshot.state == HealthState::kFailed)
-					REX::ERROR("[{}] {}"sv, a_snapshot.identity, reason);
-				else if (a_snapshot.state == HealthState::kDegraded)
-					REX::WARN("[{}] {}"sv, a_snapshot.identity, reason);
-				else
-					REX::INFO("[{}] {}"sv, a_snapshot.identity, reason);
-			}
-		};
-
-		BridgeHealthReporter s_healthReporter;
 		SubsystemHealth s_health{
 			"dmui.mcm",
 			{ "$DMUI_Health_SubsystemMCM", "MCM menus" },
-			s_healthReporter,
+			HostHealthLog(),
 			HostSubsystemHealthRegistry()
 		};
 
