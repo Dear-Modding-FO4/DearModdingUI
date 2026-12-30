@@ -61,8 +61,7 @@ namespace DearModdingUI
 		[[nodiscard]] std::string WithoutMarkup(std::string_view a_text)
 		{
 			std::string plain{ a_text };
-			for (size_t at; (at = plain.find("**")) != std::string::npos;)
-				plain.erase(at, 2);
+			std::erase(plain, '*');
 			std::erase(plain, '`');
 			return plain;
 		}
