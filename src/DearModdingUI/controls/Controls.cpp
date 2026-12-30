@@ -583,22 +583,18 @@ namespace DearModdingUI
 			const auto clipMax =
 				rect.Max.x - ImGui::GetStyle().FramePadding.x -
 				a_options.trailingWidth;
-			const ImVec4 clip{ rect.Min.x, rect.Min.y, clipMax, rect.Max.y };
-			drawList->AddText(
-				ImGui::GetFont(),
-				fontSize,
-				{
-					cursorX,
-					RowContentY(
-						rect.Min.y,
-						rect.GetHeight(),
-						ImGui::CalcTextSize(a_options.label).y)
-				},
-				textColor,
+			const auto* const end = ImGui::FindRenderedTextEnd(a_options.label);
+			const auto size = ImGui::CalcTextSize(a_options.label, end);
+			ImGui::PushStyleColor(ImGuiCol_Text, textColor);
+			ImGui::RenderTextEllipsis(
+				drawList,
+				{ cursorX, RowContentY(rect.Min.y, rect.GetHeight(), size.y) },
+				{ clipMax, rect.Max.y },
+				clipMax,
 				a_options.label,
-				ImGui::FindRenderedTextEnd(a_options.label),
-				0.0f,
-				&clip);
+				end,
+				&size);
+			ImGui::PopStyleColor();
 		}
 		ImGui::PopID();
 		return item;
