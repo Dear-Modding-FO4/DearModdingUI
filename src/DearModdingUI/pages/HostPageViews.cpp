@@ -365,15 +365,12 @@ namespace DearModdingUI
 				auto expanded = a_state.diagnosticExpansion.try_emplace(
 					section.clientId,
 					false).first;
-				const auto textColor = ImGui::GetColorU32(ImGuiCol_Text);
 				{
 					const Theme::FontGuard font{ Theme::FontRole::kBody };
 					(void)DrawSelectableRow({
 						.id = section.clientId.c_str(),
 						.label = section.disclosureLabel.c_str(),
-						.expanded = &expanded->second,
-						.textColor = textColor,
-						.hoveredTextColor = textColor
+						.expanded = &expanded->second
 					});
 				}
 				if (!expanded->second)

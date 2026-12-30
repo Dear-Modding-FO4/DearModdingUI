@@ -18,7 +18,6 @@ namespace DearModdingUI
 			return;
 
 		static std::map<std::string, bool> expansion;
-		const auto textColor = ImGui::GetColorU32(ImGuiCol_Text);
 		ImGui::PushID(a_id);
 		ImGui::Indent();
 		for (size_t index = 0; index < a_entries.size(); ++index)
@@ -35,9 +34,7 @@ namespace DearModdingUI
 				(void)DrawSelectableRow({
 					.id = "##DearModdingUI.FaqEntry",
 					.label = entry.question.data(),
-					.expanded = &expanded->second,
-					.textColor = textColor,
-					.hoveredTextColor = textColor
+					.expanded = &expanded->second
 				});
 			}
 			if (expanded->second)

@@ -26,13 +26,11 @@ namespace DearModdingUI
 		bool selected{ false };
 		float height{ 0.0f };
 		bool back{ false };
-		// A disclosure row toggles this and dims while it is collapsed.
+		// A disclosure row toggles this and is bright while it is open.
 		bool* expanded{ nullptr };
-		// Rows that open content by selection dim while that content is hidden.
+		// For a bright row that is neither selected nor a disclosure.
 		std::optional<bool> open;
 		char32_t glyph{ 0 };
-		ImU32 textColor{ 0 };
-		ImU32 hoveredTextColor{ 0 };
 		std::optional<ImU32> disabledColor;
 		float trailingWidth{ 0.0f };
 		bool centerGlyph{ false };

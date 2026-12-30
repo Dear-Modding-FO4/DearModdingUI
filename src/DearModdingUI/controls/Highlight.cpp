@@ -105,6 +105,7 @@ namespace DearModdingUI
 				window->ClipRect.Max.y },
 			false);
 		const auto id = ImGui::GetItemID();
+		row.glow = Motion::Ease(ImHashStr("Glow", 0, id), row.hovered, Motion::kHoverRate);
 		Fill(fill, Motion::Ease(id, a_selected, Motion::kSelectRate), true, 0.0f);
 		DrawRowHover(id, fill, row.hovered, row.hovered && ImGui::IsItemActive());
 		ImGui::PopClipRect();

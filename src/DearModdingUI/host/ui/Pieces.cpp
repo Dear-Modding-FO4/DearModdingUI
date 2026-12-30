@@ -77,13 +77,10 @@ namespace DearModdingUI::UI::Bindings
 
 		return Guarded([&] {
 			const Translated labelText{ *label };
-			const auto text = ImGui::GetColorU32(ImGuiCol_Text);
 			const auto row = DrawSelectableRow({
 				.id = label->data(),
 				.label = labelText.CStr(),
-				.selected = a_selected != 0,
-				.textColor = text,
-				.hoveredTextColor = text
+				.selected = a_selected != 0
 			});
 			*a_pressed = row.pressed ? 1u : 0u;
 			return DMUI_RESULT_OK;

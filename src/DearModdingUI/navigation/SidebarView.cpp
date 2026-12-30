@@ -84,7 +84,6 @@ namespace DearModdingUI
 				Theme::FontRole::kTitle,
 				kSidebarModFontScale
 			};
-			const auto textColor = ImGui::GetColorU32(ImGuiCol_Text);
 			const auto selected = a_client.handle == a_selection.activeClient;
 			// Without a toggle, a mod's pages show while it is selected.
 			const auto row = DrawSelectableRow({
@@ -95,8 +94,6 @@ namespace DearModdingUI
 				.expanded = a_expanded,
 				.open = a_expanded ? std::nullopt : std::optional{ selected },
 				.glyph = ResolveNavigationClientIconGlyph(a_client),
-				.textColor = textColor,
-				.hoveredTextColor = textColor,
 				.trailingWidth =
 					a_kind == SidebarClientRowKind::kRail ?
 						0.0f :
@@ -183,14 +180,11 @@ namespace DearModdingUI
 			for (const auto& page : a_category.pages)
 			{
 				const auto failed = PageFailed(page.handle);
-				const auto textColor = ImGui::GetColorU32(ImGuiCol_Text);
 				const auto row = DrawSelectableRow({
 					.id = page.rowLabel.c_str(),
 					.label = page.displayName.c_str(),
 					.selected =
 						page.handle == a_context.selection.activePage,
-					.textColor = textColor,
-					.hoveredTextColor = textColor,
 					.disabledColor = failed ?
 						std::optional<ImU32>{ ImGui::GetColorU32(
 							Theme::StatusTextColor(DMUI_SEVERITY_ERROR)) } :
@@ -388,13 +382,10 @@ namespace DearModdingUI
 					Theme::FontRole::kTitle,
 					kSidebarModFontScale
 				};
-				const auto textColor = ImGui::GetColorU32(ImGuiCol_Text);
 				const auto row = DrawSelectableRow({
 					.id = "##DearModdingDrillDownBack",
 					.label = Localization::Text("$DMUI_Nav_AllMods", "All Mods"),
-					.back = true,
-					.textColor = textColor,
-					.hoveredTextColor = textColor
+					.back = true
 				});
 				if (row.pressed)
 				{

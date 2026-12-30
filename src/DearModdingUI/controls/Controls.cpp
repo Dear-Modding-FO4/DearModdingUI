@@ -131,11 +131,12 @@ namespace DearModdingUI
 			a_window->DrawList->PopClipRect();
 		}
 
-		// Disclosures show state by brightness; closed ones dim.
-		[[nodiscard]] ImVec4 DisclosureColor(ImVec4 a_color, bool a_open) noexcept
+		// Rows show state by brightness; the rest dim until they are pointed at.
+		[[nodiscard]] ImVec4 RowTextColor(ImVec4 a_color, bool a_lit, float a_glow) noexcept
 		{
-			if (!a_open)
-				a_color.w *= Theme::kFeatureHeadingDefaults.minimizedFactor;
+			if (!a_lit)
+				a_color.w *= ImLerp(
+					Theme::kFeatureHeadingDefaults.minimizedFactor, 1.0f, a_glow);
 			return a_color;
 		}
 
@@ -527,10 +528,11 @@ namespace DearModdingUI
 		auto* drawList = ImGui::GetWindowDrawList();
 
 		const auto textColor = a_options.disabledColor.value_or(
-			ImGui::ColorConvertFloat4ToU32(DisclosureColor(
-				ImGui::ColorConvertU32ToFloat4(
-					item.hovered ? a_options.hoveredTextColor : a_options.textColor),
-				a_options.open.value_or(!a_options.expanded || *a_options.expanded))));
+			ImGui::GetColorU32(RowTextColor(
+				ImGui::GetStyleColorVec4(ImGuiCol_Text),
+				a_options.open.value_or(
+					a_options.expanded ? *a_options.expanded : a_options.selected),
+				item.glow)));
 		const auto fontSize = ImGui::GetFontSize();
 		auto cursorX = rect.Min.x + ImGui::GetStyle().FramePadding.x;
 		if (a_options.back)
@@ -595,7 +597,7 @@ namespace DearModdingUI
 		const auto origin = ImGui::GetCursorScreenPos();
 		const auto maxX = origin.x + ImGui::GetContentRegionAvail().x;
 		ImRect row;
-		auto hovered = false;
+		auto glow = 0.0f;
 		if (a_options.expanded)
 		{
 			ImGui::PushID(a_options.key);
@@ -604,7 +606,7 @@ namespace DearModdingUI
 			ImGui::PopID();
 			if (item.pressed)
 				*a_options.expanded = !*a_options.expanded;
-			hovered = item.hovered;
+			glow = item.glow;
 			row = item.rect;
 		}
 		else
@@ -616,7 +618,7 @@ namespace DearModdingUI
 		}
 
 		const auto open = !a_options.expanded || *a_options.expanded;
-		const auto color = DisclosureColor(hovered ? look.colorHovered : look.colorDefault, open);
+		const auto color = RowTextColor(ImLerp(look.colorDefault, look.colorHovered, glow), open, glow);
 		const auto ruleColor = ImGui::GetColorU32(ImGuiCol_Separator, section || divider ? 1.0f : 0.5f);
 		const auto rule = [&](float a_minX, float a_maxX) {
 			if (a_maxX > a_minX)
