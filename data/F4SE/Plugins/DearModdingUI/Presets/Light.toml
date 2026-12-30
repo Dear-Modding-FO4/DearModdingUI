@@ -6,15 +6,15 @@ Description = "$DMUI_Preset_LightHelp"
 
 [Settings]
 sMenuAccentColor = "#1B6AC9"
-fMenuWindowOpacity = 0.94
-sMenuInfoColor = "#1B6AC9"
-sMenuWarningColor = "#9A5B00"
-sMenuErrorColor = "#B3261E"
+fMenuWindowOpacity = 0.8
+sMenuInfoColor = "#14529C"
+sMenuWarningColor = "#6B3F00"
+sMenuErrorColor = "#9C1C15"
 
 [Colors]
 Text = "#1E2226"
-TextDisabled = "#6A7178"
-WindowBg = "#F3F4F6"
+TextDisabled = "#4F565D"
+WindowBg = "#FFFFFF"
 PopupBg = "#FFFFFFFA"
 Border = "#1E222640"
 FrameBg = "#FFFFFFF2"
@@ -42,8 +42,8 @@ TreeLines = "#1E222647"
 NavWindowingHighlight = "#1E2226B3"
 
 [Text]
-Muted = "#59616A"
-Success = "#1E7A34"
+Muted = "#434A52"
+Success = "#17612A"
 Heading = "#2B3036"
 HeadingHovered = "#000000"
 
