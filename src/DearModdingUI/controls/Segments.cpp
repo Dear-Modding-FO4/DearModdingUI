@@ -12,7 +12,6 @@
 #include <imgui/imgui_internal.h>
 
 #include <algorithm>
-#include <cmath>
 
 namespace DearModdingUI
 {
@@ -35,9 +34,13 @@ namespace DearModdingUI
 			for (const auto& segment : a_segments)
 				widest = (std::max)(widest, ContentLayout(segment).contentWidth);
 			widest += ImGui::GetStyle().FramePadding.x * 2.0f;
-			const auto fit = std::floor((a_width + a_gap) / (widest + a_gap));
-			return static_cast<size_t>(
-				std::clamp(fit, 1.0f, static_cast<float>(a_segments.size())));
+			// Only full rows, so three that do not fit side by side stack.
+			auto columns = a_segments.size();
+			while (columns > 1 &&
+				(a_segments.size() % columns != 0 ||
+					(widest + a_gap) * static_cast<float>(columns) > a_width + a_gap))
+				--columns;
+			return columns;
 		}
 
 		void DrawSelection(const ImRect& a_pill, float a_rounding) noexcept
