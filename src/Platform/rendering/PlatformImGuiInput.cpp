@@ -145,7 +145,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 			}
 
 			// A consumed Escape release still ends its claim.
-			if ((!pressed || !escapeConsumed) &&
+			if ((!pressed || (!escapeConsumed && !IsTextEditKey(a_edge.id, a_edge.modifiers))) &&
 				HandleHotkeys(codes, a_edge.modifiers, pressed, repeat) && !escapeConsumed)
 				return !repeat;
 

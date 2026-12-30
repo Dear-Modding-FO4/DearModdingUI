@@ -74,7 +74,9 @@ namespace DearModdingUI::PlatformImGuiDetail
 	// Typed text arrives on the window thread and joins the next frame.
 	void DrainTextInputLocked() noexcept;
 	void ClearTextInput() noexcept;
-	void PublishTextCapture(bool a_wantsText) noexcept;
+	void PublishTextCapture(bool a_wantsText, bool a_editingText) noexcept;
+	// The copy, paste, and undo keys of the text field being edited.
+	[[nodiscard]] bool IsTextEditKey(uint32_t a_virtualKey, uint32_t a_modifiers) noexcept;
 
 	[[nodiscard]] DearModdingUI::HotkeyContextState CurrentHotkeyContextState() noexcept;
 	void RefreshHotkeyContext() noexcept;

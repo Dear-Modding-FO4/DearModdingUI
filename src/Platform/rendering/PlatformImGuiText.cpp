@@ -34,6 +34,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 
 		TextQueue s_text;
 		std::atomic<bool> s_wantsText{ false };
+		std::atomic<bool> s_editingText{ false };
 
 		void Enqueue(char16_t a_unit) noexcept
 		{
@@ -48,6 +49,8 @@ namespace DearModdingUI::PlatformImGuiDetail
 				return false;
 			RefreshHotkeyContext();
 			const auto modifiers = GameInput::HeldModifiers();
+			if (IsTextEditKey(a_virtualKey, modifiers))
+				return false;
 			for (const auto code : EngineKeys::ToHotkeyCode(a_virtualKey))
 			{
 				if (Actions::WouldActOn(code, modifiers))
@@ -96,9 +99,21 @@ namespace DearModdingUI::PlatformImGuiDetail
 		s_text.count = 0;
 	}
 
-	void PublishTextCapture(bool a_wantsText) noexcept
+	void PublishTextCapture(bool a_wantsText, bool a_editingText) noexcept
 	{
 		s_wantsText.store(a_wantsText, std::memory_order_release);
+		s_editingText.store(a_editingText, std::memory_order_release);
+	}
+
+	bool IsTextEditKey(uint32_t a_virtualKey, uint32_t a_modifiers) noexcept
+	{
+		if (!Context().drawingEnabled.load(std::memory_order_acquire) ||
+			!s_editingText.load(std::memory_order_acquire))
+			return false;
+		if (a_modifiers == (kHotkeyModifierControl | kHotkeyModifierShift))
+			return a_virtualKey == 'Z';
+		return a_modifiers == kHotkeyModifierControl &&
+			"ACVXYZ"sv.contains(static_cast<char>(a_virtualKey));
 	}
 }
 

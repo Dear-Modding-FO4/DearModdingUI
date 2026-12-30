@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing the menu while editing a setting on a mod's page saves the change.
 - Home counts mods that reported a problem to Health.
 - Dialogs with a long title no longer cut it off.
+- Ctrl+Z, Ctrl+C and the other text editing keys no longer trigger a mod's hotkey while you type in a text field.
 - Hotkey tooltips close when the pointer leaves, and show the key instructions only while you assign a key.
 
 ### Removed

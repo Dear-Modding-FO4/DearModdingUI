@@ -454,7 +454,7 @@ namespace DearModdingUI::PlatformImGuiDetail
 			ImGui::NewFrame();
 			context.callbacks.draw();
 			ImGui::Render();
-			PublishTextCapture(io.WantCaptureKeyboard);
+			PublishTextCapture(io.WantCaptureKeyboard, io.WantTextInput);
 
 			auto* deviceContext = context.render.context.Get();
 			const PipelineState previousState{ deviceContext };
