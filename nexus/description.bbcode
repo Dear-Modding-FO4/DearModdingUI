@@ -1,0 +1,68 @@
+[center][size=6][color=#42FA60][b]Dear Modding UI[/b][/color][/size]
+[b]A unified in-game menu for Fallout 4 mods.[/b]
+[color=#A8B5A8]Built on Dear ImGui[/color][/center]
+
+[b]DearModdingUI (DMUI)[/b] is one in-game menu for all of your mods. It shows settings for F4SE plugins that support it, and menus made for Mod Configuration Menu (MCM).
+
+[size=5][color=#42FA60][b]FEATURES[/b][/color][/size]
+[list]
+[*]One menu for DMUI plugins and MCM menus.
+[*]Presets that change the whole look: Default, Light, Pip-Boy, and Fallout, which looks like the pause menu. Pip-Boy and Fallout use your game's colors.
+[*]Search for mods, pages, actions, and single settings.
+[*]Pin your favorite pages to the top of the sidebar.
+[*]Four sidebar layouts: tree, two-pane, drill-down, and icon rail.
+[*]Change the scale, opacity, accent color, background blur, and font.
+[*]Health page that lists problems and makes a report you can copy.
+[*]Translated into English, French, German, and Russian.
+[/list]
+[size=5][color=#42FA60][b]REQUIREMENTS[/b][/color][/size]
+[list]
+[*]Fallout 4 1.10.163, 1.10.984, or 1.11.240. One download works with all three.
+[*][url=https://f4se.silverlock.org/]F4SE[/url] (matching your game version)
+[*][url=https://www.nexusmods.com/fallout4/mods/47327]Address Library for F4SE Plugins[/url]
+[/list]
+[size=5][color=#42FA60][b]INSTALLATION & USAGE[/b][/color][/size]
+[list=1]
+[*]Install the requirements and install DMUI using your mod manager.
+[*]Launch the game through F4SE (via Mod Organizer 2 if you use it).
+[*]Press [color=#42FA60][b]End[/b][/color] in game to open the menu. You can change the key in Settings.
+[/list]
+[b]Escape[/b] closes open dialogs first, then the menu.
+
+[size=5][color=#42FA60][b]UPDATING[/b][/color][/size]
+[list]
+[*][color=#E7C56B][b]From 0.2.7 or older:[/b][/color] remove the separate [b]Dear Modding UI - MCM[/b] file. MCM support is now part of DMUI.
+[*]In Mod Organizer 2, update with [b]Merge[/b]. Replace deletes settings and presets saved in the mod's folder.
+[*]Mods made for older versions of DMUI keep working.
+[/list]
+[b]Files in Data\F4SE\Plugins:[/b]
+• Settings and key bindings: [b]DearModdingUI.toml[/b]
+• Window layout: [b]DearModdingUI\imgui.ini[/b]
+• Presets: [b]DearModdingUI\Presets[/b]. Copy a file to make your own.
+
+[size=5][color=#42FA60][b]MCM MENUS[/b][/color][/size]
+[list]
+[*]MCM menus show up in DMUI with or without [url=https://www.nexusmods.com/fallout4/mods/21497]MCM[/url] installed.
+[*]Hotkeys from MCM menus can be changed in DMUI.
+[*]Pages built only with custom Flash (SWF) parts are not shown, and buttons that run console commands do nothing.
+[*]Turn this off with [b]MCM menus[/b] in Settings.
+[/list]
+[size=5][color=#42FA60][b]FOR MOD AUTHORS[/b][/color][/size]
+Add a menu to your F4SE plugin without compiling Dear ImGui or hooking DirectX yourself.
+[list]
+[*]Header-only C++ library on a C ABI.
+[*]Settings pages with saving, search, and reset, plus dialogs, tables, plots, notifications, and overlays.
+[*]A preview program that shows your menu without starting the game. It is on the [url=https://github.com/Dear-Modding-FO4/DearModdingUI/releases/latest]GitHub release page[/url].
+[*][color=#E7C56B][b]Note:[/b][/color] DMUI is pre-1.0, so the API can still change.
+[/list]
+Start with the [url=https://github.com/Dear-Modding-FO4/DearModdingUI-API#guide]guide[/url]. The headers are in [url=https://github.com/Dear-Modding-FO4/DearModdingUI-API]DearModdingUI-API[/url] and [url=https://github.com/Dear-Modding-FO4/commonlibf4]Dear Modding CommonLibF4[/url].
+
+[size=5][color=#42FA60][b]LINKS & SUPPORT[/b][/color][/size]
+[list]
+[*][url=https://github.com/Dear-Modding-FO4/DearModdingUI][b]GitHub Repository[/b][/url]
+[*][url=https://github.com/Dear-Modding-FO4/DearModdingUI/issues][b]Issue Tracker[/b][/url]
+[/list]
+Logs are saved in: [b]Documents\My Games\Fallout4\F4SE\[/b]
+Include your game version, F4SE version, and a copied [b]Health report[/b] when reporting bugs.
+
+[center][size=2]Licensed under [url=https://github.com/Dear-Modding-FO4/DearModdingUI/blob/main/LICENSE]GPL-3.0[/url][/size][/center]
