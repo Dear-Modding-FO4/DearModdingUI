@@ -8,7 +8,6 @@
 #include <DearModdingUI/controls/KeyHints.h>
 #include <DearModdingUI/controls/Motion.h>
 #include <DearModdingUI/controls/PaneFrame.h>
-#include <DearModdingUI/controls/ShortcutChord.h>
 #include <DearModdingUI/controls/TabStrip.h>
 #include <DearModdingUI/host/Host.h>
 #include <DearModdingUI/settings/HostSettings.h>
@@ -1127,9 +1126,10 @@ namespace DearModdingUI
 
 		if (visible)
 		{
-			// Routed by focus, so an open dialog or popup keeps its keys.
-			static const auto paletteChord = ParseShortcutChord(kCommandPaletteChord);
-			if (paletteChord && ShortcutPressed(*paletteChord, ImGuiInputFlags_None))
+			// Global, because a click beside the menu leaves no window focused.
+			if (const auto shortcut = CommandPaletteShortcut();
+				shortcut && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup) &&
+				ImGui::Shortcut(shortcut->chord, ImGuiInputFlags_RouteGlobal))
 				state.palette.RequestOpen();
 			const auto drawHeaderClose = ShouldDrawHeaderClose(
 				ImGui::IsWindowDocked(),

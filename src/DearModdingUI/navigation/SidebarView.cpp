@@ -589,7 +589,7 @@ namespace DearModdingUI
 			const auto textY = RowContentY(position.y, size.y, textSize.y);
 			const auto chordX = textMaxX - ImGui::CalcTextSize(kCommandPaletteChord).x;
 			// A narrow sidebar keeps the hint and drops the key.
-			if (chordX - ImGui::GetStyle().ItemSpacing.x >= textX + textSize.x)
+			if (CommandPaletteShortcut() && chordX - ImGui::GetStyle().ItemSpacing.x >= textX + textSize.x)
 			{
 				ImGui::GetWindowDrawList()->AddText({ chordX, textY },
 					ImGui::GetColorU32(ImGuiCol_TextDisabled), kCommandPaletteChord);

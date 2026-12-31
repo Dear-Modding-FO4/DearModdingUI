@@ -1,9 +1,11 @@
 #pragma once
 
+#include <DearModdingUI/controls/ShortcutChord.h>
 #include <DearModdingUI/navigation/Navigation.h>
 #include <Support/Revision.h>
 
 #include <algorithm>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -65,6 +67,9 @@ namespace DearModdingUI
 	};
 
 	inline constexpr const char* kCommandPaletteChord{ "Ctrl+K" };
+
+	// Nothing while a menu key or an action holds the chord.
+	[[nodiscard]] std::optional<ShortcutChord> CommandPaletteShortcut() noexcept;
 
 	[[nodiscard]] const char* CommandPaletteHint() noexcept;
 

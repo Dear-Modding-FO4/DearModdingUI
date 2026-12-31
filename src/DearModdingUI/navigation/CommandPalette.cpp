@@ -3,6 +3,7 @@
 #include <DearModdingUI/controls/Controls.h>
 #include <DearModdingUI/controls/Highlight.h>
 #include <DearModdingUI/controls/KeyHints.h>
+#include <DearModdingUI/host/Actions.h>
 #include <DearModdingUI/host/ControllerNavigation.h>
 #include <DearModdingUI/localization/Localization.h>
 #include <DearModdingUI/host/MenuDismissal.h>
@@ -179,6 +180,12 @@ namespace DearModdingUI
 			ImGui::Dummy({ 0.0f, ImGui::GetContentRegionAvail().y * 0.25f });
 			DrawNoResults(text);
 		}
+	}
+
+	std::optional<ShortcutChord> CommandPaletteShortcut() noexcept
+	{
+		static const auto chord = ParseShortcutChord(kCommandPaletteChord);
+		return chord && !Actions::WouldActOn(chord->keyCode, chord->modifiers) ? chord : std::nullopt;
 	}
 
 	const char* CommandPaletteHint() noexcept
