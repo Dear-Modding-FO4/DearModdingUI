@@ -7,9 +7,19 @@
 #include <Platform/files/ExternalOpen.h>
 #include <Support/SizedStruct.h>
 
+#include <cstddef>
 #include <cstring>
 #include <limits>
 #include <string>
+
+namespace DearModdingUI::Support
+{
+	// ABI 3.0 mods pass the options without keepGameRunning.
+	template <>
+	inline constexpr uint32_t kIntroducedSize<DMUI_ManagedOverlayOptions>{
+		offsetof(DMUI_ManagedOverlayOptions, keepGameRunning)
+	};
+}
 
 namespace DearModdingUI::HostAPIInternal
 {

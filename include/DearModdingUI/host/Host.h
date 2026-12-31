@@ -51,6 +51,8 @@ namespace DearModdingUI
 	[[nodiscard]] bool TakeClosingFrame() noexcept;
 	[[nodiscard]] DMUI_HostState CurrentHostState() noexcept;
 	[[nodiscard]] HostInputMode CurrentInputMode() noexcept;
+	// False while a focused overlay asks to keep the game running.
+	[[nodiscard]] bool InputPausesGame() noexcept;
 	// Overlay focus owns world pointer input unless the shell is open.
 	[[nodiscard]] DMUI_PageHandle PointerOwnerPage() noexcept;
 	[[nodiscard]] HotkeyContextState CurrentHotkeyContext(bool a_gameplaySafe) noexcept;

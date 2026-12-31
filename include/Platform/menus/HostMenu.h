@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <utility>
 
 namespace DearModdingUI::HostMenu
 {
@@ -16,25 +17,28 @@ namespace DearModdingUI::HostMenu
 	{
 		kNone,
 		kShow,
-		kHide
+		kHide,
+		kUpdatePause
 	};
 
 	struct State
 	{
 		bool open{ false };
+		bool pausesGame{ true };
 	};
 
 	[[nodiscard]] constexpr Action Transition(
 		State& a_state,
-		Event a_event) noexcept
+		Event a_event,
+		bool a_pausesGame) noexcept
 	{
-		const auto nextOpen = a_event == Event::kOpen;
-		if (a_state.open == nextOpen)
-			return Action::kNone;
-		a_state.open = nextOpen;
-		return nextOpen ? Action::kShow : Action::kHide;
+		const auto previous = std::exchange(a_state, { a_event == Event::kOpen, a_pausesGame });
+		if (previous.open != a_state.open)
+			return a_state.open ? Action::kShow : Action::kHide;
+		return a_state.open && previous.pausesGame != a_pausesGame ?
+			Action::kUpdatePause : Action::kNone;
 	}
 
 	[[nodiscard]] bool Register() noexcept;
-	void Handle(Event a_event) noexcept;
+	void Handle(Event a_event, bool a_pausesGame = true) noexcept;
 }

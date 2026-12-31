@@ -342,6 +342,12 @@ namespace DearModdingUI
 			HostInputMode::kGameplay;
 	}
 
+	bool InputPausesGame() noexcept
+	{
+		return IsMenuVisible() ||
+			!PresentationServices::KeepsGameRunning(GetService().overlayFocus.Holder());
+	}
+
 	DMUI_PageHandle PointerOwnerPage() noexcept
 	{
 		return IsMenuVisible() ? DMUI_INVALID_PAGE_HANDLE : GetService().overlayFocus.Holder();

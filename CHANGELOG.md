@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Client Compatibility Notes
 - ABI 3.1 adds `CloseMenu`, so a button on a mod's page can open an overlay at once.
+- ABI 3.1 adds `keepGameRunning` to overlay options, so an overlay can take the keyboard and mouse without pausing the game.
 - Bold and italic text spans draw bold and italic.
 
 ## [0.3.0] - 2026-12-30

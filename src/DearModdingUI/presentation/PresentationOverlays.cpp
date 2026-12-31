@@ -405,6 +405,14 @@ namespace DearModdingUI::PresentationServices
 		return DMUI_RESULT_OK;
 	}
 
+	bool KeepsGameRunning(DMUI_PageHandle a_overlay) noexcept
+	{
+		auto& service = GetOverlayService();
+		const std::scoped_lock lock{ service.mutex };
+		const auto* overlay = FindOverlay(service, a_overlay);
+		return overlay && overlay->options.keepGameRunning != 0;
+	}
+
 	ManagedOverlayBeginResult BeginManagedOverlay(
 		DMUI_ClientHandle a_client,
 		DMUI_PageHandle a_page,

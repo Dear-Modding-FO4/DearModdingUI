@@ -22,11 +22,22 @@ namespace DearModdingUI::HostMenu
 
 		inline constexpr auto kMenuName = "DearModdingUI_Menu";
 
-		void UpdatePauseSetting(RE::IMenu& a_menu) noexcept
+		// Written and read on the UI thread; a menu created later starts with it.
+		bool s_pausesGame{ true };
+
+		void UpdatePause(bool a_pausesGame) noexcept
 		{
-			a_menu.UpdateFlag(
-				RE::UI_MENU_FLAGS::kPausesGame,
-				!HostSettings::Current().fallSoulsMode);
+			s_pausesGame = a_pausesGame && !HostSettings::Current().fallSoulsMode;
+			auto* ui = RE::UI::GetSingleton();
+			const RE::BSFixedString name{ kMenuName };
+			const auto menu = ui ? ui->GetMenu(name) : nullptr;
+			if (!menu)
+				return;
+			// The engine counts pausing menus on the stack, so it makes that change.
+			if (menu->OnStack())
+				ui->UpdateMenuMode(name, s_pausesGame);
+			else
+				menu->UpdateFlag(RE::UI_MENU_FLAGS::kPausesGame, s_pausesGame);
 		}
 
 		// Carries the game cursor, input context, and pause while DMUI is open.
@@ -48,7 +59,7 @@ namespace DearModdingUI::HostMenu
 					RE::UI_MENU_FLAGS::kModal,
 					RE::UI_MENU_FLAGS::kAdvancesUnderPauseMenu,
 					RE::UI_MENU_FLAGS::kRendersUnderPauseMenu);
-				UpdatePauseSetting(*this);
+				UpdateFlag(RE::UI_MENU_FLAGS::kPausesGame, s_pausesGame);
 				inputContext = RE::UserEvents::INPUT_CONTEXT_ID::kCursor;
 			}
 		};
@@ -59,7 +70,7 @@ namespace DearModdingUI::HostMenu
 		std::mutex s_stateLock;
 		State s_state{};
 
-		[[nodiscard]] bool Dispatch(Action a_action) noexcept
+		[[nodiscard]] bool Dispatch(Action a_action, bool a_pausesGame) noexcept
 		{
 			if (a_action == Action::kNone)
 				return true;
@@ -71,18 +82,11 @@ namespace DearModdingUI::HostMenu
 				return false;
 			}
 
-			const auto message = a_action == Action::kShow ?
-				RE::UI_MESSAGE_TYPE::kShow :
-				RE::UI_MESSAGE_TYPE::kHide;
-			tasks->AddUITask([message] {
-				const RE::BSFixedString name{ kMenuName };
-				if (message == RE::UI_MESSAGE_TYPE::kShow)
-				{
-					auto* ui = RE::UI::GetSingleton();
-					auto menu = ui ? ui->GetMenu(name) : nullptr;
-					if (menu && !menu->OnStack())
-						UpdatePauseSetting(*menu);
-				}
+			tasks->AddUITask([a_action, a_pausesGame] {
+				if (a_action != Action::kHide)
+					UpdatePause(a_pausesGame);
+				if (a_action == Action::kUpdatePause)
+					return;
 				auto* queue = RE::UIMessageQueue::GetSingleton();
 				if (!queue)
 				{
@@ -90,7 +94,11 @@ namespace DearModdingUI::HostMenu
 						REX::ERROR("DearModdingUI: host menu message queue is unavailable"sv);
 					return;
 				}
-				queue->AddMessage(name, message);
+				queue->AddMessage(
+					kMenuName,
+					a_action == Action::kShow ?
+						RE::UI_MESSAGE_TYPE::kShow :
+						RE::UI_MESSAGE_TYPE::kHide);
 			});
 			return true;
 		}
@@ -103,15 +111,15 @@ namespace DearModdingUI::HostMenu
 		return registered;
 	}
 
-	void Handle(Event a_event) noexcept
+	void Handle(Event a_event, bool a_pausesGame) noexcept
 	{
 		if (!s_registered.load(std::memory_order_acquire))
 			return;
 
 		const std::lock_guard lock{ s_stateLock };
 		const auto previous = s_state;
-		const auto action = Transition(s_state, a_event);
-		if (!Dispatch(action))
+		const auto action = Transition(s_state, a_event, a_pausesGame);
+		if (!Dispatch(action, a_pausesGame))
 			s_state = previous;
 	}
 }

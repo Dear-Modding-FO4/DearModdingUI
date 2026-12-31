@@ -43,7 +43,8 @@ namespace DearModdingUI::PlatformImGuiDetail
 		DearModdingUI::HostMenu::Handle(
 			active ?
 				DearModdingUI::HostMenu::Event::kOpen :
-				DearModdingUI::HostMenu::Event::kClose);
+				DearModdingUI::HostMenu::Event::kClose,
+			DearModdingUI::InputPausesGame());
 		if (ImGui::GetCurrentContext())
 			DearModdingUI::CursorLoader::PrepareFrame(active);
 	}

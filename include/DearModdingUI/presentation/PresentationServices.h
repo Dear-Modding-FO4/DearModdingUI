@@ -74,6 +74,7 @@ namespace DearModdingUI::PresentationServices
 		DMUI_ClientHandle a_client,
 		DMUI_PageHandle a_page,
 		DMUI_OverlayInfo* a_placement) noexcept;
+	[[nodiscard]] bool KeepsGameRunning(DMUI_PageHandle a_overlay) noexcept;
 	enum class ManagedOverlayBeginResult
 	{
 		kNotConfigured,
