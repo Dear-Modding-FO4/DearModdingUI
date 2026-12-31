@@ -31,13 +31,17 @@ Press **End** to toggle the menu. **Escape** cancels an active edit, dismisses a
 dialog, or closes the menu. The built-in Settings page controls appearance and
 sidebar layout; Health provides host and client diagnostics.
 
+**Preset** in Settings changes the look of the whole menu: Default, Light, Pip-Boy, or Fallout.
+To add your own, copy a file in the `Presets` folder and [edit it](data/F4SE/Plugins/DearModdingUI/Presets/README.md).
+
 | File under `Data\F4SE\Plugins\` | Purpose |
 |---|---|
 | `DearModdingUI.toml` | Host settings, including the menu toggle key. |
 | `DearModdingUI\imgui.ini` | Saved window state and layout. |
+| `DearModdingUI\Presets\` | One `.toml` file for each preset except Default. |
 
-DMUI creates both files, and neither is in the release archive. If they are inside the mod's folder,
-update with Merge in Mod Organizer 2, because Replace deletes them.
+DMUI creates the first two files, and neither is in the release archive. If they or your own presets are
+inside the mod's folder, update with Merge in Mod Organizer 2, because Replace deletes them.
 
 ## Architecture
 
@@ -46,13 +50,16 @@ update with Merge in Mod Organizer 2, because Replace deletes them.
 | **Host** | Shared menu, navigation, controls, rendering, input, fonts, and icons. |
 | **Client API** | Versioned C ABI with a header-only C++ wrapper for mods. |
 | **MCM bridge** | Shows legacy MCM menus in the host. |
-| **Diagnostics** | Desktop host preview; optional local fixtures add an in-game test client. |
+| **Preview** | Desktop program that shows a mod's menu without the game. |
 
 ## Mod integration
 
 Mods integrate through the [public API headers](https://github.com/Dear-Modding-FO4/DearModdingUI-API),
 also included in the Dear Modding CommonLibF4 fork. The [guide](https://github.com/Dear-Modding-FO4/DearModdingUI-API#guide)
-covers settings pages, custom drawing, overlays, and hotkeys.
+covers settings pages, custom drawing, overlays, and hotkeys. Mods built for ABI 2 work without a rebuild.
+
+`DearModdingUI-Preview` on the [release page](https://github.com/Dear-Modding-FO4/DearModdingUI/releases/latest)
+[shows a mod's menu without the game](https://github.com/Dear-Modding-FO4/DearModdingUI-API/blob/main/docs/preview.md).
 
 ## Development
 
