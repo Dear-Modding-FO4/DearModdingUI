@@ -49,6 +49,9 @@ namespace DearModdingUI::TextRuns
 		ImU32 background{};
 		bool underline{};
 		bool strikethrough{};
+		// The font has no face for the style, so the glyphs are thickened or slanted.
+		bool embolden{};
+		bool slant{};
 	};
 
 	// The caller has already set a monospace consumer's font.

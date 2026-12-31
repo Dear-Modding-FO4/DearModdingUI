@@ -43,6 +43,11 @@ namespace DearModdingUI::Theme
 		return g_bodyFontSize;
 	}
 
+	StyledFace FindStyledFace(ImFont* a_font, bool, bool) noexcept
+	{
+		return { a_font };
+	}
+
 	bool PushFont(FontRole, float) noexcept
 	{
 		return false;

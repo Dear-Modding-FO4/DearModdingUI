@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Client Compatibility Notes
+- Bold and italic text spans are drawn bold and italic, together with their colors.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

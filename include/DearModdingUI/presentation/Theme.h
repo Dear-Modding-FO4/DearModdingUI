@@ -64,6 +64,14 @@ namespace DearModdingUI::Theme
 	{
 		return FontSize(FontRole::kBody) / FontSize(a_role);
 	}
+	// A style the family has no file for is drawn from the closest face.
+	struct StyledFace
+	{
+		ImFont* font{};
+		bool embolden{};
+		bool slant{};
+	};
+	[[nodiscard]] StyledFace FindStyledFace(ImFont* a_font, bool a_bold, bool a_italic) noexcept;
 	[[nodiscard]] bool PushFont(FontRole a_role, float a_scale = 1.0f) noexcept;
 	void PopFont() noexcept;
 	[[nodiscard]] float Scale() noexcept;

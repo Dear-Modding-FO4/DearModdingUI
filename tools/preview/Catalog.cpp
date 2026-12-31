@@ -3,12 +3,15 @@
 #include <DearModdingUI/Client.h>
 #include <DearModdingUI/Draw.h>
 #include <DearModdingUI/ImGui.h>
+#include <DearModdingUI/TextInput.h>
 #include <DearModdingUI/TextView.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -49,6 +52,9 @@ namespace
 		std::string dialogResult{ "No dialog answered yet." };
 		dmui::TextLog log{ 200 };
 		ui::TextViewState logView;
+		dmui::TextLog console{ 200 };
+		ui::TextViewState consoleView;
+		dmui::TextInputValue command{ "player.setav health 100" };
 	};
 
 	constexpr float kDefaultStrength{ 0.5f };
@@ -292,6 +298,78 @@ namespace
 				}
 			}
 		}
+	}
+
+	// Words in different styles, joined into one line.
+	struct StyledLine
+	{
+		std::string text;
+		std::vector<ui::TextSpan> spans;
+
+		StyledLine& Add(std::string_view a_text, const ui::SpanStyle& a_style = {})
+		{
+			spans.push_back(ui::MakeSpan(text.size(), a_text.size(), a_style));
+			text += a_text;
+			return *this;
+		}
+	};
+
+	std::span<const ui::TextSpan> StyleCommand(std::string_view a_text)
+	{
+		static std::vector<ui::TextSpan> spans;
+		spans.clear();
+		const std::array styles{
+			ui::SpanStyle{ .color = 0x7FC8FFFF, .bold = true },
+			ui::SpanStyle{ .color = 0xE8C07DFF, .italic = true },
+			ui::SpanStyle{ .color = 0xB5E890FF }
+		};
+		size_t word{};
+		for (size_t begin = 0; begin < a_text.size() && word < styles.size(); ++word)
+		{
+			const auto end = (std::min)(a_text.find(' ', begin), a_text.size());
+			spans.push_back(ui::MakeSpan(begin, end - begin, styles[word]));
+			begin = end + 1;
+		}
+		return spans;
+	}
+
+	void DrawText()
+	{
+		StyledLine line;
+		line.Add("It is ").Add("IMPORTANT", { .bold = true }).Add(" to restart after toggling.");
+		ui::Text(line.text, { .spans = line.spans });
+		line = {};
+		line.Add("Plain, ").Add("bold", { .bold = true }).Add(", ").Add("italic", { .italic = true })
+			.Add(", ").Add("both", { .bold = true, .italic = true })
+			.Add(", ").Add("a bold warning", { .tone = ui::Tone::kWarning, .bold = true })
+			.Add(", ").Add("an italic error", { .tone = ui::Tone::kError, .italic = true })
+			.Add(", ").Add("bold and underlined", { .bold = true, .underline = true })
+			.Add(", ").Add("any color", { .color = 0xC792EAFF, .bold = true }).Add(".");
+		ui::Text(line.text, { .wrap = true, .spans = line.spans });
+		if (ui::Section section{ "console", { .title = "Console" } })
+		{
+			if (ui::Panel panel{ "output", { .heightUnits = 8 } })
+				ui::TextView("console", g_state.console, g_state.consoleView);
+			ui::TextInput("command", g_state.command, { .styler = StyleCommand });
+		}
+	}
+
+	void FillConsole()
+	{
+		const ui::SpanStyle command{ .color = 0x7FC8FFFF, .bold = true };
+		const ui::SpanStyle note{ .tone = ui::Tone::kMuted, .italic = true };
+		StyledLine line;
+		line.Add("> ", { .tone = ui::Tone::kMuted }).Add("player.getav", command).Add(" ")
+			.Add("health", { .color = 0xE8C07DFF, .italic = true });
+		g_state.console.Add(line.text, line.spans);
+		line = {};
+		line.Add("GetActorValue: ").Add("Health", { .bold = true }).Add(" >> ")
+			.Add("115.00", { .color = 0xB5E890FF, .bold = true }).Add("  base value", note);
+		g_state.console.Add(line.text, line.spans);
+		line = {};
+		line.Add("Warning", { .tone = ui::Tone::kWarning, .bold = true }).Add(": ")
+			.Add("MyMod.esp", { .color = 0xC792EAFF }).Add(" is ").Add("missing", { .tone = ui::Tone::kError, .bold = true });
+		g_state.console.Add(line.text, line.spans);
 	}
 
 	void DrawTables()
@@ -568,8 +646,10 @@ void RegisterPreviewCatalog()
 	g_client.AddPage({ .id = "controls", .name = "Controls", .icon = "sliders" }, DrawControls);
 	g_client.AddPage({ .id = "layouts", .name = "Layouts", .icon = "layout" }, DrawLayouts);
 	g_client.AddPage({ .id = "tables", .name = "Tables", .icon = "table" }, DrawTables);
+	g_client.AddPage({ .id = "text", .name = "Text", .icon = "text-aa" }, DrawText);
 	g_client.AddPage({ .id = "drawing", .name = "Drawing", .icon = "pencil" }, DrawDrawing);
 	g_client.AddPage({ .id = "services", .name = "Services", .icon = "bell" }, DrawServices);
 	for (int line = 1; line <= 40; ++line)
 		g_state.log.Add("Log line " + std::to_string(line));
+	FillConsole();
 }

@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <format>
 #include <optional>
 #include <system_error>
 #include <tuple>
@@ -138,6 +139,32 @@ namespace DearModdingUI::FontCatalog
 			return Lower(a_left.name) < Lower(a_right.name);
 		});
 		return result;
+	}
+
+	std::vector<std::string> StyledFiles(
+		std::string_view a_file,
+		bool a_bold,
+		bool a_italic)
+	{
+		const auto dot = (std::min)(a_file.rfind('.'), a_file.size());
+		const auto extension = a_file.substr(dot);
+		std::string stem{ a_file.substr(0, dot) };
+		const auto lower = Lower(stem);
+		const auto file = [&](std::string_view a_style) {
+			return std::format("{}{}{}", stem, a_style, extension);
+		};
+		// The title face is bold already.
+		if (lower.ends_with("bold"))
+			return a_italic ? std::vector{ file("Italic") } : std::vector{ std::string{ a_file } };
+		if (lower.ends_with("regular"))
+			stem.resize(stem.size() - "regular"sv.size());
+		else
+			stem += '-';
+		if (!a_bold)
+			return { file("Italic") };
+		return a_italic ?
+			std::vector{ file("BoldItalic"), file("SemiBoldItalic") } :
+			std::vector{ file("Bold"), file("SemiBold") };
 	}
 
 	const FontFamily* Find(

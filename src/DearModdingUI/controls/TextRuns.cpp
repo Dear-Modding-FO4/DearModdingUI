@@ -56,6 +56,32 @@ namespace DearModdingUI::TextRuns
 			if (left < right && top < bottom)
 				a_drawList.AddRectFilled({ left, top }, { right, bottom }, a_color);
 		}
+
+		void DrawGlyphs(
+			ImDrawList& a_drawList, const Run& a_run, ImVec2 a_position,
+			const ImVec4& a_clip) noexcept
+		{
+			const auto& style = a_run.style;
+			const auto first = a_drawList.VtxBuffer.Size;
+			const auto draw = [&](float a_offset) {
+				a_drawList.AddText(
+					style.font, style.size, { a_position.x + a_offset, a_position.y },
+					style.color, a_run.begin, a_run.end, 0.0f, &a_clip);
+			};
+			draw(0.0f);
+			if (style.embolden)
+				draw((std::max)(1.0f, std::round(style.size / 24.0f)));
+			if (!style.slant)
+				return;
+			constexpr float kSlant{ 0.2f };
+			const auto baseline =
+				a_position.y + style.font->GetFontBaked(style.size)->Ascent;
+			for (auto index = first; index < a_drawList.VtxBuffer.Size; ++index)
+			{
+				auto& position = a_drawList.VtxBuffer[index].pos;
+				position.x += (baseline - position.y) * kSlant;
+			}
+		}
 	}
 
 	DMUI_Result Validate(
@@ -92,6 +118,15 @@ namespace DearModdingUI::TextRuns
 			const Theme::FontGuard face{ static_cast<Theme::FontRole>(a_span->role) };
 			style.font = ImGui::GetFont();
 			style.size = ImGui::GetFontSize();
+		}
+		const auto bold = (flags & DMUI_TEXT_SPAN_BOLD) != 0;
+		const auto italic = (flags & DMUI_TEXT_SPAN_ITALIC) != 0;
+		if (bold || italic)
+		{
+			const auto face = Theme::FindStyledFace(style.font, bold, italic);
+			style.font = face.font;
+			style.embolden = face.embolden;
+			style.slant = face.slant;
 		}
 		if (flags & DMUI_TEXT_SPAN_CUSTOM_FOREGROUND)
 			style.color = Packed(a_span->foregroundColor);
@@ -169,10 +204,9 @@ namespace DearModdingUI::TextRuns
 		{
 			if (run.begin == run.end)
 				continue;
-			a_drawList.AddText(
-				run.style.font, run.style.size,
-				{ a_origin.x + run.x, a_origin.y + run.textY },
-				run.style.color, run.begin, run.end, 0.0f, &a_clip);
+			DrawGlyphs(
+				a_drawList, run,
+				{ a_origin.x + run.x, a_origin.y + run.textY }, a_clip);
 		}
 		for (const auto& run : a_runs)
 		{

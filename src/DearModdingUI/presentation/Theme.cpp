@@ -71,7 +71,16 @@ namespace DearModdingUI::Theme
 			float size{ 0.0f };
 		};
 
+		struct FontStyles
+		{
+			ImFont* regular{};
+			ImFont* bold{};
+			ImFont* italic{};
+			ImFont* boldItalic{};
+		};
+
 		std::array<RoleFont, kRoleCount> g_roles;
+		std::vector<FontStyles> g_fontStyles;
 		uint32_t g_roleBackBufferHeight{ 0 };
 		float g_roleUserScale{ 0.0f };
 		std::vector<FontCatalog::FontFamily> g_fontFamilies;
@@ -199,10 +208,17 @@ namespace DearModdingUI::Theme
 			TypographyLoadOutcome& a_outcome)
 		{
 			std::vector<ImFont*> fonts;
+			const auto add = [&](ImFont* a_font) {
+				if (a_font && !std::ranges::contains(fonts, a_font))
+					fonts.push_back(a_font);
+			};
 			for (const auto& role : g_roles)
+				add(role.font);
+			for (const auto& styles : g_fontStyles)
 			{
-				if (role.font && !std::ranges::contains(fonts, role.font))
-					fonts.push_back(role.font);
+				add(styles.bold);
+				add(styles.italic);
+				add(styles.boldItalic);
 			}
 			a_outcome.iconsLoaded = !fonts.empty() &&
 				std::ranges::all_of(fonts, [&](ImFont* a_font) {
@@ -261,19 +277,19 @@ namespace DearModdingUI::Theme
 			outcome.requestedFamilyFound = a_requestedFamilyFound;
 			for (auto& role : g_roles)
 				role.font = nullptr;
+			g_fontStyles.clear();
 			auto& atlas = *a_io.Fonts;
-			using LoadedFile = std::pair<std::string_view, ImFont*>;
-			std::array<LoadedFile, kRoleCount * 2 + 1> loaded{};
-			size_t loadedCount = 0;
+			using LoadedFile = std::pair<std::string, ImFont*>;
+			std::vector<LoadedFile> loaded;
 
 			auto loadFile = [&](std::string_view a_file) {
-				const auto end = loaded.begin() + static_cast<ptrdiff_t>(loadedCount);
-				const auto cached = std::ranges::find(
-					loaded.begin(), end, a_file, &LoadedFile::first);
-				if (cached != end)
+				std::string file{ a_file };
+				std::ranges::replace(file, '\\', '/');
+				const auto cached = std::ranges::find(loaded, file, &LoadedFile::first);
+				if (cached != loaded.end())
 					return cached->second;
-				auto* font = AddFont(atlas, a_file);
-				loaded[loadedCount++] = { a_file, font };
+				auto* font = AddFont(atlas, file);
+				loaded.emplace_back(std::move(file), font);
 				return font;
 			};
 
@@ -320,6 +336,25 @@ namespace DearModdingUI::Theme
 				if (!role.font)
 					role.font = body.font;
 			}
+			const auto loadStyle = [&](std::string_view a_file, bool a_bold, bool a_italic) {
+				ImFont* font{};
+				for (const auto& file : FontCatalog::StyledFiles(a_file, a_bold, a_italic))
+				{
+					if (!font)
+						font = loadFile(file);
+				}
+				return font;
+			};
+			for (const auto& [file, font] : std::vector{ loaded })
+			{
+				if (font && !file.empty())
+					g_fontStyles.push_back({
+						font,
+						loadStyle(file, true, false),
+						loadStyle(file, false, true),
+						loadStyle(file, true, true)
+					});
+			}
 			a_io.FontDefault = body.font;
 			MergeFallbacks(atlas, outcome);
 			outcome.effectiveFamily = g_effectiveBodyFontFamily;
@@ -330,6 +365,7 @@ namespace DearModdingUI::Theme
 		[[nodiscard]] bool LoadEmergencyFont(ImGuiIO& a_io) noexcept
 		{
 			a_io.Fonts->Clear();
+			g_fontStyles.clear();
 			const auto config = ReferenceConfig();
 			auto* font = a_io.Fonts->AddFontDefault(&config);
 			for (auto& role : g_roles)
@@ -579,6 +615,20 @@ namespace DearModdingUI::Theme
 	{
 		const auto size = Role(a_role).size;
 		return size > 0.0f ? size : kBaselineFontSize;
+	}
+
+	StyledFace FindStyledFace(ImFont* a_font, bool a_bold, bool a_italic) noexcept
+	{
+		const auto styles = std::ranges::find(g_fontStyles, a_font, &FontStyles::regular);
+		if (styles == g_fontStyles.end())
+			return { a_font, a_bold, a_italic };
+		if (a_bold && a_italic && styles->boldItalic)
+			return { styles->boldItalic, false, false };
+		if (a_bold && styles->bold)
+			return { styles->bold, false, a_italic };
+		if (a_italic && styles->italic)
+			return { styles->italic, a_bold, false };
+		return { a_font, a_bold, a_italic };
 	}
 
 	bool PushFont(FontRole a_role, float a_scale) noexcept
