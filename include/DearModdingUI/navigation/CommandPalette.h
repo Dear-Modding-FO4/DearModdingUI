@@ -64,6 +64,8 @@ namespace DearModdingUI
 		}
 	};
 
+	inline constexpr const char* kCommandPaletteChord{ "Ctrl+K" };
+
 	[[nodiscard]] const char* CommandPaletteHint() noexcept;
 
 	[[nodiscard]] const NavigationSearchEntry* DrawCommandPalette(

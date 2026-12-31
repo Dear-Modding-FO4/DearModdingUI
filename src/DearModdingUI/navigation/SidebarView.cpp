@@ -584,24 +584,26 @@ namespace DearModdingUI
 					ImLerp(Theme::kSearchIconAlpha, 1.0f, glow)));
 			const auto* hint = CommandPaletteHint();
 			const auto textSize = ImGui::CalcTextSize(hint);
+			const auto textX = iconBounds.Max.x + ImGui::GetStyle().ItemInnerSpacing.x;
+			auto textMaxX = position.x + size.x - ImGui::GetStyle().FramePadding.x;
+			const auto textY = RowContentY(position.y, size.y, textSize.y);
+			const auto chordX = textMaxX - ImGui::CalcTextSize(kCommandPaletteChord).x;
+			// A narrow sidebar keeps the hint and drops the key.
+			if (chordX - ImGui::GetStyle().ItemSpacing.x >= textX + textSize.x)
+			{
+				ImGui::GetWindowDrawList()->AddText({ chordX, textY },
+					ImGui::GetColorU32(ImGuiCol_TextDisabled), kCommandPaletteChord);
+				textMaxX = chordX - ImGui::GetStyle().ItemSpacing.x;
+			}
 			ImGui::PushStyleColor(ImGuiCol_Text, ImLerp(
 				ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled),
 				ImGui::GetStyleColorVec4(ImGuiCol_Text),
 				glow));
 			ImGui::RenderTextEllipsis(
 				ImGui::GetWindowDrawList(),
-				{
-					iconBounds.Max.x +
-						ImGui::GetStyle().ItemInnerSpacing.x,
-					RowContentY(position.y, size.y, textSize.y)
-				},
-				{
-					position.x + size.x -
-						ImGui::GetStyle().FramePadding.x,
-					position.y + size.y
-				},
-				position.x + size.x -
-					ImGui::GetStyle().FramePadding.x,
+				{ textX, textY },
+				{ textMaxX, position.y + size.y },
+				textMaxX,
 				hint,
 				nullptr,
 				&textSize);

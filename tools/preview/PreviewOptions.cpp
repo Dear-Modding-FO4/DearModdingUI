@@ -118,7 +118,7 @@ namespace DearModdingUIPreview
 			<< L"  --point <x,y>            Move the pointer, 10 frames per step\n"
 			<< L"  --click <x,y>            Move the pointer and click\n"
 			<< L"  --type <text>            Type into the focused field\n"
-			<< L"  --key <name>             Press an ImGui key, such as Escape\n"
+			<< L"  --key <name>             Press an ImGui key, such as Escape or Ctrl+K\n"
 			<< L"  --health-scenario <synthetic>  Add labeled synthetic Health states\n"
 			<< L"  --expand <client-id>      Expand a tree mod or enter a drill-down mod\n"
 			<< L"  --collapse-all            Collapse the tree or show the drill-down root\n"

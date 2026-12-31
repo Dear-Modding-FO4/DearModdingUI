@@ -115,9 +115,17 @@ namespace DearModdingUIPreview
 						PresentationServices::HasActiveDialog(),
 						PresentationServices::ActiveDialogPopupId());
 				if (edge)
+				{
+					std::string_view name{ input.text };
+					if (name.starts_with("Ctrl+"))
+					{
+						name.remove_prefix(5);
+						io.AddKeyEvent(ImGuiMod_Ctrl, down);
+					}
 					for (int key = ImGuiKey_NamedKey_BEGIN; key < ImGuiKey_NamedKey_END; ++key)
-						if (input.text == ImGui::GetKeyName(static_cast<ImGuiKey>(key)))
+						if (name == ImGui::GetKeyName(static_cast<ImGuiKey>(key)))
 							io.AddKeyEvent(static_cast<ImGuiKey>(key), down);
+				}
 				break;
 			default:
 				// Repeated every frame, because the platform reports the real pointer.
