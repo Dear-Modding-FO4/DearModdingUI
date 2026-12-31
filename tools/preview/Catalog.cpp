@@ -300,7 +300,6 @@ namespace
 		}
 	}
 
-	// Words in different styles, joined into one line.
 	struct StyledLine
 	{
 		std::string text;
