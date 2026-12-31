@@ -78,6 +78,8 @@ Clips open with a copy of the game's image loader, which creates no bitmaps outs
 | `kModSetting` | `root.mcm.SetModSetting*` with native readback, or `MCM.SetModSetting*` without MCM |
 
 Every accepted write to a control with an `id` raises `OnMCMSettingChange`.
+MCM is part of the pause menu, so some mods apply a change when that menu closes. When DearModdingUI closes
+after such a write and the pause menu is not open, the bridge sends scripts that close event for `PauseMenu`.
 
 Buttons have no value, dirty state, or reset. The runtime executes
 `CallFunction`, `CallGlobalFunction`, and `CallExternalFunction`; console-command and event actions

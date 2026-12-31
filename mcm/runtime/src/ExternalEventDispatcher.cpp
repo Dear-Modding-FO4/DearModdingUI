@@ -5,6 +5,9 @@
 #include <RE/B/BSScript_IStackCallbackFunctor.h>
 #include <RE/B/BSScript_IVirtualMachine.h>
 #include <RE/G/GameScript.h>
+#include <RE/M/MenuOpenCloseEvent.h>
+#include <RE/P/PauseMenu.h>
+#include <RE/U/UI.h>
 
 #include <utility>
 
@@ -66,6 +69,23 @@ namespace DearModdingUI::MCM
 			{}
 		}
 
+		// Only the script engine hears this; the game's own menu code does not.
+		void SendPauseMenuClosed() noexcept
+		{
+			auto* ui = RE::UI::GetSingleton();
+			if (!ui || ui->GetMenuOpen(RE::PauseMenu::MENU_NAME))
+				return;
+			using Sink = RE::BSTEventSink<RE::MenuOpenCloseEvent>;
+			// GameScript::MenuEventHandler, whose first base is the sink.
+			static const REL::Relocation<Sink**> handler{
+				REL::VariantID{ 1562790, 2701898 }
+			};
+			if (auto* sink = *handler)
+				sink->ProcessEvent(
+					{ RE::PauseMenu::MENU_NAME, false },
+					ui->GetEventSource<RE::MenuOpenCloseEvent>());
+		}
+
 		[[nodiscard]] std::vector<RE::BSFixedString> ToArguments(
 			const std::vector<std::string>& a_arguments)
 		{
@@ -86,6 +106,7 @@ namespace DearModdingUI::MCM
 		std::string_view a_modName,
 		std::string_view a_controlId) noexcept
 	{
+		settingsChanged_ = true;
 		std::vector<RE::BSFixedString> arguments{
 			RE::BSFixedString{ a_modName },
 			RE::BSFixedString{ a_controlId }
@@ -105,6 +126,18 @@ namespace DearModdingUI::MCM
 				Schedule(
 					std::move(event.name),
 					ToArguments(event.arguments));
+		}
+		catch (...)
+		{}
+	}
+
+	void ExternalEventDispatcher::OverlayHidden() noexcept
+	{
+		if (!settingsChanged_.exchange(false))
+			return;
+		try
+		{
+			scheduler_.Schedule(SendPauseMenuClosed);
 		}
 		catch (...)
 		{}

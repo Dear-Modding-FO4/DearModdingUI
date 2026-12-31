@@ -341,10 +341,14 @@ namespace DearModdingUI::MCM::Bridge
 					auto* observedClient = &mod->bridge->Client();
 					s_visibilityObserverRegistered = static_cast<bool>(
 						observedClient->AddFrameObserver([observedClient] {
-							if (const auto visible = MenuVisible(*observedClient))
-								s_events.DispatchEvents(
-									s_eventLifecycle.OverlayVisibilityChanged(
-										*visible));
+							const auto visible = MenuVisible(*observedClient);
+							if (!visible)
+								return;
+							s_events.DispatchEvents(
+								s_eventLifecycle.OverlayVisibilityChanged(
+									*visible));
+							if (!*visible)
+								s_events.OverlayHidden();
 						}));
 				}
 
