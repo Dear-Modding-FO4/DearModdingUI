@@ -152,15 +152,19 @@ namespace DearModdingUI
 		const auto pressed = DrawButtonFrame("##Button", size, colors);
 		const ImRect bounds{ ImGui::GetItemRectMin(), ImGui::GetItemRectMax() };
 		const ImVec4 clip{ bounds.Min.x, bounds.Min.y, bounds.Max.x, bounds.Max.y };
+		const auto filled = a_button.style == DMUI_BUTTON_STYLE_PRIMARY;
+		const auto textColor = filled ?
+			ImGui::GetColorU32(Theme::TextOn(colors.rest)) :
+			ImGui::GetColorU32(ImGuiCol_Text);
+		// The theme's icon color can be the accent, which is this fill.
 		(void)DrawIconText(
 			{ bounds.GetCenter().x - layout.contentWidth * 0.5f, bounds.Min.y },
 			bounds.GetHeight(),
 			a_button.glyph,
 			label,
-			a_button.style == DMUI_BUTTON_STYLE_PRIMARY ?
-				ImGui::GetColorU32(Theme::TextOn(colors.rest)) :
-				ImGui::GetColorU32(ImGuiCol_Text),
-			&clip);
+			textColor,
+			&clip,
+			filled ? textColor : 0);
 		ImGui::EndDisabled();
 		ImGui::PopID();
 		if (a_button.tooltip)

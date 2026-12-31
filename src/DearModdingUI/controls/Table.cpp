@@ -31,6 +31,7 @@ namespace DearModdingUI::Table
 		enum class Memo : uint32_t
 		{
 			kCellHeight,
+			kColumnHeight,
 			kRowHeight,
 			kRowStride
 		};
@@ -46,8 +47,10 @@ namespace DearModdingUI::Table
 			uint32_t index{};
 			bool open{};
 			bool rowHovered{};
+			uint32_t firstRow{};
 			uint32_t rowsDrawn{};
 			float firstRowY{};
+			float rowHeight{};
 			// A clipper holds context state, so it must not move with the entry.
 			std::unique_ptr<ImGuiListClipper> clipper;
 		};
@@ -102,12 +105,38 @@ namespace DearModdingUI::Table
 			ImGui::TablePopBackgroundChannel();
 		}
 
+		// Of the open row's cells.
+		[[nodiscard]] uint32_t CellKey(const Entry& a_entry, uint32_t a_column) noexcept
+		{
+			return (a_entry.firstRow + a_entry.rowsDrawn - 1) * a_entry.count + a_column;
+		}
+
+		[[nodiscard]] float CellHeight(const Entry& a_entry, uint32_t a_column) noexcept
+		{
+			const auto height = a_entry.memory.Recall(Memo::kCellHeight, CellKey(a_entry, a_column));
+			return height > 0.0f ? height : a_entry.memory.Recall(Memo::kColumnHeight, a_column);
+		}
+
+		// Rows match the tallest one, up to a control and its spacing.
+		[[nodiscard]] float RowHeight(const Entry& a_entry) noexcept
+		{
+			auto height = (std::min)(
+				a_entry.memory.Recall(Memo::kRowHeight, 0), ImGui::GetFrameHeightWithSpacing());
+			for (uint32_t column = 0; column < a_entry.count; ++column)
+				height = (std::max)(height, CellHeight(a_entry, column));
+			return height;
+		}
+
 		void CloseCell(Entry& a_entry) noexcept
 		{
 			const auto column = a_entry.index % a_entry.count;
 			ImGui::EndGroup();
-			a_entry.heights[column] =
-				(std::max)(a_entry.heights[column], ImGui::GetItemRectSize().y);
+			// Zero is an unmeasured cell, so an empty one counts as a pixel.
+			const auto height = (std::max)(ImGui::GetItemRectSize().y, 1.0f);
+			// Cells as tall as their column are not kept, so long tables stay small.
+			if (height != CellHeight(a_entry, column))
+				a_entry.memory.Remember(Memo::kCellHeight, CellKey(a_entry, column), height);
+			a_entry.heights[column] = (std::max)(a_entry.heights[column], height);
 			++a_entry.index;
 			a_entry.open = false;
 		}
@@ -302,7 +331,12 @@ namespace DearModdingUI::Table
 			flags |= ImGuiTableFlags_ScrollY;
 
 		ImGui::PushID(a_table.id);
-		const Cells::Memory memory{ parent->StateStorage, parent->GetID("##DearModdingUI.Table") };
+		// Sizes from another UI scale or look do not carry over.
+		const auto lineHeight = ImGui::GetFrameHeightWithSpacing();
+		const Cells::Memory memory{
+			parent->StateStorage,
+			ImHashData(&lineHeight, sizeof(lineHeight), parent->GetID("##DearModdingUI.Table"))
+		};
 		if (header)
 			DrawHeaderBar();
 		if (!ImGui::BeginTable(
@@ -340,6 +374,7 @@ namespace DearModdingUI::Table
 			{
 				a_result.lastRow = 0;
 			}
+			entry.firstRow = a_result.firstRow;
 		}
 		return true;
 	}
@@ -355,7 +390,10 @@ namespace DearModdingUI::Table
 		if (column == 0)
 		{
 			DrawRowBackground(entry);
-			ImGui::TableNextRow();
+			++entry.rowsDrawn;
+			entry.rowHeight = RowHeight(entry);
+			ImGui::TableNextRow(
+				ImGuiTableRowFlags_None, entry.rowHeight + ImGui::GetStyle().CellPadding.y * 2.0f);
 			entry.backgrounds.fill(0);
 			entry.rowHovered = !IsDisabledScope() &&
 				ImGui::TableGetHoveredRow() == ImGui::TableGetRowIndex();
@@ -366,15 +404,12 @@ namespace DearModdingUI::Table
 		{
 			// Skipping rows needs the distance from one row to the next.
 			const auto y = ImGui::GetCursorScreenPos().y;
-			if (entry.rowsDrawn == 0)
+			if (entry.rowsDrawn == 1)
 				entry.firstRowY = y;
-			else if (entry.rowsDrawn == 1)
+			else if (entry.rowsDrawn == 2)
 				entry.memory.Remember(Memo::kRowStride, 0, y - entry.firstRowY);
-			++entry.rowsDrawn;
 		}
-		// Rows are alike, so one height per column centers every row.
-		const auto offset = Cells::CenterOffset(
-			entry.memory.Recall(Memo::kRowHeight, 0), entry.memory.Recall(Memo::kCellHeight, column));
+		const auto offset = Cells::CenterOffset(entry.rowHeight, CellHeight(entry, column));
 		if (offset > 0.0f)
 			ImGui::SetCursorPosY(ImGui::GetCursorPosY() + offset);
 		if (entry.kinds[column] != DMUI_LAYOUT_CELL_FIT)
@@ -393,10 +428,11 @@ namespace DearModdingUI::Table
 		DrawRowBackground(entry);
 		if (entry.rowsDrawn != 0)
 		{
-			auto rowHeight = 0.0f;
+			// Resizing rows moves others out of view, so skipped rows still count.
+			auto rowHeight = entry.clipper ? entry.memory.Recall(Memo::kRowHeight, 0) : 0.0f;
 			for (uint32_t column = 0; column < entry.count; ++column)
 			{
-				entry.memory.Remember(Memo::kCellHeight, column, entry.heights[column]);
+				entry.memory.Remember(Memo::kColumnHeight, column, entry.heights[column]);
 				rowHeight = (std::max)(rowHeight, entry.heights[column]);
 			}
 			entry.memory.Remember(Memo::kRowHeight, 0, rowHeight);

@@ -106,13 +106,15 @@ namespace DearModdingUI
 		ImU32 a_color) noexcept;
 	// The search icon over one line of text, centered under the cursor.
 	void DrawNoResults(const char* a_text) noexcept;
+	// Zero draws the icon in the theme's icon color.
 	[[nodiscard]] float DrawIconText(
 		const ImVec2& a_position,
 		float a_height,
 		char32_t a_glyph,
 		const char* a_text,
 		ImU32 a_color,
-		const ImVec4* a_clip = nullptr) noexcept;
+		const ImVec4* a_clip = nullptr,
+		ImU32 a_iconColor = 0) noexcept;
 	[[nodiscard]] float TitleBarButtonPadding() noexcept;
 	[[nodiscard]] float SeparatorThickness(
 		float a_weight = Theme::kSeparatorThickness) noexcept;

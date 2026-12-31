@@ -274,7 +274,8 @@ namespace DearModdingUI
 		char32_t a_glyph,
 		const char* a_text,
 		ImU32 a_color,
-		const ImVec4* a_clip) noexcept
+		const ImVec4* a_clip,
+		ImU32 a_iconColor) noexcept
 	{
 		a_text = a_text ? a_text : "";
 		const auto textSize = ImGui::CalcTextSize(a_text);
@@ -299,7 +300,7 @@ namespace DearModdingUI
 						contentY + layout.contentHeight }
 				},
 				layout.iconSize,
-				IconColor(a_color),
+				a_iconColor != 0 ? a_iconColor : IconColor(a_color),
 				a_clip);
 		}
 		ImGui::GetWindowDrawList()->AddText(

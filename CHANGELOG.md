@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - MCM mods that apply changes when the pause menu closes now also apply them when DearModdingUI closes.
+- Table rows line up when only some rows have clickable or wrapped text.
+- Icons on filled buttons and on the lit row of the Fallout look are visible.
 
 ### Client Compatibility Notes
 - ABI 3.1 adds `CloseMenu`, so a button on a mod's page can open an overlay at once.

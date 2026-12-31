@@ -657,6 +657,8 @@ namespace DearModdingUI::Theme
 
 	ImVec4 IconTint() noexcept
 	{
+		if (s_inverted)
+			return s_inverted->accent;
 		const auto settings = HostSettings::EffectivePreview();
 		return ResolveIconTint(
 			settings.iconColorMode,
