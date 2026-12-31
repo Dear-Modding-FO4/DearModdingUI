@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
-- MCM mods that apply changes when the pause menu closes, such as REPUTATION, now apply them when DearModdingUI closes.
+- MCM mods that apply changes when the pause menu closes now also apply them when DearModdingUI closes.
 
 ### Client Compatibility Notes
 - Bold and italic text spans draw bold and italic.
