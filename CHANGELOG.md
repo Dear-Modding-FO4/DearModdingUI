@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Added
 - **Preset** in Settings changes the look of the whole menu to Light, Pip-Boy or Fallout, which looks like the pause menu. Pip-Boy and Fallout use the game's colors.
 - MCM support is part of DearModdingUI. Remove the separate DearModdingUI-MCM mod; Health reminds you while it is installed.
@@ -31,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Closing the menu while editing a setting on a mod's page saves the change.
 - Home counts mods that reported a problem to Health.
 - Dialogs with a long title no longer cut it off.
+- Mod names that do not fit in the sidebar end with dots.
 - Ctrl+Z, Ctrl+C and the other text editing keys no longer trigger a mod's hotkey while you type in a text field.
 - Hotkey tooltips close when the pointer leaves, and show the key instructions only while you assign a key.
 
@@ -281,7 +284,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional `DearModdingUI-MCM` bridge translating legacy MCM JSON configurations.
 - In-game diagnostic test client and standalone desktop UI preview (`dmui-preview`).
 
-[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.7...HEAD
+[Unreleased]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.7...v0.3.0
 [0.2.7]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.6...v0.2.7
 [0.2.6]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/Dear-Modding-FO4/DearModdingUI/compare/v0.2.4...v0.2.5
