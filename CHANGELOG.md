@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCM mods that apply changes when the pause menu closes now also apply them when DearModdingUI closes.
 
 ### Client Compatibility Notes
+- ABI 3.1 adds `CloseMenu`, so a button on a mod's page can open an overlay at once.
 - Bold and italic text spans draw bold and italic.
 
 ## [0.3.0] - 2026-12-30

@@ -153,6 +153,19 @@ namespace DearModdingUI::HostAPIInternal
 		return DMUI_RESULT_OK;
 	}
 
+	DMUI_Result DMUI_CALL ApiCloseMenu(DMUI_ClientHandle a_client) noexcept
+	{
+		const auto valid = ValidateReadyClient(a_client);
+		if (valid != DMUI_RESULT_OK || !IsMenuVisible())
+			return valid;
+		// A mod must not close the menu on another mod's page.
+		const auto& service = GetService();
+		if (service.registry.ValidatePage(
+				a_client, service.activePage.load(std::memory_order_acquire), DMUI_PAGE_KIND_SETTINGS) != DMUI_RESULT_OK)
+			return DMUI_RESULT_BUSY;
+		return SetMenuVisible(false);
+	}
+
 	DMUI_Result DMUI_CALL ApiSetFrameDemand(
 		DMUI_ClientHandle a_client,
 		DMUI_PageHandle a_page,
