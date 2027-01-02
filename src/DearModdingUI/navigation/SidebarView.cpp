@@ -51,9 +51,9 @@ namespace DearModdingUI
 		// The names of mods, and of the host pages listed with them.
 		[[nodiscard]] Theme::FontGuard PushNameFont(bool a_narrow = false) noexcept
 		{
-			return IsMenuList() ?
-				Theme::FontGuard{ Theme::FontRole::kHeading, a_narrow ? kHalfListFontScale : kMenuListFontScale } :
-				Theme::FontGuard{ Theme::FontRole::kTitle, kSidebarModFontScale };
+			if (IsMenuList())
+				return Theme::FontGuard{ Theme::FontRole::kHeading, a_narrow ? kHalfListFontScale : kMenuListFontScale };
+			return Theme::FontGuard{ Theme::FontRole::kTitle, kSidebarModFontScale };
 		}
 
 		[[nodiscard]] float ClientStatusTrailingWidth(
