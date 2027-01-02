@@ -101,6 +101,8 @@ set_warnings("all")
 set_runtimes("MT")
 set_config("builddir", ".LinkConf/xmake")
 set_policy("build.fence", true)
+set_policy("build.ccache", true)
+set_policy("build.ccache.global_storage", true)
 
 option("msvc_package_toolchain", function()
     set_showmenu(false)
