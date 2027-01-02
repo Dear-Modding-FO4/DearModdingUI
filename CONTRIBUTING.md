@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Windows 10 or 11 (x64)
-- Visual Studio 2022 with the v143 C++ build tools
+- Visual Studio 2026 with the v145 C++ build tools (MSVC 14.50 or newer)
 - [xmake](https://xmake.io/)
 - Python 3 (for contract generation and script tests)
 - Git with submodule support
