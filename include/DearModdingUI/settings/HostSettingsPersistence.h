@@ -1,10 +1,12 @@
 #pragma once
 
 #include <DearModdingUI/settings/HostSettings.h>
+#include <DearModdingUI/settings/Presets.h>
 #include <Support/Message.h>
 
 #include <filesystem>
 #include <map>
+#include <span>
 #include <string>
 #include <vector>
 
